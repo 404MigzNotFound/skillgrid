@@ -65,9 +65,9 @@ jobs:
               if (version.commit !== process.env.GITHUB_SHA) throw new Error("Previous release is cached")
               const html = await (await read("")).text()
               const data = await (await read("data/roadmap.json")).json()
-              if (!html.includes("./app.js") || data.paths.length !== 4 || data.paths.some(p=>p.nodes.length!==6)) throw new Error("Incomplete release")
+              if (!html.includes("./app.js") || data.paths.length !== 4 || data.paths.some(p=>p.nodes.length!==18 || p.nodes.some(n=>n.quizzes.length!==2))) throw new Error("Incomplete release")
               await Promise.all(["app.js","style.css","tailwind.css","inter.woff2"].map(read))
-              console.log("Verified",base.href,version.commit,"with 4 paths and 24 modules")
+              console.log("Verified",base.href,version.commit,"with 4 paths, 72 lessons and 144 questions")
               break
             } catch (error) {
               console.warn(error.message)

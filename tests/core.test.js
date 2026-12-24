@@ -1,4 +1,6 @@
-import { solutions } from './scenarios.js'
+import { exercise } from '../site/exercises.js'
+import { simulations } from '../site/simulators.js'
+import { solve } from './scenarios.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -14,18 +16,25 @@ test('Roadmap is fully reachable and awards each module exactly once',()=>{
   assert.equal(data.paths.length,4)
   const p=restore(data,'broken JSON')
   for(const s of data.paths){
-    assert.equal(s.nodes.length,6)
+    assert.equal(s.nodes.length,18)
+    for(const l of data.levels)assert.equal(s.nodes.filter(n=>n.level===l).length,6)
     assert.equal(finish(p,s.nodes[1],100),0)
     for(const n of s.nodes){
-      assert.ok(n.quiz.choices[n.quiz.answer])
+      assert.equal(n.route.length,3)
+      assert.equal(n.quizzes.length,2)
+      for(const q of n.quizzes){
+        assert.equal(q.choices.length,3)
+        assert.ok(q.question && q.choices[q.answer] && q.explanation)
+        assert.equal(new Set(q.choices).size,3)
+      }
       assert.ok(accessible(n,p.done))
-      assert.equal(typeof labs[n.lab],'function')
+      assert.equal(typeof (n.drill?exercise(n):labs[n.lab]),'function')
       assert.equal(finish(p,n,100),n.xp)
       assert.equal(finish(p,n,100),0)
     }
   }
-  assert.equal(restore(data,JSON.stringify(p)).done.length,24)
-  assert.equal(progress(data,p,100).xp,3600)
+  assert.equal(restore(data,JSON.stringify(p)).done.length,72)
+  assert.equal(progress(data,p,100).xp,10800)
   assert.equal(progress(data,p,101).streak,1)
   finish(p,data.paths[0].nodes[0],101)
   assert.equal(progress(data,p,101).streak,2)
@@ -57,7 +66,8 @@ test('Activation, Unicode tokens, causal masking and safe display',()=>{
 })
 // Feed each controller its successful learner actions without requiring a browser.
 
-for(const [name,setup] of Object.entries(labs))test(name+' needs interaction and can be solved',()=>{
+for(const n of data.paths.flatMap(s=>s.nodes))test(n.lab+' needs interaction and can be solved',()=>{
+  const setup=n.drill?exercise(n):labs[n.lab]
   let passed=false,html=''
   const els=new Map()
   const ui={html:s=>{html=s},show:()=>{},pass:()=>{passed=true},find:k=>{
@@ -67,6 +77,39 @@ for(const [name,setup] of Object.entries(labs))test(name+' needs interaction and
   setup(ui)
   assert.ok(html)
   assert.ok(!passed)
-  for(const k of solutions[name])Array.isArray(k)?ui.change(...k):ui.act(String(k))
+  for(const k of solve(n))Array.isArray(k)?ui.change(...k):ui.act(String(k))
   assert.ok(passed)
+})
+
+test('Preserve original XP, never auto-complete intervening lessons or bypass them',()=>{
+  for(const s of data.paths){
+    for(let count=1;count<=6;count++){
+      const old=s.nodes.filter(n=>n.legacy<=count)
+      const ids=old.map(n=>n.id)
+      const p=restore(data,JSON.stringify({done:ids,last:s.id,days:[200]}))
+      assert.deepEqual(p.done,ids)
+      assert.equal(progress(data,p,200).xp,old.reduce((xp,n)=>xp+n.xp,0))
+      assert.equal(progress(data,p,200).streak,1)
+      assert.equal(s.nodes.filter(n=>!ids.includes(n.id)&&accessible(n,p.done)).length,1)
+      assert.equal(finish(p,old.at(-1),200),0)
+      for(const n of s.nodes)finish(p,n,200)
+      assert.equal(p.done.length,18)
+    }
+  }
+})
+test('Quiz checkpoints survive reload, reject locked progress and clear on completion',()=>{
+  const first=data.paths[0].nodes[0]
+  const p=restore(data,JSON.stringify({checkpoints:{'cyber-1':2,'cyber-2':2}}))
+  assert.deepEqual(p.checkpoints,{'cyber-1':2})
+  finish(p,first)
+  assert.deepEqual(p.checkpoints,{})
+})
+test('Each simulator starts unsolved and produces finite results at its bounds',()=>{
+  for(const [name,[inputs,run]] of Object.entries(simulations)){
+    assert.equal(run(...inputs.map(c=>c[3]))[2],false,name)
+    for(let bit=0;bit<2**inputs.length;bit++){
+      const view=run(...inputs.map((c,i)=>c[(bit>>i&1)+1]))
+      assert.doesNotMatch(view.join(' '),/NaN|Infinity/,name)
+    }
+  }
 })

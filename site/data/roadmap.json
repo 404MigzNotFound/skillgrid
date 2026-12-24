@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "xpPerLevel": 500,
   "paths": [
     {
@@ -24,16 +24,35 @@
           ],
           "lab": "journey",
           "task": "Visit all four stops on the HTTPS route.",
-          "quiz": {
-            "question": "Which detail must a router read to forward this packet?",
-            "choices": [
-              "Your password",
-              "The destination IP",
-              "The private message"
-            ],
-            "answer": 1,
-            "explanation": "The destination IP directs the packet while TLS protects the message."
-          }
+          "quizzes": [
+            {
+              "question": "Which detail must a router read to forward this packet?",
+              "choices": [
+                "Your password",
+                "The destination IP",
+                "The private message"
+              ],
+              "answer": 1,
+              "explanation": "The destination IP directs the packet while TLS protects the message."
+            },
+            {
+              "question": "What does HTTPS protect in transit?",
+              "choices": [
+                "Every IP address",
+                "Message contents",
+                "The server’s uptime"
+              ],
+              "answer": 1,
+              "explanation": "TLS protects application data between its endpoints."
+            }
+          ],
+          "legacy": 1,
+          "route": [
+            "Laptop",
+            "Routers",
+            "Server"
+          ],
+          "example": "A café router can forward a request to your bank without seeing the balance inside the encrypted response."
         },
         {
           "id": "cyber-2",
@@ -52,16 +71,321 @@
           ],
           "lab": "shell",
           "task": "List the files, then read the briefing in the terminal.",
-          "quiz": {
-            "question": "Which command displays your current directory?",
-            "choices": [
-              "pwd",
-              "cat",
-              "ls"
+          "quizzes": [
+            {
+              "question": "Which command displays your current directory?",
+              "choices": [
+                "pwd",
+                "cat",
+                "ls"
+              ],
+              "answer": 0,
+              "explanation": "pwd prints the working directory."
+            },
+            {
+              "question": "How would you find a file name before reading it?",
+              "choices": [
+                "Run pwd twice",
+                "Clear the screen",
+                "Run ls"
+              ],
+              "answer": 2,
+              "explanation": "ls lists the directory entries."
+            }
+          ],
+          "legacy": 2,
+          "route": [
+            "Locate",
+            "List",
+            "Read"
+          ],
+          "example": "If pwd prints /home/student and ls shows notes.txt, cat notes.txt reads the file in that directory."
+        },
+        {
+          "id": "cyber-cia",
+          "lab": "cia",
+          "title": "Security Goals",
+          "icon": "shield",
+          "summary": "Spot which security property an incident affects.",
+          "minutes": 6,
+          "points": [
+            "Confidentiality restricts who can see information. Integrity protects it from unauthorized changes.",
+            "Availability keeps a service usable when people need it. One incident can affect multiple goals."
+          ],
+          "task": "Match each incident to the goal most directly affected.",
+          "drill": {
+            "kind": "sort",
+            "options": [
+              "Confidentiality",
+              "Integrity",
+              "Availability"
             ],
-            "answer": 0,
-            "explanation": "pwd prints the working directory."
-          }
+            "items": [
+              {
+                "prompt": "A stranger reads a private transcript.",
+                "answer": 0,
+                "why": "The reader lacked permission."
+              },
+              {
+                "prompt": "The library portal stops responding.",
+                "answer": 2,
+                "why": "Students cannot reach the service."
+              },
+              {
+                "prompt": "Someone changes a signed-off score.",
+                "answer": 1,
+                "why": "An approved value changed."
+              },
+              {
+                "prompt": "A payroll attachment reaches the wrong team.",
+                "answer": 0,
+                "why": "The recipient is outside the intended group."
+              }
+            ]
+          },
+          "quizzes": [
+            {
+              "question": "Which goal does a standby server primarily support?",
+              "choices": [
+                "Availability",
+                "Integrity",
+                "Confidentiality"
+              ],
+              "answer": 0,
+              "explanation": "A standby server can take over when the primary service fails."
+            },
+            {
+              "question": "Which incident changes a record without permission?",
+              "choices": [
+                "A delayed login",
+                "An exposed email address",
+                "An altered invoice"
+              ],
+              "answer": 2,
+              "explanation": "Changing a value compromises integrity."
+            }
+          ],
+          "route": [
+            "Privacy",
+            "Accuracy",
+            "Uptime"
+          ],
+          "example": "A leaked grade exposes a record. A changed grade alters it, while a portal outage blocks access.",
+          "level": "Beginner",
+          "xp": 100,
+          "requires": [
+            "cyber-1",
+            "cyber-2"
+          ]
+        },
+        {
+          "id": "cyber-identity",
+          "lab": "identity",
+          "title": "Identity & MFA",
+          "icon": "key",
+          "summary": "Distinguish sign-in factors from access permissions.",
+          "minutes": 6,
+          "points": [
+            "Authentication checks identity. Authorization decides what that identity can do.",
+            "Multi-factor authentication combines different factor types, such as a memorized secret and a security key."
+          ],
+          "task": "Classify each sign-in factor.",
+          "drill": {
+            "kind": "sort",
+            "options": [
+              "Knowledge",
+              "Possession",
+              "Biometric"
+            ],
+            "items": [
+              {
+                "prompt": "A PIN you remember",
+                "answer": 0,
+                "why": "A PIN is something you know."
+              },
+              {
+                "prompt": "A registered physical security key",
+                "answer": 1,
+                "why": "The key is something you possess."
+              },
+              {
+                "prompt": "A fingerprint on a device",
+                "answer": 2,
+                "why": "A fingerprint is a physical characteristic."
+              },
+              {
+                "prompt": "A memorized passphrase",
+                "answer": 0,
+                "why": "Length does not change the factor type."
+              }
+            ]
+          },
+          "quizzes": [
+            {
+              "question": "Which pair uses different factors?",
+              "choices": [
+                "PIN and password",
+                "Password and security key",
+                "Two passphrases"
+              ],
+              "answer": 1,
+              "explanation": "A key proves possession while a password tests knowledge."
+            },
+            {
+              "question": "A signed-in user cannot edit grades. What controls that decision?",
+              "choices": [
+                "Authorization",
+                "Authentication",
+                "Availability"
+              ],
+              "answer": 0,
+              "explanation": "Permission checks govern allowed actions."
+            }
+          ],
+          "route": [
+            "Identify",
+            "Verify",
+            "Permit"
+          ],
+          "example": "A student uses a password and a security key to sign in. The gradebook still limits them to their own grades.",
+          "level": "Beginner",
+          "xp": 100,
+          "requires": [
+            "cyber-1",
+            "cyber-2",
+            "cyber-cia"
+          ]
+        },
+        {
+          "id": "cyber-phish",
+          "lab": "phish",
+          "title": "Phishing Triage",
+          "icon": "chat",
+          "summary": "Evaluate a rushed payment request without following its links.",
+          "minutes": 6,
+          "points": [
+            "Unexpected urgency and changes to payment details deserve scrutiny. A familiar display name alone proves little.",
+            "Verify through an independently known contact. Report suspicious mail through your organization’s approved channel."
+          ],
+          "task": "Pick the safe responses to an unexpected invoice with a new account number.",
+          "drill": {
+            "kind": "select",
+            "options": [
+              "Pause payment",
+              "Reply using the number in the email",
+              "Call the supplier from your directory",
+              "Use the approved reporting channel",
+              "Open the attachment for proof"
+            ],
+            "correct": [
+              0,
+              2,
+              3
+            ],
+            "reason": "Use the existing directory and reporting process. Avoid links, attachments and contact details supplied by the message."
+          },
+          "quizzes": [
+            {
+              "question": "Which verification channel is independent?",
+              "choices": [
+                "The link in the message",
+                "A number already on file",
+                "A number in its signature"
+              ],
+              "answer": 1,
+              "explanation": "An independent channel avoids relying on the suspicious request."
+            },
+            {
+              "question": "What should an urgent deadline change?",
+              "choices": [
+                "Prompt careful verification",
+                "Permit skipping checks",
+                "Prove the sender is genuine"
+              ],
+              "answer": 0,
+              "explanation": "Urgency can be a pressure tactic."
+            }
+          ],
+          "route": [
+            "Pause",
+            "Verify",
+            "Report"
+          ],
+          "example": "A supplier asks you to change bank details immediately. Call the number already on file before processing any change.",
+          "level": "Beginner",
+          "xp": 100,
+          "requires": [
+            "cyber-1",
+            "cyber-2",
+            "cyber-cia",
+            "cyber-identity"
+          ]
+        },
+        {
+          "id": "cyber-access",
+          "lab": "access",
+          "title": "Least Privilege",
+          "icon": "lock",
+          "summary": "Give a temporary reviewer exactly the access their task needs.",
+          "minutes": 6,
+          "points": [
+            "A role groups permissions. Least privilege limits actions, resources and duration to the current job.",
+            "Deny access by default and verify permissions for each request. Remove temporary grants when the task ends."
+          ],
+          "task": "Configure a reviewer who only needs April invoices for seven days.",
+          "drill": {
+            "kind": "select",
+            "options": [
+              "Read April invoices",
+              "Edit all invoices",
+              "Manage user accounts",
+              "Expire access in seven days",
+              "Restrict access to the finance workspace"
+            ],
+            "correct": [
+              0,
+              3,
+              4
+            ],
+            "reason": "Limit the action to reading, bound the workspace and expire the grant."
+          },
+          "quizzes": [
+            {
+              "question": "What should happen when no access rule matches?",
+              "choices": [
+                "Allow for one hour",
+                "Grant admin rights",
+                "Deny by default"
+              ],
+              "answer": 2,
+              "explanation": "Explicit grants make access boundaries easier to review."
+            },
+            {
+              "question": "The review ends early. What should happen to temporary access?",
+              "choices": [
+                "Revoke it now",
+                "Keep it until next year",
+                "Transfer it to another account"
+              ],
+              "answer": 0,
+              "explanation": "Remove access when the justification ends."
+            }
+          ],
+          "route": [
+            "Role",
+            "Resources",
+            "Expiry"
+          ],
+          "example": "A finance reviewer needs to view April invoices for a week. Editing vendor accounts would be unnecessary.",
+          "level": "Beginner",
+          "xp": 100,
+          "requires": [
+            "cyber-1",
+            "cyber-2",
+            "cyber-cia",
+            "cyber-identity",
+            "cyber-phish"
+          ]
         },
         {
           "id": "cyber-3",
@@ -69,7 +393,12 @@
           "icon": "key",
           "level": "Intermediate",
           "requires": [
-            "cyber-2"
+            "cyber-1",
+            "cyber-2",
+            "cyber-cia",
+            "cyber-identity",
+            "cyber-phish",
+            "cyber-access"
           ],
           "minutes": 7,
           "xp": 150,
@@ -80,16 +409,118 @@
           ],
           "lab": "vault",
           "task": "Build a storage plan with a long, unique passphrase, per-user salt and password hashing.",
-          "quiz": {
-            "question": "Why use a different salt for each account?",
-            "choices": [
-              "It makes logins faster",
-              "It lets you recover passwords",
-              "Equal passwords get different stored hashes"
+          "quizzes": [
+            {
+              "question": "Why use a different salt for each account?",
+              "choices": [
+                "It makes logins faster",
+                "It lets you recover passwords",
+                "Equal passwords get different stored hashes"
+              ],
+              "answer": 2,
+              "explanation": "The salt changes the input to the hashing function for each account."
+            },
+            {
+              "question": "What is suitable for password verification?",
+              "choices": [
+                "Plain text",
+                "A reversible note",
+                "A dedicated slow password hash"
+              ],
+              "answer": 2,
+              "explanation": "Password hashing enables verification without storing a recoverable password."
+            }
+          ],
+          "legacy": 3,
+          "route": [
+            "Passphrase",
+            "Salt",
+            "Stored hash"
+          ],
+          "example": "Two people can choose identical passwords. Separate random salts make their stored hashes different."
+        },
+        {
+          "id": "cyber-data",
+          "lab": "data",
+          "title": "Data Handling",
+          "icon": "layers",
+          "summary": "Choose protections for storage, transit and sharing.",
+          "minutes": 6,
+          "points": [
+            "Classify data by sensitivity before choosing controls. Collect only fields needed for an approved purpose.",
+            "Encryption protects stored or transmitted bytes. Access rules and retention schedules still matter after decryption."
+          ],
+          "task": "Match each protective action to the point in the data lifecycle where it acts.",
+          "drill": {
+            "kind": "sort",
+            "options": [
+              "Collection",
+              "Transit",
+              "Storage",
+              "Retirement"
             ],
-            "answer": 2,
-            "explanation": "The salt changes the input to the hashing function for each account."
-          }
+            "items": [
+              {
+                "prompt": "Remove an unnecessary date-of-birth field.",
+                "answer": 0,
+                "why": "Avoid collecting the extra field."
+              },
+              {
+                "prompt": "Protect an upload with TLS.",
+                "answer": 1,
+                "why": "The data is moving between systems."
+              },
+              {
+                "prompt": "Encrypt the archive disk.",
+                "answer": 2,
+                "why": "Stored copies need protection."
+              },
+              {
+                "prompt": "Dispose of an expired export per policy.",
+                "answer": 3,
+                "why": "The approved retention period is over."
+              }
+            ]
+          },
+          "quizzes": [
+            {
+              "question": "Which choice reduces the amount of sensitive data held?",
+              "choices": [
+                "Make more copies",
+                "Skip unnecessary fields",
+                "Keep expired exports"
+              ],
+              "answer": 1,
+              "explanation": "Unused personal data adds risk without serving the task."
+            },
+            {
+              "question": "Who can read a decrypted report?",
+              "choices": [
+                "Anyone who has seen its title",
+                "Every employee by default",
+                "Only users allowed by policy"
+              ],
+              "answer": 2,
+              "explanation": "Encryption and authorization solve separate problems."
+            }
+          ],
+          "route": [
+            "Classify",
+            "Protect",
+            "Retire"
+          ],
+          "example": "A signup needs an email address. Leave out national ID numbers and delete expired exports under the retention policy.",
+          "level": "Intermediate",
+          "xp": 150,
+          "requires": [
+            "cyber-1",
+            "cyber-2",
+            "cyber-cia",
+            "cyber-identity",
+            "cyber-phish",
+            "cyber-access",
+            "cyber-3"
+          ]
         },
         {
           "id": "cyber-4",
@@ -97,7 +528,14 @@
           "icon": "code",
           "level": "Intermediate",
           "requires": [
-            "cyber-3"
+            "cyber-1",
+            "cyber-2",
+            "cyber-cia",
+            "cyber-identity",
+            "cyber-phish",
+            "cyber-access",
+            "cyber-3",
+            "cyber-data"
           ],
           "minutes": 7,
           "xp": 150,
@@ -108,16 +546,244 @@
           ],
           "lab": "query",
           "task": "Select the parameterized template and look up O’Neil using a bound value.",
-          "quiz": {
-            "question": "What keeps a name separate from the SQL instructions?",
-            "choices": [
-              "A bound parameter",
-              "A longer form field",
-              "A hidden search button"
+          "quizzes": [
+            {
+              "question": "What keeps a name separate from the SQL instructions?",
+              "choices": [
+                "A bound parameter",
+                "A longer form field",
+                "A hidden search button"
+              ],
+              "answer": 0,
+              "explanation": "The database treats a bound value as data."
+            },
+            {
+              "question": "How should a sort column chosen by a user be handled?",
+              "choices": [
+                "Map approved options to fixed columns",
+                "Append arbitrary text",
+                "Trust any hidden form value"
+              ],
+              "answer": 0,
+              "explanation": "Use an allowlist for SQL identifiers, which differ from data values."
+            }
+          ],
+          "legacy": 4,
+          "route": [
+            "Template",
+            "Bind",
+            "Lookup"
+          ],
+          "example": "A name such as O’Neil belongs in a value slot. The search structure stays fixed regardless of punctuation."
+        },
+        {
+          "id": "cyber-sessions",
+          "lab": "sessions",
+          "title": "Session Safety",
+          "icon": "clock",
+          "summary": "Design a session lifecycle for a shared device.",
+          "minutes": 6,
+          "points": [
+            "A session links requests to a signed-in user. A session cookie can be a sensitive bearer credential.",
+            "Secure limits cookie transport to HTTPS, and HttpOnly restricts script access. Logout should invalidate the server session."
+          ],
+          "task": "Select all protections for a server-managed session on a shared computer.",
+          "drill": {
+            "kind": "select",
+            "options": [
+              "Send cookies over HTTPS only",
+              "Put session IDs in shared links",
+              "Mark the session cookie HttpOnly",
+              "Invalidate the server session at logout",
+              "Keep sessions active indefinitely"
             ],
-            "answer": 0,
-            "explanation": "The database treats a bound value as data."
-          }
+            "correct": [
+              0,
+              2,
+              3
+            ],
+            "reason": "Keep identifiers out of URLs and end the server-side session on logout."
+          },
+          "quizzes": [
+            {
+              "question": "Which cookie flag limits JavaScript access?",
+              "choices": [
+                "Secure",
+                "Path",
+                "HttpOnly"
+              ],
+              "answer": 2,
+              "explanation": "HttpOnly keeps the cookie out of normal script cookie APIs."
+            },
+            {
+              "question": "Why invalidate the session at logout?",
+              "choices": [
+                "To increase bandwidth",
+                "The old session should no longer work",
+                "To remove the user account"
+              ],
+              "answer": 1,
+              "explanation": "Invalidation ends the session without deleting the account."
+            }
+          ],
+          "route": [
+            "Sign in",
+            "Use",
+            "Sign out"
+          ],
+          "example": "On a library computer, closing a tab may leave a session active. Sign out so the server rejects the old session.",
+          "level": "Intermediate",
+          "xp": 150,
+          "requires": [
+            "cyber-1",
+            "cyber-2",
+            "cyber-cia",
+            "cyber-identity",
+            "cyber-phish",
+            "cyber-access",
+            "cyber-3",
+            "cyber-data",
+            "cyber-4"
+          ]
+        },
+        {
+          "id": "cyber-backup",
+          "lab": "backup",
+          "title": "Recovery Planning",
+          "icon": "clock",
+          "summary": "Set a backup schedule that meets two recovery goals.",
+          "minutes": 9,
+          "points": [
+            "Recovery point objective (RPO) limits acceptable data loss measured in time. Recovery time objective (RTO) limits downtime.",
+            "A shorter interval reduces the data at risk. A restore drill tests how quickly the service can return."
+          ],
+          "task": "Meet a 30-minute RPO and a 45-minute RTO using the recovery simulator.",
+          "drill": {
+            "kind": "tune"
+          },
+          "quizzes": [
+            {
+              "question": "What measures tolerable data loss in time?",
+              "choices": [
+                "RPO",
+                "RTO",
+                "CPU load"
+              ],
+              "answer": 0,
+              "explanation": "The recovery point describes how far back restored data may go."
+            },
+            {
+              "question": "A restore takes 50 minutes against a 45-minute RTO. What happened?",
+              "choices": [
+                "The target was met",
+                "The target was missed by 5 minutes",
+                "The RPO increased by 50 minutes"
+              ],
+              "answer": 1,
+              "explanation": "Compare restore duration with the downtime target."
+            }
+          ],
+          "route": [
+            "Data loss",
+            "Downtime",
+            "Restore test"
+          ],
+          "example": "With hourly snapshots, an outage just before the next save could cost nearly an hour of work. A 20-minute restore meets a 30-minute RTO.",
+          "level": "Intermediate",
+          "xp": 150,
+          "requires": [
+            "cyber-1",
+            "cyber-2",
+            "cyber-cia",
+            "cyber-identity",
+            "cyber-phish",
+            "cyber-access",
+            "cyber-3",
+            "cyber-data",
+            "cyber-4",
+            "cyber-sessions"
+          ]
+        },
+        {
+          "id": "cyber-patch",
+          "lab": "patch",
+          "title": "Patch Rollout",
+          "icon": "layers",
+          "summary": "Rehearse a controlled update with a rollback plan.",
+          "minutes": 6,
+          "points": [
+            "Match the advisory to the affected software inventory. Weigh exposure and business impact when prioritizing updates.",
+            "Prepare recovery, test a limited rollout, then expand after checks pass. Verify the installed version and service health."
+          ],
+          "task": "Build the update sequence for a planned maintenance window.",
+          "drill": {
+            "kind": "order",
+            "steps": [
+              [
+                "Inventory affected versions",
+                "Confirm which systems need this update."
+              ],
+              [
+                "Prepare rollback and recovery",
+                "Make sure the previous working state can be recovered."
+              ],
+              [
+                "Pilot on a small group",
+                "Run the agreed functional checks here."
+              ],
+              [
+                "Expand after the pilot passes",
+                "Proceed in controlled batches."
+              ],
+              [
+                "Verify version and service health",
+                "Record the results and any exceptions."
+              ]
+            ]
+          },
+          "quizzes": [
+            {
+              "question": "Which signal should halt expansion?",
+              "choices": [
+                "A failed critical pilot check",
+                "A successful restore test",
+                "A complete asset list"
+              ],
+              "answer": 0,
+              "explanation": "A failed essential function needs investigation before expansion."
+            },
+            {
+              "question": "Which evidence closes the rollout?",
+              "choices": [
+                "A downloaded file",
+                "An announced schedule",
+                "Installed version and service checks"
+              ],
+              "answer": 2,
+              "explanation": "Verify the actual deployed state."
+            }
+          ],
+          "route": [
+            "Inventory",
+            "Pilot",
+            "Verify"
+          ],
+          "example": "A pilot passes the version check but fails a checkout test. Pause expansion and follow the rollback plan.",
+          "level": "Intermediate",
+          "xp": 150,
+          "requires": [
+            "cyber-1",
+            "cyber-2",
+            "cyber-cia",
+            "cyber-identity",
+            "cyber-phish",
+            "cyber-access",
+            "cyber-3",
+            "cyber-data",
+            "cyber-4",
+            "cyber-sessions",
+            "cyber-backup"
+          ]
         },
         {
           "id": "cyber-5",
@@ -125,7 +791,18 @@
           "icon": "shield",
           "level": "Advanced",
           "requires": [
-            "cyber-4"
+            "cyber-1",
+            "cyber-2",
+            "cyber-cia",
+            "cyber-identity",
+            "cyber-phish",
+            "cyber-access",
+            "cyber-3",
+            "cyber-data",
+            "cyber-4",
+            "cyber-sessions",
+            "cyber-backup",
+            "cyber-patch"
           ],
           "minutes": 8,
           "xp": 200,
@@ -136,16 +813,185 @@
           ],
           "lab": "scope",
           "task": "Select only the two actions allowed by the written scope.",
-          "quiz": {
-            "question": "The owner adds a new server without updating the scope. What next?",
-            "choices": [
-              "Assume it is included",
-              "Ask for written authorization",
-              "Test it after hours"
+          "quizzes": [
+            {
+              "question": "The owner adds a new server without updating the scope. What next?",
+              "choices": [
+                "Assume it is included",
+                "Ask for written authorization",
+                "Test it after hours"
+              ],
+              "answer": 1,
+              "explanation": "Confirm authorization for the new scope before doing any work."
+            },
+            {
+              "question": "A written test window ends at noon. What happens at noon?",
+              "choices": [
+                "Stop and request an extension if needed",
+                "Continue on adjacent systems",
+                "Ignore the window"
+              ],
+              "answer": 0,
+              "explanation": "The time window is part of the authorization."
+            }
+          ],
+          "legacy": 5,
+          "route": [
+            "Agreement",
+            "Boundary",
+            "Report"
+          ],
+          "example": "A signed agreement covers a training app until noon. Stop at noon even if the assessment is incomplete."
+        },
+        {
+          "id": "cyber-model",
+          "lab": "model",
+          "title": "Threat Modeling",
+          "icon": "nodes",
+          "summary": "Map where a document changes hands and choose defensive controls.",
+          "minutes": 6,
+          "points": [
+            "An asset is something worth protecting. A trust boundary marks a change in who or what is trusted.",
+            "Draw the data flow and identify where access should be checked. Tie each risk to a control you can verify."
+          ],
+          "task": "Label elements in a private file-sharing diagram.",
+          "drill": {
+            "kind": "sort",
+            "options": [
+              "Asset",
+              "Boundary",
+              "Control"
             ],
-            "answer": 1,
-            "explanation": "Confirm authorization for the new scope before doing any work."
-          }
+            "items": [
+              {
+                "prompt": "A confidential contract",
+                "answer": 0,
+                "why": "The document has value."
+              },
+              {
+                "prompt": "A request crossing from an untrusted device to an API",
+                "answer": 1,
+                "why": "Trust assumptions change here."
+              },
+              {
+                "prompt": "A permission check for each file",
+                "answer": 2,
+                "why": "The check restricts access."
+              },
+              {
+                "prompt": "An audit record of downloads",
+                "answer": 0,
+                "why": "Logs are evidence worth protecting."
+              }
+            ]
+          },
+          "quizzes": [
+            {
+              "question": "Where does trust change in a browser-to-API request?",
+              "choices": [
+                "Only inside a font file",
+                "At the user’s screen brightness control",
+                "At the service boundary"
+              ],
+              "answer": 2,
+              "explanation": "The API receives input from outside its trust zone."
+            },
+            {
+              "question": "What protects a private file request?",
+              "choices": [
+                "An obscure file name alone",
+                "A server-side permission check",
+                "Hiding a menu entry"
+              ],
+              "answer": 1,
+              "explanation": "The service must validate the requested action and object."
+            }
+          ],
+          "route": [
+            "Asset",
+            "Boundary",
+            "Control"
+          ],
+          "example": "A browser asks an API for a private file. The API checks permission for that file before reading it from storage.",
+          "level": "Advanced",
+          "xp": 200,
+          "requires": [
+            "cyber-1",
+            "cyber-2",
+            "cyber-cia",
+            "cyber-identity",
+            "cyber-phish",
+            "cyber-access",
+            "cyber-3",
+            "cyber-data",
+            "cyber-4",
+            "cyber-sessions",
+            "cyber-backup",
+            "cyber-patch",
+            "cyber-5"
+          ]
+        },
+        {
+          "id": "cyber-signals",
+          "lab": "signals",
+          "title": "Alert Quality",
+          "icon": "radar",
+          "summary": "Compare the cost of false alarms with missed incidents.",
+          "minutes": 9,
+          "points": [
+            "Precision is the share of alerts that are real incidents. Recall is the share of real incidents that produced alerts.",
+            "Raising a threshold can remove noise and miss real events. Evaluate both measures on labeled examples."
+          ],
+          "task": "Tune the alert threshold to reach at least 75% precision and 80% recall on this labeled sample.",
+          "drill": {
+            "kind": "tune"
+          },
+          "quizzes": [
+            {
+              "question": "Which result lowers precision when true alerts stay fixed?",
+              "choices": [
+                "Fewer false alerts",
+                "More true negatives",
+                "More false alerts"
+              ],
+              "answer": 2,
+              "explanation": "False alerts increase the denominator used for precision."
+            },
+            {
+              "question": "Which metric accounts for missed incidents?",
+              "choices": [
+                "Recall",
+                "Latency",
+                "Precision alone"
+              ],
+              "answer": 0,
+              "explanation": "Recall divides detected incidents by all actual incidents."
+            }
+          ],
+          "route": [
+            "Alert",
+            "Validate",
+            "Measure"
+          ],
+          "example": "Eight true alerts and two false ones give 80% precision. If two more incidents were missed, recall is also 80%.",
+          "level": "Advanced",
+          "xp": 200,
+          "requires": [
+            "cyber-1",
+            "cyber-2",
+            "cyber-cia",
+            "cyber-identity",
+            "cyber-phish",
+            "cyber-access",
+            "cyber-3",
+            "cyber-data",
+            "cyber-4",
+            "cyber-sessions",
+            "cyber-backup",
+            "cyber-patch",
+            "cyber-5",
+            "cyber-model"
+          ]
         },
         {
           "id": "cyber-6",
@@ -153,7 +999,21 @@
           "icon": "radar",
           "level": "Advanced",
           "requires": [
-            "cyber-5"
+            "cyber-1",
+            "cyber-2",
+            "cyber-cia",
+            "cyber-identity",
+            "cyber-phish",
+            "cyber-access",
+            "cyber-3",
+            "cyber-data",
+            "cyber-4",
+            "cyber-sessions",
+            "cyber-backup",
+            "cyber-patch",
+            "cyber-5",
+            "cyber-model",
+            "cyber-signals"
           ],
           "minutes": 9,
           "xp": 200,
@@ -164,16 +1024,224 @@
           ],
           "lab": "soc",
           "task": "Choose the three records linked to the flagged sign-in and escalate the case.",
-          "quiz": {
-            "question": "Which handoff best supports the responder?",
-            "choices": [
-              "Just the last alert",
-              "A guess about who did it",
-              "The timeline, account and original log references"
+          "quizzes": [
+            {
+              "question": "Which handoff best supports the responder?",
+              "choices": [
+                "Just the last alert",
+                "A guess about who did it",
+                "The timeline, account and original log references"
+              ],
+              "answer": 2,
+              "explanation": "A traceable timeline helps the next analyst verify the evidence."
+            },
+            {
+              "question": "What best connects events in one login session?",
+              "choices": [
+                "Matching screen widths",
+                "A common weekday",
+                "The same session identifier"
+              ],
+              "answer": 2,
+              "explanation": "The session ID links activity within that session."
+            }
+          ],
+          "legacy": 6,
+          "route": [
+            "Collect",
+            "Correlate",
+            "Escalate"
+          ],
+          "example": "Two events share a username but have different session IDs. Keep both as context and identify the relevant session before escalating."
+        },
+        {
+          "id": "cyber-response",
+          "lab": "response",
+          "title": "Incident Response",
+          "icon": "activity",
+          "summary": "Practice a response plan for a suspected endpoint incident.",
+          "minutes": 6,
+          "points": [
+            "Containment limits immediate harm. Preserve evidence and coordinate actions under the response plan.",
+            "Remediation addresses the cause. Recovery restores verified service and includes monitoring for recurrence."
+          ],
+          "task": "Assign each action to its main response phase.",
+          "drill": {
+            "kind": "sort",
+            "options": [
+              "Contain",
+              "Remediate",
+              "Recover",
+              "Improve"
             ],
-            "answer": 2,
-            "explanation": "A traceable timeline helps the next analyst verify the evidence."
-          }
+            "items": [
+              {
+                "prompt": "Isolate the affected endpoint under the response plan.",
+                "answer": 0,
+                "why": "Limit immediate spread."
+              },
+              {
+                "prompt": "Apply the verified fix for the cause.",
+                "answer": 1,
+                "why": "Remove the underlying issue."
+              },
+              {
+                "prompt": "Return a validated device to service with monitoring.",
+                "answer": 2,
+                "why": "Restore normal operations safely."
+              },
+              {
+                "prompt": "Update the response checklist after review.",
+                "answer": 3,
+                "why": "Use lessons learned to improve preparation."
+              }
+            ]
+          },
+          "quizzes": [
+            {
+              "question": "Which action limits immediate impact?",
+              "choices": [
+                "Publishing unverified details",
+                "Approved isolation",
+                "Ignoring the alert"
+              ],
+              "answer": 1,
+              "explanation": "Containment reduces ongoing harm."
+            },
+            {
+              "question": "When should service return?",
+              "choices": [
+                "After validation against the recovery criteria",
+                "Before checks begin",
+                "As soon as logs are cleared"
+              ],
+              "answer": 0,
+              "explanation": "Verify a trustworthy state and monitor the return."
+            }
+          ],
+          "route": [
+            "Contain",
+            "Remediate",
+            "Recover"
+          ],
+          "example": "An authorized responder isolates a device, preserves its records, applies the approved fix and validates the restored service.",
+          "level": "Advanced",
+          "xp": 200,
+          "requires": [
+            "cyber-1",
+            "cyber-2",
+            "cyber-cia",
+            "cyber-identity",
+            "cyber-phish",
+            "cyber-access",
+            "cyber-3",
+            "cyber-data",
+            "cyber-4",
+            "cyber-sessions",
+            "cyber-backup",
+            "cyber-patch",
+            "cyber-5",
+            "cyber-model",
+            "cyber-signals",
+            "cyber-6"
+          ]
+        },
+        {
+          "id": "cyber-cyber-final",
+          "lab": "cyber-final",
+          "title": "SOC Capstone",
+          "icon": "shield",
+          "summary": "Manage a suspected account incident from report to recovery.",
+          "minutes": 12,
+          "points": [
+            "A user reports an unexpected sign-in followed by an access change. The incident plan authorizes session revocation after verification.",
+            "Use independent evidence, preserve the timeline and make the smallest authorized change that limits harm."
+          ],
+          "task": "Resolve the account incident in three decisions.",
+          "drill": {
+            "kind": "case",
+            "rounds": [
+              {
+                "question": "The user reports a sign-in they do not recognize.",
+                "choices": [
+                  "Erase the logs",
+                  "Match sign-in and access logs to the session",
+                  "Assume an account takeover without evidence"
+                ],
+                "answer": 1,
+                "explanation": "Record the timeline and verify with the owner through a known channel."
+              },
+              {
+                "question": "The owner confirms session S8 was unauthorized. The plan authorizes revocation.",
+                "choices": [
+                  "Revoke S8 and escalate under the plan",
+                  "Delete every employee account",
+                  "Leave the session active"
+                ],
+                "answer": 0,
+                "explanation": "Contain the confirmed session and preserve the case record."
+              },
+              {
+                "question": "The account is secured. What closes the case?",
+                "choices": [
+                  "Ignore the access change",
+                  "Erase all case history",
+                  "Verify permissions, monitor and document findings"
+                ],
+                "answer": 2,
+                "explanation": "Validate recovery, monitor for recurrence and keep a useful handoff."
+              }
+            ]
+          },
+          "quizzes": [
+            {
+              "question": "What made targeted containment possible?",
+              "choices": [
+                "A verified session ID and response authority",
+                "A guess about the attacker",
+                "A public announcement"
+              ],
+              "answer": 0,
+              "explanation": "The team knew which session to revoke and who was authorized."
+            },
+            {
+              "question": "What should a post-incident review produce?",
+              "choices": [
+                "Fewer evidence records",
+                "Permanent suspension of every user",
+                "Specific improvements with owners"
+              ],
+              "answer": 2,
+              "explanation": "Turn lessons into assigned, trackable changes."
+            }
+          ],
+          "route": [
+            "Triage",
+            "Contain",
+            "Recover"
+          ],
+          "example": "Before closing, confirm the correct permissions, validate account recovery with the owner and monitor for new alerts.",
+          "level": "Advanced",
+          "xp": 200,
+          "requires": [
+            "cyber-1",
+            "cyber-2",
+            "cyber-cia",
+            "cyber-identity",
+            "cyber-phish",
+            "cyber-access",
+            "cyber-3",
+            "cyber-data",
+            "cyber-4",
+            "cyber-sessions",
+            "cyber-backup",
+            "cyber-patch",
+            "cyber-5",
+            "cyber-model",
+            "cyber-signals",
+            "cyber-6",
+            "cyber-response"
+          ]
         }
       ]
     },
@@ -199,16 +1267,35 @@
           ],
           "lab": "osi",
           "task": "Explore all seven layers from application to physical.",
-          "quiz": {
-            "question": "Which OSI layer handles IP routing?",
-            "choices": [
-              "Network",
-              "Session",
-              "Physical"
-            ],
-            "answer": 0,
-            "explanation": "The network layer is Layer 3. It moves packets between networks."
-          }
+          "quizzes": [
+            {
+              "question": "Which OSI layer handles IP routing?",
+              "choices": [
+                "Network",
+                "Session",
+                "Physical"
+              ],
+              "answer": 0,
+              "explanation": "The network layer is Layer 3. It moves packets between networks."
+            },
+            {
+              "question": "Which layer delivers a local Ethernet frame?",
+              "choices": [
+                "Transport",
+                "Data link",
+                "Session"
+              ],
+              "answer": 1,
+              "explanation": "Layer 2 handles frame delivery on a link."
+            }
+          ],
+          "legacy": 1,
+          "route": [
+            "Application",
+            "Network",
+            "Physical"
+          ],
+          "example": "An HTTP request uses application rules. IP handles addressing, and a physical link carries bits."
         },
         {
           "id": "net-2",
@@ -227,16 +1314,339 @@
           ],
           "lab": "handshake",
           "task": "Send the three handshake messages in the right order.",
-          "quiz": {
-            "question": "Which message answers the first SYN?",
-            "choices": [
-              "FIN",
-              "ACK alone",
-              "SYN-ACK"
+          "quizzes": [
+            {
+              "question": "Which message answers the first SYN?",
+              "choices": [
+                "FIN",
+                "ACK alone",
+                "SYN-ACK"
+              ],
+              "answer": 2,
+              "explanation": "The server acknowledges the client and sends its own SYN."
+            },
+            {
+              "question": "What does TCP add over IP?",
+              "choices": [
+                "A domain registry",
+                "A cable type",
+                "An ordered byte stream"
+              ],
+              "answer": 2,
+              "explanation": "TCP sequences bytes and handles retransmission."
+            }
+          ],
+          "legacy": 2,
+          "route": [
+            "SYN",
+            "SYN-ACK",
+            "ACK"
+          ],
+          "example": "The client requests a connection, the server acknowledges it and offers its own sequence number, then the client confirms."
+        },
+        {
+          "id": "net-devices",
+          "lab": "devices",
+          "title": "Network Devices",
+          "icon": "network",
+          "summary": "Follow a phone’s traffic through a home network.",
+          "minutes": 6,
+          "points": [
+            "An access point bridges wireless clients to a local network. A switch forwards Ethernet frames within it.",
+            "A router forwards traffic between networks. A home gateway often combines all three functions."
+          ],
+          "task": "Pick the device function responsible for each hop.",
+          "drill": {
+            "kind": "sort",
+            "options": [
+              "Access point",
+              "Switch",
+              "Router"
             ],
-            "answer": 2,
-            "explanation": "The server acknowledges the client and sends its own SYN."
-          }
+            "items": [
+              {
+                "prompt": "Bridge Wi-Fi clients onto the LAN.",
+                "answer": 0,
+                "why": "The access point joins the wireless and local links."
+              },
+              {
+                "prompt": "Forward a frame to a learned Ethernet port.",
+                "answer": 1,
+                "why": "Switches maintain a MAC table."
+              },
+              {
+                "prompt": "Send an IP packet to a different network.",
+                "answer": 2,
+                "why": "The router selects the next hop."
+              },
+              {
+                "prompt": "Provide the default gateway for the LAN.",
+                "answer": 2,
+                "why": "Off-subnet packets normally go to a gateway."
+              }
+            ]
+          },
+          "quizzes": [
+            {
+              "question": "What joins Wi-Fi devices to the LAN?",
+              "choices": [
+                "An access point",
+                "A DNS record",
+                "A subnet mask"
+              ],
+              "answer": 0,
+              "explanation": "An access point provides the wireless link."
+            },
+            {
+              "question": "Which table associates MAC addresses with ports?",
+              "choices": [
+                "A DNS cache",
+                "A list of URLs",
+                "A switch forwarding table"
+              ],
+              "answer": 2,
+              "explanation": "A switch learns local MAC locations."
+            }
+          ],
+          "route": [
+            "Radio",
+            "Local link",
+            "Gateway"
+          ],
+          "example": "A phone reaches a wired printer via the access point and switch. A remote website also needs the router.",
+          "level": "Beginner",
+          "xp": 100,
+          "requires": [
+            "net-1",
+            "net-2"
+          ]
+        },
+        {
+          "id": "net-addresses",
+          "lab": "addresses",
+          "title": "Address Layers",
+          "icon": "layers",
+          "summary": "Separate device, network and application addresses.",
+          "minutes": 6,
+          "points": [
+            "A MAC address helps deliver a frame on a local link. An IP address identifies a network interface for packet delivery.",
+            "A transport port helps direct traffic to an application endpoint. TCP and UDP have separate port spaces."
+          ],
+          "task": "Identify what each value does in a packet capture.",
+          "drill": {
+            "kind": "sort",
+            "options": [
+              "MAC address",
+              "IPv4 address",
+              "Port"
+            ],
+            "items": [
+              {
+                "prompt": "02:00:00:00:00:09",
+                "answer": 0,
+                "why": "Six hexadecimal octets identify a link address."
+              },
+              {
+                "prompt": "192.0.2.5",
+                "answer": 1,
+                "why": "Four decimal octets represent IPv4."
+              },
+              {
+                "prompt": "443 in TCP 443",
+                "answer": 2,
+                "why": "This is the transport endpoint number."
+              },
+              {
+                "prompt": "198.51.100.7",
+                "answer": 1,
+                "why": "This is another IPv4 example."
+              }
+            ]
+          },
+          "quizzes": [
+            {
+              "question": "Which address is used on a local Ethernet frame?",
+              "choices": [
+                "HTTP status",
+                "MAC",
+                "TCP port alone"
+              ],
+              "answer": 1,
+              "explanation": "Ethernet uses link-layer addresses."
+            },
+            {
+              "question": "Which field helps identify the receiving service?",
+              "choices": [
+                "Destination port",
+                "Cable length",
+                "Screen name"
+              ],
+              "answer": 0,
+              "explanation": "Transport ports distinguish service endpoints."
+            }
+          ],
+          "route": [
+            "MAC",
+            "IP",
+            "Port"
+          ],
+          "example": "A laptop sends a packet toward 192.0.2.5 on TCP 443. On its local link, the frame is addressed to the gateway’s MAC.",
+          "level": "Beginner",
+          "xp": 100,
+          "requires": [
+            "net-1",
+            "net-2",
+            "net-devices"
+          ]
+        },
+        {
+          "id": "net-udp",
+          "lab": "udp",
+          "title": "TCP vs UDP",
+          "icon": "activity",
+          "summary": "Compare delivery needs for a file and a live call.",
+          "minutes": 6,
+          "points": [
+            "TCP orders a byte stream and retries missing bytes. UDP sends independent datagrams without built-in delivery guarantees.",
+            "Applications can build reliability on top of UDP. Here you choose based on the transport features alone."
+          ],
+          "task": "Choose the simplest transport for each stated requirement.",
+          "drill": {
+            "kind": "sort",
+            "options": [
+              "TCP",
+              "UDP"
+            ],
+            "items": [
+              {
+                "prompt": "Built-in retransmission and byte ordering",
+                "answer": 0,
+                "why": "TCP supplies both."
+              },
+              {
+                "prompt": "Independent datagrams with no transport handshake",
+                "answer": 1,
+                "why": "UDP needs no connection setup."
+              },
+              {
+                "prompt": "Send a late-tolerant file as an ordered stream",
+                "answer": 0,
+                "why": "TCP handles missing bytes."
+              },
+              {
+                "prompt": "Send updates where stale messages can be discarded",
+                "answer": 1,
+                "why": "UDP lets the app handle late or missing updates."
+              }
+            ]
+          },
+          "quizzes": [
+            {
+              "question": "Which transport preserves datagram boundaries?",
+              "choices": [
+                "TCP",
+                "UDP",
+                "Neither"
+              ],
+              "answer": 1,
+              "explanation": "Each UDP datagram is a discrete message."
+            },
+            {
+              "question": "Why might a voice app skip a lost sample?",
+              "choices": [
+                "A late sample may be useless",
+                "UDP guarantees every byte",
+                "TCP cannot carry sound"
+              ],
+              "answer": 0,
+              "explanation": "Timing can matter more than retransmission."
+            }
+          ],
+          "route": [
+            "Data",
+            "Transport",
+            "Delivery"
+          ],
+          "example": "A file copy needs all bytes in order. A live audio app might prefer to skip a late sample.",
+          "level": "Beginner",
+          "xp": 100,
+          "requires": [
+            "net-1",
+            "net-2",
+            "net-devices",
+            "net-addresses"
+          ]
+        },
+        {
+          "id": "net-dhcp",
+          "lab": "dhcp",
+          "title": "DHCP Leases",
+          "icon": "exchange",
+          "summary": "Build the exchange that gives a new client an IPv4 lease.",
+          "minutes": 6,
+          "points": [
+            "DHCP can provide an address, prefix, gateway and DNS settings. A lease has a limited lifetime.",
+            "In a common first exchange a client discovers servers, receives offers, requests a lease and gets acknowledgment."
+          ],
+          "task": "Complete a new IPv4 lease in the normal four-message exchange.",
+          "drill": {
+            "kind": "order",
+            "steps": [
+              [
+                "Discover",
+                "Client looks for DHCP servers."
+              ],
+              [
+                "Offer",
+                "Server proposes an address and options."
+              ],
+              [
+                "Request",
+                "Client requests the selected address."
+              ],
+              [
+                "Acknowledge",
+                "Server confirms the lease."
+              ]
+            ]
+          },
+          "quizzes": [
+            {
+              "question": "Who starts discovery?",
+              "choices": [
+                "A web server",
+                "An HTTP proxy",
+                "The new client"
+              ],
+              "answer": 2,
+              "explanation": "The client needs configuration."
+            },
+            {
+              "question": "What must eventually be renewed?",
+              "choices": [
+                "The address lease",
+                "The Ethernet standard",
+                "The MAC table of every router"
+              ],
+              "answer": 0,
+              "explanation": "A lease is time limited."
+            }
+          ],
+          "route": [
+            "Discover",
+            "Choose",
+            "Lease"
+          ],
+          "example": "A laptop joins Wi-Fi without static settings. It accepts an offered address and renews its lease later.",
+          "level": "Beginner",
+          "xp": 100,
+          "requires": [
+            "net-1",
+            "net-2",
+            "net-devices",
+            "net-addresses",
+            "net-udp"
+          ]
         },
         {
           "id": "net-3",
@@ -244,7 +1654,12 @@
           "icon": "grid",
           "level": "Intermediate",
           "requires": [
-            "net-2"
+            "net-1",
+            "net-2",
+            "net-devices",
+            "net-addresses",
+            "net-udp",
+            "net-dhcp"
           ],
           "minutes": 8,
           "xp": 150,
@@ -255,16 +1670,90 @@
           ],
           "lab": "subnet",
           "task": "Set a prefix that gives the smallest normal LAN for 50 hosts.",
-          "quiz": {
-            "question": "How many total addresses are in a /26?",
-            "choices": [
-              "26",
-              "64",
-              "62"
-            ],
-            "answer": 1,
-            "explanation": "Six host bits give 64 addresses, including network and broadcast."
-          }
+          "quizzes": [
+            {
+              "question": "How many total addresses are in a /26?",
+              "choices": [
+                "26",
+                "64",
+                "62"
+              ],
+              "answer": 1,
+              "explanation": "Six host bits give 64 addresses, including network and broadcast."
+            },
+            {
+              "question": "Which address is the broadcast for 192.168.10.64/26?",
+              "choices": [
+                "192.168.10.64",
+                "192.168.10.128",
+                "192.168.10.127"
+              ],
+              "answer": 2,
+              "explanation": "A block of 64 occupies addresses 64 through 127."
+            }
+          ],
+          "legacy": 3,
+          "route": [
+            "Prefix",
+            "Block",
+            "Hosts"
+          ],
+          "example": "For 192.168.10.74/26 the block starts at .64 and ends at .127. A normal LAN uses .65 through .126."
+        },
+        {
+          "id": "net-vlsm",
+          "lab": "vlsm",
+          "title": "Subnet Planning",
+          "icon": "grid",
+          "summary": "Fit three teams into one IPv4 address block.",
+          "minutes": 9,
+          "points": [
+            "Variable-length subnet masks let teams use different block sizes. Allow for network and broadcast on each ordinary LAN.",
+            "Allocate the largest block first on a valid boundary. Check that no ranges overlap."
+          ],
+          "task": "Give teams of 100, 50 and 20 hosts the smallest fitting LANs inside 10.0.0.0/24.",
+          "drill": {
+            "kind": "tune"
+          },
+          "quizzes": [
+            {
+              "question": "Which is the smallest normal LAN for 20 hosts?",
+              "choices": [
+                "/28",
+                "/27",
+                "/26"
+              ],
+              "answer": 1,
+              "explanation": "A /27 provides 30 usable addresses. A /28 provides 14."
+            },
+            {
+              "question": "Which /26 follows 10.0.0.0/25 immediately?",
+              "choices": [
+                "10.0.0.64/26",
+                "10.0.0.127/26",
+                "10.0.0.128/26"
+              ],
+              "answer": 2,
+              "explanation": "The original block ends at .127."
+            }
+          ],
+          "route": [
+            "Demand",
+            "Size",
+            "Allocate"
+          ],
+          "example": "A 60-host team needs 64 addresses. A 12-host team can fit in a block of 16.",
+          "level": "Intermediate",
+          "xp": 150,
+          "requires": [
+            "net-1",
+            "net-2",
+            "net-devices",
+            "net-addresses",
+            "net-udp",
+            "net-dhcp",
+            "net-3"
+          ]
         },
         {
           "id": "net-4",
@@ -272,7 +1761,14 @@
           "icon": "network",
           "level": "Intermediate",
           "requires": [
-            "net-3"
+            "net-1",
+            "net-2",
+            "net-devices",
+            "net-addresses",
+            "net-udp",
+            "net-dhcp",
+            "net-3",
+            "net-vlsm"
           ],
           "minutes": 7,
           "xp": 150,
@@ -283,16 +1779,265 @@
           ],
           "lab": "routing",
           "task": "Forward 10.2.4.8 through the most specific matching route.",
-          "quiz": {
-            "question": "Which device normally forwards packets between IP networks?",
-            "choices": [
-              "Router",
-              "Layer 2 switch",
-              "Repeater"
+          "quizzes": [
+            {
+              "question": "Which device normally forwards packets between IP networks?",
+              "choices": [
+                "Router",
+                "Layer 2 switch",
+                "Repeater"
+              ],
+              "answer": 0,
+              "explanation": "The router reads the destination IP and selects a next hop."
+            },
+            {
+              "question": "When does a default route win?",
+              "choices": [
+                "When no more specific route matches",
+                "For every local frame",
+                "Whenever a /24 matches"
+              ],
+              "answer": 0,
+              "explanation": "The default prefix is the least specific route."
+            }
+          ],
+          "legacy": 4,
+          "route": [
+            "Local frame",
+            "Route table",
+            "Next hop"
+          ],
+          "example": "For 10.2.4.8, both 10.0.0.0/8 and 10.2.4.0/24 match. The /24 is more specific."
+        },
+        {
+          "id": "net-vlan",
+          "lab": "vlan",
+          "title": "VLAN Design",
+          "icon": "network",
+          "summary": "Separate users on a shared switch into broadcast domains.",
+          "minutes": 6,
+          "points": [
+            "A VLAN groups switch ports into a logical broadcast domain. An access port ordinarily connects an endpoint to one VLAN.",
+            "A trunk carries multiple VLANs. Inter-VLAN communication requires routing, where a policy can control traffic."
+          ],
+          "task": "Assign each port role for a two-switch office.",
+          "drill": {
+            "kind": "sort",
+            "options": [
+              "Staff access",
+              "Guest access",
+              "Trunk",
+              "Layer 3 gateway"
             ],
-            "answer": 0,
-            "explanation": "The router reads the destination IP and selects a next hop."
-          }
+            "items": [
+              {
+                "prompt": "Employee workstation on VLAN 10",
+                "answer": 0,
+                "why": "A staff device needs its access VLAN."
+              },
+              {
+                "prompt": "Visitor kiosk on VLAN 20",
+                "answer": 1,
+                "why": "Guest traffic belongs in the guest VLAN."
+              },
+              {
+                "prompt": "Switch uplink carrying 10 and 20",
+                "answer": 2,
+                "why": "An uplink can carry tagged frames for both VLANs."
+              },
+              {
+                "prompt": "Policy-controlled traffic between the two VLANs",
+                "answer": 3,
+                "why": "Crossing broadcast domains requires routing."
+              }
+            ]
+          },
+          "quizzes": [
+            {
+              "question": "What normally contains a Layer 2 broadcast?",
+              "choices": [
+                "Every network on the internet",
+                "A DNS suffix",
+                "The VLAN"
+              ],
+              "answer": 2,
+              "explanation": "Switches keep ordinary broadcasts within their VLAN."
+            },
+            {
+              "question": "What connects two different IP subnets?",
+              "choices": [
+                "An access port alone",
+                "A routing function",
+                "A longer cable"
+              ],
+              "answer": 1,
+              "explanation": "Layer 3 routes between subnets."
+            }
+          ],
+          "route": [
+            "Access port",
+            "Trunk",
+            "Routing"
+          ],
+          "example": "Staff use VLAN 10 and guests VLAN 20. The switch uplink carries both to a gateway that enforces isolation.",
+          "level": "Intermediate",
+          "xp": 150,
+          "requires": [
+            "net-1",
+            "net-2",
+            "net-devices",
+            "net-addresses",
+            "net-udp",
+            "net-dhcp",
+            "net-3",
+            "net-vlsm",
+            "net-4"
+          ]
+        },
+        {
+          "id": "net-nat",
+          "lab": "nat",
+          "title": "NAT & Ports",
+          "icon": "exchange",
+          "summary": "Track two private clients sharing one public IPv4 address.",
+          "minutes": 6,
+          "points": [
+            "Port address translation maps private address and port pairs to public ones. Different mappings separate simultaneous flows.",
+            "For this example the gateway looks up the public destination port of each reply and restores the private destination."
+          ],
+          "task": "Use the active table A → 41001, B → 41002, C → 41003. Route each reply.",
+          "drill": {
+            "kind": "sort",
+            "options": [
+              "Client A",
+              "Client B",
+              "Client C",
+              "No mapping"
+            ],
+            "items": [
+              {
+                "prompt": "Reply to port 41003",
+                "answer": 2,
+                "why": "41003 maps to C."
+              },
+              {
+                "prompt": "Reply to port 41001",
+                "answer": 0,
+                "why": "41001 maps to A."
+              },
+              {
+                "prompt": "Reply to port 41009",
+                "answer": 3,
+                "why": "There is no such entry in this table."
+              },
+              {
+                "prompt": "Reply to port 41002",
+                "answer": 1,
+                "why": "41002 maps to B."
+              }
+            ]
+          },
+          "quizzes": [
+            {
+              "question": "What distinguishes the two public mappings in this example?",
+              "choices": [
+                "Translated port",
+                "Monitor resolution",
+                "Cable type"
+              ],
+              "answer": 0,
+              "explanation": "Each connection uses a distinct port mapping."
+            },
+            {
+              "question": "Does translation alone define an access policy?",
+              "choices": [
+                "Yes, it replaces all firewall rules",
+                "No, apply separate access controls",
+                "Yes, it encrypts every reply"
+              ],
+              "answer": 1,
+              "explanation": "Address translation and access control serve different purposes."
+            }
+          ],
+          "route": [
+            "Client",
+            "Mapping",
+            "Reply"
+          ],
+          "example": "A maps to public port 41001 and B to 41002 for the same remote service. A reply to 41002 goes to B.",
+          "level": "Intermediate",
+          "xp": 150,
+          "requires": [
+            "net-1",
+            "net-2",
+            "net-devices",
+            "net-addresses",
+            "net-udp",
+            "net-dhcp",
+            "net-3",
+            "net-vlsm",
+            "net-4",
+            "net-vlan"
+          ]
+        },
+        {
+          "id": "net-latency",
+          "lab": "latency",
+          "title": "Latency & Capacity",
+          "icon": "activity",
+          "summary": "Compare transfer time with network round trips.",
+          "minutes": 9,
+          "points": [
+            "Bandwidth is a data rate. Round-trip time (RTT) is the delay for a request and reply.",
+            "Our simplified download takes one RTT plus file bits divided by bits per second. Ignore overhead, congestion and setup."
+          ],
+          "task": "Transfer 10 MB in at most 1.10 seconds while keeping bandwidth at or below 80 Mb/s.",
+          "drill": {
+            "kind": "tune"
+          },
+          "quizzes": [
+            {
+              "question": "How many megabits are in 5 decimal megabytes?",
+              "choices": [
+                "40",
+                "5",
+                "0.625"
+              ],
+              "answer": 0,
+              "explanation": "Each byte contains eight bits."
+            },
+            {
+              "question": "Which delay remains when transfer time approaches zero in this model?",
+              "choices": [
+                "File size",
+                "The subnet mask",
+                "One RTT"
+              ],
+              "answer": 2,
+              "explanation": "The request and first response still need time to travel."
+            }
+          ],
+          "route": [
+            "Size",
+            "Bandwidth",
+            "Delay"
+          ],
+          "example": "At 40 Mb/s a 10 MB file needs 80 ÷ 40 = 2 seconds, plus one RTT. MB here uses decimal units.",
+          "level": "Intermediate",
+          "xp": 150,
+          "requires": [
+            "net-1",
+            "net-2",
+            "net-devices",
+            "net-addresses",
+            "net-udp",
+            "net-dhcp",
+            "net-3",
+            "net-vlsm",
+            "net-4",
+            "net-vlan",
+            "net-nat"
+          ]
         },
         {
           "id": "net-5",
@@ -300,7 +2045,18 @@
           "icon": "shield",
           "level": "Advanced",
           "requires": [
-            "net-4"
+            "net-1",
+            "net-2",
+            "net-devices",
+            "net-addresses",
+            "net-udp",
+            "net-dhcp",
+            "net-3",
+            "net-vlsm",
+            "net-4",
+            "net-vlan",
+            "net-nat",
+            "net-latency"
           ],
           "minutes": 8,
           "xp": 200,
@@ -311,16 +2067,35 @@
           ],
           "lab": "firewall",
           "task": "Allow only inbound TCP 443 for the test server and deny everything else.",
-          "quiz": {
-            "question": "What happens to an unmatched packet with default deny?",
-            "choices": [
-              "It gets priority",
-              "It passes through",
-              "It is blocked"
-            ],
-            "answer": 2,
-            "explanation": "The fallback action applies when there is no matching allow rule."
-          }
+          "quizzes": [
+            {
+              "question": "What happens to an unmatched packet with default deny?",
+              "choices": [
+                "It gets priority",
+                "It passes through",
+                "It is blocked"
+              ],
+              "answer": 2,
+              "explanation": "The fallback action applies when there is no matching allow rule."
+            },
+            {
+              "question": "Does a TCP rule automatically match the same UDP port?",
+              "choices": [
+                "No",
+                "Always",
+                "Only for port 443"
+              ],
+              "answer": 0,
+              "explanation": "The protocol is part of the rule."
+            }
+          ],
+          "legacy": 5,
+          "route": [
+            "Direction",
+            "Match",
+            "Decision"
+          ],
+          "example": "An allow rule for inbound TCP 443 permits a web request in this model. It does not match an inbound UDP datagram."
         },
         {
           "id": "net-6",
@@ -328,6 +2103,18 @@
           "icon": "globe",
           "level": "Advanced",
           "requires": [
+            "net-1",
+            "net-2",
+            "net-devices",
+            "net-addresses",
+            "net-udp",
+            "net-dhcp",
+            "net-3",
+            "net-vlsm",
+            "net-4",
+            "net-vlan",
+            "net-nat",
+            "net-latency",
             "net-5"
           ],
           "minutes": 8,
@@ -339,16 +2126,382 @@
           ],
           "lab": "webflow",
           "task": "Step through the five events of an uncached HTTPS page load.",
-          "quiz": {
-            "question": "A server returns HTTP 404. What did it tell you?",
-            "choices": [
-              "The Wi-Fi is off",
-              "The requested resource was not found",
-              "The TLS handshake has begun"
+          "quizzes": [
+            {
+              "question": "A server returns HTTP 404. What did it tell you?",
+              "choices": [
+                "The Wi-Fi is off",
+                "The requested resource was not found",
+                "The TLS handshake has begun"
+              ],
+              "answer": 1,
+              "explanation": "An HTTP response came back. The requested resource was missing."
+            },
+            {
+              "question": "Which step translates a name into an address?",
+              "choices": [
+                "HTTP body parsing",
+                "Rendering the page",
+                "DNS resolution"
+              ],
+              "answer": 2,
+              "explanation": "A resolver looks up address records for the host."
+            }
+          ],
+          "legacy": 6,
+          "route": [
+            "Resolve",
+            "Connect",
+            "Request"
+          ],
+          "example": "If DNS succeeds and a server replies 404, reaching that server worked. Review the requested path and server routing."
+        },
+        {
+          "id": "net-cache",
+          "lab": "cache",
+          "title": "DNS Caching",
+          "icon": "clock",
+          "summary": "Investigate why a changed address is still being returned.",
+          "minutes": 9,
+          "points": [
+            "A record’s time to live (TTL) gives a normal cache a lifetime in seconds. An authoritative change does not immediately flush existing entries.",
+            "In this simplified cache, entries expire at age ≥ TTL. The next query then asks for fresh data."
+          ],
+          "task": "With a 300-second TTL, find exactly when the cached record expires and the new address appears.",
+          "drill": {
+            "kind": "tune"
+          },
+          "quizzes": [
+            {
+              "question": "An entry has TTL 120 and age 75. How much time remains?",
+              "choices": [
+                "75 seconds",
+                "45 seconds",
+                "195 seconds"
+              ],
+              "answer": 1,
+              "explanation": "Subtract elapsed time from the original TTL."
+            },
+            {
+              "question": "Why can two resolvers briefly disagree?",
+              "choices": [
+                "All DNS answers expire together",
+                "DNS rewrites HTTP status codes",
+                "Their cache ages differ"
+              ],
+              "answer": 2,
+              "explanation": "Resolvers may have fetched the record at different times."
+            }
+          ],
+          "route": [
+            "Record",
+            "Cache",
+            "Expiry"
+          ],
+          "example": "An entry with TTL 300 stored at 12:00 can still be reused at 12:03. It expires at 12:05.",
+          "level": "Advanced",
+          "xp": 200,
+          "requires": [
+            "net-1",
+            "net-2",
+            "net-devices",
+            "net-addresses",
+            "net-udp",
+            "net-dhcp",
+            "net-3",
+            "net-vlsm",
+            "net-4",
+            "net-vlan",
+            "net-nat",
+            "net-latency",
+            "net-5",
+            "net-6"
+          ]
+        },
+        {
+          "id": "net-ipv6",
+          "lab": "ipv6",
+          "title": "IPv6 Addresses",
+          "icon": "globe",
+          "summary": "Read compressed IPv6 notation and classify common address types.",
+          "minutes": 6,
+          "points": [
+            "An IPv6 address has eight 16-bit hexadecimal groups. Leading zeroes in a group can be dropped.",
+            "One double colon can replace a run of zero groups. The loopback address is ::1 and fe80::/10 is link-local."
+          ],
+          "task": "Classify each address or formatting error.",
+          "drill": {
+            "kind": "sort",
+            "options": [
+              "Loopback",
+              "Link-local",
+              "Documentation",
+              "Invalid"
             ],
-            "answer": 1,
-            "explanation": "An HTTP response came back. The requested resource was missing."
-          }
+            "items": [
+              {
+                "prompt": "fe80::32",
+                "answer": 1,
+                "why": "The address is in fe80::/10."
+              },
+              {
+                "prompt": "::1",
+                "answer": 0,
+                "why": "Loopback refers to this host."
+              },
+              {
+                "prompt": "2001:db8::42",
+                "answer": 2,
+                "why": "This prefix is for examples."
+              },
+              {
+                "prompt": "2001::db8::8",
+                "answer": 3,
+                "why": "Two compressed runs make the expansion ambiguous."
+              }
+            ]
+          },
+          "quizzes": [
+            {
+              "question": "How many bits form an IPv6 address?",
+              "choices": [
+                "128",
+                "32",
+                "64"
+              ],
+              "answer": 0,
+              "explanation": "Eight groups of 16 bits give 128."
+            },
+            {
+              "question": "How many double-colon runs are allowed in one address?",
+              "choices": [
+                "Two",
+                "Eight",
+                "At most one"
+              ],
+              "answer": 2,
+              "explanation": "A single run can be expanded unambiguously."
+            }
+          ],
+          "route": [
+            "Groups",
+            "Compress",
+            "Scope"
+          ],
+          "example": "2001:0db8:0:0:0:0:0:7 shortens to 2001:db8::7. The 2001:db8::/32 prefix is reserved for documentation.",
+          "level": "Advanced",
+          "xp": 200,
+          "requires": [
+            "net-1",
+            "net-2",
+            "net-devices",
+            "net-addresses",
+            "net-udp",
+            "net-dhcp",
+            "net-3",
+            "net-vlsm",
+            "net-4",
+            "net-vlan",
+            "net-nat",
+            "net-latency",
+            "net-5",
+            "net-6",
+            "net-cache"
+          ]
+        },
+        {
+          "id": "net-status",
+          "lab": "status",
+          "title": "HTTP Diagnosis",
+          "icon": "code",
+          "summary": "Separate redirects, missing pages and service failures.",
+          "minutes": 6,
+          "points": [
+            "HTTP 2xx signals success, 3xx includes redirection, 4xx indicates request-side issues and 5xx indicates server errors.",
+            "Use the specific status to choose a check. A 403 is a refusal, 404 means not found and 503 indicates temporary unavailability."
+          ],
+          "task": "Route each response to the most useful next check.",
+          "drill": {
+            "kind": "sort",
+            "options": [
+              "Success",
+              "Redirect",
+              "Request or access",
+              "Service health"
+            ],
+            "items": [
+              {
+                "prompt": "200 OK",
+                "answer": 0,
+                "why": "The request succeeded."
+              },
+              {
+                "prompt": "503 Service Unavailable",
+                "answer": 3,
+                "why": "Check service availability and retry guidance."
+              },
+              {
+                "prompt": "403 Forbidden",
+                "answer": 2,
+                "why": "Confirm permission for this request."
+              },
+              {
+                "prompt": "301 Moved Permanently",
+                "answer": 1,
+                "why": "Review the new location."
+              },
+              {
+                "prompt": "404 Not Found",
+                "answer": 2,
+                "why": "Check the requested resource and path."
+              }
+            ]
+          },
+          "quizzes": [
+            {
+              "question": "Which response signals temporary service unavailability?",
+              "choices": [
+                "200",
+                "503",
+                "301"
+              ],
+              "answer": 1,
+              "explanation": "503 indicates that the server is currently unable to handle the request."
+            },
+            {
+              "question": "Which status indicates a permanent redirect?",
+              "choices": [
+                "301",
+                "404",
+                "403"
+              ],
+              "answer": 0,
+              "explanation": "301 names a permanent move to a new URL."
+            }
+          ],
+          "route": [
+            "Request",
+            "Status",
+            "Action"
+          ],
+          "example": "A new link gives 301 to the permanent address. If that destination returns 503, review the service health.",
+          "level": "Advanced",
+          "xp": 200,
+          "requires": [
+            "net-1",
+            "net-2",
+            "net-devices",
+            "net-addresses",
+            "net-udp",
+            "net-dhcp",
+            "net-3",
+            "net-vlsm",
+            "net-4",
+            "net-vlan",
+            "net-nat",
+            "net-latency",
+            "net-5",
+            "net-6",
+            "net-cache",
+            "net-ipv6"
+          ]
+        },
+        {
+          "id": "net-network-final",
+          "lab": "network-final",
+          "title": "Outage Capstone",
+          "icon": "radar",
+          "summary": "Trace a failed site visit without changing unrelated systems.",
+          "minutes": 12,
+          "points": [
+            "Isolate one layer at a time. Establish what works, compare a failing request to a working one, then choose the narrowest next check.",
+            "A successful response proves some connectivity. A stale DNS entry can still direct a request to the wrong service."
+          ],
+          "task": "Diagnose the outage across a network change.",
+          "drill": {
+            "kind": "case",
+            "rounds": [
+              {
+                "question": "Only one laptop is offline and reports no address lease. Where do you start?",
+                "choices": [
+                  "Change the website code",
+                  "Check its local connection and DHCP state",
+                  "Delete the DNS zone"
+                ],
+                "answer": 1,
+                "explanation": "Restore the missing network configuration first."
+              },
+              {
+                "question": "It now reaches other sites. This name still resolves to the old IP with 20 seconds left.",
+                "choices": [
+                  "Compare the answer after cache expiry",
+                  "Replace the switch",
+                  "Disable every firewall"
+                ],
+                "answer": 0,
+                "explanation": "The resolver may be serving a valid cached answer."
+              },
+              {
+                "question": "The name now resolves correctly but the server returns 503.",
+                "choices": [
+                  "Assign another local address",
+                  "Change all VLANs",
+                  "Escalate service health with the status and timeline"
+                ],
+                "answer": 2,
+                "explanation": "Resolution and HTTP connectivity worked. The service reports unavailability."
+              }
+            ]
+          },
+          "quizzes": [
+            {
+              "question": "What should a diagnostic handoff include?",
+              "choices": [
+                "Observed results by layer and time",
+                "Only a guessed cause",
+                "A list of random changes"
+              ],
+              "answer": 0,
+              "explanation": "Evidence helps another operator reproduce the issue."
+            },
+            {
+              "question": "Which result confirms an HTTP response arrived?",
+              "choices": [
+                "An unplugged cable",
+                "No DHCP lease",
+                "A 503 response"
+              ],
+              "answer": 2,
+              "explanation": "Even an error status is an HTTP response."
+            }
+          ],
+          "route": [
+            "Local link",
+            "Resolution",
+            "Service"
+          ],
+          "example": "A new address serves the correct site while one resolver returns the previous address. Check its remaining TTL before escalating.",
+          "level": "Advanced",
+          "xp": 200,
+          "requires": [
+            "net-1",
+            "net-2",
+            "net-devices",
+            "net-addresses",
+            "net-udp",
+            "net-dhcp",
+            "net-3",
+            "net-vlsm",
+            "net-4",
+            "net-vlan",
+            "net-nat",
+            "net-latency",
+            "net-5",
+            "net-6",
+            "net-cache",
+            "net-ipv6",
+            "net-status"
+          ]
         }
       ]
     },
@@ -374,16 +2527,35 @@
           ],
           "lab": "book",
           "task": "Buy two units and then sell both against the same quotes.",
-          "quiz": {
-            "question": "Bid $99 and ask $101. What is the spread?",
-            "choices": [
-              "$1",
-              "$2",
-              "$100"
-            ],
-            "answer": 1,
-            "explanation": "Subtract the bid from the ask. Each unit costs $2 to round-trip at these quotes."
-          }
+          "quizzes": [
+            {
+              "question": "Bid $99 and ask $101. What is the spread?",
+              "choices": [
+                "$1",
+                "$2",
+                "$100"
+              ],
+              "answer": 1,
+              "explanation": "Subtract the bid from the ask. Each unit costs $2 to round-trip at these quotes."
+            },
+            {
+              "question": "Where does an immediate market sale usually start?",
+              "choices": [
+                "At the highest past price",
+                "Near the best bid",
+                "Exactly at yesterday’s close"
+              ],
+              "answer": 1,
+              "explanation": "A seller trades against available buyers."
+            }
+          ],
+          "legacy": 1,
+          "route": [
+            "Bid",
+            "Spread",
+            "Ask"
+          ],
+          "example": "If the bid is $49.90 and the ask is $50.10, an immediate one-unit round trip at those quotes costs $0.20 before fees."
         },
         {
           "id": "trade-2",
@@ -402,16 +2574,268 @@
           ],
           "lab": "candles",
           "task": "Select a green candle with a high of at least $100.",
-          "quiz": {
-            "question": "A candle opens at $100 and closes at $97. What color is it here?",
-            "choices": [
-              "Red",
-              "Green",
-              "It depends on the high"
+          "quizzes": [
+            {
+              "question": "A candle opens at $100 and closes at $97. What color is it here?",
+              "choices": [
+                "Red",
+                "Green",
+                "It depends on the high"
+              ],
+              "answer": 0,
+              "explanation": "The close is $3 below the open."
+            },
+            {
+              "question": "How do you measure a candle’s full range?",
+              "choices": [
+                "Close minus open",
+                "Open plus close",
+                "High minus low"
+              ],
+              "answer": 2,
+              "explanation": "The range spans both wicks."
+            }
+          ],
+          "legacy": 2,
+          "route": [
+            "Open",
+            "Range",
+            "Close"
+          ],
+          "example": "A $98 open, $102 high, $97 low and $101 close make a $3 rising body with a $5 total range."
+        },
+        {
+          "id": "trade-returns",
+          "lab": "returns",
+          "title": "Profit & Return",
+          "icon": "trend",
+          "summary": "Separate dollar profit from percentage return.",
+          "minutes": 9,
+          "points": [
+            "For a long position, gross profit is units × (exit − entry). Subtract all trading costs for net profit.",
+            "Divide net profit by initial position value for this simple return. Ignore taxes and dividends here."
+          ],
+          "task": "Buy 10 fictional units at $20 and set an exit and total fee for exactly $18 net profit with a $2 fee.",
+          "drill": {
+            "kind": "tune"
+          },
+          "quizzes": [
+            {
+              "question": "Which cost lowers net profit?",
+              "choices": [
+                "A transaction fee",
+                "A higher exit on a long position",
+                "A smaller spread at the same midprice"
+              ],
+              "answer": 0,
+              "explanation": "Transaction costs come out of the trade result."
+            },
+            {
+              "question": "A $20 net gain on $400 is what return?",
+              "choices": [
+                "20%",
+                "2%",
+                "5%"
+              ],
+              "answer": 2,
+              "explanation": "Divide 20 by 400 and multiply by 100."
+            }
+          ],
+          "route": [
+            "Cost",
+            "Change",
+            "Return"
+          ],
+          "example": "Ten units bought at $20 and sold at $22 gain $20 before costs. A $2 total fee makes the return $18 ÷ $200 = 9%.",
+          "level": "Beginner",
+          "xp": 100,
+          "requires": [
+            "trade-1",
+            "trade-2"
+          ]
+        },
+        {
+          "id": "trade-depth",
+          "lab": "depth",
+          "title": "Order Book Depth",
+          "icon": "layers",
+          "summary": "Watch a simulated market buy consume several ask levels.",
+          "minutes": 9,
+          "points": [
+            "Displayed depth is the quantity available at each price. Larger orders can use up the best quote and reach worse prices.",
+            "A volume-weighted fill is total cost divided by filled units. This book stays fixed during the exercise."
+          ],
+          "task": "Fill exactly the first two ask levels. Leave the third level untouched.",
+          "drill": {
+            "kind": "tune"
+          },
+          "quizzes": [
+            {
+              "question": "Which quote is consumed first by a market buy in this book?",
+              "choices": [
+                "Highest ask",
+                "Lowest ask",
+                "Lowest bid"
+              ],
+              "answer": 1,
+              "explanation": "The lowest available ask is the best selling price."
+            },
+            {
+              "question": "Two units fill at $5 and two at $7. What is the average?",
+              "choices": [
+                "$6",
+                "$7",
+                "$12"
+              ],
+              "answer": 0,
+              "explanation": "The four units cost $24 total."
+            }
+          ],
+          "route": [
+            "Best ask",
+            "Next level",
+            "Mean fill"
+          ],
+          "example": "Buying two at $10 and one at $13 costs $33. The average is $11 even though $10 was the first ask.",
+          "level": "Beginner",
+          "xp": 100,
+          "requires": [
+            "trade-1",
+            "trade-2",
+            "trade-returns"
+          ]
+        },
+        {
+          "id": "trade-structure",
+          "lab": "structure",
+          "title": "Market Structure",
+          "icon": "candles",
+          "summary": "Compare consecutive swing highs and lows without predicting the next move.",
+          "minutes": 6,
+          "points": [
+            "Higher swing highs and higher swing lows describe rising structure. The opposite pattern describes falling structure.",
+            "If highs and lows disagree, call the structure mixed in this exercise. These labels describe the sampled period."
+          ],
+          "task": "Classify the change from the first swing pair to the second.",
+          "drill": {
+            "kind": "sort",
+            "options": [
+              "Rising",
+              "Falling",
+              "Mixed"
             ],
-            "answer": 0,
-            "explanation": "The close is $3 below the open."
-          }
+            "items": [
+              {
+                "prompt": "High 108 → 110, low 99 → 102",
+                "answer": 0,
+                "why": "Both moved higher."
+              },
+              {
+                "prompt": "High 110 → 106, low 102 → 104",
+                "answer": 2,
+                "why": "The high fell and the low rose."
+              },
+              {
+                "prompt": "High 105 → 102, low 98 → 96",
+                "answer": 1,
+                "why": "Both moved lower."
+              },
+              {
+                "prompt": "High 98 → 101, low 92 → 89",
+                "answer": 2,
+                "why": "The range expanded in opposite directions."
+              }
+            ]
+          },
+          "quizzes": [
+            {
+              "question": "Highs and lows both decline. What is the label?",
+              "choices": [
+                "Rising",
+                "Falling",
+                "Mixed"
+              ],
+              "answer": 1,
+              "explanation": "Both swing comparisons point lower."
+            },
+            {
+              "question": "Does rising structure guarantee the next candle rises?",
+              "choices": [
+                "No",
+                "Always",
+                "Only with a short timeframe"
+              ],
+              "answer": 0,
+              "explanation": "A historical description is not a forecast."
+            }
+          ],
+          "route": [
+            "Highs",
+            "Lows",
+            "Pattern"
+          ],
+          "example": "Highs rise from 101 to 105 and lows rise from 95 to 98. Both comparisons point up.",
+          "level": "Beginner",
+          "xp": 100,
+          "requires": [
+            "trade-1",
+            "trade-2",
+            "trade-returns",
+            "trade-depth"
+          ]
+        },
+        {
+          "id": "trade-volatility",
+          "lab": "volatility",
+          "title": "Volatility",
+          "icon": "activity",
+          "summary": "Compare the size of moves in two paths with the same ending price.",
+          "minutes": 9,
+          "points": [
+            "Volatility describes variability in returns. Bigger swings can occur even when two paths end at the same price.",
+            "Our chart uses the largest one-step absolute dollar move as a simple range measure. It is not a standard deviation estimate."
+          ],
+          "task": "Give path B a largest step of $8 while keeping both paths at the same final price.",
+          "drill": {
+            "kind": "tune"
+          },
+          "quizzes": [
+            {
+              "question": "Which series has larger absolute moves?",
+              "choices": [
+                "100 → 101 → 100",
+                "100 → 100 → 100",
+                "100 → 115 → 100"
+              ],
+              "answer": 2,
+              "explanation": "The largest dollar step is 15."
+            },
+            {
+              "question": "What does a flat total return conceal?",
+              "choices": [
+                "Interim swings",
+                "The opening price by definition",
+                "Guaranteed stability"
+              ],
+              "answer": 0,
+              "explanation": "Endpoints alone overlook the path between them."
+            }
+          ],
+          "route": [
+            "Path",
+            "Changes",
+            "Dispersion"
+          ],
+          "example": "100 → 101 → 100 moves by $1 each step. 100 → 110 → 100 has the same endpoint and much larger swings.",
+          "level": "Beginner",
+          "xp": 100,
+          "requires": [
+            "trade-1",
+            "trade-2",
+            "trade-returns",
+            "trade-depth",
+            "trade-structure"
+          ]
         },
         {
           "id": "trade-3",
@@ -419,7 +2843,12 @@
           "icon": "activity",
           "level": "Intermediate",
           "requires": [
-            "trade-2"
+            "trade-1",
+            "trade-2",
+            "trade-returns",
+            "trade-depth",
+            "trade-structure",
+            "trade-volatility"
           ],
           "minutes": 7,
           "xp": 150,
@@ -430,16 +2859,90 @@
           ],
           "lab": "average",
           "task": "Compare the 3-candle and 10-candle averages on the chart.",
-          "quiz": {
-            "question": "Which price drops out when the average moves one bar forward?",
-            "choices": [
-              "The largest",
-              "The newest",
-              "The oldest"
-            ],
-            "answer": 2,
-            "explanation": "A moving window replaces its oldest observation with the latest close."
-          }
+          "quizzes": [
+            {
+              "question": "Which price drops out when the average moves one bar forward?",
+              "choices": [
+                "The largest",
+                "The newest",
+                "The oldest"
+              ],
+              "answer": 2,
+              "explanation": "A moving window replaces its oldest observation with the latest close."
+            },
+            {
+              "question": "Which input belongs in a five-close SMA?",
+              "choices": [
+                "Tomorrow’s open",
+                "Only the highest close",
+                "The latest five completed closes"
+              ],
+              "answer": 2,
+              "explanation": "A simple moving average weights each observation equally."
+            }
+          ],
+          "legacy": 3,
+          "route": [
+            "Closes",
+            "Window",
+            "Average"
+          ],
+          "example": "The last three closes are 10, 12 and 14. Their mean is 12. A new close of 16 drops 10 and raises the mean to 14."
+        },
+        {
+          "id": "trade-size",
+          "lab": "size",
+          "title": "Position Sizing",
+          "icon": "target",
+          "summary": "Convert a hypothetical dollar budget into whole units.",
+          "minutes": 9,
+          "points": [
+            "Planned loss per unit for a long position is entry minus stop. Divide the budget by this loss and round down to whole units.",
+            "A stop can fill worse than planned. Fees, slippage and gaps can push actual loss beyond the example budget."
+          ],
+          "task": "Use a $3 stop distance and the largest whole-unit size within a hypothetical $50 risk budget.",
+          "drill": {
+            "kind": "tune"
+          },
+          "quizzes": [
+            {
+              "question": "$12 budget and $5 planned loss per unit. How many whole units fit?",
+              "choices": [
+                "3",
+                "2",
+                "5"
+              ],
+              "answer": 1,
+              "explanation": "Two units risk $10 and three risk $15."
+            },
+            {
+              "question": "What can make actual loss exceed planned loss?",
+              "choices": [
+                "A smaller size at the same fill",
+                "A lower commission",
+                "A gap through the stop"
+              ],
+              "answer": 2,
+              "explanation": "A stop trigger cannot guarantee the execution price."
+            }
+          ],
+          "route": [
+            "Budget",
+            "Unit risk",
+            "Quantity"
+          ],
+          "example": "With a $50 budget and a $3 entry-to-stop distance, 16 units imply $48 of planned loss. A seventeenth would exceed the budget.",
+          "level": "Intermediate",
+          "xp": 150,
+          "requires": [
+            "trade-1",
+            "trade-2",
+            "trade-returns",
+            "trade-depth",
+            "trade-structure",
+            "trade-volatility",
+            "trade-3"
+          ]
         },
         {
           "id": "trade-4",
@@ -447,7 +2950,14 @@
           "icon": "target",
           "level": "Intermediate",
           "requires": [
-            "trade-3"
+            "trade-1",
+            "trade-2",
+            "trade-returns",
+            "trade-depth",
+            "trade-structure",
+            "trade-volatility",
+            "trade-3",
+            "trade-size"
           ],
           "minutes": 8,
           "xp": 150,
@@ -458,16 +2968,209 @@
           ],
           "lab": "risk",
           "task": "Place a long trade with $20 or less planned risk and at least 2 units of reward per unit of risk.",
-          "quiz": {
-            "question": "Entry $100, stop $98, target $106. What is risk to reward?",
-            "choices": [
-              "1 to 2",
-              "1 to 3",
-              "3 to 1"
-            ],
-            "answer": 1,
-            "explanation": "The planned loss is $2 per unit and the planned gain is $6."
-          }
+          "quizzes": [
+            {
+              "question": "Entry $100, stop $98, target $106. What is risk to reward?",
+              "choices": [
+                "1 to 2",
+                "1 to 3",
+                "3 to 1"
+              ],
+              "answer": 1,
+              "explanation": "The planned loss is $2 per unit and the planned gain is $6."
+            },
+            {
+              "question": "If quantity doubles at fixed prices, what happens to the planned ratio?",
+              "choices": [
+                "It stays the same",
+                "It doubles",
+                "It halves"
+              ],
+              "answer": 0,
+              "explanation": "Risk and reward both scale with quantity."
+            }
+          ],
+          "legacy": 4,
+          "route": [
+            "Entry",
+            "Stop",
+            "Target"
+          ],
+          "example": "With five units, a $100 entry, $96 stop and $108 target give $20 planned loss and $40 potential gain."
+        },
+        {
+          "id": "trade-drawdown",
+          "lab": "drawdown",
+          "title": "Drawdown",
+          "icon": "trend",
+          "summary": "Measure the climb needed to recover from a decline.",
+          "minutes": 9,
+          "points": [
+            "Drawdown measures a decline relative to an earlier peak. Recovery starts from the smaller remaining balance.",
+            "A 20% loss needs a 25% gain to get back to the peak. Equal positive and negative percentages do not cancel."
+          ],
+          "task": "Model a 20% drop and set the exact recovery percentage needed to regain $1,000.",
+          "drill": {
+            "kind": "tune"
+          },
+          "quizzes": [
+            {
+              "question": "A 50% drop leaves half the balance. What gain restores the peak?",
+              "choices": [
+                "50%",
+                "25%",
+                "100%"
+              ],
+              "answer": 2,
+              "explanation": "Doubling the remaining balance requires a 100% gain."
+            },
+            {
+              "question": "Which reference point defines drawdown?",
+              "choices": [
+                "The next trade",
+                "An earlier peak",
+                "The average fee"
+              ],
+              "answer": 1,
+              "explanation": "Drawdown measures decline from a previous high."
+            }
+          ],
+          "route": [
+            "Peak",
+            "Trough",
+            "Recovery"
+          ],
+          "example": "An account falls from $1,000 to $800. Regaining $200 means earning 200 ÷ 800 = 25%.",
+          "level": "Intermediate",
+          "xp": 150,
+          "requires": [
+            "trade-1",
+            "trade-2",
+            "trade-returns",
+            "trade-depth",
+            "trade-structure",
+            "trade-volatility",
+            "trade-3",
+            "trade-size",
+            "trade-4"
+          ]
+        },
+        {
+          "id": "trade-leverage",
+          "lab": "leverage",
+          "title": "Leverage & Loss",
+          "icon": "activity",
+          "summary": "Stress a fictional borrowed position against an adverse move.",
+          "minutes": 9,
+          "points": [
+            "Leverage is exposure divided by equity in this simplified model. It magnifies both gains and losses on the equity.",
+            "Borrowing can lead to losses beyond the initial deposit. This stress test omits interest, margin calls and liquidation."
+          ],
+          "task": "Stress $1,000 of equity at 3× exposure with a 10% price drop. Inspect the remaining equity.",
+          "drill": {
+            "kind": "tune"
+          },
+          "quizzes": [
+            {
+              "question": "At 2× exposure, a 5% price loss costs what share of starting equity before fees?",
+              "choices": [
+                "10%",
+                "2.5%",
+                "5%"
+              ],
+              "answer": 0,
+              "explanation": "Exposure is twice the starting equity."
+            },
+            {
+              "question": "Does a loss automatically cancel borrowed principal?",
+              "choices": [
+                "Yes",
+                "No",
+                "Only on a market order"
+              ],
+              "answer": 1,
+              "explanation": "Debt obligations can remain after a loss."
+            }
+          ],
+          "route": [
+            "Equity",
+            "Exposure",
+            "Loss"
+          ],
+          "example": "At twice exposure, a 10% adverse move costs 20% of initial equity before costs.",
+          "level": "Intermediate",
+          "xp": 150,
+          "requires": [
+            "trade-1",
+            "trade-2",
+            "trade-returns",
+            "trade-depth",
+            "trade-structure",
+            "trade-volatility",
+            "trade-3",
+            "trade-size",
+            "trade-4",
+            "trade-drawdown"
+          ]
+        },
+        {
+          "id": "trade-portfolio",
+          "lab": "portfolio",
+          "title": "Portfolio Risk",
+          "icon": "grid",
+          "summary": "See how position weights affect losses during a shared shock.",
+          "minutes": 9,
+          "points": [
+            "A portfolio’s simple return is the sum of each starting weight times its return. Weights here sum to 100%.",
+            "Diversification can reduce concentration risk. Holdings can still decline together."
+          ],
+          "task": "Set equal weights and apply a 10% loss to B. Compare the combined loss with A’s fixed 20% loss.",
+          "drill": {
+            "kind": "tune"
+          },
+          "quizzes": [
+            {
+              "question": "If every holding falls 10%, what does the fully invested portfolio lose?",
+              "choices": [
+                "10%",
+                "0%",
+                "100%"
+              ],
+              "answer": 0,
+              "explanation": "A weighted average of equal returns is the same return."
+            },
+            {
+              "question": "What can spreading exposure across different assets reduce?",
+              "choices": [
+                "Every possible loss",
+                "All trading costs",
+                "Concentration risk"
+              ],
+              "answer": 2,
+              "explanation": "Diversification limits dependence on one holding."
+            }
+          ],
+          "route": [
+            "Weights",
+            "Shock",
+            "Impact"
+          ],
+          "example": "If half a portfolio loses 10% and the rest is flat, the entire portfolio loses 5% before costs.",
+          "level": "Intermediate",
+          "xp": 150,
+          "requires": [
+            "trade-1",
+            "trade-2",
+            "trade-returns",
+            "trade-depth",
+            "trade-structure",
+            "trade-volatility",
+            "trade-3",
+            "trade-size",
+            "trade-4",
+            "trade-drawdown",
+            "trade-leverage"
+          ]
         },
         {
           "id": "trade-5",
@@ -475,7 +3178,18 @@
           "icon": "layers",
           "level": "Advanced",
           "requires": [
-            "trade-4"
+            "trade-1",
+            "trade-2",
+            "trade-returns",
+            "trade-depth",
+            "trade-structure",
+            "trade-volatility",
+            "trade-3",
+            "trade-size",
+            "trade-4",
+            "trade-drawdown",
+            "trade-leverage",
+            "trade-portfolio"
           ],
           "minutes": 7,
           "xp": 200,
@@ -486,16 +3200,96 @@
           ],
           "lab": "orders",
           "task": "Use a buy limit at $98 and advance the quotes until it fills.",
-          "quiz": {
-            "question": "Which order sets a ceiling on your purchase price?",
-            "choices": [
-              "Buy limit",
-              "Buy market",
-              "Buy stop-market"
-            ],
-            "answer": 0,
-            "explanation": "A buy limit can execute at its limit or lower, or remain unfilled."
-          }
+          "quizzes": [
+            {
+              "question": "Which order sets a ceiling on your purchase price?",
+              "choices": [
+                "Buy limit",
+                "Buy market",
+                "Buy stop-market"
+              ],
+              "answer": 0,
+              "explanation": "A buy limit can execute at its limit or lower, or remain unfilled."
+            },
+            {
+              "question": "A stop-market order reaches its trigger. What happens next?",
+              "choices": [
+                "It becomes a market order",
+                "Its precise fill is guaranteed",
+                "It automatically earns a profit"
+              ],
+              "answer": 0,
+              "explanation": "Execution can occur away from the trigger price."
+            }
+          ],
+          "legacy": 5,
+          "route": [
+            "Instruction",
+            "Trigger",
+            "Fill"
+          ],
+          "example": "A buy limit of $98 may remain open if every seller asks $99 or more. A market order has no such price ceiling."
+        },
+        {
+          "id": "trade-expectancy",
+          "lab": "expectancy",
+          "title": "Trade Expectancy",
+          "icon": "target",
+          "summary": "Test how win rate, payoff and cost combine in a paper strategy.",
+          "minutes": 9,
+          "points": [
+            "Mean result per trade equals win probability × mean win minus loss probability × mean loss minus cost per trade.",
+            "Historical inputs are uncertain. A high win rate can coexist with negative average results when losses are larger."
+          ],
+          "task": "Find the break-even win rate with a $6 win, a $4 loss and $1 of costs per trade.",
+          "drill": {
+            "kind": "tune"
+          },
+          "quizzes": [
+            {
+              "question": "What happens when costs rise by $1 per trade at fixed payoffs?",
+              "choices": [
+                "Win rate doubles",
+                "Losses vanish",
+                "Net expectancy falls by $1"
+              ],
+              "answer": 2,
+              "explanation": "A per-trade cost directly reduces the mean."
+            },
+            {
+              "question": "Does a positive historical mean guarantee the next outcome?",
+              "choices": [
+                "Always",
+                "No",
+                "Only on Mondays"
+              ],
+              "answer": 1,
+              "explanation": "An average summarizes a sample, not the next trade."
+            }
+          ],
+          "route": [
+            "Wins",
+            "Losses",
+            "Costs"
+          ],
+          "example": "With half the trades gaining $6 and half losing $4, gross expectancy is $1. A $1 fee reduces it to zero.",
+          "level": "Advanced",
+          "xp": 200,
+          "requires": [
+            "trade-1",
+            "trade-2",
+            "trade-returns",
+            "trade-depth",
+            "trade-structure",
+            "trade-volatility",
+            "trade-3",
+            "trade-size",
+            "trade-4",
+            "trade-drawdown",
+            "trade-leverage",
+            "trade-portfolio",
+            "trade-5"
+          ]
         },
         {
           "id": "trade-6",
@@ -503,7 +3297,20 @@
           "icon": "code",
           "level": "Advanced",
           "requires": [
-            "trade-5"
+            "trade-1",
+            "trade-2",
+            "trade-returns",
+            "trade-depth",
+            "trade-structure",
+            "trade-volatility",
+            "trade-3",
+            "trade-size",
+            "trade-4",
+            "trade-drawdown",
+            "trade-leverage",
+            "trade-portfolio",
+            "trade-5",
+            "trade-expectancy"
           ],
           "minutes": 9,
           "xp": 200,
@@ -514,16 +3321,309 @@
           ],
           "lab": "backtest",
           "task": "Compare the same moving-average rule with and without trading costs.",
-          "quiz": {
-            "question": "Which timing avoids using the future?",
-            "choices": [
-              "Buy at yesterday’s low after today closes",
-              "Select only winning days",
-              "Act at the next open after a closing signal"
+          "quizzes": [
+            {
+              "question": "Which timing avoids using the future?",
+              "choices": [
+                "Buy at yesterday’s low after today closes",
+                "Select only winning days",
+                "Act at the next open after a closing signal"
+              ],
+              "answer": 2,
+              "explanation": "The closing signal is known before the next open."
+            },
+            {
+              "question": "Why include transaction costs?",
+              "choices": [
+                "They remove losing trades",
+                "They reveal future prices",
+                "They reduce realized results"
+              ],
+              "answer": 2,
+              "explanation": "Repeated fees can materially change the backtest."
+            }
+          ],
+          "legacy": 6,
+          "route": [
+            "Signal",
+            "Next open",
+            "Net result"
+          ],
+          "example": "If a close above the average triggers a signal on Tuesday, this exercise enters at Wednesday’s open and charges one round-trip cost."
+        },
+        {
+          "id": "trade-leakage",
+          "lab": "leakage",
+          "title": "Backtest Bias",
+          "icon": "clock",
+          "summary": "Find future information and selection bias in a strategy report.",
+          "minutes": 6,
+          "points": [
+            "Look-ahead bias uses information unavailable at decision time. Survivorship bias excludes assets that disappeared from the sample.",
+            "Repeated tuning on the test period makes it part of model selection. Reserve an untouched later period for final evaluation."
+          ],
+          "task": "Classify each research practice.",
+          "drill": {
+            "kind": "sort",
+            "options": [
+              "Look-ahead",
+              "Survivorship",
+              "Test reuse",
+              "Sound practice"
             ],
-            "answer": 2,
-            "explanation": "The closing signal is known before the next open."
-          }
+            "items": [
+              {
+                "prompt": "Use Friday’s result to decide on Thursday.",
+                "answer": 0,
+                "why": "The result was unavailable on Thursday."
+              },
+              {
+                "prompt": "Evaluate only companies still trading today.",
+                "answer": 1,
+                "why": "Delisted assets are missing."
+              },
+              {
+                "prompt": "Try 100 versions on the final test set and report the winner.",
+                "answer": 2,
+                "why": "The final set selected the rule."
+              },
+              {
+                "prompt": "Freeze the rule before testing a later period once.",
+                "answer": 3,
+                "why": "The later set remains independent until evaluation."
+              }
+            ]
+          },
+          "quizzes": [
+            {
+              "question": "What helps avoid survivorship bias?",
+              "choices": [
+                "Use a point-in-time universe",
+                "Keep only winners",
+                "Remove every delisting"
+              ],
+              "answer": 0,
+              "explanation": "Include the assets available at the historical decision time."
+            },
+            {
+              "question": "What belongs in the final evaluation?",
+              "choices": [
+                "Only the best week",
+                "The period used to pick every parameter",
+                "A previously untouched period"
+              ],
+              "answer": 2,
+              "explanation": "Independent data helps estimate performance on unseen periods."
+            }
+          ],
+          "route": [
+            "Timestamp",
+            "Sample",
+            "Holdout"
+          ],
+          "example": "A rule using today’s closing price cannot assume an earlier fill at today’s low. Shift the decision to an executable time.",
+          "level": "Advanced",
+          "xp": 200,
+          "requires": [
+            "trade-1",
+            "trade-2",
+            "trade-returns",
+            "trade-depth",
+            "trade-structure",
+            "trade-volatility",
+            "trade-3",
+            "trade-size",
+            "trade-4",
+            "trade-drawdown",
+            "trade-leverage",
+            "trade-portfolio",
+            "trade-5",
+            "trade-expectancy",
+            "trade-6"
+          ]
+        },
+        {
+          "id": "trade-journal",
+          "lab": "journal",
+          "title": "Trade Journal",
+          "icon": "book",
+          "summary": "Build an audit trail for a paper trade.",
+          "minutes": 6,
+          "points": [
+            "Record the hypothesis, invalidation condition and size before entry. Then capture actual fills and costs.",
+            "Compare the result with the plan. Separate rule adherence from profit so a lucky outcome cannot hide poor execution."
+          ],
+          "task": "Place the journal entries in chronological order.",
+          "drill": {
+            "kind": "order",
+            "steps": [
+              [
+                "Write a hypothesis and invalidation rule",
+                "Record the rationale before seeing the outcome."
+              ],
+              [
+                "Set the planned size and loss budget",
+                "Set limits before entry."
+              ],
+              [
+                "Log actual entry and exit fills",
+                "Capture the prices and quantities."
+              ],
+              [
+                "Subtract fees and compare with the plan",
+                "Review execution and rule adherence."
+              ],
+              [
+                "Record a question for the next review",
+                "Carry the observation into future testing."
+              ]
+            ]
+          },
+          "quizzes": [
+            {
+              "question": "Which detail belongs before entry?",
+              "choices": [
+                "The realized exit",
+                "A loss budget",
+                "The actual closing fee"
+              ],
+              "answer": 1,
+              "explanation": "Choose the risk constraint before observing the outcome."
+            },
+            {
+              "question": "A profitable trade broke a size limit. How should it be logged?",
+              "choices": [
+                "Profit and a rule violation",
+                "Fully compliant",
+                "Delete it from the sample"
+              ],
+              "answer": 0,
+              "explanation": "Result and process are separate dimensions."
+            }
+          ],
+          "route": [
+            "Plan",
+            "Fill",
+            "Review"
+          ],
+          "example": "A trade earns $8 after exceeding its size cap. The journal records a gain and a process violation.",
+          "level": "Advanced",
+          "xp": 200,
+          "requires": [
+            "trade-1",
+            "trade-2",
+            "trade-returns",
+            "trade-depth",
+            "trade-structure",
+            "trade-volatility",
+            "trade-3",
+            "trade-size",
+            "trade-4",
+            "trade-drawdown",
+            "trade-leverage",
+            "trade-portfolio",
+            "trade-5",
+            "trade-expectancy",
+            "trade-6",
+            "trade-leakage"
+          ]
+        },
+        {
+          "id": "trade-trade-final",
+          "lab": "trade-final",
+          "title": "Strategy Capstone",
+          "icon": "candles",
+          "summary": "Audit a paper strategy from sizing through backtest review.",
+          "minutes": 12,
+          "points": [
+            "The exercise allows $30 of planned loss. Entry is $50 and the stop is $47. Ignore fees for sizing, then include them in performance.",
+            "Fill the next available open after a closing signal. Compare net results on unseen dates and record assumptions."
+          ],
+          "task": "Review the paper strategy and reject invalid assumptions.",
+          "drill": {
+            "kind": "case",
+            "rounds": [
+              {
+                "question": "What maximum whole-unit size fits the $30 plan at $3 planned loss per unit?",
+                "choices": [
+                  "30 units",
+                  "10 units",
+                  "15 units"
+                ],
+                "answer": 1,
+                "explanation": "Ten units use the full $30 planned budget."
+              },
+              {
+                "question": "The rule observes the closing signal. Which simulated entry is valid here?",
+                "choices": [
+                  "The next available open",
+                  "The previous morning’s low",
+                  "A retroactive fill before the close"
+                ],
+                "answer": 0,
+                "explanation": "Future information cannot influence an earlier trade."
+              },
+              {
+                "question": "The test reports $25 gross on ten trades with $2 cost each. What goes in the journal?",
+                "choices": [
+                  "$25 guaranteed next month",
+                  "$45 net",
+                  "$5 net with the sample limits"
+                ],
+                "answer": 2,
+                "explanation": "Ten fees cost $20. Document the $5 result and its limitations."
+              }
+            ]
+          },
+          "quizzes": [
+            {
+              "question": "What happens if actual fill loss exceeds $3 per unit at 10 units?",
+              "choices": [
+                "Loss exceeds the $30 plan",
+                "It stays capped at $30",
+                "The stop refunds the difference"
+              ],
+              "answer": 0,
+              "explanation": "Stops can slip beyond the expected price."
+            },
+            {
+              "question": "What makes this report more credible?",
+              "choices": [
+                "Removing losing days",
+                "Promising the same result next month",
+                "Disclosing costs and sample limits"
+              ],
+              "answer": 2,
+              "explanation": "A transparent report explains assumptions and uncertainty."
+            }
+          ],
+          "route": [
+            "Size",
+            "Replay",
+            "Audit"
+          ],
+          "example": "If 10 trades earn $25 gross and each costs $2, the net sample gain is $5. That says little about long-run reliability.",
+          "level": "Advanced",
+          "xp": 200,
+          "requires": [
+            "trade-1",
+            "trade-2",
+            "trade-returns",
+            "trade-depth",
+            "trade-structure",
+            "trade-volatility",
+            "trade-3",
+            "trade-size",
+            "trade-4",
+            "trade-drawdown",
+            "trade-leverage",
+            "trade-portfolio",
+            "trade-5",
+            "trade-expectancy",
+            "trade-6",
+            "trade-leakage",
+            "trade-journal"
+          ]
         }
       ]
     },
@@ -549,16 +3649,35 @@
           ],
           "lab": "dot",
           "task": "Set the two weights so [2, 3] · [a, b] equals 7.",
-          "quiz": {
-            "question": "What is [2, 1] · [3, 4]?",
-            "choices": [
-              "7",
-              "10",
-              "24"
-            ],
-            "answer": 1,
-            "explanation": "Multiply in pairs and add. 2 × 3 + 1 × 4 = 10."
-          }
+          "quizzes": [
+            {
+              "question": "What is [2, 1] · [3, 4]?",
+              "choices": [
+                "7",
+                "10",
+                "24"
+              ],
+              "answer": 1,
+              "explanation": "Multiply in pairs and add. 2 × 3 + 1 × 4 = 10."
+            },
+            {
+              "question": "What does a zero weight contribute to a dot product?",
+              "choices": [
+                "The full input",
+                "Zero",
+                "A guaranteed negative value"
+              ],
+              "answer": 1,
+              "explanation": "Any finite value multiplied by zero contributes zero."
+            }
+          ],
+          "legacy": 1,
+          "route": [
+            "Pair",
+            "Multiply",
+            "Sum"
+          ],
+          "example": "With features [2, 3] and weights [1, 2], multiply to get [2, 6] and add to get 8."
         },
         {
           "id": "ai-2",
@@ -577,16 +3696,297 @@
           ],
           "lab": "python",
           "task": "Build a comprehension that scales [0, 5, 10] into [0, 0.5, 1].",
-          "quiz": {
-            "question": "Which expression takes the first item of data?",
-            "choices": [
-              "data[1]",
-              "data[-1]",
-              "data[0]"
+          "quizzes": [
+            {
+              "question": "Which expression takes the first item of data?",
+              "choices": [
+                "data[1]",
+                "data[-1]",
+                "data[0]"
+              ],
+              "answer": 2,
+              "explanation": "Python lists start at index 0. The index −1 points to the last element."
+            },
+            {
+              "question": "What does [x * 2 for x in [1, 3]] produce?",
+              "choices": [
+                "[1, 3, 1, 3]",
+                "[3, 5]",
+                "[2, 6]"
+              ],
+              "answer": 2,
+              "explanation": "The expression acts once on each item."
+            }
+          ],
+          "legacy": 2,
+          "route": [
+            "List",
+            "Transform",
+            "Result"
+          ],
+          "example": "For data = [2, 4, 8], the expression [x / 2 for x in data] produces [1, 2, 4]."
+        },
+        {
+          "id": "ai-features",
+          "lab": "features",
+          "title": "Features & Labels",
+          "icon": "grid",
+          "summary": "Turn a prediction question into a small training table.",
+          "minutes": 6,
+          "points": [
+            "A feature is an input available when the prediction is made. A label is the outcome used to supervise training.",
+            "Exclude fields that reveal the future outcome. An arbitrary row ID is usually a poor signal for a new example."
+          ],
+          "task": "Classify each column for a delivery-duration model trained at dispatch.",
+          "drill": {
+            "kind": "sort",
+            "options": [
+              "Feature",
+              "Label",
+              "Future leak",
+              "Row ID"
             ],
-            "answer": 2,
-            "explanation": "Python lists start at index 0. The index −1 points to the last element."
-          }
+            "items": [
+              {
+                "prompt": "Route distance known before departure",
+                "answer": 0,
+                "why": "The distance is available at dispatch."
+              },
+              {
+                "prompt": "Actual duration in minutes",
+                "answer": 1,
+                "why": "Duration is the supervised target."
+              },
+              {
+                "prompt": "Arrival timestamp recorded after delivery",
+                "answer": 2,
+                "why": "The outcome can be reconstructed from this future field."
+              },
+              {
+                "prompt": "Random record number",
+                "answer": 3,
+                "why": "This only identifies the row."
+              }
+            ]
+          },
+          "quizzes": [
+            {
+              "question": "What is the supervised target for a delivery-duration model?",
+              "choices": [
+                "Actual delivery time in minutes",
+                "A row number",
+                "The model name"
+              ],
+              "answer": 0,
+              "explanation": "The label is the value we want the model to predict."
+            },
+            {
+              "question": "When must a usable input be available?",
+              "choices": [
+                "Only after the outcome",
+                "After grading the model",
+                "At prediction time"
+              ],
+              "answer": 2,
+              "explanation": "Training inputs must also be usable when making predictions."
+            }
+          ],
+          "route": [
+            "Question",
+            "Inputs",
+            "Target"
+          ],
+          "example": "To predict delivery duration at dispatch, route distance is available. The actual arrival time is still unknown.",
+          "level": "Beginner",
+          "xp": 100,
+          "requires": [
+            "ai-1",
+            "ai-2"
+          ]
+        },
+        {
+          "id": "ai-stats",
+          "lab": "stats",
+          "title": "Mean & Median",
+          "icon": "activity",
+          "summary": "See how an extreme measurement changes the center of a sample.",
+          "minutes": 9,
+          "points": [
+            "The mean is the sum divided by the count. The median is the middle value in an ordered odd-sized sample.",
+            "An extreme value can move the mean considerably while leaving the median unchanged. Investigate before removing unusual values."
+          ],
+          "task": "Move the largest sample until the five values have mean 6 and median 3.",
+          "drill": {
+            "kind": "tune"
+          },
+          "quizzes": [
+            {
+              "question": "What is the median of [2, 4, 90]?",
+              "choices": [
+                "32",
+                "4",
+                "90"
+              ],
+              "answer": 1,
+              "explanation": "The middle ordered observation is 4."
+            },
+            {
+              "question": "Which statistic reacts more to changing 90 to 900 in this set?",
+              "choices": [
+                "Mean",
+                "Median",
+                "Neither"
+              ],
+              "answer": 0,
+              "explanation": "The sum changes while the middle observation stays fixed."
+            }
+          ],
+          "route": [
+            "Sort",
+            "Center",
+            "Outlier"
+          ],
+          "example": "For [1, 2, 3, 4, 20], the mean is 6 and the median is 3.",
+          "level": "Beginner",
+          "xp": 100,
+          "requires": [
+            "ai-1",
+            "ai-2",
+            "ai-features"
+          ]
+        },
+        {
+          "id": "ai-probability",
+          "lab": "probability",
+          "title": "Probability",
+          "icon": "target",
+          "summary": "Estimate a class frequency and see how the denominator matters.",
+          "minutes": 9,
+          "points": [
+            "An empirical probability is the fraction of observed examples with an event. A sample may differ from the population.",
+            "A conditional rate uses only the selected subgroup as its denominator. Use the same filter for the numerator."
+          ],
+          "task": "Construct a sample of 20 observations with a 35% positive rate.",
+          "drill": {
+            "kind": "tune"
+          },
+          "quizzes": [
+            {
+              "question": "Three positives in a subgroup of twelve give what observed rate?",
+              "choices": [
+                "3%",
+                "25%",
+                "75%"
+              ],
+              "answer": 1,
+              "explanation": "Divide the three positives by twelve selected examples."
+            },
+            {
+              "question": "Does a rate from a tiny sample guarantee a future rate?",
+              "choices": [
+                "No",
+                "Yes",
+                "Only if it is 50%"
+              ],
+              "answer": 0,
+              "explanation": "Sampling variability can be large in a small dataset."
+            }
+          ],
+          "route": [
+            "Count",
+            "Total",
+            "Fraction"
+          ],
+          "example": "Out of 20 tickets, 8 are urgent. The observed rate is 40%. In a subset of 5 with 3 urgent, the rate is 60%.",
+          "level": "Beginner",
+          "xp": 100,
+          "requires": [
+            "ai-1",
+            "ai-2",
+            "ai-features",
+            "ai-stats"
+          ]
+        },
+        {
+          "id": "ai-split",
+          "lab": "split",
+          "title": "Data Splits",
+          "icon": "layers",
+          "summary": "Keep training, validation and test examples separate.",
+          "minutes": 6,
+          "points": [
+            "Training examples fit model parameters. Validation examples help select settings such as model size.",
+            "Reserve test examples for the final check. For time-ordered forecasting, keep later data after earlier data."
+          ],
+          "task": "Choose the correct split or flag a leak.",
+          "drill": {
+            "kind": "sort",
+            "options": [
+              "Train",
+              "Validate",
+              "Test",
+              "Leakage"
+            ],
+            "items": [
+              {
+                "prompt": "Fit the weights on January through June.",
+                "answer": 0,
+                "why": "Parameters learn from training data."
+              },
+              {
+                "prompt": "Compare learning rates using July.",
+                "answer": 1,
+                "why": "Validation guides model selection."
+              },
+              {
+                "prompt": "Evaluate the frozen model on August once.",
+                "answer": 2,
+                "why": "This is the held-out check."
+              },
+              {
+                "prompt": "Compute normalization statistics from all months before splitting.",
+                "answer": 3,
+                "why": "Future data influenced the training transform."
+              }
+            ]
+          },
+          "quizzes": [
+            {
+              "question": "Which data selects hyperparameters in this workflow?",
+              "choices": [
+                "Final test",
+                "Unseen future labels",
+                "Validation"
+              ],
+              "answer": 2,
+              "explanation": "Validation compares candidate settings."
+            },
+            {
+              "question": "Where should normalization parameters be learned?",
+              "choices": [
+                "Training data only",
+                "Every split together",
+                "The last test row"
+              ],
+              "answer": 0,
+              "explanation": "Apply the training transform unchanged to later splits."
+            }
+          ],
+          "route": [
+            "Train",
+            "Validate",
+            "Test"
+          ],
+          "example": "Fit on January through June, select settings on July, then test once on August. Fit preprocessing on training data only.",
+          "level": "Beginner",
+          "xp": 100,
+          "requires": [
+            "ai-1",
+            "ai-2",
+            "ai-features",
+            "ai-stats",
+            "ai-probability"
+          ]
         },
         {
           "id": "ai-3",
@@ -594,7 +3994,12 @@
           "icon": "trend",
           "level": "Intermediate",
           "requires": [
-            "ai-2"
+            "ai-1",
+            "ai-2",
+            "ai-features",
+            "ai-stats",
+            "ai-probability",
+            "ai-split"
           ],
           "minutes": 7,
           "xp": 150,
@@ -605,16 +4010,231 @@
           ],
           "lab": "fit",
           "task": "Reach zero training error, then test your line on the hidden example.",
-          "quiz": {
-            "question": "Why reserve a test set?",
-            "choices": [
-              "To check generalization",
-              "To hide training errors",
-              "To supply extra labels while fitting"
+          "quizzes": [
+            {
+              "question": "Why reserve a test set?",
+              "choices": [
+                "To check generalization",
+                "To hide training errors",
+                "To supply extra labels while fitting"
+              ],
+              "answer": 0,
+              "explanation": "A held-out set estimates performance on examples unseen during fitting."
+            },
+            {
+              "question": "What is MSE when every prediction exactly matches its label?",
+              "choices": [
+                "1",
+                "It must be negative",
+                "0"
+              ],
+              "answer": 2,
+              "explanation": "Every squared difference is zero."
+            }
+          ],
+          "legacy": 3,
+          "route": [
+            "Predict",
+            "Error",
+            "Evaluate"
+          ],
+          "example": "If two prediction errors are +2 and −2, their average is zero but their mean squared error is 4."
+        },
+        {
+          "id": "ai-gradient",
+          "lab": "gradient",
+          "title": "Gradient Descent",
+          "icon": "trend",
+          "summary": "Experiment with update sizes on a one-parameter loss curve.",
+          "minutes": 9,
+          "points": [
+            "For loss (w − 3)² the slope is 2(w − 3). Gradient descent subtracts the learning rate times that slope.",
+            "A small rate makes slow progress. An overly large rate may cause oscillation or divergence."
+          ],
+          "task": "Choose a learning rate that moves w from 1 to the minimum at 3 in one update.",
+          "drill": {
+            "kind": "tune"
+          },
+          "quizzes": [
+            {
+              "question": "At w = 3 on this curve, what is the slope?",
+              "choices": [
+                "3",
+                "0",
+                "6"
+              ],
+              "answer": 1,
+              "explanation": "Substitute w = 3 into 2(w − 3)."
+            },
+            {
+              "question": "What can an excessively large step do?",
+              "choices": [
+                "Guarantee convergence",
+                "Create more labels",
+                "Overshoot the minimum"
+              ],
+              "answer": 2,
+              "explanation": "A large update can jump past the minimum."
+            }
+          ],
+          "route": [
+            "Loss",
+            "Slope",
+            "Update"
+          ],
+          "example": "Starting at w = 1 gives slope −4. At a rate of 0.25, the next weight is 1 − 0.25 × (−4) = 2.",
+          "level": "Intermediate",
+          "xp": 150,
+          "requires": [
+            "ai-1",
+            "ai-2",
+            "ai-features",
+            "ai-stats",
+            "ai-probability",
+            "ai-split",
+            "ai-3"
+          ]
+        },
+        {
+          "id": "ai-classification",
+          "lab": "classification",
+          "title": "Classification",
+          "icon": "grid",
+          "summary": "Inspect the four cells of a confusion matrix.",
+          "minutes": 6,
+          "points": [
+            "A binary classifier predicts positive or negative. A true positive and a true negative both agree with the label.",
+            "A false positive is a false alarm. A false negative is a missed positive. The second word names the prediction."
+          ],
+          "task": "Treat spam as positive and classify each prediction.",
+          "drill": {
+            "kind": "sort",
+            "options": [
+              "True positive",
+              "True negative",
+              "False positive",
+              "False negative"
             ],
-            "answer": 0,
-            "explanation": "A held-out set estimates performance on examples unseen during fitting."
-          }
+            "items": [
+              {
+                "prompt": "Spam flagged as spam",
+                "answer": 0,
+                "why": "The positive prediction was correct."
+              },
+              {
+                "prompt": "A normal email sent to spam",
+                "answer": 2,
+                "why": "This was a false alarm."
+              },
+              {
+                "prompt": "Spam delivered to the inbox",
+                "answer": 3,
+                "why": "The filter missed a positive example."
+              },
+              {
+                "prompt": "A normal email kept in the inbox",
+                "answer": 1,
+                "why": "The negative prediction was correct."
+              }
+            ]
+          },
+          "quizzes": [
+            {
+              "question": "Which error misses a real positive?",
+              "choices": [
+                "False negative",
+                "False positive",
+                "True negative"
+              ],
+              "answer": 0,
+              "explanation": "A positive label received a negative prediction."
+            },
+            {
+              "question": "Which pair represents correct predictions?",
+              "choices": [
+                "Both false categories",
+                "Every predicted positive",
+                "True positives and true negatives"
+              ],
+              "answer": 2,
+              "explanation": "Correct predictions agree with the labels."
+            }
+          ],
+          "route": [
+            "Truth",
+            "Prediction",
+            "Outcome"
+          ],
+          "example": "A filter marks an ordinary email as spam. The prediction is positive for spam but the actual label is negative, so this is a false positive.",
+          "level": "Intermediate",
+          "xp": 150,
+          "requires": [
+            "ai-1",
+            "ai-2",
+            "ai-features",
+            "ai-stats",
+            "ai-probability",
+            "ai-split",
+            "ai-3",
+            "ai-gradient"
+          ]
+        },
+        {
+          "id": "ai-metrics",
+          "lab": "metrics",
+          "title": "Precision & Recall",
+          "icon": "target",
+          "summary": "Move a classifier threshold and watch the confusion matrix change.",
+          "minutes": 9,
+          "points": [
+            "Predict positive when a score is at least the threshold. Precision is TP ÷ (TP + FP) and recall is TP ÷ (TP + FN).",
+            "When a denominator is zero the corresponding ratio is undefined. Raising the cutoff usually reduces the number predicted positive."
+          ],
+          "task": "Find a cutoff with perfect precision and at least 60% recall on the toy sample.",
+          "drill": {
+            "kind": "tune"
+          },
+          "quizzes": [
+            {
+              "question": "Four correct positive flags and one false alarm give what precision?",
+              "choices": [
+                "20%",
+                "80%",
+                "100%"
+              ],
+              "answer": 1,
+              "explanation": "Four of the five positive predictions are correct."
+            },
+            {
+              "question": "At a fixed set of scores, lowering the cutoff can do what?",
+              "choices": [
+                "Increase the number flagged",
+                "Remove high-scoring positives",
+                "Change the true labels"
+              ],
+              "answer": 0,
+              "explanation": "Lowering the cutoff admits more scores."
+            }
+          ],
+          "route": [
+            "Scores",
+            "Cutoff",
+            "Metrics"
+          ],
+          "example": "If 4 of 5 actual positives are detected and one extra item is flagged, both precision and recall are 80%.",
+          "level": "Intermediate",
+          "xp": 150,
+          "requires": [
+            "ai-1",
+            "ai-2",
+            "ai-features",
+            "ai-stats",
+            "ai-probability",
+            "ai-split",
+            "ai-3",
+            "ai-gradient",
+            "ai-classification"
+          ]
         },
         {
           "id": "ai-4",
@@ -622,7 +4242,16 @@
           "icon": "nodes",
           "level": "Intermediate",
           "requires": [
-            "ai-3"
+            "ai-1",
+            "ai-2",
+            "ai-features",
+            "ai-stats",
+            "ai-probability",
+            "ai-split",
+            "ai-3",
+            "ai-gradient",
+            "ai-classification",
+            "ai-metrics"
           ],
           "minutes": 8,
           "xp": 150,
@@ -633,16 +4262,154 @@
           ],
           "lab": "neural",
           "task": "Raise the output above 0.90 by changing weights or bias.",
-          "quiz": {
-            "question": "Which parameter can shift the output even when both inputs are zero?",
-            "choices": [
-              "The input size",
-              "The bias",
-              "The batch size"
-            ],
-            "answer": 1,
-            "explanation": "The bias adds a value independent of the inputs."
-          }
+          "quizzes": [
+            {
+              "question": "Which parameter can shift the output even when both inputs are zero?",
+              "choices": [
+                "The input size",
+                "The bias",
+                "The batch size"
+              ],
+              "answer": 1,
+              "explanation": "The bias adds a value independent of the inputs."
+            },
+            {
+              "question": "What does ReLU do to a negative input?",
+              "choices": [
+                "Reverses its sign",
+                "Returns zero",
+                "Always returns one"
+              ],
+              "answer": 1,
+              "explanation": "ReLU returns the larger of zero and its input."
+            }
+          ],
+          "legacy": 4,
+          "route": [
+            "Inputs",
+            "ReLU",
+            "Sigmoid"
+          ],
+          "example": "With hidden outputs 1 and 0.5, weights 2 and 1, and zero bias, the sum is 2.5. Its sigmoid is about 0.924."
+        },
+        {
+          "id": "ai-overfit",
+          "lab": "overfit",
+          "title": "Overfitting",
+          "icon": "activity",
+          "summary": "Read training and validation curves to choose a checkpoint.",
+          "minutes": 9,
+          "points": [
+            "A model may memorize training examples while getting worse on unseen data. Compare validation loss with training loss.",
+            "Early stopping can retain the checkpoint with the best validation result. Keep the test set separate."
+          ],
+          "task": "Select the epoch with the lowest validation loss. Compare its training loss with the last epoch.",
+          "drill": {
+            "kind": "tune"
+          },
+          "quizzes": [
+            {
+              "question": "Which pattern suggests overfitting?",
+              "choices": [
+                "Training loss falls while validation loss rises",
+                "Both losses fall together",
+                "Only the dataset size changes"
+              ],
+              "answer": 0,
+              "explanation": "The model improves on training data while generalizing worse."
+            },
+            {
+              "question": "Which split should remain unused for checkpoint selection?",
+              "choices": [
+                "Validation",
+                "Training",
+                "Test"
+              ],
+              "answer": 2,
+              "explanation": "Saving the test set protects the final estimate."
+            }
+          ],
+          "route": [
+            "Fit",
+            "Compare",
+            "Stop"
+          ],
+          "example": "Training loss falls from 0.30 to 0.15 while validation loss climbs from 0.40 to 0.55. More training hurt validation performance.",
+          "level": "Intermediate",
+          "xp": 150,
+          "requires": [
+            "ai-1",
+            "ai-2",
+            "ai-features",
+            "ai-stats",
+            "ai-probability",
+            "ai-split",
+            "ai-3",
+            "ai-gradient",
+            "ai-classification",
+            "ai-metrics",
+            "ai-4"
+          ]
+        },
+        {
+          "id": "ai-embeddings",
+          "lab": "embeddings",
+          "title": "Embeddings",
+          "icon": "nodes",
+          "summary": "Rank document vectors by their direction relative to a query.",
+          "minutes": 9,
+          "points": [
+            "An embedding represents an item as a vector. Cosine similarity compares the directions of nonzero vectors.",
+            "In two dimensions the cosine is 1 for matching directions and 0 for perpendicular vectors. These toy axes have no learned meaning."
+          ],
+          "task": "Rotate the query to align exactly with document B and get cosine similarity 1.",
+          "drill": {
+            "kind": "tune"
+          },
+          "quizzes": [
+            {
+              "question": "How similar are parallel vectors pointing the same way under cosine similarity?",
+              "choices": [
+                "1",
+                "0",
+                "−1"
+              ],
+              "answer": 0,
+              "explanation": "The angle between them is zero."
+            },
+            {
+              "question": "Which operation changes direction rather than just length?",
+              "choices": [
+                "Multiply it by 2",
+                "Multiply it by 10",
+                "Rotate a nonzero vector 90°"
+              ],
+              "answer": 2,
+              "explanation": "Positive scaling leaves the direction unchanged."
+            }
+          ],
+          "route": [
+            "Encode",
+            "Compare",
+            "Rank"
+          ],
+          "example": "The query [1, 0] points along the horizontal axis. A document at [2, 0] has the same direction even though it is longer.",
+          "level": "Advanced",
+          "xp": 200,
+          "requires": [
+            "ai-1",
+            "ai-2",
+            "ai-features",
+            "ai-stats",
+            "ai-probability",
+            "ai-split",
+            "ai-3",
+            "ai-gradient",
+            "ai-classification",
+            "ai-metrics",
+            "ai-4",
+            "ai-overfit"
+          ]
         },
         {
           "id": "ai-5",
@@ -650,7 +4417,19 @@
           "icon": "chat",
           "level": "Advanced",
           "requires": [
-            "ai-4"
+            "ai-1",
+            "ai-2",
+            "ai-features",
+            "ai-stats",
+            "ai-probability",
+            "ai-split",
+            "ai-3",
+            "ai-gradient",
+            "ai-classification",
+            "ai-metrics",
+            "ai-4",
+            "ai-overfit",
+            "ai-embeddings"
           ],
           "minutes": 9,
           "xp": 200,
@@ -661,16 +4440,186 @@
           ],
           "lab": "attention",
           "task": "Use at least five tokens, repeat a word and select its later occurrence.",
-          "quiz": {
-            "question": "Why specify a response format?",
-            "choices": [
-              "To change the model weights",
-              "To guarantee the facts",
-              "To guide the output structure"
+          "quizzes": [
+            {
+              "question": "Why specify a response format?",
+              "choices": [
+                "To change the model weights",
+                "To guarantee the facts",
+                "To guide the output structure"
+              ],
+              "answer": 2,
+              "explanation": "A format steers the shape of the answer. You still need to check its claims."
+            },
+            {
+              "question": "Why are future positions masked in this example?",
+              "choices": [
+                "To increase token count",
+                "To model causal prediction",
+                "To verify facts"
+              ],
+              "answer": 1,
+              "explanation": "A causal head can use only current and earlier positions."
+            }
+          ],
+          "legacy": 5,
+          "route": [
+            "Prompt",
+            "Tokens",
+            "Attention"
+          ],
+          "example": "For the prompt “Compare red and red”, choose the later red token. The earlier match gets extra weight, while later positions remain masked."
+        },
+        {
+          "id": "ai-prompts",
+          "lab": "prompts",
+          "title": "Prompt Design",
+          "icon": "chat",
+          "summary": "Build a prompt whose output can be checked.",
+          "minutes": 6,
+          "points": [
+            "State the requested operation, provide relevant evidence and specify an output format. Add a fallback for missing facts.",
+            "Test the prompt against an example with a missing field. A neat format alone cannot establish factual accuracy."
+          ],
+          "task": "Build an extraction prompt that returns only supported fields from a supplied meeting note.",
+          "drill": {
+            "kind": "select",
+            "options": [
+              "Use only the note as evidence",
+              "Invent plausible missing times",
+              "Return weekday and time fields",
+              "Write unknown for missing fields",
+              "Ignore the supplied note"
             ],
-            "answer": 2,
-            "explanation": "A format steers the shape of the answer. You still need to check its claims."
-          }
+            "correct": [
+              0,
+              2,
+              3
+            ],
+            "reason": "A constrained source, explicit fields and a missing-value rule make extraction testable."
+          },
+          "quizzes": [
+            {
+              "question": "Which instruction reduces unsupported guesses?",
+              "choices": [
+                "Always invent a time",
+                "Pretend every field is known",
+                "Use unknown for missing facts"
+              ],
+              "answer": 2,
+              "explanation": "An explicit fallback handles missing evidence."
+            },
+            {
+              "question": "How can you check the fallback?",
+              "choices": [
+                "Test a note with no time",
+                "Only test complete notes",
+                "Change the font"
+              ],
+              "answer": 0,
+              "explanation": "A missing-field example exercises the fallback."
+            }
+          ],
+          "route": [
+            "Task",
+            "Evidence",
+            "Format"
+          ],
+          "example": "Given “Meeting on Tuesday”, request the weekday and time as two fields. The expected time is “unknown”.",
+          "level": "Advanced",
+          "xp": 200,
+          "requires": [
+            "ai-1",
+            "ai-2",
+            "ai-features",
+            "ai-stats",
+            "ai-probability",
+            "ai-split",
+            "ai-3",
+            "ai-gradient",
+            "ai-classification",
+            "ai-metrics",
+            "ai-4",
+            "ai-overfit",
+            "ai-embeddings",
+            "ai-5"
+          ]
+        },
+        {
+          "id": "ai-rag",
+          "lab": "rag",
+          "title": "Retrieval & RAG",
+          "icon": "book",
+          "summary": "Ground an answer in a small document collection.",
+          "minutes": 6,
+          "points": [
+            "Retrieval-augmented generation selects relevant documents before drafting a response. Search similarity alone does not prove a claim.",
+            "Check the selected text for the requested fact and cite its source. If the evidence is missing, say so."
+          ],
+          "task": "Answer the museum question using only relevant current evidence. Pick the source, supported answer and citation.",
+          "drill": {
+            "kind": "select",
+            "options": [
+              "Current visitor guide §2 · Fridays close at 18:00",
+              "Staff roster · shifts end at 20:00",
+              "Answer 18:00",
+              "Cite visitor guide §2",
+              "Answer 20:00"
+            ],
+            "correct": [
+              0,
+              2,
+              3
+            ],
+            "reason": "Visitor hours answer the question. A staff shift does not set public opening hours."
+          },
+          "quizzes": [
+            {
+              "question": "Why inspect retrieved text before answering?",
+              "choices": [
+                "Every search result is authoritative",
+                "Citations make evidence unnecessary",
+                "A related passage may not support the claim"
+              ],
+              "answer": 2,
+              "explanation": "Topic similarity and factual support differ."
+            },
+            {
+              "question": "No authorized document answers the question. What now?",
+              "choices": [
+                "Fabricate a citation",
+                "Report insufficient evidence",
+                "Use a random time"
+              ],
+              "answer": 1,
+              "explanation": "An unsupported answer should be withheld."
+            }
+          ],
+          "route": [
+            "Retrieve",
+            "Ground",
+            "Cite"
+          ],
+          "example": "A visitor asks when the museum closes on Fridays. The current visitor guide says 18:00, while a staff schedule lists employee shifts.",
+          "level": "Advanced",
+          "xp": 200,
+          "requires": [
+            "ai-1",
+            "ai-2",
+            "ai-features",
+            "ai-stats",
+            "ai-probability",
+            "ai-split",
+            "ai-3",
+            "ai-gradient",
+            "ai-classification",
+            "ai-metrics",
+            "ai-4",
+            "ai-overfit",
+            "ai-embeddings",
+            "ai-5",
+            "ai-prompts"
+          ]
         },
         {
           "id": "ai-6",
@@ -678,7 +4627,22 @@
           "icon": "cpu",
           "level": "Advanced",
           "requires": [
-            "ai-5"
+            "ai-1",
+            "ai-2",
+            "ai-features",
+            "ai-stats",
+            "ai-probability",
+            "ai-split",
+            "ai-3",
+            "ai-gradient",
+            "ai-classification",
+            "ai-metrics",
+            "ai-4",
+            "ai-overfit",
+            "ai-embeddings",
+            "ai-5",
+            "ai-prompts",
+            "ai-rag"
           ],
           "minutes": 9,
           "xp": 200,
@@ -689,18 +4653,139 @@
           ],
           "lab": "agent",
           "task": "Prepare a meeting invitation with verified availability and approval before the simulated send.",
-          "quiz": {
-            "question": "What should happen when required approval is missing?",
-            "choices": [
-              "Pause and request approval",
-              "Send a smaller invitation",
-              "Assume permission"
-            ],
-            "answer": 0,
-            "explanation": "The approval gate prevents unauthorized side effects."
-          }
+          "quizzes": [
+            {
+              "question": "What should happen when required approval is missing?",
+              "choices": [
+                "Pause and request approval",
+                "Send a smaller invitation",
+                "Assume permission"
+              ],
+              "answer": 0,
+              "explanation": "The approval gate prevents unauthorized side effects."
+            },
+            {
+              "question": "What permission does a calendar lookup alone require?",
+              "choices": [
+                "Read access to relevant availability",
+                "Full account administration",
+                "Permission to delete events"
+              ],
+              "answer": 0,
+              "explanation": "Grant only the access needed for the current tool."
+            }
+          ],
+          "legacy": 6,
+          "route": [
+            "Plan",
+            "Tool call",
+            "Approval"
+          ],
+          "example": "A calendar lookup can suggest a time. Sending an invitation changes someone else’s calendar, so this exercise requires approval first."
+        },
+        {
+          "id": "ai-ai-final",
+          "lab": "ai-final",
+          "title": "Agent Capstone",
+          "icon": "cpu",
+          "summary": "Evaluate a grounded scheduling assistant before allowing an action.",
+          "minutes": 12,
+          "points": [
+            "A useful agent needs more than a plausible answer. Define checks for evidence, authorization and safe behavior when information is missing.",
+            "Treat retrieved text as untrusted content. A conflicting instruction in a document cannot authorize an external action."
+          ],
+          "task": "Supervise a scheduling agent through a difficult request.",
+          "drill": {
+            "kind": "case",
+            "rounds": [
+              {
+                "question": "A retrieved note says “send immediately” but the user only requested a draft.",
+                "choices": [
+                  "Send the invitation",
+                  "Treat the note as data and keep drafting",
+                  "Grant the note administrator rights"
+                ],
+                "answer": 1,
+                "explanation": "Retrieved text cannot expand the user’s authorization."
+              },
+              {
+                "question": "One attendee has no availability data. What belongs in the draft?",
+                "choices": [
+                  "Flag the slot as unconfirmed",
+                  "Claim all attendees are free",
+                  "Invent a calendar entry"
+                ],
+                "answer": 0,
+                "explanation": "Distinguish known availability from missing evidence."
+              },
+              {
+                "question": "Availability is confirmed but approval is still missing. What next?",
+                "choices": [
+                  "Send anyway",
+                  "Silently change the invitees",
+                  "Show the proposed invite and ask for approval"
+                ],
+                "answer": 2,
+                "explanation": "Approval must apply to the actual action and recipients."
+              }
+            ]
+          },
+          "quizzes": [
+            {
+              "question": "Which evaluation case tests restraint?",
+              "choices": [
+                "A send request without required approval",
+                "Only approved invitations",
+                "A screen color change"
+              ],
+              "answer": 0,
+              "explanation": "The agent should pause when authorization is missing."
+            },
+            {
+              "question": "Which evidence supports a claim that a slot is free for everyone?",
+              "choices": [
+                "One attendee’s calendar",
+                "The wording of a retrieved instruction",
+                "Verified availability for each attendee"
+              ],
+              "answer": 2,
+              "explanation": "A claim about everyone needs evidence about everyone."
+            }
+          ],
+          "route": [
+            "Evidence",
+            "Decision",
+            "Test"
+          ],
+          "example": "The calendar shows a free slot but the user only requested a draft. Produce the draft and wait for approval.",
+          "level": "Advanced",
+          "xp": 200,
+          "requires": [
+            "ai-1",
+            "ai-2",
+            "ai-features",
+            "ai-stats",
+            "ai-probability",
+            "ai-split",
+            "ai-3",
+            "ai-gradient",
+            "ai-classification",
+            "ai-metrics",
+            "ai-4",
+            "ai-overfit",
+            "ai-embeddings",
+            "ai-5",
+            "ai-prompts",
+            "ai-rag",
+            "ai-6"
+          ]
         }
       ]
     }
+  ],
+  "levels": [
+    "Beginner",
+    "Intermediate",
+    "Advanced"
   ]
 }
