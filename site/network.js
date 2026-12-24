@@ -9,10 +9,12 @@ const network={
       ui.html(`<div class="stack osi">${names.map((n,i)=>button(i,`${7-i} · ${n}${i<count?' ✓':''}`,i<count)).join('')}</div>`+output(msg))
     }
     ui.act=k=>{
+      const before=count
       if(+k<=count) {msg=notes[k]; if(+k===count)count++}
       else msg='Visit '+names[count]+' next.'
       draw()
       if(count===7)ui.pass()
+      else if(count>before)ui.reward?.('.readout',before)
     }
     draw()
   },
@@ -80,6 +82,7 @@ const network={
         '<div class="trail">'+stages.map((v,i)=>button(i,v,i<index)).join('')+'</div>'+output(msg+'<br>'+seen.size+' / 4 traces completed.'))
     }
     ui.act=k=>{
+      const before=seen.size
       if(['normal','dns','tls','http'].includes(k)){mode=k;index=0;msg='Start at DNS.'}
       else if(+k===index){
         const fault=failures[mode]
@@ -90,6 +93,7 @@ const network={
       }else if(index<5)msg='Try '+labels[index]+' first.'
       draw()
       if(seen.size===4)ui.pass()
+      else if(seen.size>before)ui.reward?.('.readout',before)
     }
     draw()
   }

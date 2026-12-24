@@ -45,6 +45,27 @@ try{
   // The preview must not touch the graded attempt or preload an entire media library.
   assert.equal(await page.locator('video').count(),0)
   assert.equal(await page.locator('.rank strong').textContent(),'Novice Analyst')
+  // Rerouting must not wait for a previous animation, even within a single frame.
+  await page.evaluate(()=>{
+    const move=(selector,strip)=>{
+      document.querySelector(selector).click()
+      const ink=document.querySelector(strip+' .tab-ink')
+      if(!ink?.getAnimations().some(a=>a.id==='tab-motion'))throw Error('Missing tab transition '+selector)
+      if(getComputedStyle(ink).pointerEvents!=='none')throw Error('Blocked tab input')
+    }
+    move('nav [data-page=flask]','nav')
+    move('nav [data-page=trophy]','nav')
+    move('nav [data-page=map]','nav')
+    move('[data-path=trade]','.paths')
+    move('[data-path=cyber]','.paths')
+    move('.switch [data-view=list]','.switch')
+    move('.switch [data-view=map]','.switch')
+    move('.parts button:last-child','.parts')
+    move('.parts button:first-child','.parts')
+  })
+  await page.waitForSelector('.tab-ink',{state:'detached'})
+  assert.equal(await page.locator('nav [aria-current]').getAttribute('data-page'),'map')
+  assert.equal(await page.locator('.paths [aria-pressed=true]').getAttribute('data-path'),'cyber')
   await click('[data-layer="0"]')
   assert.match(await page.locator('.caption').innerText(),/transcript/)
   await click('[data-reset-figure]')
@@ -239,6 +260,31 @@ try{
   await page.waitForSelector('.lab-book:not([open]) summary')
   await click('.lab-book summary')
   await click('[data-lab="'+first.id+'"]')
+  // Reproduce the first CIA card at phone width, including a retry and a
+  // motion preference change while the exercise is open.
+  await click('[data-quick="'+first.id+'"]')
+  const [a,b]=first.drill.items
+  await lab((a.answer+1)%first.drill.options.length)
+  assert.equal(await page.locator('#lab .check-stamp').count(),0)
+  await page.evaluate(answer=>{
+    document.querySelector('#lab [data-act="'+answer+'"]').click()
+    const animations=document.querySelector('#lab').getAnimations({subtree:true}).map(a=>a.animationName)
+    for(const expected of ['stamp','answer-pop','fill-step','spark']){
+      if(!animations.includes(expected))throw Error('Missing correct feedback '+expected)
+    }
+  },a.answer)
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await lab('next')
+  await lab(b.answer)
+  assert.equal(await page.locator('#lab .correct .check-stamp').count(),1)
+  assert.equal(await page.locator('#lab .sparks').count(),0)
+  assert.equal(await page.locator('#lab').evaluate(el=>el.getAnimations({subtree:true}).length),0)
+  await action('close')
+  await click('nav [data-page=trophy]')
+  assert.equal(await page.locator('.tab-ink').count(),0)
+  await click('nav [data-page=flask]')
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  console.log('PASS rapid tab changes, wrong answer, success animation and reduced motion')
   await click('[data-timed="'+first.id+'"]')
   // The clock checks the actual deadline, including when a tab was suspended.
   await page.evaluate(()=>{
@@ -297,7 +343,9 @@ try{
             press('[data-predict="'+i+'"]')
             if(document.querySelector('dialog [role=status]').textContent!==q.hints[i])throw Error('Prediction hint')
           }
+          if(document.querySelector('dialog .check-stamp'))throw Error('Reward for a wrong prediction')
           press('[data-predict="'+q.answer+'"]')
+          if(!document.querySelector('.answers .correct .check-stamp'))throw Error('Missing prediction feedback')
           press('[data-action=practice]')
           const el=document.querySelector('dialog')
           if(!document.querySelector('#lab').innerHTML||el.scrollWidth>el.clientWidth+1)throw Error('Lab width '+el.scrollWidth+' vs '+el.clientWidth)
@@ -306,9 +354,11 @@ try{
         earned+=n.xp
         await page.evaluate(({n,earned,boss})=>{
           const press=s=>document.querySelector(s).click()
+          if(!document.querySelector('dialog .check-stamp'))throw Error('Missing lab feedback')
           press('[data-action=case]')
           press('[data-case="0"]')
           if(!document.querySelector('[data-action=quiz]'))press('[data-case="1"]')
+          if(!document.querySelector('.answers .correct .check-stamp'))throw Error('Missing case feedback')
           press('[data-action=quiz]')
           const q=n.quizzes[1]
           for(const i of [0,1,2].filter(i=>i!==q.answer)){

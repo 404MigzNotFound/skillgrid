@@ -36,7 +36,7 @@ h2{font-size:25px;letter-spacing:-.035em;line-height:1.15}
 h3{font-size:19px;letter-spacing:-.02em;line-height:1.32}
 p,small{color:var(--muted)}
 p{line-height:1.48}
-.top,.brand,nav,nav button,.stats,.stats button,.xp-row,.streak,.disciplines,.paths,.path,.path-progress,
+.top,.brand,nav,nav :is(button,.tab-label),.stats,.stats button,.xp-row,.streak,.disciplines,.paths,.path,.path-progress,
 .tree-head,.tier summary,.tier-menu button,.map-foot,.switch,.zoom,.listing button,.eyeline,.eyeline>span,.meta span,.parts,.parts button,.single,.stage-tools,.stage-tools>*,.caption,.actions,.primary,.watch,.prereq,.briefing>div,.player,.another{display:flex;align-items:center}
 .tool,.profile,.switch button,.modal-head button,.orb{display:grid;place-items:center}
 .top,.workspace{max-width:2048px;margin:auto}
@@ -49,9 +49,19 @@ p{line-height:1.48}
 .brand img{width:34px;height:36px;transition:transform .4s var(--spring)}
 .brand:hover img{transform:rotate(-9deg) translateY(-3px)}
 nav,.paths{gap:3px;padding:5px}
-nav button,.path{color:#554f45;gap:8px;font-weight:700;font-size:15px;position:relative;height:100%;border-radius:14px;padding:0 clamp(12px,1.25vw,24px)}
+nav :is(button,.tab-label),.path{color:#554f45;gap:8px;font-weight:700;font-size:15px;position:relative;height:100%;border-radius:14px;padding:0 clamp(12px,1.25vw,24px)}
 nav button:hover,.path:hover,.tool:enabled:hover,.modal-head button:hover,.switch button:hover{background:#ece5d7;color:var(--text)}
 nav button[aria-current]{background:var(--text);color:var(--paper);box-shadow:inset 0 -2px 0 #0005}
+/* The ink only exists in transit. At rest the real button paints its own fill. */
+nav,.paths,.parts,.switch{position:relative;isolation:isolate}
+nav button[aria-current],.path[aria-pressed=true],.switch [aria-pressed=true]{transition-property:transform}
+.tab-ink{position:absolute;inset:0;pointer-events:none;z-index:-1}
+nav .tab-ink{display:flex;align-items:center;padding:inherit;gap:inherit;z-index:1;font-style:normal}
+nav .tab-ink .tab-label{color:var(--paper)}
+:is(nav,.paths,.switch):has(>.tab-ink)>button{background:transparent;box-shadow:none;transition:none}
+nav:has(>.tab-ink)>button{color:#554f45}
+.parts .tab-ink{bottom:-1px}
+.parts:has(>.tab-ink) [aria-pressed=true]:after{display:none}
 .stats{margin-left:auto;gap:clamp(8px,1vw,20px);font-size:15px;font-weight:750;padding:0 10px 0 15px}
 .rank{gap:10px;text-align:left}
 .crest{height:38px;width:36px;flex:none}
@@ -258,7 +268,7 @@ body:has(.expanded),body:has(dialog[open]){overflow:hidden}
 @media(max-width:1080px){
   :root{--pad:17px}
   .top{gap:9px}
-  nav button{font-size:14px;gap:6px;padding:0 11px}
+  nav :is(button,.tab-label){font-size:14px;gap:6px;padding:0 11px}
   .brand{font-size:22px;padding:0 15px 0 10px}
   .rank{gap:6px}
   .workspace{grid-template-columns:minmax(0,1fr) 46%}
@@ -270,7 +280,7 @@ body:has(.expanded),body:has(dialog[open]){overflow:hidden}
   .stats .crest{width:31px}
 }
 @media(max-width:955px){
-  .top nav button .ic{display:none}
+  .top nav :is(button,.tab-label) .ic{display:none}
   .rank .crest{display:none}
 }
 @media(max-width:860px){
@@ -286,7 +296,7 @@ body:has(.expanded),body:has(dialog[open]){overflow:hidden}
   .profile{width:32px;height:32px}
   .brand{font-size:20px;gap:5px}
   .brand img{width:27px;height:31px}
-  nav button{font-size:14px;padding:0 8px}
+  nav :is(button,.tab-label){font-size:14px;padding:0 8px}
   .stats{gap:9px}
   .rank .xp-bar{width:51px;height:5px}
 }
@@ -300,8 +310,8 @@ body:has(.expanded),body:has(dialog[open]){overflow:hidden}
   .stats{max-width:100%}
   .brand{padding:0 10px}
   nav{order:3;padding:3px;height:41px}
-  .top nav button .ic{display:block;width:16px}
-  .top nav button{padding:0 17px;font-size:14px}
+  .top nav :is(button,.tab-label) .ic{display:block;width:16px}
+  .top nav :is(button,.tab-label){padding:0 17px;font-size:14px}
   .rank .crest{display:block;width:29px}
   .stats{gap:8px;font-size:13px}
   .stats .medals,.stats .streak{gap:3px}

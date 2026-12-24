@@ -1,4 +1,5 @@
 import {atmosphere} from './world.js'
+import {prepareTabs} from './tabs.js'
 import {board,records,budget,seconds,stopwatch} from './arcade.js'
 import {trophies,vault,inspect} from './vault.js'
 import { exercise } from './exercises.js'
@@ -10,7 +11,7 @@ import {prepare} from './course.js'
 import {assessment} from './assessment.js'
 import {escapeText as esc,mount} from './widgets.js'
 import {icon} from './art.js'
-import {colors,milestones,soundButton,rank,crest,ring,celebrate,reduced} from './game.js'
+import {colors,milestones,soundButton,rank,crest,ring,celebrate,correct,reduced} from './game.js'
 import {mapView,wireMap} from './map.js'
 import {mountFigure} from './figures.js'
 import { security } from './security.js'
@@ -61,7 +62,8 @@ function soundAndStats(){
     <button data-action="profile" class="profile" aria-label="Profile / Sync">${icon('user',18)}</button>
   </div>`
 }
-function render(focus=false){
+function render(focus=false,action){
+  const animateTabs=prepareTabs(app,screen,path.id,action)
   app.querySelector('.expanded [data-expand]')?.click()
   const tabs=[['map','map','Map'],['flask','flask','Labs'],['trophy','trophy','Vault']]
   const oldBar=header.querySelector('.xp-bar i')?.style.width
@@ -77,11 +79,13 @@ function render(focus=false){
   panel.status()
   document.title=tabs.find(t=>t[0]===screen)[2]+' · Skillgrid'
   app.dataset.view=screen
+  app.dataset.track=path.id
   app.innerHTML=`${store.available?'':'<p role="status">Storage unavailable. Progress lasts until this tab reloads.</p>'}
     ${screen==='trophy'?awards():screen==='map'?roadmap():paths()+directory()}`
   wireMap(app,path.id,focus)
   if(screen==='flask'&&compactLabs.matches)app.querySelector('.lab-book').open=false
   if(screen!=='trophy')mountFigure(app.querySelector('.stage'),node)
+  animateTabs?.()
 }
 function paths(){
   return `<div class="disciplines"><section class="paths" aria-label="Disciplines">${data.paths.map(s=>
@@ -314,7 +318,9 @@ function practice(){
     labPassed=true
     next.innerHTML=practiceOnly||locked(n)?`<p>Practice complete. Finish ${current(path).title} to earn XP in order.</p><button class="primary" data-action="resume">Next required lesson</button>`:
       '<button class="primary" data-action="case">Try an unseen case →</button>'
-  },()=>{if(!solo)restart()})
+    const card=dialog.querySelector('#lab .correct')
+    correct(card||next.querySelector('button'),card?dialog.querySelectorAll('.rounds .passed').length-1:2)
+  },()=>{if(!solo)restart()},correct)
 }
 function challenge(){
   if(!labPassed||practiceOnly||locked(node)||stage!=='practice')return
@@ -363,6 +369,7 @@ function respond(el,key){
     }
     dialog.querySelectorAll('.answers button').forEach(b=>b.disabled=true)
     el.classList.add('correct')
+    correct(el,applied?2:0)
     status.textContent=applied?q.why:q.explanation
     dialog.querySelector('#continue').innerHTML=prediction?'<button class="primary" data-action="practice">Start exercise →</button>':'<button class="primary" data-action="quiz">Take quiz →</button>'
     dialog.querySelector('#continue button').focus()
@@ -406,7 +413,7 @@ document.addEventListener('click',e=>{
   }
   if(d.lab){
     node=path.nodes.find(n=>n.id===d.lab)
-    render();route()
+    render(false,'lab');route()
     const book=app.querySelector('.lab-book')
     const focus=book.open?app.querySelector('.lab-choice[aria-pressed=true]'):book.querySelector('summary')
     focus.focus({preventScroll:true})
@@ -420,6 +427,7 @@ document.addEventListener('click',e=>{
   if(d.page){
     screen=d.page;render(screen==='map'?'tier':false);route(true);window.scrollTo(0,0)
     if(el.classList.contains('medals'))document.querySelector('#study-badges').scrollIntoView()
+    else header.querySelector('nav [aria-current]').focus({preventScroll:true})
   }
   for(const k of ['path','view','tier','node','part','side','fly']){
     if(d[k]===undefined)continue
@@ -428,7 +436,7 @@ document.addEventListener('click',e=>{
     if(k==='tier'||k==='fly')node=pick(path.nodes.filter(n=>n.level===levels()[+d[k]]))
     if(k==='node')node=pick(path.nodes.filter(n=>n.module===d.node))
     if(k==='part'||k==='side')node=path.nodes.find(n=>n.id===d[k])
-    render(['path','tier','fly'].includes(k)?'tier':k==='node'||k==='side');route(k==='path')
+    render(['path','tier','fly'].includes(k)?'tier':k==='node'||k==='side',k);route(k==='path')
     const nextControl=k==='tier'?'.tier summary':`[data-${k}="${d[k]}"]`
     app.querySelector(nextControl)?.focus({preventScroll:true})
     if(k==='node'&&list&&matchMedia('(max-width: 860px)').matches)app.querySelector('aside').scrollIntoView({block:'start'})

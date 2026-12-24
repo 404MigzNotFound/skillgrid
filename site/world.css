@@ -7,7 +7,8 @@ body{isolation:isolate}
 [data-region=net] .sea{background:radial-gradient(ellipse at 33% 55%,#cae6da,transparent 56%),linear-gradient(130deg,#75adc2,#abd7d2 65%,#7fbbcd)}
 [data-region=trade] .sea{background:radial-gradient(ellipse at 25% 55%,#f6dda5,transparent 55%),linear-gradient(135deg,#a2c6b2,#f1cd9c 72%,#deb284)}
 [data-region=ai] .sea{background:radial-gradient(ellipse at 30% 52%,#d8d7cb,transparent 58%),linear-gradient(135deg,#9acbc2,#b7b3cb 75%,#98b3c7)}
-#sky{display:block;width:100%;height:100%}
+.last-tide{position:absolute;inset:0}
+#sky{position:relative;display:block;width:100%;height:100%}
 .sea>i{position:absolute;top:27%;left:2%;width:28px;height:3px;border-radius:80%;background:#fff7e2cc;box-shadow:12px 7px #fff7e277,90px 30px #fff7e266,47px -90px #fff7e277;animation:foam 7s infinite alternate ease-in-out}
 .sea>i:nth-of-type(2){top:75%;left:41%;animation-delay:-6s}
 .sea>i:nth-of-type(3){top:82%;left:13%;animation-delay:-2s}

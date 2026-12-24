@@ -20,10 +20,12 @@ function explorer(ui,labels,notes,sequential=false) {
   const render=()=>ui.html(flow(labels,i,seen)+output(hint || notes[i] || 'Choose the first stop to begin.'))
   ui.act=k=>{
     const next=+k
+    const before=seen.size
     if(sequential && next>seen.size) hint=`Try ${labels[seen.size]} first.`
     else { i=next; seen.add(i); hint='' }
     render()
     if(seen.size===labels.length) ui.pass()
+    else if(seen.size>before)ui.reward?.('.readout',before)
   }
   render()
 }
@@ -32,6 +34,7 @@ function sequence(ui,steps,order,results){
   const render=()=>ui.html(`<div class="trail">${path.map(k=>icon('check',15)+steps[k]).join(' → ') || `0 / ${order.length} steps`}</div>`+
     choices(steps)+output(msg)+button('reset','Start over'))
   ui.act=k=>{
+    const before=path.length
     if(k==='reset'){ path=[];msg='Choose the next action.' }
     else if(path.length<order.length){
       if(+k===order[path.length]){msg=results[path.length];path.push(+k)}
@@ -39,6 +42,7 @@ function sequence(ui,steps,order,results){
     }
     render()
     if(path.length===order.length) ui.pass()
+    else if(path.length>before)ui.reward?.('.trail',before)
   }
   render()
 }
@@ -62,7 +66,7 @@ function checklist(ui,intro,items,correct,submit,success){
   render()
 }
 // Each lab owns one root and its event handlers. All user input stays in this view.
-function mount(root,setup,pass,reset=()=>{}) {
+function mount(root,setup,pass,reset=()=>{},reward=()=>{}) {
   const ui={
     html:markup=>{
       const active=root.ownerDocument.activeElement
@@ -70,9 +74,12 @@ function mount(root,setup,pass,reset=()=>{}) {
       root.innerHTML=markup
       if(id!==undefined){
         const target=Array.from(root.querySelectorAll('[data-act]')).find(b=>b.dataset.act===id&&!b.disabled)
-        ;(target||root.querySelector('[data-act="reset"]'))?.focus({preventScroll:true})
+        const next=root.querySelector('.rounds.answered ~ [data-act="next"]')
+        const first=id==='next'&&root.querySelector('.rounds.dealt ~ div [data-act]')
+        ;(next||first||target||root.querySelector('[data-act="reset"]'))?.focus({preventScroll:true})
       }
     },
+    reward:(selector,step)=>reward(root.querySelector(selector),step),
     find:s=>root.querySelector(s),
     show:html=>{root.querySelector('.readout').innerHTML=html},
     pass

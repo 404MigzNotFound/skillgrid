@@ -7,11 +7,11 @@ function rounds(ui,d){
   function show(){
     const stage=items[i]
     const labels=cases?stage.choices:d.options
-    const progress=items.map((_,k)=>`<i class="${k<i||k===i&&solved?'passed':k===i?'now':''}"></i>`).join('')
-    ui.html(`<div class="rounds">${progress}</div>
+    const progress=items.map((_,k)=>`<i class="${k<i?'passed':k!==i?'':solved?'passed scored':'now'}"></i>`).join('')
+    ui.html(`<div class="rounds ${solved?'answered':i?'dealt':''}">${progress}</div>
       <small>${cases?'Decision':'Card'} ${i+1} of ${items.length}</small>
       <div class="scenario">${stage.question||stage.prompt}</div>
-      <div class="${cases?'stack':'choices'}">${labels.map((label,k)=>solved?`<button class="chip ${k===stage.answer?'active':''}" disabled>${label}</button>`:button(k,label)).join('')}</div>
+      <div class="${cases?'stack':'choices'}">${labels.map((label,k)=>solved?`<button class="chip ${k===stage.answer?'active correct':''}" disabled>${label}</button>`:button(k,label)).join('')}</div>
       ${output(solved?`<b>Correct.</b> ${stage.explanation||stage.why}`:'Choose the best match.')}
       ${solved&&i+1<items.length?button('next',cases?'Next decision →':'Next card →'):''}`)
   }
@@ -27,6 +27,7 @@ function rounds(ui,d){
     }
     solved=true;show()
     if(i===items.length-1)ui.pass()
+    else ui.reward?.('.correct',i)
   }
   show()
 }

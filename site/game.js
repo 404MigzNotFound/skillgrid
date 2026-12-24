@@ -83,6 +83,33 @@ document.addEventListener('click',e=>{
 },true)
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
 export const reduced=()=>motion.matches
+// A short ascending interval for each solved step. The final quest keeps its
+// own longer fanfare, and only the journal can award XP.
+export function correct(target,step=0){
+  if(!target?.isConnected||target.querySelector('.check-stamp'))return
+  const scale=[523.25,587.33,659.25,783.99,880,1046.5,1174.66]
+  const note=scale[Math.max(0,Math.min(step,scale.length-1))]
+  play([note,note*1.5],.037,.26,1,.025)
+  target.classList.add('rewarded')
+  const mark=document.createElement('span')
+  mark.className='check-stamp'
+  mark.setAttribute('aria-hidden','true')
+  mark.innerHTML=icon('check',17)
+  target.append(mark)
+  if(reduced())return
+  // All rays originate at the check, with no viewport measurements.
+  const rays=document.createElement('span')
+  rays.className='sparks'
+  for(let i=0;i<10;i++){
+    const ray=document.createElement('i')
+    ray.style.setProperty('--angle',i*36+12+'deg')
+    ray.style.setProperty('--reach',(i%2?37:52)+'px')
+    rays.append(ray)
+  }
+  mark.append(rays)
+  rays.addEventListener('animationend',()=>rays.remove(),{once:true})
+}
+
 export function celebrate(result,xp,boss,award='',beam=false){
   if(beam||boss)play([155],.039,.28,5)
   play(boss||award==='Trophy unlocked'?[392,523,659,784,1047,1319,1568]:[392,493.88,587.33,784],.045,.55,1,beam ? .13 : 0)
