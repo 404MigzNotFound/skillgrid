@@ -193,7 +193,7 @@ function decision(root,tell,n){
       <svg viewBox="0 0 500 56" preserveAspectRatio="none" aria-hidden="true">${options.map((_,k)=>{
         const x=500*(k+.5)/options.length
         return `<path class="decision-wire" style="animation-delay:${k*-.28}s" d="M250 0C250 36 ${x} 14 ${x} 55" fill="none" stroke="currentColor" stroke-dasharray="5 4" stroke-width="2"/>`
-      }).join('')}</svg><div class="bins">${options.map((t,i)=>`<button class="chip" data-bin="${i}">${esc(t)}</button>`).join('')}</div>
+      }).join('')}</svg><div class="bins">${options.map((t,i)=>`<button class="chip" data-tilt data-bin="${i}">${esc(t)}</button>`).join('')}</div>
       <button class="another" data-next>Next example ${icon('right',15)}</button></div>`
     tell('Choose a match to test your reasoning.')
     const paths=root.querySelectorAll('.decision-wire')
