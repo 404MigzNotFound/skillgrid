@@ -4,7 +4,10 @@ import {details,wind,monument} from './idle.js'
 import {respond} from './reactions.js'
 import {platform,skySpan,transit} from './platforms.js'
 import {outpost,furnish,motion} from './outposts.js'
-import {building} from './landmarks.js'
+import {coasts,terrain,foundations,coastalTree,verge} from './coasts.js'
+import {landmark,mechanism,harborKind} from './ports.js'
+import {lightPost} from './metropolis.js'
+import {shoals,coastWeather} from './tides.js'
 import {nightLayer,weatherDetail,groundEffects} from './illumination.js'
 import {project,east,bend,spacing,streets,walkTo} from './walkways.js'
 
@@ -26,11 +29,12 @@ function paving(d,plan,rand){
  const {id,roads,quay,parks}=plan
  const xy=([x,y])=>[x*46,y*46]
  const lanes=roads.routes.filter(r=>!r.bridge)
- const flagstone=id==='cyber'||id==='software',sand=parks?'#efd6a4':quay?'#d9c7aa':'#ebdabc'
+ const flagstone=id==='cyber'||id==='software'
+ const {deck,rail,road,trim}=coasts[id]
  const roadWidth=r=>r.side?48:id==='trade'?79:parks?58:66
  c.save()
  c.scale(1,slope)
- for(const [w,color] of [[9,'#5f513454'],[6,'#ac9679'],[3,'#fff0cd'],[0,sand]]){
+ for(const [w,color] of [[9,'#20334354'],[6,rail],[3,trim],[0,road]]){
   for(const r of lanes)line([xy(r.a),xy(r.b)],color,roadWidth(r)+w)
  }
  for(const r of lanes){
@@ -40,24 +44,24 @@ function paving(d,plan,rand){
    c.rotate(Math.atan2(endY-y,endX-x))
    const step=length/Math.ceil(length/(flagstone?22:16))
    for(let t=step;t<length-1;t+=step){
-    const inset=parks?3+rand()*9:4
+    const inset=parks&&id!=='ai'?3+rand()*9:4
     line([[t,-half+inset],[t,half-inset]],'#99795655',.9)
     line([[t+1,-half+inset],[t+1,half-inset]],'#fff9dd87',.9)
     const seam=flagstone?Math.round(t/step)%2*12-6:0
     line([[t-step,seam],[t,seam]],'#9278544d',1)
-    if(quay||id==='game')for(const side of [-1,1]){
+    if(quay||id==='ai'||id==='software'||id==='music')for(const side of [-1,1]){
      const y=side*(half-5)
-     line([[t-step+1,y],[t-1,y]],Math.round(t/step)%2?'#b86c49':'#fff4da',5)
+     line([[t-step+1,y],[t-1,y]],Math.round(t/step)%2?rail:trim,5)
     }
-    if(parks)for(let j=0;j<5;j++)ellipse(t-rand()*step,(rand()-.5)*half*1.8,1.3,1,'#88664242')
+    if(parks&&id!=='ai')for(let j=0;j<5;j++)ellipse(t-rand()*step,(rand()-.5)*half*1.8,1.3,1,'#88664242')
    }
   })
  }
  for(const n of roads.doors){
   const [x,y]=xy(roads.nodes[n])
-  ellipse(x,y,15,15,'#b09771','#fff1c9',2)
-  ellipse(x,y,11,11,'#ecd5ae')
-  face([[x-7,y],[x,y-7],[x+7,y],[x,y+7]],'#ae8053')
+  ellipse(x,y,15,15,rail,trim,2)
+  ellipse(x,y,11,11,road)
+  face([[x-7,y],[x,y-7],[x+7,y],[x,y+7]],rail)
  }
  c.restore()
  for(const {a,b} of plan.bridges){
@@ -70,12 +74,13 @@ function paving(d,plan,rand){
   }
   for(const z of [-6,1])for(let i=0;i<n;i++){
    const f=i*len/n,g=(i+1)*len/n
-   face([at(f,-24,z),at(f,24,z),at(g,24,z),at(g,-24,z)],z<0?'#795036':i%3?'#d79e66':'#e7b17b','#86583e',.85)
+   face([at(f,-24,z),at(f,24,z),at(g,24,z),at(g,-24,z)],z<0?rail:i%3?deck:tone(deck,1.1),rail,.85)
+   if(z>0&&id==='music'&&![2,6].includes(i%7))face([at(f,-24,2),at(f,3,2),at(g-2,3,2),at(g-2,-24,2)],iron)
    if(z>0)for(const side of [-19,19])ellipse(...at(f+4,side,z),1.2,.8,'#84563a')
   }
   for(const side of [-22,22])for(const t of [8,len-8]){
-   d.drum(...at(t,side),4.5,4,12,wood)
-   d.drum(...at(t,side,11),4.5,4.5,2,ivory)
+   d.drum(...at(t,side),4.5,4,12,rail)
+   d.drum(...at(t,side,11),4.5,4.5,2,trim)
   }
  }
 }
@@ -98,82 +103,15 @@ function trail(d,plan,{quests,accent}){
 }
 
 function shore(d,rand,plan){
- const {face,box,plane,ellipse,line,glow,local}=d
- const {id,u,v,blocks,coast,tiles,berth}=plan
- // Follow each exposed stone, including the recessed water in the inlets.
- for(const [x,y,a,b] of coast){
-  const at=(t,off)=>iso((x+a*t+b*off)*23,(y+b*t+a*off)*23,-30)
-  for(const [off,color,w] of [[.42,'#fff9c737',16],[.24,'#38756c65',12],[.25,'#feffddb8',2],[0,'#2d6560ac',9]])
-   line([at(0,off),at(1,off)],color,w)
-  for(let j=0;j<7;j++){
-   const [px,py]=at(rand(),.32+rand()**2*1.16)
-   line([[px,py],[px+2+rand()*9,py-rand()]],j%4?'#fffde58e':'#38716550',.7+rand())
-  }
- }
- // Sort cells from back to front so the near bank masks its opposite.
- for(const [x,y] of tiles){
-  const a=x*23,b=y*23
-  const right=!plan.land(x+1.5,y+.5),left=!plan.land(x+.5,y+1.5)
-  if(left||right){
-   box(a,b,23,23,-31,31,'#937c66')
-   for(const j of [0,1,2]){
-    const c=tone(['#918c7d','#c7b59b','#dac5a6'][j],.96+rand()*.08)
-    if(left)box(a,b+21,22.6,2,-30+j*11,j===2?8:10.5,c,true)
-    if(right)box(a+21,b,2,22.6,-30+j*11,j===2?8:10.5,c,true)
-   }
-  }
-  const border=left||right||!plan.land(x-.5,y+.5)||!plan.land(x+.5,y-.5)
-  const turf=id==='game'?'#b4be63':id==='ai'?'#86ad72':id==='music'?'#9cb56a':'#9eb16c'
-  const grass=!border&&(!plan.quay||Math.cos(x*.71+y*.34+plan.tier)>.45)
-  const color=tone(grass?turf:border?'#efdfc1':(x+y)%2?'#e4d4ba':'#e7d7bf',.96+rand()*(grass?.09:.055))
-  plane(a-.4,b-.4,23.8,23.8,0,grass?color:'#cab99f')
-  if(!grass){
-   plane(a+.3,b+.3,22.4,22.4,0,color)
-   const [px,py]=iso(a,b)
-   line([[px-22,py+13],[px,py+.5],[px+22,py+13]],'#ffffef80',.75)
-  }else for(let k=0;k<8;k++){
-   const [px,py]=iso(a+rand()*23,b+rand()*23)
-   const h=2+rand()**3*5
-   face([[px-1,py],[px+1,py-h],[px+1,py]],k%2?'#ffefac87':'#3b68234f')
-  }
- }
+ const {box,ellipse,line,glow,local}=d
+ const {id,u,v,berth}=plan
+ const {deck,rail,trim}=coasts[id]
+ terrain(d,rand,plan)
  paving(d,plan,rand)
- for(const [i,{x,y,rx,ry}] of blocks.entries()){
-  const w=rx*46-1,h=ry*46-1,a=x*23-w/2,b=y*23-h/2
-  const deck=id==='trade'&&i===0||id==='cloud'&&i%2===0||id==='software'&&i===0
-  const garden=id==='music'||id==='ai'||id==='net'&&i===1
-  if(!garden)box(a-1,b-1,w+2,h+2,0,3,deck?'#9d7252':'#d2bf9c',true)
-  if(deck){
-   const count=Math.ceil(w/9)
-   for(let j=0;j<count;j++)plane(a+j*w/count,b,w/count-.7,h,3.1,tone('#c48d5a',.93+rand()*.2))
-  }else{
-   const turf=id==='game'?'#b4be63':id==='ai'?'#86ad72':id==='music'?'#9cb56a':'#9eb16c'
-   if(garden){
-    // Elliptical lawns around the concert venues and chamfered glasshouse
-    // gardens break up the square grid of the paving.
-    const sides=id==='music'?40:8
-    for(const level of [0,3]){
-     const rim=[]
-     for(let k=0;k<sides;k++){
-      const angle=(k+.5)*tau/sides
-      const radius=sides===8?1.06:1
-      rim.push(iso(23*x+w*.5*radius*Math.cos(angle),23*y+h*.5*radius*Math.sin(angle),level))
-     }
-     face(rim,level?turf:'#ac9275',level?'#f7e6bd':'#ac9275',3.5)
-    }
-   }else plane(a,b,w,h,3.1,turf)
-   for(let j=0;j<Math.round(w*h/42);j++){
-    const du=rand(),dv=rand()
-    if(garden&&Math.hypot(du-.5,dv-.5)>.48)continue
-    const [px,py]=iso(a+du*w,b+dv*h,3.1)
-    const len=1+rand()**3*6
-    face([[px-.85,py],[px+rand()*4-2,py-len],[px+.8,py]],j%2?'#f4e7a572':'#43632669')
-   }
-  }
- }
+ foundations(d,plan)
  local(...iso(u*23,v*23),()=>{
-  for(const r of [48,43,38])ellipse(0,0,r,r*.565,null,r===43?'#a3907355':'#fffae09c',1.7)
-  if(id==='music'||id==='trade'||id==='game')for(let i=0;i<16;i++){
+  for(const r of [48,43,38])ellipse(0,0,r,r*.565,null,id==='ai'?trim:r===43?'#a3907355':'#fffae09c',1.7)
+  if(id==='music'||id==='trade'||id==='software')for(let i=0;i<16;i++){
    const a=i*tau/16
    line([39,47].map(r=>[Math.cos(a)*r,Math.sin(a)*r*.565]),i%2?'#fff3d3':'#a17b58',2.7)
   }
@@ -183,50 +121,23 @@ function shore(d,rand,plan){
   const {drum}=d
   for(let i=0;i<60;i++){
    const x=rand()*80-90,y=42+rand()*28-x*.32
-   line([[x,y],[x+rand()*18,y]],i%3?'#30554c42':'#ffefd389',1+rand()*3)
+   line([[x,y],[x+rand()*18,y]],i%3?'#34518642':'#d3f4ff89',1+rand()*3)
   }
   for(const u of [-24,21])for(const v of [15,63]){
    const [x,y]=iso(u,v)
    ellipse(x,y+31,11,3,null,'#fff6dcbe',1.3)
    drum(x,y+34,5.5,5,36,'#644633')
   }
-  box(-24,0,48,70,-6,5,'#78513d')
-  for(let j=0;j<10;j++)box(-25,j*7,50,6.6,-1,2,tone('#c58855',.92+rand()*.14),true)
+  box(-24,0,48,70,-6,5,rail)
+  for(let j=0;j<10;j++)box(-25,j*7,50,6.6,-1,2,tone(deck,.92+rand()*.14),true)
   for(const u of [-24,24])for(const v of [6,64]){
    const [x,y]=iso(u,v)
-   glow(x,y,11,6,'#4b2a196b');drum(x,y,4,4,13,wood)
-   drum(x,y-10,4.5,4.5,2,ivory)
+   glow(x,y,11,6,'#4b2a196b');drum(x,y,4,4,13,rail)
+   drum(x,y-10,4.5,4.5,2,trim)
   }
  })
 }
 
-function tree(d,pine,seed,color){
- const {drum,orb,beam,local,ellipse,line}=d,rand=random(seed)
- drum(0,0,7,4,57,'#835437')
- if(pine){
-  for(let i=0;i<4;i++){
-   const r=36-i*5
-   drum(0,-28-22*i,r,i===3?0:6,49,tone(color,.82+i*.082))
-  }
- }else{
-  for(const [x,y] of [[-16,-65],[26,-62],[5,-88]]){
-   beam([0,-21],[x,y],5,'#7c512e')
-   orb(x,y,26+rand()*9,22+rand()*14,tone(color,.85+rand()*.25))
-  }
-  for(let i=0;i<3;i++){
-   const x=rand()*38-24,y=-71-rand()*33
-   orb(x,y,20+rand()*11,17+rand()*14,tone(color,.96+rand()*.17))
-   for(let j=0;j<9;j++){
-    const px=x-7+rand()*22-11,py=y-10+rand()*12-6
-    line([[px,py],[px+2.3,py-1.3]],'#fbffba3d',1.3)
-   }
-  }
- }
-}
-function bush(d,rand){
- for(const [x,y,r] of [[-9,-9,10],[6,-10,13],[0,-16,11],[1,-5,8]])d.orb(x,y,r,r*.94,tone('#719144',.9+rand()*.19))
- for(let j=0;j<6;j++)d.orb(rand()*22-10,-10-rand()*12,2.2,2.1,j%2?'#f9ce68':'#fff1bf')
-}
 function lamp(d){
  const {drum,orb,line,ellipse}=d
  drum(0,0,6,5,9,iron);drum(0,-8,3,1.8,58,iron)
@@ -263,7 +174,8 @@ function basin(d){
 
 // One half of a two-span boardwalk, clipped at its shared landing. The
 // near and far railings are separate depth layers above and below the deck.
-function span(d,sign,rail){
+function span(d,sign,rail,id){
+ const {deck,rail:post,trim}=coasts[id]
  const {c,line,beam,face,drum,ellipse}=d
  c.save()
  c.translate(sign===1?east[0]*10:1000-east[0]*10,east[1]*8)
@@ -275,26 +187,30 @@ function span(d,sign,rail){
    for(const t of [-16,16]){
     const [x,y]=pt(n,t)
     ellipse(x,y+31,13,4,null,'#fffcdaac',1.5)
-    drum(x,y+32,7,7,34,'#86674c')
+    drum(x,y+32,7,7,34,post)
    }
   }
   line([pt(0,0,-28),pt(length,0,-28)],'#22454555',37)
-  face([pt(0,19),pt(length+23,19),pt(length+23,19,-10),pt(0,19,-10)],'#73523a')
+  face([pt(0,19),pt(length+23,19),pt(length+23,19,-10),pt(0,19,-10)],post)
   const stride=length/19
   for(let j=0;j<22;j++){
    const n=j*stride
-   face([pt(n,-19),pt(n,19),pt(n+stride,19),pt(n+stride,-19)],j%3?'#ce9966':'#dba673','#84512d',.75)
+   face([pt(n,-19),pt(n,19),pt(n+stride,19),pt(n+stride,-19)],j%3?deck:tone(deck,1.1),post,.75)
    line([pt(n+1,-19),pt(n+1,19)],'#ffe4b699',.9)
+   if(id==='music'&&![2,6].includes(j%7))face([pt(n,-19),pt(n,1),pt(n+6,1),pt(n+6,-19)],iron)
+   if(id==='software'&&j%2)line([pt(n,11),pt(n+5,19)],trim,4)
    for(const t of [-15,15])ellipse(...pt(n+4,t),1,.65,'#513f34')
   }
  }else{
   const t=18*rail
   for(let i=0;i<=7;i++){
    const n=i*(length-t)/7
-   beam(pt(n,t),pt(n,t,26),4.6,wood)
-   if(i%3===0)drum(...pt(n,t,24),4,4,3,ivory)
+   beam(pt(n,t),pt(n,t,26),4.6,post)
+   if(i%3===0)drum(...pt(n,t,24),4,4,3,trim)
   }
-  for(const h of [10,24])beam(pt(0,t,h),pt(length-t,t,h),h===10?2.5:4,wood)
+  for(const h of [10,24])beam(pt(0,t,h),pt(length-t,t,h),h===10?2.5:4,post)
+  if(id==='net'||id==='ai')line([pt(0,t,24),pt(length-t,t,24)],trim,2)
+  if(id==='software'||id==='cyber')for(let i=0;i<7;i++)line([pt(i*(length-t)/7,t,25),pt((i+1)*(length-t)/7,t,1)],post,3)
  }
  c.restore()
 }
@@ -307,6 +223,7 @@ export function model(source,tier,id,scale){
  const rand=random(193+Math.max(0,id.charCodeAt(0))*173+tier*431)
  const plan=layout(id,tier)
  const realm=id==='game'||id==='cloud'?id:null
+ const markers=realm?[]:shoals(base,plan)
  base.local(500,404,()=>realm?platform(base,rand,plan):shore(base,rand,plan))
  trail(base,plan,source)
  if(tier>0)spans.push(-1)
@@ -340,7 +257,7 @@ export function model(source,tier,id,scale){
    mask.translate(w/2,h)
    if(index!==undefined)mask.scale(...footprint(plan,index,kind))
    if(realm)motion(drawing(mask),{kind,index,phase:0},null,id,plan.center,tier)
-   else details(drawing(mask),{kind,phase:0},null)
+   else if(!mechanism(drawing(mask),{kind,index,phase:0},null,0,0,id))details(drawing(mask),{kind,phase:0},null)
    mask.restore()
   }
   mask.globalCompositeOperation='source-in'
@@ -354,18 +271,19 @@ export function model(source,tier,id,scale){
   floor.restore()
   base.glow(x,y,r*1.4,r*.69,'#44342088')
   base.glow(x,y,r*.82,r*.41,'#3d2f21a6')
-  objects.push({bitmap,panes:pen.panes,roof:pen.roof,x,y,lean:0,phase:(x*.017+y*.038+tier*2.12)%tau,w,height,left,top,r,silhouette,alpha:1,kind,index,elapsed:Infinity,fade:!!realm||index!==undefined||kind==='tree'||kind===plan.center})
+  objects.push({bitmap,panes:pen.panes,roof:pen.roof,x,y,lean:0,phase:(x*.017+y*.038+tier*2.12)%tau,w,height,left,top,r,silhouette,alpha:1,kind,index,elapsed:Infinity,fade:!!realm||index!==undefined||kind==='tree'||kind==='pylon'||kind===plan.center})
  }
  // Keep footprints in the four beds. Small props are anchored beside the
  // sidewalk, leaving the centerline free even at the corners.
  const {kinds}=source
  plan.sites.forEach(([u,v],i)=>{
-  const size=footprint(plan,i,kinds[i])
+  const kind=realm?kinds[i]:harborKind(id,i,kinds[i])
+  const size=footprint(plan,i,kind)
   prop(u,v,256,250,100*size[0],d=>{
    d.c.scale(...size)
    if(realm)outpost(d,id,tier,i)
-   else building(d,kinds[i],tier,i)
-  },kinds[i],i)
+   else landmark(d,kind,id,tier,i)
+  },kind,i)
   objects.at(-1).size=size
  })
  // Furnish the open ground between lots. Reserve the entire width of
@@ -403,19 +321,17 @@ export function model(source,tier,id,scale){
  }
  if(realm)furnish(plan,place,prop)
  else{
-  const greens=['#528459','#89a457','#31705a','#71953f','#adb449']
-  place(plan.parks?12:plan.quay?5:8,.87,p=>!p.obscures&&!p.verge&&p.clearance>1.32&&p.y<7,({u,v},i)=>{
-   const pine=(i+tier+(id==='net'?2:0))%3===0
-   const color=greens[(i+2*tier)%greens.length],h=.73+rand()*.3
-   prop(u,v,132,165,39,d=>{
-    d.c.scale(.76,h)
-    tree(d,pine,i+67*tier,color)
-   },'tree')
+  place(id==='software'?4:plan.parks?10:8,.87,p=>!p.obscures&&!p.verge&&p.clearance>1.32&&p.y<7,({u,v},i)=>{
+   const h=.76+rand()*.24
+   prop(u,v,148,165,39,d=>{
+    d.c.scale(.9,h)
+    coastalTree(d,id,i+67*tier)
+   },id==='ai'||id==='software'?'pylon':'tree')
   })
-  place(5,.69,p=>p.clearance<1.48&&!p.obscures,({u,v})=>prop(u,v,24,91,10,lamp,'lamp'))
-  place(3,1.02,p=>p.clearance<1.85&&!p.verge,({u,v})=>prop(u,v,68,50,29,bench,'bench'))
-  place(13,.49,p=>!p.verge&&p.clearance>1.18,({u,v})=>prop(u,v,48,34,18,d=>bush(d,rand),'bush'))
-  place(8,.68,p=>p.verge&&Math.abs(p.x)<8,({u,v})=>{
+  place(5,.69,p=>p.clearance<1.48&&!p.obscures,({u,v})=>prop(u,v,24,91,10,id==='ai'?lightPost:lamp,'lamp'))
+  if(id!=='ai')place(3,1.02,p=>p.clearance<1.85&&!p.verge,({u,v})=>prop(u,v,68,50,29,bench,'bench'))
+  place(id==='ai'?6:11,.49,p=>!p.verge&&p.clearance>1.18,({u,v})=>prop(u,v,48,34,18,d=>verge(d,id),id==='ai'?'pylon':'bush'))
+  if(id!=='ai')place(8,.68,p=>p.verge&&Math.abs(p.x)<8,({u,v})=>{
    const end=plan.land(u+1,v)?1:-1
    prop(u,v,44,39,19,d=>{
     for(const h of [8,17])d.beam([-16*end,-9-h],[16*end,9-h],3,wood)
@@ -435,7 +351,7 @@ export function model(source,tier,id,scale){
   const y=i%2?800-h:h
   if(!onLand(plan,x/10,y/8)&&!onLand(plan,x/10,(y-45)/8))drops.push({x,y,phase:i*.31})
  }
- return {realm,tier,floor:floor.canvas,scale,objects,rails,puddles,drops,center:plan.center,activity:1+.05*tier+.065*source.growth}
+ return {id,shoals:markers,realm,tier,floor:floor.canvas,scale,objects,rails,puddles,drops,center:plan.center,activity:1+.05*tier+.065*source.growth}
 }
 
 function ring(c,x,y,actor){
@@ -485,8 +401,8 @@ function composite(scene,c,scale,a,shift,dt,full,time,still,light,clip){
  function dirty(x,y,w,h){
   left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x+w);bottom=Math.max(bottom,y+h)
  }
- if(full||advance&&scene.realm)dirty(-100,0,size,800)
- else if(advance)dirty(night||wet?-100:45,0,night||wet?1200:910,night||wet?800:706)
+ if(full||advance||scene.condition!==light.condition)dirty(-100,0,size,800)
+ scene.condition=light.condition
  const newPose=a&&(a.pose!==scene.pose||a.walk||dest||a.dust.length)
  scene.pose=a?.pose
  if(scene.previous&&newPose)dirty(...scene.previous)
@@ -558,7 +474,13 @@ function composite(scene,c,scale,a,shift,dt,full,time,still,light,clip){
   c.globalAlpha=1
   c.globalCompositeOperation='source-over'
  }
- if(wet)groundEffects(d,scene,now,wet,clip)
+ // The same local bounds cull rain impacts and coastal signals, including
+ // the smaller redraws during gestures and character animation.
+ if(!scene.realm){
+  const bounds={left,right,top,bottom}
+  if(wet)groundEffects(d,scene,now,wet,bounds)
+  coastWeather(d,scene,now,light,bounds)
+ }
  if(scene.realm)for(const rail of rails){
   if(rail.x>right||rail.x+200<left||top>455||bottom<245)continue
   transit(d,rail,now||0,scene.realm==='game')
@@ -615,8 +537,9 @@ function composite(scene,c,scale,a,shift,dt,full,time,still,light,clip){
   if(active||o.elapsed<1.65)d.local(o.x,o.y,()=>{
    if(o.size)c.scale(...o.size)
    if(scene.realm)return motion(d,o,now,scene.realm,scene.center,scene.tier)
-   if(active)details(d,o,now,scene.activity)
-   if(active&&(wet||night))weatherDetail(d,o,now,night,wet)
+   if(o.index!==undefined&&mechanism(d,o,now,night,wet,scene.id))return
+   if(active&&(scene.id!=='ai'||o.kind!=='lamp'))details(d,o,now,scene.activity)
+   if(active&&(wet||night))weatherDetail(d,o,now,night,wet,scene.id)
    if(o.elapsed<1.65)respond(d,o)
   })
   c.globalAlpha=1
@@ -678,10 +601,8 @@ export function archipelago(view,id,reduced,refresh){
   if(track!==id){dispose();return}
   owner=false
   // In Chromium a transferred GPU bitmap can go blank when its worker
-  // exits. Keep that worker with the sky/orbit textures across tier hops.
-  if(id==='cloud'||id==='game')return {islands,worker,busy}
-  worker?.terminate();worker=null
-  return {islands}
+  // exits. Keep it with the baked textures across all same-track hops.
+  return {islands,worker,busy}
  }}
  function dispose(){
   resize.disconnect()

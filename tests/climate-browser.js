@@ -109,16 +109,28 @@ try{
   })
   assert(fit,'Overlapping HUD at '+w)
  }
- // The same live storm stays in the HUD while each high-altitude map
- // depicts it below the deck. A tier hop must preserve the worker's
+ // The same live storm stays in the HUD while the coast, sky and orbit
+ // interpret it differently. A tier hop must preserve the worker's
  // transferred floor even on the next partial redraw around the actor.
  const click=selector=>page.locator(selector).first().evaluate(el=>el.click())
- for(const [track,effect,animation] of [['cloud','.sheet-light','lightning'],['game','.meteor-0','comet']]){
+ const skylines={cloud:['.sheet-light','lightning'],game:['.meteor-0','comet']}
+ const shoreMarks={cyber:'shield gate',net:'relay dome',trade:'exchange',ai:'neural hologram',music:'pipe organ',software:'steam engine'}
+ const boats=new Set(),waters=new Set()
+ for(const track of Object.keys({...skylines,...shoreMarks})){
+  const [effect,animation]=skylines[track]||[]
   await click('[data-path='+track+']')
-  await page.waitForSelector('.horizon[data-track='+track+']')
-  assert.equal(await page.locator('.map-window :is(.swell,.waterline,.skiff)').count(),0)
-  assert.equal(await page.locator('.canvas').evaluate(el=>getComputedStyle(el,'::before').display),'none')
-  assert.equal(await page.locator(effect).evaluate(el=>getComputedStyle(el).animationName),'none')
+  if(effect){
+   await page.waitForSelector('.horizon[data-track='+track+']')
+   assert.equal(await page.locator('.map-window :is(.swell,.waterline,.skiff)').count(),0)
+   assert.equal(await page.locator('.canvas').evaluate(el=>getComputedStyle(el,'::before').display),'none')
+   assert.equal(await page.locator(effect).evaluate(el=>getComputedStyle(el).animationName),'none')
+  }else{
+   assert.equal(await page.locator('.horizon').count(),0)
+   const name=shoreMarks[track]
+   assert.equal(await page.locator('.landmark[title*="'+name+'"]').count(),4)
+   boats.add(await page.locator('.active .skiff svg').evaluate(el=>el.innerHTML))
+   waters.add(await page.locator('.sea').evaluate(el=>getComputedStyle(el,'::before').backgroundImage))
+  }
   for(let tier=0;tier<4;tier++){
    await click('[data-fly="'+tier+'"]')
    await page.waitForFunction(()=>document.querySelector('.active .island').width>1)
@@ -135,15 +147,15 @@ try{
    }),track+' missing floor at tier '+tier)
   }
   await page.emulateMedia({reducedMotion:'no-preference'})
-  assert.equal(await page.locator(effect).evaluate(el=>getComputedStyle(el).animationName),animation)
-  assert.equal(await page.locator('.precipitation').evaluate(el=>el.width),1)
+  if(effect){
+   assert.equal(await page.locator(effect).evaluate(el=>getComputedStyle(el).animationName),animation)
+   assert.equal(await page.locator('.precipitation').evaluate(el=>el.width),1)
+  }else await page.waitForFunction(()=>document.querySelector('.precipitation').width>1)
   assert.deepEqual((await state(page)).slice(1),['rain','local'])
   await page.emulateMedia({reducedMotion:'reduce'})
  }
- await click('[data-path=cyber]')
- await page.emulateMedia({reducedMotion:'no-preference'})
- await page.waitForFunction(()=>document.querySelector('.precipitation').width>1)
- assert.equal(await page.locator('.horizon').count(),0)
+ assert.equal(boats.size,6)
+ assert.equal(waters.size,6)
  await page.close()
  const denied=await visit(false,0)
  const before=await state(denied.page)
@@ -165,5 +177,5 @@ try{
  assert.equal((await state(offline.page))[2],'cycle')
  assert(await offline.page.evaluate(()=>document.querySelector('#sky').width===innerWidth*2))
  assert.deepEqual(errors,[])
- console.log('PASS lighting boundaries, persistence, weather, permission fallback, motion, sky and orbit tiers, HUD')
+ console.log('PASS lighting boundaries, persistence, weather, permission fallback, motion, all 32 tiers, six coast palettes and boats, HUD')
 }finally{await browser.close()}
