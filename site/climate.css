@@ -1,0 +1,105 @@
+/* The two additions use the existing HUD rail and its type scale. */
+.sky-tools{display:flex;align-items:center;gap:4px;margin-left:auto}
+.sky-tools+.stats{margin-left:0}
+.sky-tools button{display:flex;align-items:center;justify-content:center;gap:6px;height:38px;min-width:38px;background:var(--paper);border-radius:14px;box-shadow:var(--shadow);font-size:13px;font-weight:700;color:var(--muted)}
+.sky-tools button:hover{color:var(--bright);background:var(--raised)}
+.sky-tools [data-weather-pill]{padding-inline:12px}
+.sky-tools [data-source=local] svg{color:var(--bright)}
+.sky-tools [data-lighting=moon]{color:#ffe1a0}
+.sky-tools [data-lighting=sun]{color:var(--gold)}
+@media(max-width:1120px){
+ .sky-tools [data-weather-pill]{padding:0}
+ .sky-tools span{display:none}
+ .sky-tools button{min-width:33px;height:36px;border-radius:12px}
+}
+@media(min-width:741px) and (max-width:815px){
+ .top .stats{gap:5px}.top{gap:5px}
+ .sky-tools button{min-width:29px}
+}
+@media(max-width:740px){
+ .sky-tools{grid-row:2;grid-column:1/-1;justify-self:stretch;justify-content:space-between;margin:0;pointer-events:none}
+ .sky-tools button{pointer-events:auto;min-width:38px;height:40px}
+ .top nav{grid-row:2}
+ .sky-tools+.stats{margin-left:auto}
+}
+@media(max-width:430px){
+ .top nav :is(button,.tab-label){padding-inline:clamp(6px,calc(16vw - 50px),17px)}
+ .sky-tools button{min-width:32px}
+}
+@media(max-width:359px){
+ .top nav :is(button,.tab-label){gap:4px;padding-inline:5px}
+}
+
+/* Ocean surfaces are underneath all controls and island geometry. */
+.sea:before,.sea:after{content:"";position:absolute;inset:0;pointer-events:none}
+.sea:before{background:#0F1E26;opacity:0;transition:opacity .62s}
+.sea:after{background:linear-gradient(140deg,#ffb24688,#ff9f5033);opacity:var(--sunset,0);transition:opacity 1.4s}
+[data-theme=night] .sea:before{opacity:1}
+[data-theme=night] body{background:#0F1E26}
+#sky,.seascape,.canvas:before,.waterline{transition:opacity .6s}
+[data-theme=night] #sky{opacity:.35}
+[data-theme=night] .seascape,[data-theme=night] .canvas:before{opacity:.44}
+[data-theme=night] .waterline{opacity:.57}
+[data-theme=night] .map-window .swell{stroke:#80b8bf}
+[data-theme=night] .map-window .mist{opacity:.18}
+.map-window .district.offstage :is(.mist,.swell,.climate,.waterline){visibility:hidden}
+.seascape:before,.seascape:after{content:"";position:absolute;pointer-events:none;opacity:0}
+.seascape:before{width:47%;height:35%;left:-8%;top:16%;background:radial-gradient(ellipse at 31% 54%,#21494e27,transparent 43%),radial-gradient(ellipse at 60% 36%,#21494e22,transparent 45%);transition:opacity 1.4s}
+[data-theme=day][data-weather=clear] .seascape:before{opacity:1;animation:cloud-shadow 52s linear infinite alternate}
+@keyframes cloud-shadow{to{transform:translate3d(128%,113%,0)}}
+[data-theme=night][data-weather=clear] .seascape:after{top:17%;left:8%;width:98px;height:2px;transform-origin:right;background:linear-gradient(90deg,transparent,#fff9cf);animation:meteor 16s linear infinite}
+@keyframes meteor{
+ 0%,77%,83%,100%{opacity:0}
+ 78%{opacity:0;transform:translate3d(0,0,0) rotate(26deg) scaleX(.1)}
+ 80%{opacity:1}
+ 83%{transform:translate3d(34vw,16vw,0) rotate(26deg) scaleX(1.1)}
+}
+.precipitation{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.precipitation[width="1"]{display:none}
+.map-window .islet:after{content:"";pointer-events:none;position:absolute;left:83%;top:30%;width:43%;height:23%;opacity:0;transition:opacity 1.6s;background:radial-gradient(ellipse at 51% 60%,#eef9ff7d,transparent 56%),radial-gradient(ellipse at 28% 39%,#e2edf663,transparent 40%)}
+[data-weather=mist] .district:not(:last-child) .islet:after{opacity:.85;animation:bridge-mist 14s ease-in-out infinite alternate}
+@keyframes bridge-mist{from{transform:translate3d(-12%,13%,0)}to{transform:translate3d(11%,-13%,0)}}
+.fireflies i{opacity:0;transition:opacity .6s}
+[data-theme=night]:not([data-weather=calm]) .fireflies i{opacity:1;width:3px;height:3px;background:#fff8b6;box-shadow:0 0 4px 1px #ffdd65,0 0 10px 4px #fad54c70;animation:glimmer 6s ease-in-out alternate infinite}
+@keyframes glimmer{0%,100%{opacity:0}20%{opacity:.77;transform:translate3d(8px,-13px,0)}55%{opacity:.18;transform:translate3d(-5px,-9px,0)}78%{opacity:.91;transform:translate3d(-14px,-25px,0)}}
+.map-window .offstage .islet:after,body:has(dialog[open]) .islet:after,body:has(dialog[open]) .seascape:before,body:has(dialog[open]) .seascape:after{animation-play-state:paused}
+
+/* Use the track hue for controls and a lighter mix for small type. */
+:root[data-theme=night]{
+ color-scheme:dark;
+ --paper:#161A20;--panel:#161A20;--text:#EAE6DF;--raised:#272e36;--ground:#1f252d;
+ --muted:#c2bfb9;--edge:#fff4d922;--line:#fff4d941;--gold:#ffc46c;
+ --shadow:inset 0 0 0 1px #f1e4d524,0 2px 0 #0a1119,0 7px 16px #0003
+}
+:root[data-theme=night],:root[data-theme=night] [style*="--accent"]{
+ --bright:color-mix(in srgb,var(--accent) 46%,#fff2df);
+ --tint:color-mix(in srgb,var(--accent) 26%,#1a1e26)
+}
+:root[data-theme=night] :focus-visible{outline-color:#ffd083}
+[data-theme=night] :is(nav button:not([aria-current]),.path:not([aria-pressed=true]),.tool,.caption,.minimap button,.modal-head button){color:var(--muted)}
+[data-theme=night] :is(.path .ic,.caption .ic,.bench .knobs output,.quest-link button,.hub b,.trail,.readout b,.readout strong,.grove a){color:var(--bright)}
+[data-theme=night] :is(nav button:not([aria-current]),.path,.tool,.switch button,.modal-head button):hover{background:var(--raised);color:var(--text)}
+[data-theme=night] :is(.switch [aria-pressed=true],.node.locked:not(.boss) .orb,.checklist b){background:var(--raised);color:var(--text)}
+[data-theme=night] :is(.xp-bar,.meter,.rounds i:not(.now,.passed)){background:#3c424a}
+[data-theme=night] .canvas .node:not([aria-pressed=true]),[data-theme=night] .satellite span{box-shadow:var(--shadow)}
+[data-theme=night] .canvas .node:not([aria-pressed=true]):after{box-shadow:2px 2px #0b121b}
+[data-theme=night] .map-window .node[aria-pressed=true]{background:var(--tint);color:var(--text);box-shadow:inset 0 0 0 1px var(--bright),0 3px #0a1119,0 6px 12px #0004}
+[data-theme=night] .stage{background:var(--ground);border-color:var(--edge)}
+[data-theme=night] .stage:before{opacity:.25}
+[data-theme=night] :is(.watch,.garden-bar button,.garden-controls button,.grove .help-step,.grove button[data-do]:not(.primary,.tool,.plain,[aria-pressed=true]),.lab-choice:not([aria-pressed=true]),.chip:not(.active,.correct),form button,.drag-card){
+ background:var(--raised);border-color:var(--edge);color:var(--text);box-shadow:var(--shadow)
+}
+[data-theme=night] :is(.garden-bar button:hover,.lab-choice[aria-pressed=true],.chip.active,.chip:hover:not(:disabled),.walk button[aria-pressed=true] span,.watch[aria-expanded=true]){color:var(--bright);background:var(--tint);box-shadow:var(--shadow)}
+[data-theme=night] :is(.grove .garden-card,.field-note,.grove details,.readout,.walk,.samples span,pre:not(.terminal *)){background:var(--ground);border-color:var(--edge)}
+[data-theme=night] :is(.modal-body ul,.modal-body .note,.modal-body [role=status],.task p,#continue p,.readout,.measure,.text-link,.grove p,.grove small,.field-note,.walk button,.sync-state){color:var(--muted)}
+[data-theme=night] :is(.grove output,.grove .eyeline,.grove .cleared,.account-feedback,.phase .past,.quotes b:first-child){color:#81d6ad}
+[data-theme=night] :is(.reset-link,.storage-note,.grove .due,.account-feedback.problem,.chip.danger,.quotes b:last-child,.countdown.urgent){color:#ffad92}
+[data-theme=night] .grove :is(input:not([type=range]),select,textarea):not(#tools *){background:var(--raised);border-color:var(--line)}
+[data-theme=night] :is(dialog,.account input,.account textarea){border-color:var(--line)}
+[data-theme=night] .arcade{background:var(--paper)}
+[data-theme=night] .scheme text:not(.light){fill:var(--text);paint-order:stroke;stroke:var(--ground);stroke-width:3px;stroke-linejoin:round}
+[data-theme=night] .scheme .wire{stroke:#aca89f}
+[data-theme=night] .plot circle[fill="#fff9ed"]{fill:var(--raised)}
+[data-theme=night] :is(.bench button,.bench select,.bench input[type=text],.checks span,.sources button,.tuning button,.tuning select,.music-check button,.beat-grid button,.fifths button,.answers .chip,#lab .choices .chip,.bins .chip){box-shadow:var(--shadow)}
+[data-theme=night] .walk button:not([aria-pressed=true]) span{background:var(--raised);box-shadow:0 0 0 4px var(--raised);border-color:var(--line)}
+[data-theme=night] .profile:after{box-shadow:0 0 0 2px var(--paper)}

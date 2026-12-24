@@ -1,8 +1,9 @@
 import {drawing,random,iso,tone,tau,slope} from './drawing.js'
-import {layout,footprint,ground,closest} from './layout.js'
+import {layout,footprint,ground,closest,onLand} from './layout.js'
 import {details,wind,monument} from './idle.js'
 import {respond} from './reactions.js'
 import {building} from './landmarks.js'
+import {nightLayer,weatherDetail,groundEffects} from './illumination.js'
 import {project,east,bend,spacing,streets,walkTo} from './walkways.js'
 
 const iron='#384748',wood='#a76540',ivory='#fff1ce'
@@ -300,7 +301,7 @@ const size=1200
 export function model(source,tier,id,scale){
  const floor=canvas(size,800,scale)
  floor.translate(100,0)
- const base=drawing(floor),objects=[],spans=[]
+ const base=drawing(floor),objects=[],spans=[],rails=[]
  const rand=random(193+Math.max(0,id.charCodeAt(0))*173+tier*431)
  const plan=layout(id,tier)
  base.local(500,404,()=>shore(base,rand,plan))
@@ -308,6 +309,15 @@ export function model(source,tier,id,scale){
  if(tier>0)spans.push(-1)
  if(tier<3)spans.push(1)
  for(const s of spans){span(base,s,0);span(base,s,-1)}
+ // The front railing has to stay in front of the walker. Store just the
+ // strip around it, snapped to the same pixel grid as the bridge deck.
+ for(const sign of spans){
+  const x=sign<0?-100:900,y=250
+  const strip=canvas(200,180,scale)
+  strip.translate(-x,-y)
+  span(drawing(strip),sign,1)
+  rails.push({x,y,bitmap:strip.canvas})
+ }
  // Each prop has its own transparent bitmap and foot pivot. Flatten a
  // silhouette in the sun direction and add a smaller contact shadow.
  function prop(u,v,w,h,r,paint,kind,index){
@@ -315,7 +325,9 @@ export function model(source,tier,id,scale){
   const top=y-h,left=x-w/2,height=h+Math.ceil(r*.65)+4
   const layer=canvas(w,height,scale)
   layer.translate(w/2,h)
-  paint(drawing(layer))
+  const pen=drawing(layer)
+  if(index!==undefined)pen.panes=[]
+  paint(pen)
   const bitmap=layer.canvas
   const mask=canvas(w,height,.5)
   mask.drawImage(bitmap,0,0,w,height)
@@ -337,7 +349,7 @@ export function model(source,tier,id,scale){
   floor.restore()
   base.glow(x,y,r*1.4,r*.69,'#44342088')
   base.glow(x,y,r*.82,r*.41,'#3d2f21a6')
-  objects.push({bitmap,x,y,lean:0,phase:(x*.017+y*.038+tier*2.12)%tau,w,height,left,top,r,silhouette,alpha:1,kind,index,elapsed:Infinity,fade:index!==undefined||kind==='tree'||kind===plan.center})
+  objects.push({bitmap,panes:pen.panes,roof:pen.roof,x,y,lean:0,phase:(x*.017+y*.038+tier*2.12)%tau,w,height,left,top,r,silhouette,alpha:1,kind,index,elapsed:Infinity,fade:index!==undefined||kind==='tree'||kind===plan.center})
  }
  // Keep footprints in the four beds. Small props are anchored beside the
  // sidewalk, leaving the centerline free even at the corners.
@@ -405,7 +417,16 @@ export function model(source,tier,id,scale){
  prop(plan.u,plan.v,100,105,34,plan.center==='fountain'?basin:d=>monument(d,plan.center),plan.center)
 
  objects.sort((a,b)=>a.y-b.y)
- return {floor:floor.canvas,objects,spans,center:plan.center,activity:1+.05*tier+.065*source.growth}
+ const puddles=roads.routes.filter(r=>!r.bridge&&!r.side).slice(0,8).map(({a,b},i)=>({
+  x:500+23*(a[0]+b[0]),y:404+13*(a[1]+b[1]),phase:i*.37
+ }))
+ const drops=[]
+ for(let i=0;i<24;i++){
+  const x=i*317%1180-90,h=25+i*79%81+Math.abs(x-500)*.22
+  const y=i%2?800-h:h
+  if(!onLand(plan,x/10,y/8)&&!onLand(plan,x/10,(y-45)/8))drops.push({x,y,phase:i*.31})
+ }
+ return {floor:floor.canvas,scale,objects,rails,puddles,drops,center:plan.center,activity:1+.05*tier+.065*source.growth}
 }
 
 function ring(c,x,y,actor){
@@ -434,8 +455,14 @@ function covers(o,x,y,w){
  return false
 }
 
-function composite(scene,c,scale,a,shift,dt,full,time,still){
- const {objects,floor,spans}=scene
+function composite(scene,c,scale,a,shift,dt,full,time,still,light,clip){
+ const {objects,floor,rails}=scene
+ const {night,wet,sunset}=light
+ if(night&&!scene.dark)nightLayer(scene,scene.scale)
+ if(scene.night!==night||scene.wet!==wet||scene.sunset!==sunset){
+  full=true
+  scene.night=night;scene.wet=wet;scene.sunset=sunset
+ }
  const d=drawing(c)
  const x=a?a.x*10-shift:-1000,y=a?a.y*8:0
  const w=a?.width||0,h=w*7/6
@@ -450,7 +477,7 @@ function composite(scene,c,scale,a,shift,dt,full,time,still){
   left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x+w);bottom=Math.max(bottom,y+h)
  }
  if(full)dirty(-100,0,size,800)
- else if(advance)dirty(45,0,910,706)
+ else if(advance)dirty(night||wet?-100:45,0,night||wet?1200:910,night||wet?800:706)
  const newPose=a&&(a.pose!==scene.pose||a.walk||dest||a.dust.length)
  scene.pose=a?.pose
  if(scene.previous&&newPose)dirty(...scene.previous)
@@ -461,25 +488,42 @@ function composite(scene,c,scale,a,shift,dt,full,time,still){
  const here=a&&x>-100-w&&x<1100+w
  scene.previous=here?[x-w*.65,y-h,w*1.3,h*1.32]:null
  if(here&&newPose)dirty(...scene.previous)
+ // Pose changes (blinks, gestures, etc.) do not affect depth. Only a
+ // change of world coordinates or physical footprint invalidates the tests.
+ const moved=scene.actorX!==x||scene.actorY!==y||scene.actorWidth!==w
+ if(moved){
+  scene.actorX=x;scene.actorY=y;scene.actorWidth=w
+  scene.insert=here?objects.findIndex(o=>o.y>y):-1
+ }
+ if(!full&&!advance&&!moved&&!scene.animating&&left===Infinity)return
+ scene.animating=false
  for(const o of objects){
   if(o.elapsed<1.65){
    o.elapsed=still?Infinity:o.elapsed+dt
+   scene.animating=true
    dirty(o.x-200,o.y-330,400,425)
   }
-  if(o.kind==='tree'||o.kind==='bush'){
+  if((advance||o.elapsed<1.65)&&(o.kind==='tree'||o.kind==='bush')){
    const gust=now===null?0:wind(now,o.x+shift,o.y,o.phase)
    const shake=o.elapsed<1.65?.074*Math.sin(o.elapsed*10)*(1-o.elapsed/1.65):0
    o.lean=-(gust*(o.kind==='tree'?.045:.06)+shake)
   }
-  const hidden=here&&o.fade&&covers(o,x,y,w)
-  const target=hidden?.26:1
+  if(moved)o.occluded=here&&o.fade&&covers(o,x,y,w)
+  const target=o.occluded?.26:1
   if(target!==o.alpha){
+   scene.animating=true
    o.alpha+=Math.sign(target-o.alpha)*Math.min(Math.abs(target-o.alpha),dt?dt*5:1)
    dirty(o.left,o.top,o.w,o.height)
   }
  }
  for(const f of a?.dust||[])dirty(f.x-shift-12,f.y-14,24,28)
- if(right<=-100||left>=1100)return
+ // With reduced motion there is no next ambient frame to clear a
+ // previous pose that is currently outside the viewport.
+ if(!full&&!still){
+  left=Math.max(left,clip.left);right=Math.min(right,clip.right)
+  top=Math.max(top,clip.top);bottom=Math.min(bottom,clip.bottom)
+ }
+ if(right<=left||bottom<=top||right<=-100||left>=1100)return
  left=Math.floor(left)-2;top=Math.floor(top)-2;right=Math.ceil(right)+2;bottom=Math.ceil(bottom)+2
  c.save()
  // Clip on both integer pixel boundaries before applying the world matrix.
@@ -488,9 +532,21 @@ function composite(scene,c,scale,a,shift,dt,full,time,still){
  c.rect(x0,y0,Math.ceil((right+100)*scale)-x0,Math.ceil(bottom*scale)-y0)
  c.clip()
  c.globalCompositeOperation='copy'
- c.drawImage(floor,0,0)
+ c.drawImage(night===1?scene.dark:floor,0,0,c.canvas.width,c.canvas.height)
  c.globalCompositeOperation='source-over'
+ if(night>0&&night<1){
+  c.globalAlpha=night;c.drawImage(scene.dark,0,0,c.canvas.width,c.canvas.height);c.globalAlpha=1
+ }
  c.setTransform(scale,0,0,scale,scale*100,0)
+ if(sunset){
+  c.globalCompositeOperation='source-atop'
+  c.globalAlpha=sunset*.15
+  c.fillStyle='#ff9d34'
+  c.fillRect(-100,0,size,800)
+  c.globalAlpha=1
+  c.globalCompositeOperation='source-over'
+ }
+ if(wet)groundEffects(d,scene,now,wet,clip)
  if(scene.ripple)ring(c,a.tx*10-shift,a.ty*8,a)
  for(const f of a?.dust||[]){
   const r=1-f.age/.36
@@ -506,40 +562,68 @@ function composite(scene,c,scale,a,shift,dt,full,time,still){
   c.drawImage(a.canvas,x-w/2,y-h*.842,w,h)
   painted=true
  }
- for(const o of objects){
-  if(o.elapsed>=1.65&&(o.left>right+12||o.left+o.w<left-12||o.top>bottom+35||o.top+o.height<top-4))continue
-  if(!painted&&o.y>y)player()
+ for(let i=0;i<objects.length;i++){
+  const o=objects[i]
+  if(!painted&&scene.insert===i)player()
+  const pad=o.kind==='lighthouse'&&night?265:o.kind==='lamp'&&night?42:12
+  if(o.elapsed>=1.65&&(o.left>right+pad||o.left+o.w<left-pad||o.top>bottom+pad+35||o.top+o.height<top-pad))continue
+  const bitmap=night===1?o.dark:o.bitmap
   c.globalAlpha=o.alpha
   if(o.lean){
-   d.local(o.x,o.y,()=>{
-    c.transform(1,0,o.lean,1,0,0)
-    c.drawImage(o.bitmap,-o.w/2,o.top-o.y,o.w,o.height)
-   })
+   c.save()
+   c.translate(o.x,o.y);c.transform(1,0,o.lean,1,0,0)
+   c.drawImage(bitmap,-o.w/2,o.top-o.y,o.w,o.height)
+   if(night>0&&night<1){
+    c.globalAlpha=o.alpha*night
+    c.drawImage(o.dark,-o.w/2,o.top-o.y,o.w,o.height)
+   }
+   c.restore()
   }else{
-   // Cached props already have the target density. Preserve native pixels.
-   c.drawImage(o.bitmap,Math.round(o.left*scale)/scale,Math.round(o.top*scale)/scale,
-    o.bitmap.width/scale,o.bitmap.height/scale)
+   // Snap pivots to destination pixels while reusing the HiDPI source.
+   const px=Math.round(o.left*scale)/scale,py=Math.round(o.top*scale)/scale
+   c.drawImage(bitmap,px,py,bitmap.width/scene.scale,bitmap.height/scene.scale)
+   if(night>0&&night<1){
+    c.globalAlpha=o.alpha*night
+    c.drawImage(o.dark,px,py,bitmap.width/scene.scale,bitmap.height/scene.scale)
+    c.globalAlpha=o.alpha
+   }
   }
   const active=o.index!==undefined||o.kind==='lamp'||o.kind===scene.center
   if(active||o.elapsed<1.65)d.local(o.x,o.y,()=>{
    if(o.size)c.scale(...o.size)
    if(active)details(d,o,now,scene.activity)
+   if(active&&(wet||night))weatherDetail(d,o,now,night,wet)
    if(o.elapsed<1.65)respond(d,o)
   })
   c.globalAlpha=1
  }
  if(!painted)player()
- for(const s of spans)if(s<0?left<103:right>897)span(d,s,1)
+ for(const rail of rails){
+  if(rail.x>right||rail.x+200<left||top>430||bottom<250)continue
+  c.drawImage(night===1?rail.dark:rail.bitmap,rail.x,rail.y,200,180)
+  if(night>0&&night<1){
+   c.globalAlpha=night
+   c.drawImage(rail.dark,rail.x,rail.y,200,180)
+   c.globalAlpha=1
+  }
+ }
  c.restore()
 }
 
 // Warm adjoining tiers while the player explores. Keep a bounded cache
 // and a single outstanding job so fast gestures can't queue stale builds.
 function release(scene){
- scene?.floor.close?.()
- for(const o of scene?.objects||[])o.bitmap.close?.()
+ if(!scene)return
+ scene.floor.close?.();scene.dark?.close?.()
+ for(const o of [...scene.objects,...scene.rails]){
+  o.bitmap.close?.();o.dark?.close?.()
+ }
 }
+// A lesson selection rebuilds the DOM but keeps the same track. Hand the
+// baked textures to the next mount when its progress and geometry match.
+let previousMount
 export function archipelago(view,id,reduced,refresh){
+ const previous=previousMount?.take(id)
  const islands=Array.from(view.querySelectorAll('.district'),(land,tier)=>{
   const el=land.querySelector('canvas.island')
   const source={
@@ -548,11 +632,35 @@ export function archipelago(view,id,reduced,refresh){
    accent:getComputedStyle(land).getPropertyValue('--deep').trim()||'#a76540',
    growth:Number(land.dataset.growth)
   }
-  return {el,land,tier,source,c:el.getContext('2d')}
+  const cached=previous?.[tier]
+  const item={el,land,tier,source,c:el.getContext('2d'),clip:{}}
+  if(cached&&JSON.stringify(cached.source)===JSON.stringify(source)){
+   item.ready=cached.ready
+   if(cached.scene){
+    release(item.ready?.scene)
+    item.ready={scene:cached.scene,scale:cached.scale}
+   }
+  }else if(cached){
+   release(cached.scene);release(cached.ready?.scene)
+  }
+  return item
  })
- let width=0,zoom=1,ratio=0,pan=0,viewport=view.clientWidth
- let worker,busy=false
+ let width=0,zoom=1,ratio=0,pan=0,panY=0,viewport=view.clientWidth
+ let height=view.clientHeight,owner=true
+ const plane=view.querySelector('.canvas')
+ let planeCenter=plane.offsetTop+plane.clientHeight/2
+ previousMount={take(track){
+  if(track!==id){dispose();return}
+  owner=false
+  worker?.terminate();worker=null
+  return islands
+ }}
+ let worker,busy=false,initial=true
  function dispose(){
+  resize.disconnect()
+  if(!owner)return
+  owner=false
+  previousMount=null
   worker?.terminate()
   worker=null
   for(const item of islands){
@@ -580,34 +688,43 @@ export function archipelago(view,id,reduced,refresh){
    }
   }catch{fail()}
  }
- function measure(z,x=pan,w=viewport,isletWidth){
-  pan=x;viewport=w;zoom=z
+ function measure(z,x=pan,w=viewport,isletWidth,y=panY){
+  pan=x;panY=y;viewport=w;zoom=z
   width=isletWidth??islands[0].el.parentElement.clientWidth
-  ratio=Math.min(window.devicePixelRatio||1,3)
+  ratio=Math.min(window.devicePixelRatio||1,2)
  }
- function paint(a,dt,time){
-  if(!width||ratio!==Math.min(window.devicePixelRatio||1,3))measure(zoom)
+ const resize=new ResizeObserver(()=>{
+  height=view.clientHeight
+  planeCenter=plane.offsetTop+plane.clientHeight/2
+ })
+ resize.observe(view)
+ function paint(a,dt,time,light){
+  if(!width||ratio!==Math.min(window.devicePixelRatio||1,2))measure(zoom)
   if(!width)return
-  // Keep the original supersampling margin, DPR and zoom buckets.
-  const density=Math.max(1.6,Math.ceil(Math.max(1.2,ratio)*zoom*2)/2)
+  // Budget for maximum optical zoom up front. Neither the bake key nor
+  // the character's world footprint depends on a camera gesture.
+  const density=Math.max(2.5,ratio*2)
   const resolution=Math.min(3200,Math.max(1000,Math.ceil(width*density/100)*100))
   const scale=resolution/1000
-  const still=reduced()
+  const still=reduced(),unit=width*zoom/1000
   let candidate,priority=Infinity
   for(const item of islands){
-   const {el,land,tier,c,source}=item
-   const center=Math.abs(pan+tier*spacing/100*width*zoom)
-   const distance=center/(width*zoom)
-   const active=land.classList.contains('active')
-   const onstage=active||!land.classList.contains('offstage')
-   const visible=center<viewport/2+width*zoom*.51
-   const hasWalker=a&&Math.abs(a.x-tier*spacing-50)<73
-   const needed=onstage||hasWalker||center<viewport/2+width*zoom*.6
-   // At high densities cache the next landing only when it approaches.
-   const near=distance<=(resolution<=1800?1.5:1.06)
-   if(!needed&&!near){
-    if(item.scene){release(item.scene);item.scene=null;el.width=el.height=1}
-    if(item.ready){release(item.ready.scene);item.ready=null}
+   const {el,tier,c,source,clip}=item
+   const center=pan+tier*spacing*10*unit
+   const distance=Math.abs(center)/(width*zoom)
+   // A full half-bridge extends to 60% of the islet width. Keep a
+   // small guard band for the time between two landscape updates.
+   const cx=viewport/2+center,cy=planeCenter+panY
+   clip.left=500-(cx+64)/unit;clip.right=500+(viewport-cx+64)/unit
+   clip.top=400-(cy+64)/unit;clip.bottom=400+(height-cy+64)/unit
+   const visible=cx+unit*600>0&&cx-unit*600<viewport&&cy+unit*400>0&&cy-unit*400<height
+   const near=distance<1.52
+   // Keep the four small tiers resident. For very large HiDPI textures,
+   // retain a sliding window around the camera to bound GPU memory.
+   if(!near&&!visible&&resolution>1800){
+    release(item.scene);release(item.ready?.scene)
+    if(item.scene)el.width=el.height=1
+    item.scene=item.ready=null
     continue
    }
    if(item.ready&&item.ready.scale!==scale){
@@ -616,10 +733,9 @@ export function archipelago(view,id,reduced,refresh){
    }
    let full=false
    if(!item.scene||item.scale!==scale){
-    // Always supply a complete first frame, including on browsers without
-    // worker canvases. While zooming retain the last sharp frame until
-    // the new backing store can replace it in one paint.
-    if(item.ready||needed&&(!worker||!item.scene&&(visible||active||hasWalker))){
+    // Only a cold first frame or a browser without OffscreenCanvas needs
+    // a synchronous bake. Never duplicate a pending worker job on a drag.
+    if(visible&&(item.ready||!worker||initial)){
      const next=item.ready?.scene??model(source,tier,id,scale)
      item.ready=null
      if(item.scene)next.objects.forEach((o,i)=>{
@@ -630,21 +746,30 @@ export function archipelago(view,id,reduced,refresh){
      release(item.scene)
      item.scale=scale
      item.scene=next
-     el.width=resolution*1.2;el.height=resolution*.8
      full=true
-    }else if(worker&&!busy){
+    }else if((visible||near)&&worker&&!busy&&!item.ready){
      const rank=distance+(visible?0:4)
      if(rank<priority){priority=rank;candidate=item}
     }
    }
-   if(item.scene&&(full||visible||hasWalker||item.scene.previous)){
-    composite(item.scene,c,item.scale,a,tier*spacing*10,dt,full,time,still)
+   if(visible&&item.scene){
+    // Keep fill rate proportional to the view, not maximum zoom. Two
+    // output sizes share the exact same pre-baked terrain and hit masks.
+    const normal=Math.max(1000,Math.ceil(width*Math.max(1.6,ratio*1.25)/100)*100)
+    const output=Math.min(item.scale*1000,zoom>1.25?resolution:normal)
+    if(el.width!==Math.round(output*1.2)){
+     el.width=Math.round(output*1.2);el.height=Math.round(output*.8)
+     full=true
+    }
+    composite(item.scene,c,output/1000,a,tier*spacing*10,dt,full||!item.visible,time,still,light,clip)
    }
+   item.visible=visible
   }
+  initial=false
   if(candidate){
    busy=true
    const {source,tier}=candidate
-   worker.postMessage({source,tier,id,scale})
+   worker.postMessage({source,tier,id,scale,night:!!light.night})
   }
  }
  // A painted pixel is a hit even outside a landmark's accessible button.
@@ -660,13 +785,13 @@ export function archipelago(view,id,reduced,refresh){
    for(let i=scene.objects.length-1;i>=0;i--){
     const o=scene.objects[i],{data,width,height}=o.silhouette
     const u=Math.floor((x-o.left-o.lean*(y-o.y))/2),v=Math.floor((y-o.top)/2)
-    if(u>=0&&v>=0&&u<width&&v<height&&data[4*(v*width+u)+3]>80)return {o,land}
+    if(u>=0&&v>=0&&u<width&&v<height&&data[4*(v*width+u)+3]>80)return {o,land,scene}
    }
   }
  }
  function activate(tier,index){
   const model=islands[tier].scene?.objects.find(o=>o.index===index)
-  if(model&&!reduced())model.elapsed=0
+  if(model&&!reduced()){model.elapsed=0;islands[tier].scene.animating=true}
  }
  // Keep a small tap target at the center of open structures such as
  // the radio mast. Transparent button margins belong to the pavement.
@@ -685,7 +810,7 @@ export function archipelago(view,id,reduced,refresh){
     actor.rest=0
     e.preventDefault()
    }else if(hit?.o&&hit.o.index===undefined){
-    if(!reduced())hit.o.elapsed=0
+    if(!reduced()){hit.o.elapsed=0;hit.scene.animating=true}
     e.preventDefault()
    }else{
     const painted=hit?.o&&hit.land.querySelectorAll('.landmark')[hit.o.index]
