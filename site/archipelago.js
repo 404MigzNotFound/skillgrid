@@ -2,6 +2,8 @@ import {drawing,random,iso,tone,tau,slope} from './drawing.js'
 import {layout,footprint,ground,closest,onLand} from './layout.js'
 import {details,wind,monument} from './idle.js'
 import {respond} from './reactions.js'
+import {platform,skySpan,transit} from './platforms.js'
+import {outpost,furnish,motion} from './outposts.js'
 import {building} from './landmarks.js'
 import {nightLayer,weatherDetail,groundEffects} from './illumination.js'
 import {project,east,bend,spacing,streets,walkTo} from './walkways.js'
@@ -304,18 +306,20 @@ export function model(source,tier,id,scale){
  const base=drawing(floor),objects=[],spans=[],rails=[]
  const rand=random(193+Math.max(0,id.charCodeAt(0))*173+tier*431)
  const plan=layout(id,tier)
- base.local(500,404,()=>shore(base,rand,plan))
+ const realm=id==='game'||id==='cloud'?id:null
+ base.local(500,404,()=>realm?platform(base,rand,plan):shore(base,rand,plan))
  trail(base,plan,source)
  if(tier>0)spans.push(-1)
  if(tier<3)spans.push(1)
- for(const s of spans){span(base,s,0);span(base,s,-1)}
+ const bridge=realm?skySpan:span
+ for(const s of spans){bridge(base,s,0,id);bridge(base,s,-1,id)}
  // The front railing has to stay in front of the walker. Store just the
  // strip around it, snapped to the same pixel grid as the bridge deck.
  for(const sign of spans){
   const x=sign<0?-100:900,y=250
   const strip=canvas(200,180,scale)
   strip.translate(-x,-y)
-  span(drawing(strip),sign,1)
+  bridge(drawing(strip),sign,1,id)
   rails.push({x,y,bitmap:strip.canvas})
  }
  // Each prop has its own transparent bitmap and foot pivot. Flatten a
@@ -335,7 +339,8 @@ export function model(source,tier,id,scale){
    mask.save()
    mask.translate(w/2,h)
    if(index!==undefined)mask.scale(...footprint(plan,index,kind))
-   details(drawing(mask),{kind,phase:0},null)
+   if(realm)motion(drawing(mask),{kind,index,phase:0},null,id,plan.center,tier)
+   else details(drawing(mask),{kind,phase:0},null)
    mask.restore()
   }
   mask.globalCompositeOperation='source-in'
@@ -349,7 +354,7 @@ export function model(source,tier,id,scale){
   floor.restore()
   base.glow(x,y,r*1.4,r*.69,'#44342088')
   base.glow(x,y,r*.82,r*.41,'#3d2f21a6')
-  objects.push({bitmap,panes:pen.panes,roof:pen.roof,x,y,lean:0,phase:(x*.017+y*.038+tier*2.12)%tau,w,height,left,top,r,silhouette,alpha:1,kind,index,elapsed:Infinity,fade:index!==undefined||kind==='tree'||kind===plan.center})
+  objects.push({bitmap,panes:pen.panes,roof:pen.roof,x,y,lean:0,phase:(x*.017+y*.038+tier*2.12)%tau,w,height,left,top,r,silhouette,alpha:1,kind,index,elapsed:Infinity,fade:!!realm||index!==undefined||kind==='tree'||kind===plan.center})
  }
  // Keep footprints in the four beds. Small props are anchored beside the
  // sidewalk, leaving the centerline free even at the corners.
@@ -358,7 +363,8 @@ export function model(source,tier,id,scale){
   const size=footprint(plan,i,kinds[i])
   prop(u,v,256,250,100*size[0],d=>{
    d.c.scale(...size)
-   building(d,kinds[i],tier,i)
+   if(realm)outpost(d,id,tier,i)
+   else building(d,kinds[i],tier,i)
   },kinds[i],i)
   objects.at(-1).size=size
  })
@@ -395,38 +401,41 @@ export function model(source,tier,id,scale){
    if(!--count)break
   }
  }
- const greens=['#528459','#89a457','#31705a','#71953f','#adb449']
- place(plan.parks?12:plan.quay?5:8,.87,p=>!p.obscures&&!p.verge&&p.clearance>1.32&&p.y<7,({u,v},i)=>{
-  const pine=(i+tier+(id==='net'?2:0))%3===0
-  const color=greens[(i+2*tier)%greens.length],h=.73+rand()*.3
-  prop(u,v,132,165,39,d=>{
-   d.c.scale(.76,h)
-   tree(d,pine,i+67*tier,color)
-  },'tree')
- })
- place(5,.69,p=>p.clearance<1.48&&!p.obscures,({u,v})=>prop(u,v,24,91,10,lamp,'lamp'))
- place(3,1.02,p=>p.clearance<1.85&&!p.verge,({u,v})=>prop(u,v,68,50,29,bench,'bench'))
- place(13,.49,p=>!p.verge&&p.clearance>1.18,({u,v})=>prop(u,v,48,34,18,d=>bush(d,rand),'bush'))
- place(8,.68,p=>p.verge&&Math.abs(p.x)<8,({u,v})=>{
-  const end=plan.land(u+1,v)?1:-1
-  prop(u,v,44,39,19,d=>{
-   for(const h of [8,17])d.beam([-16*end,-9-h],[16*end,9-h],3,wood)
-   d.drum(0,0,4,4,23,iron);d.drum(0,-22,4,4,3,'#dbaf68')
-  },'fence')
- })
- prop(plan.u,plan.v,100,105,34,plan.center==='fountain'?basin:d=>monument(d,plan.center),plan.center)
+ if(realm)furnish(plan,place,prop)
+ else{
+  const greens=['#528459','#89a457','#31705a','#71953f','#adb449']
+  place(plan.parks?12:plan.quay?5:8,.87,p=>!p.obscures&&!p.verge&&p.clearance>1.32&&p.y<7,({u,v},i)=>{
+   const pine=(i+tier+(id==='net'?2:0))%3===0
+   const color=greens[(i+2*tier)%greens.length],h=.73+rand()*.3
+   prop(u,v,132,165,39,d=>{
+    d.c.scale(.76,h)
+    tree(d,pine,i+67*tier,color)
+   },'tree')
+  })
+  place(5,.69,p=>p.clearance<1.48&&!p.obscures,({u,v})=>prop(u,v,24,91,10,lamp,'lamp'))
+  place(3,1.02,p=>p.clearance<1.85&&!p.verge,({u,v})=>prop(u,v,68,50,29,bench,'bench'))
+  place(13,.49,p=>!p.verge&&p.clearance>1.18,({u,v})=>prop(u,v,48,34,18,d=>bush(d,rand),'bush'))
+  place(8,.68,p=>p.verge&&Math.abs(p.x)<8,({u,v})=>{
+   const end=plan.land(u+1,v)?1:-1
+   prop(u,v,44,39,19,d=>{
+    for(const h of [8,17])d.beam([-16*end,-9-h],[16*end,9-h],3,wood)
+    d.drum(0,0,4,4,23,iron);d.drum(0,-22,4,4,3,'#dbaf68')
+   },'fence')
+  })
+  prop(plan.u,plan.v,100,105,34,plan.center==='fountain'?basin:d=>monument(d,plan.center),plan.center)
+ }
 
  objects.sort((a,b)=>a.y-b.y)
- const puddles=roads.routes.filter(r=>!r.bridge&&!r.side).slice(0,8).map(({a,b},i)=>({
+ const puddles=realm?[]:roads.routes.filter(r=>!r.bridge&&!r.side).slice(0,8).map(({a,b},i)=>({
   x:500+23*(a[0]+b[0]),y:404+13*(a[1]+b[1]),phase:i*.37
  }))
  const drops=[]
- for(let i=0;i<24;i++){
+ for(let i=0;!realm&&i<24;i++){
   const x=i*317%1180-90,h=25+i*79%81+Math.abs(x-500)*.22
   const y=i%2?800-h:h
   if(!onLand(plan,x/10,y/8)&&!onLand(plan,x/10,(y-45)/8))drops.push({x,y,phase:i*.31})
  }
- return {floor:floor.canvas,scale,objects,rails,puddles,drops,center:plan.center,activity:1+.05*tier+.065*source.growth}
+ return {realm,tier,floor:floor.canvas,scale,objects,rails,puddles,drops,center:plan.center,activity:1+.05*tier+.065*source.growth}
 }
 
 function ring(c,x,y,actor){
@@ -476,7 +485,7 @@ function composite(scene,c,scale,a,shift,dt,full,time,still,light,clip){
  function dirty(x,y,w,h){
   left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x+w);bottom=Math.max(bottom,y+h)
  }
- if(full)dirty(-100,0,size,800)
+ if(full||advance&&scene.realm)dirty(-100,0,size,800)
  else if(advance)dirty(night||wet?-100:45,0,night||wet?1200:910,night||wet?800:706)
  const newPose=a&&(a.pose!==scene.pose||a.walk||dest||a.dust.length)
  scene.pose=a?.pose
@@ -516,7 +525,10 @@ function composite(scene,c,scale,a,shift,dt,full,time,still,light,clip){
    dirty(o.left,o.top,o.w,o.height)
   }
  }
- for(const f of a?.dust||[])dirty(f.x-shift-12,f.y-14,24,28)
+ for(const f of a?.dust||[]){
+  const jet=scene.realm==='game'?w*.42:0
+  dirty(f.x-shift-12,f.y-14-jet,24,28+jet)
+ }
  // With reduced motion there is no next ambient frame to clear a
  // previous pose that is currently outside the viewport.
  if(!full&&!still){
@@ -547,10 +559,21 @@ function composite(scene,c,scale,a,shift,dt,full,time,still,light,clip){
   c.globalCompositeOperation='source-over'
  }
  if(wet)groundEffects(d,scene,now,wet,clip)
+ if(scene.realm)for(const rail of rails){
+  if(rail.x>right||rail.x+200<left||top>455||bottom<245)continue
+  transit(d,rail,now||0,scene.realm==='game')
+ }
  if(scene.ripple)ring(c,a.tx*10-shift,a.ty*8,a)
  for(const f of a?.dust||[]){
   const r=1-f.age/.36
   if(r<=0)continue
+  if(scene.realm==='game'){
+   c.globalAlpha=r
+   const y=f.y-w*(.1+.23*r)
+   d.glow(f.x-shift,y,11,13,'#55eaffdc')
+   d.ellipse(f.x-shift,y,3*r,4*r,'#b7ffff')
+   continue
+  }
   c.globalAlpha=r*.52
   d.ellipse(f.x-shift,f.y,4,2,'#6f5936')
   d.ellipse(f.x-shift+3*(1-r),f.y-7*(1-r),2.7-r,2.7-r,'#fff1c4')
@@ -591,6 +614,7 @@ function composite(scene,c,scale,a,shift,dt,full,time,still,light,clip){
   const active=o.index!==undefined||o.kind==='lamp'||o.kind===scene.center
   if(active||o.elapsed<1.65)d.local(o.x,o.y,()=>{
    if(o.size)c.scale(...o.size)
+   if(scene.realm)return motion(d,o,now,scene.realm,scene.center,scene.tier)
    if(active)details(d,o,now,scene.activity)
    if(active&&(wet||night))weatherDetail(d,o,now,night,wet)
    if(o.elapsed<1.65)respond(d,o)
@@ -624,6 +648,7 @@ function release(scene){
 let previousMount
 export function archipelago(view,id,reduced,refresh){
  const previous=previousMount?.take(id)
+ let worker=previous?.worker,busy=previous?.busy||false,initial=true
  const islands=Array.from(view.querySelectorAll('.district'),(land,tier)=>{
   const el=land.querySelector('canvas.island')
   const source={
@@ -632,7 +657,7 @@ export function archipelago(view,id,reduced,refresh){
    accent:getComputedStyle(land).getPropertyValue('--deep').trim()||'#a76540',
    growth:Number(land.dataset.growth)
   }
-  const cached=previous?.[tier]
+  const cached=previous?.islands[tier]
   const item={el,land,tier,source,c:el.getContext('2d'),clip:{}}
   if(cached&&JSON.stringify(cached.source)===JSON.stringify(source)){
    item.ready=cached.ready
@@ -652,10 +677,12 @@ export function archipelago(view,id,reduced,refresh){
  previousMount={take(track){
   if(track!==id){dispose();return}
   owner=false
+  // In Chromium a transferred GPU bitmap can go blank when its worker
+  // exits. Keep that worker with the sky/orbit textures across tier hops.
+  if(id==='cloud'||id==='game')return {islands,worker,busy}
   worker?.terminate();worker=null
-  return islands
+  return {islands}
  }}
- let worker,busy=false,initial=true
  function dispose(){
   resize.disconnect()
   if(!owner)return
@@ -676,12 +703,15 @@ export function archipelago(view,id,reduced,refresh){
  }
  if(typeof Worker!=='undefined'&&typeof OffscreenCanvas!=='undefined'&&OffscreenCanvas.prototype.transferToImageBitmap){
   try{
-   worker=new Worker(new URL('./island-worker.js',import.meta.url),{type:'module'})
+   let stale=busy
+   worker??=new Worker(new URL('./island-worker.js',import.meta.url),{type:'module'})
    worker.onerror=worker.onmessageerror=fail
    worker.onmessage=({data})=>{
     busy=false
     const item=islands[data.tier]
     if(!view.isConnected||!worker){release(data.scene);return}
+    // A job queued before the mount may have different progress dashes.
+    if(stale){stale=false;release(data.scene);refresh(view);return}
     release(item.ready?.scene)
     item.ready=data
     refresh(view)

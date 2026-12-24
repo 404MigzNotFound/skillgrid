@@ -1,4 +1,7 @@
 import {drawing,iso} from './drawing.js'
+import {layout} from './layout.js'
+import {runway,skySpan} from './platforms.js'
+import {power} from './outposts.js'
 
 // One extra exposure of each immutable texture. Source-atop keeps the
 // original alpha at the shoreline and in the gaps between tree branches.
@@ -16,13 +19,26 @@ function shade(image,scale,color){
  return c
 }
 export function nightLayer(scene,scale){
- const base=shade(scene.floor,scale,'#10233fc2'),d=drawing(base)
+ const {realm,tier}=scene
+ const tint=realm==='game'?'#17144594':realm?'#13215cad':'#10233fc2'
+ const base=shade(scene.floor,scale,tint),d=drawing(base)
  base.translate(100,0)
- for(const rail of scene.rails)rail.dark=shade(rail.bitmap,scale,'#1729409c').canvas
+ if(realm)d.local(500,404,()=>runway(d,layout(realm,tier)))
+ for(const rail of scene.rails){
+  const strip=shade(rail.bitmap,scale,'#1729409c')
+  if(realm){
+   const sign=rail.x>0?1:-1
+   skySpan(d,sign,-1,realm,true)
+   strip.translate(-rail.x,-rail.y)
+   skySpan(drawing(strip),sign,1,realm,true)
+  }
+  rail.dark=strip.canvas
+ }
  for(const o of scene.objects){
-  const c=shade(o.bitmap,scale,o.kind==='tree'?'#0e2447a8':'#192b4a96')
+  const c=shade(o.bitmap,scale,realm?'#19194975':o.kind==='tree'?'#0e2447a8':'#192b4a96')
   c.translate(o.w/2,o.y-o.top)
   if(o.size)c.scale(...o.size)
+  if(realm)power(drawing(c),o,realm,tier)
   if(o.panes?.length){
    const pen=drawing(c)
    // Coordinates come directly from the two isometric walls. The

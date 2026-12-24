@@ -3,6 +3,7 @@ import {spacing,project} from './walkways.js'
 import {markers} from './markers.js'
 import {refresh} from './world.js'
 import {decorations,animateWorld} from './scenery.js'
+import {horizon,airborne} from './horizons.js'
 import {icon} from './art.js'
 import {reduced} from './game.js'
 
@@ -62,6 +63,9 @@ function wavelets(tier){
 function scenery(id,index,ps,phase,sky){
   const plan=layout(id,index)
   const [portX,portY]=project(...plan.berth)
+  if(id==='cloud'||id==='game')return `<canvas class="island" width="1" height="1" aria-hidden="true"></canvas>
+    <div class="scene">${settlement(id,index,ps,phase)}${decorations(id,index)}</div>
+    ${airborne(id,index,portX,portY)}`
   return `${wavelets(index)}<canvas class="island" width="1" height="1" aria-hidden="true"></canvas>
     <svg class="waterline" viewBox="0 0 1000 800" aria-hidden="true">
      <path d="${waterline(plan,38)}" />
@@ -141,6 +145,7 @@ export function wireMap(root,id,focus=false){
   visible?.disconnect()
   sizing=visible=null
   const view=root.querySelector('.map-window')
+  horizon(view?id:null)
   if(!view)return
   const plane=view.querySelector('.canvas')
   const zoomOut=view.querySelector('[data-zoom=out]'),zoomIn=view.querySelector('[data-zoom=in]')

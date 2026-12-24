@@ -1,3 +1,4 @@
+@import './horizons.css';
 /* Tidal chart and orthographic island camera */
 body{isolation:isolate}
 .sea{position:fixed;inset:0;overflow:hidden;z-index:-1;pointer-events:none;background:

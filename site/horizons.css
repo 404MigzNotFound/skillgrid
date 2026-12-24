@@ -1,0 +1,87 @@
+/* The same local forecast drives both horizons. No water, foam, surface
+   mist or celestial effects spill into the list, labs or other maps. */
+body:is([data-region=game],[data-region=cloud]):has(.map-window) :is(#sky,.seascape,.last-tide,.sea>.ripple),
+body:is([data-region=game],[data-region=cloud]) .map-window .canvas:before,
+body:is([data-region=game],[data-region=cloud]) .map-window .islet:after{display:none}
+body[data-region=game]:has(.map-window) .sea:after{display:none}
+.horizon{display:none;position:absolute;inset:0;overflow:hidden;pointer-events:none}
+body:has(.map-window) .horizon{display:block}
+.horizon>*{position:absolute;pointer-events:none}
+.horizon .dusk,.cloud-shade,.sheet-light,.ion-veil{inset:0;opacity:0;transition:opacity .8s}
+[data-theme=night] .horizon .dusk{opacity:1}
+.stardust{top:0;left:0;width:100%;height:100%;object-fit:cover;transition:opacity .8s}
+.stratus{background:radial-gradient(ellipse at 12% 21%,#fff8ccbb,transparent 29%),linear-gradient(#4f9add,#92d9fa 41%,#cdeffd 69%,#80bde4)}
+.stratus .dusk{background:radial-gradient(ellipse at 14% 35%,#654983,transparent 39%),linear-gradient(#0d1638,#293375 55%,#66539a)}
+.stratus .stardust{opacity:0}
+[data-theme=night] .stratus .stardust{opacity:.65}
+[data-weather=flies] .stratus .stardust{opacity:.93;animation:thermal 19s ease-in-out alternate infinite}
+.cloud-pile{animation:thermal 38s ease-in-out alternate infinite;transition:opacity .8s}
+.pile-1{width:64%;left:-19%;top:14%;opacity:.66;animation-delay:-19s}
+.pile-2{width:53%;left:27%;top:28%;opacity:.52;animation-delay:-8s}
+.pile-3{width:72%;left:-30%;top:50%;animation-delay:-12s}
+.pile-4{width:60%;left:23%;top:63%;animation-direction:alternate-reverse}
+.pile-5{width:55%;left:67%;top:10%;animation-delay:-27s}
+@keyframes thermal{from{transform:translate3d(-6%,3%,0)}to{transform:translate3d(10%,-5%,0)}}
+[data-theme=night] .cloud-pile{opacity:.22}
+.cloud-shade{background:linear-gradient(#2c366039,#2b385eb8)}
+[data-weather=rain] .cloud-shade{opacity:.88}
+[data-weather=drizzle] .cloud-shade{opacity:.47}
+.sheet-light{background:radial-gradient(ellipse 19% 12% at 16% 73%,#fff6dbcc,transparent),radial-gradient(ellipse 12% 8% at 38% 79%,#dfd9ff70,transparent)}
+.sheet-light svg{position:absolute;left:7%;top:69%;width:18%;height:10%}
+[data-weather=rain] .sheet-light{animation:lightning 11s -6s linear infinite}
+@keyframes lightning{0%,71%,76%,100%{opacity:0}72%{opacity:.54}}
+.high-wind{inset:0 0 0 -20%;background:radial-gradient(ellipse 31% 3% at 27% 42%,#effbff91,transparent),radial-gradient(ellipse 28% 4% at 40% 79%,#e3fbffbb,transparent),radial-gradient(ellipse 17% 1.5% at 25% 83%,#fffefaa8,transparent);opacity:.58;animation:wind-shear 24s ease-in-out alternate infinite}
+[data-weather=leaves] .high-wind,[data-weather=mist] .high-wind,[data-weather=drizzle] .high-wind{opacity:1;animation-duration:11s}
+[data-weather=snow] .high-wind{opacity:1;background:linear-gradient(173deg,transparent 22%,#ebfcff69 28%,transparent 29%,#cffafe77 33%,transparent 40%,transparent 70%,#a7ecff88 79%,transparent 81%);animation-duration:7s}
+@keyframes wind-shear{to{transform:translate3d(16%,4%,0)}}
+
+.cosmos{background:radial-gradient(ellipse at 0% 13%,#ffac70,#bf5979 12%,transparent 32%),radial-gradient(ellipse at 50% 84%,#4c4fa5,transparent 52%),linear-gradient(126deg,#4a3975,#201c55 47%,#101635)}
+.cosmos .dusk{background:radial-gradient(ellipse at 8% 77%,#392869,transparent 44%),radial-gradient(ellipse at 54% 13%,#142d62,transparent 38%),#070922}
+.nebula{width:100%;height:100%;opacity:.87;transition:opacity 1.6s}
+[data-theme=night] .nebula{opacity:.58}
+.far-moon{width:clamp(98px,10vw,186px);left:44%;top:75%;opacity:.75;transform:scaleX(-1)}
+.giant{width:clamp(150px,17vw,280px);top:18%;left:1%;transition:opacity .8s}
+[data-theme=night] .giant{opacity:.78}
+.ion-veil{background:radial-gradient(ellipse at 12% 74%,#984ae1aa,transparent 46%),radial-gradient(ellipse at 50% 17%,#6ac7ffa6,transparent 35%)}
+[data-weather=leaves] .ion-veil,[data-weather=mist] .ion-veil{opacity:.82;animation:thermal 25s ease-in-out alternate infinite}
+[data-weather=snow] .ion-veil{opacity:.86;background:linear-gradient(145deg,transparent 6%,#6ef2db66 19%,#6aeef411 24%,#64b5e794 31%,transparent 37%,#8870ea90 57%,transparent 64%);animation:thermal 14s ease-in-out alternate infinite}
+[data-weather=rain] .ion-veil{opacity:.67;background:radial-gradient(ellipse at 0 27%,#ff6679bb,transparent 45%),radial-gradient(ellipse at 46% 87%,#df529994,transparent 40%)}
+.shooting-star{opacity:0;top:26%;left:40%;height:2px;width:106px;transform-origin:left;background:linear-gradient(90deg,#fffed9,#ffa7e1ab,transparent);border-radius:50%}
+.shooting-star:before{content:"";position:absolute;left:0;top:-1px;background:white;border-radius:50%;width:4px;height:4px;box-shadow:0 0 7px 2px #a9f8ff}
+.shooting-star.meteor-1{top:34%;left:21%;--delay:-4s}
+.shooting-star.meteor-2{top:69%;left:29%;--delay:-2s}
+.shooting-star.meteor-3{top:49%;left:55%;--delay:-3s}
+.shooting-star.meteor-4{top:18%;left:24%;--delay:-1s}
+.shooting-star.meteor-5{top:77%;left:51%;--delay:-5s}
+[data-weather=clear] .meteor-0,[data-weather=flies] .meteor-1{animation:comet 14s linear var(--delay,0s) infinite}
+[data-weather=drizzle] :is(.meteor-0,.meteor-1,.meteor-2){animation:comet 9s linear var(--delay,0s) infinite}
+[data-weather=rain] .shooting-star{animation:comet 6s linear var(--delay,0s) infinite}
+@keyframes comet{0%{transform:translate3d(0,0,0) rotate(-28deg);opacity:0}2%{opacity:1}10%,100%{transform:translate3d(-200px,106px,0) rotate(-28deg);opacity:0}}
+
+.map-window :is(.aerostat,.dock-drone,.sonde,.pebble){position:absolute;display:block;pointer-events:none;padding:0;line-height:0;background:none;border:0}
+.map-window :is(.aerostat,.dock-drone){pointer-events:auto;cursor:pointer}
+.map-window :is(.aerostat,.dock-drone,.sonde,.pebble) svg{display:block;width:100%;height:auto}
+.aerostat{left:5%;top:66%;width:9%;animation:balloon 7s ease-in-out alternate infinite}
+[data-region=game] .aerostat{width:11%;top:76%}
+.aerostat span{position:absolute;left:50%;top:48%}
+.sonde{left:85%;top:17%;width:6%;animation:balloon 11s -4s ease-in-out alternate-reverse infinite}
+.dock-drone{width:6%;animation:balloon 2s ease-in-out alternate infinite}
+.aerostat.awake svg,.dock-drone.awake svg{animation:take-flight .8s ease-out}
+@keyframes balloon{to{transform:translate3d(8%,-14%,0) rotate(4deg)}}
+.pebble{width:5%;animation:orbit-debris 37s linear infinite}
+.rock-0{left:5%;top:39%}
+.rock-1{left:85%;top:19%;width:7%}
+.rock-2{left:90%;top:77%;width:4%}
+.rock-3{left:19%;top:89%;width:2.5%}
+@keyframes orbit-debris{from{transform:translateX(50%)}to{transform:rotate(360deg) translateX(50%) rotate(360deg)}}
+body:has(dialog[open]) .horizon *,[data-weather=calm] .horizon *,[data-weather=off] .horizon *{animation-play-state:paused}
+@media(max-width:860px){
+ .giant{width:32vw;top:21%}
+ .far-moon{left:70%;top:46%}
+ .cloud-pile{min-width:83%}
+ .stardust{object-position:left center}
+ .pile-3{top:38%}.pile-4{top:53%}
+}
+@media(prefers-reduced-motion:reduce){
+ .horizon *{animation:none!important;transition:none!important}
+}
