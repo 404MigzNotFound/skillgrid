@@ -1,74 +1,36 @@
-import {layout} from './layout.js'
+import {layout,grid} from './layout.js'
 // All distances are in a shared 100 x 80 drawing, expressed as percentages
 // of the islet box. Each shore is 20 paving units across.
 export const spacing=120
 export const project=(u,v,h=0)=>[50+2.3*(u-v),50.5+1.625*(u+v)-h/8]
-export const plots=[[-5,5],[-5,-5],[5,-5],[5,5]]
 export const quay=8.8
 export const east=project(quay,-10),west=project(-10,quay)
 export const bend=[50+spacing/2,east[1]-(50+spacing/2-east[0])*13/23/.8]
 export const distance=([x,y],[u,v])=>Math.hypot(x-u,(y-v)*.8*23/13)
 
-// The city blocks are solid. Build a ring around the fountain and one at
-// the seawall, then link the landings across the channel. Keep the street
-// graph independent of quest permissions and the lifetime of the map DOM.
+// Join local networks at the two fixed tier gates. Each new vertex keeps
+// its arrival edge for the guide's short idle stroll.
 export function streets(id,tier,count=1){
- const points=[],edges=[],stops=[],entries=[]
- const add=(p,parent)=>{
-  const n=points.length
-  points.push(parent===undefined?p:[...p,parent])
-  if(parent!==undefined)edges.push([parent,n])
-  return n
- }
+ const points=[],edges=[],entries=[]
  let previous
  for(let i=0;i<count;i++){
-  const point=([x,y])=>[x+spacing*i,y]
-  const at=(u,v)=>point(project(u,v))
-  const plan=layout(id,count===1?tier:i),{u,v,cuts}=plan
-  const r=quay,step=cut=>Math.max(0,cut-2)
-  const gate=add(point(west),previous)
-  const left=add(at(-r,r),gate)
-  const port=add(at(plan.sites[0][0]+(cuts(0)?1.9:0),r),left),sw=add(at(u,r),port)
-  const edge=plan.detached?r+1:r
-  const approach=plan.detached?add(at(u+3.38,edge),add(at(u+3.38,r),sw)):sw
-  const harbor=add(at(plan.sites[3][0],edge),approach)
-  const a=step(plan.south),b=step(plan.north)
-  let south=add(at(edge-a,edge),harbor)
-  if(a)south=add(at(edge,edge-a),south)
-  if(plan.detached)south=add(at(r,v+3.38),add(at(edge,v+3.38),south))
-  const se=add(at(r,v),south),eastStop=add(at(r,plan.sites[2][1]+(cuts(2)?1.45:0)),se)
-  const right=add(at(r,-r),eastStop),ne=add(at(u,-r),right)
-  const hill=add(at(plan.sites[1][0],-r),ne)
-  let north=add(at(-r+b,-r),hill)
-  if(b)north=add(at(-r,-r+b),north)
-  const nw=add(at(-r,v),north)
-  edges.push([nw,left])
-  const standard=id==='cyber'&&(count===1?tier:i)===0
-  const cross=[at(u,v+1.65),at(u-1.65,v),at(u,v-1.65),at(u+1.65,v)]
-  const ends=[sw,nw,ne,se]
-  const entriesByRoad=[at(u,plan.sites[0][1]+.8),at(plan.sites[1][0],v),
-   at(u,plan.sites[2][1]-.8),standard?point([68,62]):at(plan.sites[2][0],v)]
-  const outer=[port,hill,eastStop,harbor]
-  // An inlet interrupts the radial path. Its two banks remain connected
-  // by the perimeter footbridge and a shorter walk around the plaza.
-  const posts=entriesByRoad.map((p,k)=>cuts(k)?null:add(p,ends[k]))
-  const doors=posts.map((p,k)=>p===null||k===3?outer[k]:p)
-  entries.push(doors)
-  if(i===(count===1?0:tier))stops.push(...doors)
-  const turns=standard?[point([45,51]),point([50,46.2]),point([55,50.5]),point([50,54.8])]:
-    [[-1,1],[-1,-1],[1,-1],[1,1]].map(([x,y])=>at(u+1.32*x,v+1.32*y))
-  const circle=[]
-  const start=posts.findIndex(p=>p!==null)
-  for(let j=0;j<4;j++){
-   const k=(start+j)%4
-   const n=add(cross[k],posts[k]??circle.at(-1))
-   if(j&&posts[k]!==null)edges.push([circle.at(-1),n])
-   circle.push(n,add(turns[k],n))
+  const {nodes,edges:links,doors,exit}=layout(id,count===1?tier:i).roads
+  const offset=points.length
+  function add([x,y],parent){
+   const point=[x+spacing*i,y]
+   const n=points.push(point)-1
+   if(parent!==undefined){point.push(parent);edges.push([parent,n])}
+   return n
   }
-  edges.push([circle.at(-1),circle[0]])
-  if(i<count-1)previous=add(point(bend),add(point(east),right))
+  for(const [j,p] of nodes.entries())add(project(...grid(p)),j===0?previous:undefined)
+  for(const [a,b] of links){
+   edges.push([offset+a,offset+b])
+   if(points[offset+b].length===2&&b!==0)points[offset+b].push(offset+a)
+  }
+  entries.push(doors.map(d=>d+offset))
+  if(i<count-1)previous=add(bend,offset+exit)
  }
- return {points,edges,stops,entries}
+ return {points,edges,entries,stops:entries[count===1?0:tier]}
 }
 function nearest({points,edges},x,y){
  let best=Infinity,hit

@@ -1,72 +1,273 @@
-// Streets, coast, objects and hit testing all use the same island plan.
-// Each row moves the square and cuts inlets on selected approaches:
-// 1 pier, 2 west, 4 north, 8 east. The last two numbers trim headlands.
+// Ground coordinates are horizontal position and depth. Lots are in
+// lesson order. A street point's optional third number assigns the
+// entrance for that lot (1–4). span() marks a timber crossing to a point.
+// Every main street connects the west and east tier gates. Side streets
+// start at an existing junction and may loop back to an earlier one.
+const span=(x,y,door)=>[x,y,door,true]
+const town=(sites,focus,street,...lanes)=>({sites,focus,street,lanes})
 const plans={
- cyber:[[0,0,0,2,1],[-2,1,2,4,0],[1,-2,9,1,4],[-1,-1,5,3,3]],
- net:[[-2,1,10,0,3],[1,1,6,4,2],[2,-1,8,2,2],[-1,-2,11,3,0]],
- trade:[[1,-2,1,4,0],[2,0,3,1,3],[0,1,5,0,4],[-2,2,7,3,1]],
- ai:[[-1,-1,4,4,4],[2,-2,12,1,1],[0,2,10,4,0],[1,0,14,2,3]],
- music:[[2,1,0,4,2],[0,-2,4,2,4],[-2,0,1,4,3],[1,-1,9,0,2]],
- software:[[0,2,8,1,0],[-1,-2,5,0,1],[2,0,2,3,3],[0,1,13,0,0]],
- game:[[0,0,9,3,0],[1,2,1,2,1],[-2,1,12,1,2],[2,-1,5,4,1]],
- cloud:[[1,0,11,0,0],[-1,2,8,0,3],[1,-1,3,2,0],[-2,0,14,0,1]]
+ cyber:[
+  // Fortified crescent, gatehouse, watch posts, inner keep
+  town([[-6.75,-2.9],[-0.4,-6.7],[6.6,-2.4],[-3.3,6.9]],[1.1,1.2],
+   [[-6,0.9],[-3.8,0.9],[-1.09,0.15],[1.1,-1.95],[4,-1.95,3],[4,0.8],[6.9,2]],
+   [[-3.8,0.9],[-3.8,-2.9,1],[-3.8,-3.7],[-0.4,-3.7,2],[1.1,-1.95]],
+   [[-1.09,0.15],[-0.8,3.8,4],[0.8,4.7],[3.91,3.54],[6.9,2]]),
+  town([[5,4.9],[6.2,-4],[-0.9,-2.5],[-6,4]],[0.3,6],
+   [[-6,0],[-3.9,0],span(-1.3,2.6),[2.1,2.6],[5,-0.3],[7,-0.3]],
+   [[-3.9,0],[-4,-4],[-1,-6.5],[2.6,-4,2],[2.6,-2.5,3],[2.6,-0.3],[5,-0.3]],
+   [[2.1,2.6],[2.6,4,1]],
+   [[-1.3,2.6],[-2.9,4,4]]),
+  town([[0.6,-6.2],[-6.9,-1.3],[-0.2,5.6],[6.6,2.8]],[-2,0.2],
+   [[-8.5,1.9,2],[-5.1,3.4],[-2.8,3.4],span(0.6,0.1),[3.6,-2.9],[7,-2.9]],
+   [[0.6,0.1],[0.6,-3.1,1],[3.6,-2.9]],
+   [[0.6,0.1],[3.5,3,4],[3.5,6.5]],
+   [[-2.8,3.4],[-2.6,4.7,3]]),
+  town([[-3.8,5.6],[3.8,5.5],[0,-0.5],[-5.5,-4.9]],[5.4,-4],
+   [[-6,0.2],[-3.6,0.2],[0,3.5,3],[3.4,0.2],[6.8,0.2]],
+   [[-3.6,0.2],[-3.6,-3.5,4],[0,-6],[3.4,-2.6],[3.4,0.2]],
+   [[0,3.5],[0,5,1],[0,7.5,2]]),
+ ],
+ net:[
+  // Spokes of a relay, forked estuary, a bypass, two linked hubs
+  town([[0.6,6.8],[5.7,-5.4],[-5.6,-4.8],[-6.8,3.8]],[1,-2.4],
+   [[-6.1,-0.4],span(-2,-0.4),[0.5,1.3],[3.8,-0.4],span(6.6,-0.4)],
+   [[-2,-0.4],[-3.4,-3.7,3]],
+   [[0.5,1.3],[-1.8,5.9,1]],
+   [[3.8,-0.4],[3.8,-3.5,2]],
+   [[-6.1,-0.4],[-4.4,2.9,4]]),
+  town([[-6.4,2.5],[0.9,-6.6],[6,4],[-0.6,1.9]],[-4,-4.5],
+   [[-6.4,-1.4],[-2.3,-1.4],[0.8,-3],[4.9,-1.4],[7.5,-1.4]],
+   [[-2.3,-1.4],[-3.5,1.2,4],[-3.5,4.2,1],span(-0.3,6.6),[2.6,4.2,3],[2.6,0.9],[4.9,-1.4]],
+   [[0.8,-3],[2.5,-5,2]]),
+  town([[6.95,-2.5],[-4.9,5.1],[-2.9,-4.2],[2.7,4.2]],[1.4,-1],
+   [[-6.5,1],[-3.8,1],[-1,-1.8,3],span(1.7,-4.5),[4.1,-3],[4.1,-0.2],[6.8,1],[8.47,-0.03,1]],
+   [[-3.8,1],[-1.3,3.5],[-1.3,5.1,2],[-1.3,6.5]],
+   [[1.7,-4.5],[1.7,-6.9]],
+   [[-1.3,3.5],[0.3,3.3,4]]),
+  town([[2.9,6.1],[-3,5],[-6.6,-3.4],[4.5,-4.8]],[-1.2,-4.3],
+   [[-7.11,-0.23,3],[-5.7,0],[-3.5,-1.3],span(0,0.5),[3.5,-1],[6,0]],
+   [[-5.7,0],[-5.7,2.4],[-3.2,2],[0,0.5]],
+   [[0,0.5],[0,4.9,1],[3,2.6],[6,0]],
+   [[3.5,-1],[2.9,-3.2,4]],
+   [[-3.2,2],[-0.5,3,2]]),
+ ],
+ trade:[
+  // Wharf, trading row, sheltered inlet, lighthouse promontory
+  town([[-6.8,2.4],[-2.8,-4.2],[3.2,-3.7],[6.7,4]],[-0.2,6.7],
+   [[-6.8,-1.1],[-3.2,-0.8,2],[0,-0.8],[3.5,-0.8,3],[6.4,-0.8]],
+   [[0,-0.8],span(0,3.3),[3.5,3.3,4],[3.5,-0.8]],
+   [[-3.2,-0.8],[-4.4,1.5,1]]),
+  town([[5.4,-4.5],[-0.9,-5],[-6.7,2.9],[1.2,5.7]],[6.6,2.9],
+   [[-6.9,-1],[-3.8,-1],[-1,-1],[2.3,-1],[5.5,-1,1]],
+   [[-3.8,-1],[-3.8,2.9,3],[-3.8,4.7],span(1.1,2.2),[3.8,2.2]],
+   [[-3.8,-1],[-2.5,-3.4,2]],
+   [[-3.8,4.7],[-1.9,5.7,4]]),
+  town([[-3.1,-5.4],[5.5,4.2],[-6.4,2.7],[4,-3.6]],[-0.4,4.7],
+   [[-6,-1.1],[-3,-1.1],[-0.9,-3.2,1],[0.5,-4.6],[0.5,-3.6,4],[0.5,-0.5],[4,1],[6.5,1]],
+   [[-3,-1.1],[-3,2.7,3],[-3,3.4],[-1,1.4],[0.5,-0.5]],
+   [[4,1],[3.1,3.3,2]]),
+  town([[6.5,2.4],[-1,5.8],[-5.6,-3.4],[1.9,-6.3]],[-6.4,4.3],
+   [[-7.1,0.7],[-3.4,0.7],[-1.6,-1.1],[1.9,-3.1,4],[6.8,-1.1]],
+   [[-3.4,0.7],[-1,2.5],span(3,2.5,1),[3,-1.1],[6.8,-1.1]],
+   [[3,2.5],[1.4,4.9,2]],
+   [[-1.6,-1.1],[-4,-1.8,3]]),
+ ],
+ ai:[
+  // Triangular cloister, twin gardens, spiral court, three terraces
+  town([[-0.5,-6.2],[-5.8,4.6],[5.2,4.9],[-6.7,-3.6]],[0.2,0.3],
+   [[-5.8,0.4],[-3.6,0.4],[-0.4,-2.8,1],[3.7,0.4],[6.5,0.4]],
+   [[-3.6,0.4],[-3.6,2.8],[0.1,3.7],[3.7,2.3],[3.7,0.4]],
+   [[0.1,3.7],[0.1,7.2]],
+   [[-3.6,2.8],[-2.7,5.5,2]],
+   [[0.1,3.7],[2.1,4.9,3]],
+   [[-5.8,0.4],[-3.9,-2.2,4]]),
+  town([[5.6,-3.1],[1.7,6.1],[-6.5,2.5],[-1.1,-5.2]],[-2.6,1.6],
+   [[-5.9,-1.1],[-3.8,-1.1,3],[-2.6,-1.1],[0.4,1.9],[3,1.9],[6.1,0.5],[6.73,0.29,1]],
+   [[-2.6,-1.1],[0.3,-2.6,4],[3,-0.4],[3,1.9]],
+   [[0.4,1.9],[-1.14,3.81,2],[-1.7,4.5]]),
+  town([[-5.5,-4.6],[0.6,1.8],[6.4,-3.3],[-4.9,5.2]],[4.8,5.8],
+   [[-6.7,0.2],[-3.5,0.2],[-0.4,-2.9],[2.7,-2.9],[3.63,-1.48,3],[4.8,0.3],[7,0.3]],
+   [[-3.5,0.2],[-2.5,3.5,4],[-1.54,4.32,2],[0.8,6.3],[3.7,3.4],[4.8,0.3]],
+   [[0.8,6.3],[0.8,5.2]],
+   [[-0.4,-2.9],[-2.4,-4.6,1]]),
+  town([[0.5,6.4],[6.7,1.1],[-4.6,-5],[2.3,-5.7]],[-5.3,3.8],
+   [[-6,0],[-2.2,0],[0.5,2.7],[3.2,0],span(5.8,-2.6),[9,-1.8,2]],
+   [[-2.2,0],[-2.2,-2.6,3],[1.1,-2.6,4],[3.2,0]],
+   [[0.5,2.7],[-2.2,5.4,1]]),
+ ],
+ music:[
+  // Bandshell lawn, upper promenade, the duet, recital crescent
+  town([[-6.4,3.2],[-3.2,-5.7],[3.6,-5.2],[6.6,3.5]],[0,4.8],
+   [[-6.5,-0.7],[-3,-1.8],[-2.22,-2.01,2],[0,-2.6],[2.83,-1.93,3],[3.4,-1.8],[6.6,-0.7]],
+   [[-3,-1.8],[-2.3,0.7],[0,2],[2.4,0.7],[3.4,-1.8]],
+   [[-2.3,0.7],[-4,2.3,1]],
+   [[2.4,0.7],[4.2,2.6,4]]),
+  town([[5.1,4.6],[-1.4,5.9],[-6.1,-1.6],[1.6,-5.6]],[6,-2.4],
+   [[-8,2,3],[-4.9,3.1],[-1.8,0.1],[1.7,-2.2,4],[4.1,0.7],[7.2,0.7]],
+   [[-1.8,0.1],[1.4,2.8],[4.1,0.7]],
+   [[1.4,2.8],[1.4,4.6,1],[1.4,5.9,2],[1.4,7]]),
+  town([[1,-6.4],[6.2,1.9],[-0.8,6.6],[-6.4,-3.4]],[-3.7,1.7],
+   [[-6.8,0.4],[-4.83,-0.78,4],[-4.3,-1.1],[-1.7,-1.1],[0.4,1.2],span(3.2,-0.5),[5.8,-1.9]],
+   [[-1.7,-1.1],[0.5,-3.1,1],[3.2,-0.5]],
+   [[0.4,1.2],[0.4,3.9],[3.3,5.6,3]],
+   [[3.2,-0.5],[3.8,1,2]]),
+  town([[-5.9,-4.9],[0.2,-3.9],[6.5,-2.8],[2.6,6.2]],[-4.8,5.3],
+   [[-6.2,-1.3,1],[-3.4,0.6],[-0.3,1.5],[3.1,1.3],[6.4,0.8],[7.86,0.12,3]],
+   [[-3.4,0.6],[-2.3,3.1],[-1.3,6.1,4]],
+   [[3.1,1.3],[3.1,3.1]],
+   [[-0.3,1.5],[0.2,-0.8,2]]),
+ ],
+ software:[
+  // Switchback, merge junction, branching pipeline, outer bypass
+  town([[-6.5,-3.8],[-0.5,6.4],[5.6,2.2],[0.4,-5.8]],[-5.8,3.9],
+   [[-6.97,-0.28,1],[-6.4,-0.2],[-2.5,-0.2],[-2.5,2.9],[1.8,2.9],[1.8,2.2,3],[1.8,-1.6],[6.1,-1.6]],
+   [[-2.5,-0.2],[-2.5,-2.9],[0.4,-2.9,4],[1.8,-2.9],[1.8,-1.6]],
+   [[1.8,2.9],[1.9,5.5,2]]),
+  town([[-0.8,-6.6],[6.6,3.1],[-6.1,3.6],[0.6,1.5]],[5.6,-4.8],
+   [[-6.5,0],[-3,0],[-3,-3],[3.7,-3],[3.7,-0.3],[6,-0.3]],
+   [[-3,0],[-3,3.6,3],[-3,4.1],[0.6,5.9],[3.7,4.1],[3.7,3.1,2],[3.7,1.5,4],[3.7,-0.3]],
+   [[-3,-3],[-2.4,-5,1]]),
+  town([[6.4,-3.4],[2,6.6],[-5.3,-4.3],[-5.9,3.7]],[0.5,-4],
+   [[-6,0.2],[-2.4,0.2],span(1.5,0.2),[5.9,0.2],[7.16,-0.09,1]],
+   [[-2.4,0.2],[-2.4,3.6,4],[2,3.6]],
+   [[1.5,0.2],[1.5,2],[5.9,2],[5.9,0.2]],
+   [[-2.4,3.6],[-0.4,5.7,2]],
+   [[-6,0.2],[-7.9,-2.3,3]]),
+  town([[-4.9,5.1],[2.1,-5.8],[5.9,4.3],[-3.5,-3.1]],[0.3,3.8],
+   [[-6.6,1.4],[-3.1,1.4],[-1.05,-0.65,4],[0.3,-2],[2.1,-2,2],[4,-2],[6.6,0.6]],
+   [[-6.6,1.4],[-7,-2.9],[-3.5,-6.1],[0.3,-2]],
+   [[0.3,-2],[0.3,1.1],[3,1.1],[3,4.3,3],[3,5]],
+   [[-3.1,1.4],[-2.5,4.2,1]]),
+ ],
+ game:[
+  // Island obstacle course, slalom, outer circuit, split finish
+  town([[-6.4,2.7],[-2.7,-5.6],[5,-3.5],[2.4,6.7]],[-3,4.8],
+   [[-6.5,-1.2],[-3,-1.9,2],[-0.5,0.6],[2.6,0.6],[6.6,0.6]],
+   [[-0.5,0.6],span(-0.5,5.8),[-0.5,6.7,4],[-0.5,7.8]],
+   [[6.6,0.6],span(6.6,6.7),[5.5,6.7]],
+   [[-0.5,0.6],[-3.3,2.7,1]],
+   [[6.6,0.6],[6.6,-1.9,3]]),
+  town([[4.8,4.6],[-2.2,5.9],[-6.7,-2.6],[1.6,-5.2]],[-1.7,-1.5],
+   [[-8.45,0.03,3],[-7,1],[-4.2,2.4],[-0.8,1.5],[1.4,-1.7],[4.8,1.2],[7,1.2]],
+   [[1.4,-1.7],[3.25,-3.33,4],[4.8,-4.7],[7.5,-3],[7,1.2]],
+   [[7,1.2],[7.2,3.7,1]],
+   [[-4.2,2.4],[-4.6,5,2]]),
+  town([[0.2,6.5],[6.6,0.8],[-3,-5.1],[-6.2,3.5]],[-0.7,0.1],
+   [[-6.5,-1.1],[-3,-1.1],[-1,-3.1,3],[1.2,-5.3],[4.2,-4.2],[6.7,-2.5],[9,-1.2,2]],
+   [[-3,-1.1],[-3,2.6,4],[0.4,3],[3.2,0.2],[4.2,-4.2]],
+   [[-3,2.6],[-2.2,5.6,1]]),
+  town([[1.5,-5.7],[-6,-3.2],[-2.6,5.6],[5.8,3.7]],[0.8,1.5],
+   [[-6.76,0.02,2],[-5.6,0.3],[-3.2,0.3],[-0.6,-2.1],[1.5,-2.1,1],[3.3,-2.1],[6.9,-0.3]],
+   [[-3.2,0.3],[-1.2,2.4],span(2.1,5.7),[2.97,2.84,4],[3.2,2.1],[3.3,-2.1]],
+   [[2.1,5.7],[-1,7.2,3]]),
+ ],
+ cloud:[
+  // Service piers, cargo yard, stepping stones, crane terminal
+  town([[5.9,3.5],[-6.1,3.6],[-2.3,-5.6],[4.7,-4.7]],[0.2,5.2],
+   [[-6.6,0],[-3.8,0],span(0.2,-2),span(3.6,0),[6.5,0]],
+   [[-3.8,0],[-2,2.2],span(2.4,2.2),[3.6,0]],
+   [[2.4,2.2],[3.5,2.6,1]],
+   [[-2,2.2],[-3.7,2.7,2]],
+   [[0.2,-2],[-0.7,-4,3]],
+   [[0.2,-2],[3.1,-3.1,4]]),
+  town([[-0.2,7.1],[-5.8,-4.1],[5.6,-3.9],[0,-0.8]],[6.3,4.4],
+   [[-5.6,0.2],[-3.5,0.2],[-3.5,3.2],span(3.5,3.2),[3.5,0.2],[6.1,0.2]],
+   [[-3.5,0.2],[-3.5,-0.8,4],[-3.5,-2,2],[0,-5.5],[3.5,-2,3],[3.5,0.2]],
+   [[-3.5,3.2],[-2.6,6.2,1]]),
+  town([[-5.6,4.3],[-2.1,-4.3],[5.4,-4.7],[1.8,6.3]],[5.9,2.8],
+   [[-6,0],[-3,-0.6,2],span(-0.1,2.3),span(2.5,-0.3),[6.8,-0.3]],
+   [[-0.1,2.3],[-1.4,4.3],[-1.4,6.3,4],[-1.4,7.2]],
+   [[2.5,-0.3],[2.5,-3.8,3]],
+   [[-1.4,4.3],[-3.2,3.4,1]]),
+  town([[6.3,-3.5],[-5.2,4.4],[0.9,5.9],[-3.4,-5.3]],[0.9,-2.8],
+   [[-6.3,0],[-3.4,-1.5],span(-1.9,1.8),[1.3,1.8],span(5.9,0.2),[7.08,-0.07,1]],
+   [[1.3,1.8],[3.15,3.65,3],[3.9,4.4],[6.7,4.4],[6.7,1.3],[5.9,0.2]],
+   [[-1.9,1.8],[-2.8,3.5,2]],
+   [[-3.4,-1.5],[-5,-3.7,4]]),
+ ],
 }
 const features={cyber:'fountain',net:'dish',trade:'sundial',ai:'prism',music:'gramophone',
  software:'gear',game:'cup',cloud:'windsock'}
 export const tracks=Object.keys(plans)
 const cache=new Map()
+export const grid=([x,y])=>[x+y,y-x]
+export const ground=([u,v])=>[(u-v)/2,(u+v)/2]
+const dist=([x,y],[a,b])=>Math.hypot(x-a,y-b)
+export function closest([x,y],[a,b],[c,d]){
+ const u=c-a,v=d-b
+ const t=Math.min(1,Math.max(0,((x-a)*u+(y-b)*v)/(u*u+v*v)))
+ return [a+t*u,b+t*v]
+}
+
+function network({street,lanes}){
+ const main=[[-9.4,-.6],...street,[9.4,-.6]]
+ const routes=[],nodes=[],edges=[],doors=[]
+ function index([x,y,door]){
+  let n=nodes.findIndex(([a,b])=>a===x&&b===y)
+  if(n<0)n=nodes.push([x,y])-1
+  if(door)doors[door-1]=n
+  return n
+ }
+ for(const lane of [main,...lanes]){
+  let from=index(lane[0])
+  for(const point of lane.slice(1)){
+   const to=index(point)
+   edges.push([from,to])
+   routes.push({a:nodes[from],b:nodes[to],bridge:!!point[3],side:lane!==main})
+   from=to
+  }
+ }
+ return {routes,nodes,edges,doors,exit:index(main.at(-1))}
+}
+
 export function layout(id,tier){
  const key=id+tier
  if(cache.has(key))return cache.get(key)
- const [u,v,channels,south,north]=(plans[id]||plans.cyber)[tier]
- const detached=(channels&9)===9
- const blocks=[[-1,1],[-1,-1],[1,-1],[1,1]].map(([a,b],i)=>{
-  const x=5*a+u/2,y=5*b+v/2
-  if(i===3&&detached)return {x:x+1.25,y:y+1.25,rx:2.75-u/2,ry:2.75-v/2}
-  const cut=i===3?south:i===1?north:0
-  const shift=cut===4?.35:0
-  return {x:x-a*shift,y:y-b*shift,rx:3-a*u/2-shift,ry:3-b*v/2-shift}
- })
- // A canal occupies the two central rows between beds. A timber bridge
- // carries the perimeter walk over its mouth.
- const cuts=i=>!!(channels&(1<<i))
- const pier=cuts(0)?Math.min(-2.4,u-2.35):0
- const sites=blocks.map(b=>[b.x,b.y])
- function channel(x,y){
-  const a=x-u,b=y-v
-  if(Math.abs(a)<1&&Math.abs(b)>=3&&cuts(b>0?0:2))return true
-  if(Math.abs(b)<1&&Math.abs(a)>=3&&cuts(a<0?1:3))return true
-  return false
+ const design=plans[id][tier],roads=network(design)
+ const sites=design.sites.map(grid),[u,v]=grid(design.focus)
+ const blocks=sites.map(([x,y])=>({x,y,rx:2.42,ry:2.42}))
+ const seed=tracks.indexOf(id)+tier
+ const parks=id==='music'||id==='ai'
+ const quay=id==='trade'||id==='cloud'
+ const width=({cyber:2.6,net:1.55,trade:1.95,ai:2,music:2.25,software:1.8,game:1.65,cloud:1.55})[id]
+ // Grow the coast from the actual lots and streets, leaving open channels
+ // beneath timber spans. Tile centers are shared by painting and picking.
+ const tiles=[],coast=[],cells=new Set()
+ const cell=(i,j)=>(i+24)*50+j+24
+ const land=(x,y)=>cells.has(cell(Math.floor(x),Math.floor(y)))
+ const margin=(p,q)=>Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1])
+ const bridges=roads.routes.filter(s=>s.bridge)
+ for(let i=-22;i<22;i++)for(let j=-22;j<22;j++){
+  const p=ground([i+.5,j+.5])
+  if(Math.abs(p[0])>10||Math.abs(p[1])>10.25)continue
+  const must=design.sites.some(q=>margin(q,p)<3.03)||dist(p,design.focus)<1.55
+  const inlet=bridges.some(({a,b})=>{
+   const q=closest(p,a,b)
+   return dist(p,q)<2.65&&dist(q,a)>.75&&dist(q,b)>.75
+  })
+  const lawn=design.sites.some((q,k)=>{
+   const r=3.35+((seed+2*k)%4)*.28
+   return parks?dist(p,q)<r*.81:quay?margin(p,q)<r:margin(p,q)+dist(p,q)<r*1.87
+  })
+  const road=roads.routes.some(({a,b,bridge,side})=>!bridge&&dist(p,closest(p,a,b))<(side?width*.84:width))
+  const paved=roads.routes.some(({a,b,bridge})=>!bridge&&dist(p,closest(p,a,b))<1.12)
+  if(!must&&!paved&&(inlet||!(lawn||road||dist(p,design.focus)<2.5)))continue
+  tiles.push([i,j]);cells.add(cell(i,j))
  }
- // Coordinates at tile centers. Small stepped extensions form planted
- // overlooks and cargo quays, leaving the tier bridge sockets fixed.
- const cape=detached?1+(tier%2):(tracks.indexOf(id)+tier*3)%4
- function land(x,y){
-  if(detached&&x>=u&&y>=v&&Math.max(x-u,y-v)>=2){
-   return x>=u+3&&y>=v+3&&x<11&&y<11&&x+y<23-south
-  }
-  if(Math.abs(x)>10||Math.abs(y)>10){
-   if(Math.abs(x)>12||Math.abs(y)>12)return false
-   const a=[y,-x,-y,x][cape],b=[x,y,x,y][cape]
-   return a>10&&b>=2&&b<=(a>11?5:6)&&!channel(x,y)
-  }
-  return x+y<21-south&&x+y>north-21&&!channel(x,y)
- }
- const bridges=[]
- for(let i=0;i<4;i++)if(cuts(i)){
-  const along=i%2===0,edge=(i===0||i===3?1:-1)*8.8
-  const length=detached&&(i===0||i===3)?4.4:2.4
-  bridges.push({along,edge,length,mid:along?u:v})
- }
- const tiles=[],coast=[]
- for(let i=-12;i<12;i++)for(let j=-12;j<12;j++){
-  if(!land(i+.5,j+.5))continue
-  tiles.push([i,j])
+ for(const [i,j] of tiles){
   if(!land(i+1.5,j+.5))coast.push([i+1,j,0,1])
   if(!land(i+.5,j+1.5))coast.push([i,j+1,1,0])
  }
  tiles.sort(([a,b],[x,y])=>a+b-x-y)
- const plan={id,tier,detached,u,v,south,north,cuts,pier,sites,blocks,land,bridges,tiles,coast,cape,center:features[id]}
+ // Find an outward-facing berth wide enough for the jetty on the near coast.
+ let berth,best=Infinity
+ for(const [i,j,a] of coast){
+  if(!a||!land(i-.5,j-.5)||land(i-.5,j+.5))continue
+  const [x,y]=ground([i,j])
+  const score=Math.abs(x+4.4)+Math.abs(y-5.5)*.65+(land(i-1,j+1)||land(i,j+1)?6:0)
+  if(score<best){berth=[i,j];best=score}
+ }
+ const plan={id,tier,u,v,sites,blocks,land,tiles,coast,bridges,berth,roads,parks,quay,center:features[id]}
  cache.set(key,plan)
  return plan
 }
@@ -75,17 +276,17 @@ export function onLand(plan,x,y){
  return plan.land(u,u-(x-50)/2.3)
 }
 
-// Fit the same hand-drawn structures to narrower terraces.
 export function footprint(plan,i,kind){
- const {rx,ry}=plan.blocks[i]
- const f=Math.min(1,Math.min(rx,ry)/2.45)
- if(kind==='obstacle arena')return [1.08*f,1.04*f]
- return i===3?[.89*f,.78*f]:[f,f]
+ const [x,y]=ground(plan.sites[i])
+ const f=Math.min(1,(10.15-Math.abs(x))/2.48,(10.25-Math.abs(y))/2.48)
+ if(kind==='obstacle arena')return [1.04*f,f]
+ if(kind==='tower'||kind==='scaling turbine'||kind==='turbine')return [f,f*.94]
+ return [f*.96,f*.96]
 }
 export function waterline(plan,height){
- return plan.coast.map(([u,v,a,b])=>{
-  if(v===10&&a&&Math.abs(u+.5-plan.pier)<1.25)return ''
-  const x=500+23*(u-v),y=404+13*(u+v)
-  return 'M'+x+' '+(y+height)+'l'+(a-b)*23+' 13'
+ const [a,b]=plan.berth
+ return plan.coast.map(([u,v,x,y])=>{
+  if(v===b&&x&&Math.abs(u+.5-a)<1.25)return ''
+  return 'M'+(500+23*(u-v))+' '+(404+13*(u+v)+height)+'l'+(x-y)*23+' 13'
  }).join('')
 }

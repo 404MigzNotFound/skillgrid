@@ -11,7 +11,6 @@ const villages={
   trade:['pier','house','lighthouse','house'],
   ai:['observatory','greenhouse','castle','house']
 }
-const places=['west','hilltop','east','harbor']
 function landmarks(id,tier){
   if(id==='music')return ['piano pavilion','concert hall','bell tower',tier===1||tier===2?'amphitheater':'vinyl studio']
   if(!tier)return villages[id]
@@ -24,7 +23,8 @@ export function decorations(id,tier){
   const industry=industrialSpots(id,tier),plan=layout(id,tier)
   const spots=(industry?.map(([name])=>name)||landmarks(id,tier)).map((item,i)=>{
     const [x,y]=project(...plan.sites[i],[74,71,77,60][i]*footprint(plan,i,item)[1])
-    const label=(industry?'':places[i]+' ')+(item==='tower'?'radio tower':item)
+    const area=x<35?'west':x>65?'east':y<39?'north':'south'
+    const label=(industry?'':area+' ')+(item==='tower'?'radio tower':item)
     const origin=item==='tower'?-18:item==='lighthouse'?-1:43
     return `<button type="button" data-prop="${item}" class="landmark" style="left:${x}%;top:${y}%;--origin:${origin}%" aria-label="Explore ${label}" title="${label}">
         <span aria-hidden="true"><i></i><i></i></span></button>`

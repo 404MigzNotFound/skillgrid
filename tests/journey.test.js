@@ -6,8 +6,9 @@ import {cases,defaults,cleared,tracks} from '../site/cases.js'
 import {journal4,validate,combine,mastery,study,admitted,project} from '../site/journey.js'
 import {encodeWorld,decodeWorld,encodeCode} from '../site/progress.js'
 import {restore,progress,dayNumber} from '../site/core.js'
-import {streets,walkTo,spacing,bend,east,west,distance,project as groundPoint,plots} from '../site/walkways.js'
-import {layout,tracks as islands} from '../site/layout.js'
+import {streets,walkTo,spacing,bend,east,west,distance,project as groundPoint} from '../site/walkways.js'
+import {markers} from '../site/markers.js'
+import {layout,tracks as islands,closest,ground} from '../site/layout.js'
 import {wind,details} from '../site/idle.js'
 import {drawing} from '../site/drawing.js'
 import {answers} from './answers.js'
@@ -149,50 +150,61 @@ test('travel visits each bridge in sequence and can reverse mid-span',()=>{
  }
  assert(distance(path.at(-1),to)<1e-6)
 })
-test('paving paths avoid the fountain and all four solid building beds',()=>{
- const roads=streets('game',0)
- for(const [a,b] of roads.edges){
-  const [ax,ay]=roads.points[a],[bx,by]=roads.points[b]
-  for(let i=0;i<=40;i++){
-   const x=ax+(bx-ax)*i/40,y=ay+(by-ay)*i/40
-   const u=((x-50)/2.3+(y-50.5)/1.625)/2,v=u-(x-50)/2.3
-   assert(Math.hypot(u,v)>1.11,'fountain collision')
-   for(const [p,q] of plots)assert(Math.max(Math.abs(p-u),Math.abs(q-v))>3.04,'path enters a bed')
+test('all 32 layouts have distinct lots, streets, entrances and visible quest positions',()=>{
+ const keys=Array.from({length:5},()=>new Set())
+ for(const id of islands)for(let tier=0;tier<4;tier++){
+  const plan=layout(id,tier)
+  const path=data.paths.find(p=>p.id===id)
+  const counts=path.modules.filter(m=>m.level===data.levels[tier]).map(m=>Math.max(1,m.lessons.length-1))
+  const pins=markers(plan,counts),occupied=[]
+  const {nodes,doors,routes}=plan.roads
+  assert.equal(new Set(doors).size,4)
+  for(const [i,pin] of pins.entries()){
+   const {x,y,sx,sy}=pin
+   const [bx,by]=groundPoint(...plan.sites[i])
+   assert(Math.abs(x-bx)<=12.01&&Math.abs(y-by)<=32.01,id+' displaced title')
+   for(const [u,v,w,h] of [[x,y,14.5,9],[sx,sy,counts[i]*5.1,6.8]]){
+    assert(u>=w&&u+w<=100&&v>=h&&v+h<=100,id+' out of bounds')
+    for(const [a,b,r,s] of occupied)assert(Math.abs(a-u)>=r+w||Math.abs(b-v)>=s+h,id+' marker collision')
+    occupied.push([u,v,w,h])
+   }
   }
+  const geometry=[plan.tiles,plan.sites,routes.map(({a,b})=>[a,b]),doors.map(n=>nodes[n]),pins.map(p=>[p.x,p.y])]
+  // Ignore ordering to catch the same lots or buttons with shuffled labels.
+  geometry.forEach((points,i)=>keys[i].add(points.map(p=>JSON.stringify(p)).sort().join('|')))
  }
- for(const [u,v] of plots){
-  const target=walkTo(roads,45,51,...groundPoint(u,v)).at(-1)
-  assert(distance(target,groundPoint(u,v))>8)
- }
+ for(const set of keys)assert.equal(set.size,32)
 })
 
-test('all 32 shorelines are distinct and roads stay on paving or timber',()=>{
- const shapes=new Set()
+test('roads keep clear of every building, centerpiece and open channel',()=>{
  for(const id of islands)for(let tier=0;tier<4;tier++){
   const p=layout(id,tier),roads=streets(id,tier)
-  shapes.add(JSON.stringify(p.tiles))
   for(const [a,b] of roads.edges){
    const [ax,ay]=roads.points[a],[bx,by]=roads.points[b]
    for(let i=0;i<=50;i++){
     const x=ax+(bx-ax)*i/50,y=ay+(by-ay)*i/50
     const u=((x-50)/2.3+(y-50.5)/1.625)/2,v=u-(x-50)/2.3
-    const deck=p.bridges.some(({along,mid,edge,length})=>{
-     const t=(along?u:v)-mid
-     return t>=-1.2&&t<=length-1.2&&Math.abs((along?v:u)-edge)<.84
+    const [h,k]=ground([u,v])
+    const deck=p.bridges.some(({a,b})=>{
+     const [m,n]=closest([h,k],a,b)
+     return Math.hypot(h-m,k-n)<1e-6
     })
     const where=id+' '+tier+' at '+[u,v].map(x=>x.toFixed(2))
-    assert(p.land(Math.floor(u+1e-6)+.5,Math.floor(v+1e-6)+.5)||deck||i===0&&a===0,where+' in water')
-    assert(Math.hypot(u-p.u,v-p.v)>1.11,where+' hits plaza')
+    assert(p.land(u,v)||deck,where+' in water')
+    assert(Math.hypot(u-p.u,v-p.v)>1.24,where+' hits plaza')
     for(const block of p.blocks)assert(Math.abs(u-block.x)>block.rx||Math.abs(v-block.y)>block.ry,where+' inside a building plot')
    }
   }
-  for(const stop of roads.stops){
+  for(const [i,stop] of roads.stops.entries()){
    const [x,y]=roads.points[stop]
    const path=walkTo(roads,...roads.points[0].slice(0,2),x,y)
    assert(distance(path.at(-1),[x,y])<1e-6)
+   const lot=groundPoint(...p.sites[i])
+   const target=walkTo(roads,x,y,...lot).at(-1)
+   assert(distance(target,lot)>8,'walking onto a building')
+   assert(distance([x,y],lot)<24,'entrance too far from building')
   }
  }
- assert.equal(shapes.size,32)
 })
 test('every landmark has idle motion and a deterministic still pose',()=>{
  function frame(kind,t){

@@ -1,5 +1,6 @@
 import {layout,waterline} from './layout.js'
-import {spacing,project,plots as originalSites} from './walkways.js'
+import {spacing,project} from './walkways.js'
+import {markers} from './markers.js'
 import {refresh,followOcean} from './world.js'
 import {decorations,animateWorld} from './scenery.js'
 import {icon} from './art.js'
@@ -9,19 +10,14 @@ import {weather,cloudBank,settlement,guide,arrive} from './living.js'
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v))
 const small=matchMedia('(max-width: 860px)')
 
-// World coordinates in the 5:4 isometric camera frame. Markers sit just above
-// the four roofs, with separate clickable stops at street level.
-const plots=[
-  {x:21,y:15,sx:17,sy:52},
-  {x:51,y:8,sx:43,sy:38},
-  {x:81,y:25,sx:83,sy:56},
-  {x:51,y:80,sx:62,sy:62}
-]
 function pin(p,selected,list){
   const {m,final,msg,state,x,y}=p
+  // A selected title expands horizontally on phones. Keep its edges
+  // within the island even when the building sits on a headland.
+  const left=m.id===selected.module?'clamp(63px,'+x+'%,100% - 63px)':x+'%'
   const glyph=state==='done'?'check':final?'crown':state==='locked'?'lock':m.icon
   return `<button class="node ${state} ${final?'boss':''}" data-node="${m.id}"
-    style="--x:${x}%;--y:${y}%" aria-pressed="${m.id===selected.module}" aria-label="${msg}, ${m.title}, ${state}">
+    style="--x:${left};--y:${y}%" aria-pressed="${m.id===selected.module}" aria-label="${msg}, ${m.title}, ${state}">
     <span class="orb">${icon(glyph,18)}</span>
     <span class="node-name"><small>${msg}</small><strong>${m.title}</strong></span>${list?icon('arrow',16):''}</button>`
 }
@@ -36,11 +32,10 @@ function stops(p,selected,done){
       <span>${icon(done(n)?'check':quick?'flask':n.icon,15)}</span><em>${label}</em></button>`
   }).join('')}</div>`
 }
-function route(ps,mini=false){
-  const segments=['M21 15 Q34 1 51 8','M51 8 Q73 6 81 25','M81 25 C106 43 93 77 51 80']
+function route(ps){
   return `<svg viewBox="0 0 100 100" class="rails" preserveAspectRatio="none" aria-hidden="true">
-    ${ps.slice(0,-1).map((p,i)=>`<path d="${segments[i]}" class="${p.state}"/>`).join('')}
-    ${mini?ps.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="7" fill="${p.final?'var(--gold)':'currentColor'}"/>`).join(''):''}
+    ${ps.slice(1).map((p,i)=>`<path d="M${ps[i].x} ${ps[i].y}L${p.x} ${p.y}" class="${ps[i].state}"/>`).join('')}
+    ${ps.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="7" fill="${p.final?'var(--gold)':'currentColor'}"/>`).join('')}
   </svg>`
 }
 // Keep each crest in map coordinates. The camera can pan every crest
@@ -66,15 +61,16 @@ function wavelets(tier){
 }
 function scenery(id,index,ps,phase,sky){
   const plan=layout(id,index)
+  const [portX,portY]=project(...plan.berth)
   return `${wavelets(index)}<canvas class="island" width="1" height="1" aria-hidden="true"></canvas>
     <svg class="waterline" viewBox="0 0 1000 800" aria-hidden="true">
      <path d="${waterline(plan,38)}" />
      <path d="${waterline(plan,45)}" />
-     <path transform="translate(${23*plan.pier} ${13*plan.pier})" d="M184 611q25 12 53 7m-22-9q14 9 39 3m-11-36q24 12 48 1" />
+     <path transform="translate(${(portX-27)*10} ${(portY-66.75)*8})" d="M184 611q25 12 53 7m-22-9q14 9 39 3m-11-36q24 12 48 1" />
     </svg>
     <div class="scene">
     ${settlement(id,index,ps,phase)}${weather(sky,phase)}${decorations(id,index)}</div>
-    <button type="button" data-prop="gull" class="jetty" style="left:${20+plan.pier*2.3}%;top:${66.5+plan.pier*1.625}%" aria-label="Greet the gull on the pier">
+    <button type="button" data-prop="gull" class="jetty" style="left:${portX-7}%;top:${portY-.25}%" aria-label="Greet the gull on the pier">
      <svg viewBox="0 0 60 50" aria-hidden="true">
       <ellipse cx="28" cy="41" rx="15" ry="4" fill="#45250c44"/>
       <path d="M25 33v7h4m2-7v7h4" fill="none" stroke="#ec9b33" stroke-width="2"/>
@@ -109,14 +105,13 @@ function scenery(id,index,ps,phase,sky){
 export function mapView({tiers,selected,done,status,number,list,world}){
   const current=tiers.findIndex(t=>t.level===selected.level)
   const lands=tiers.map((t,tier)=>{
-    const {sites}=layout(t.path.id,tier)
+    const plan=layout(t.path.id,tier)
     const modules=t.path.modules.filter(m=>m.level===t.level)
+    const pins=markers(plan,modules.map(m=>Math.max(1,m.lessons.length-1)))
     return modules.map((m,i)=>{
       const final=m===t.boss
-      const [x,y]=project(...sites[i]),[oldX,oldY]=project(...originalSites[i])
-      const spot=plots[i]
       return {m,final,state:status(m),msg:final?'Boss · '+t.name:'Quest '+number(t.path.modules.indexOf(m)+1),
-        ...spot,sx:spot.sx+x-oldX,sy:spot.sy+y-oldY}
+        ...pins[i]}
     })
   })
   if(list)return `<div class="listing">${lands[current].map(p=>pin(p,selected,true)).join('')}</div>`
@@ -126,7 +121,7 @@ export function mapView({tiers,selected,done,status,number,list,world}){
     const phase=locked?0:count===ps.length?4:count>=ps.length-1?3:count||ps.some(p=>p.m.lessons.some(done))?2:1
     const id=tiers[i].path.id
     return `<section data-growth="${phase}" aria-label="${tiers[i].level} quests" class="district ${i===current?'active':'offstage'} ${locked?'fog':''}" style="left:${i*100}%">
-      <div class="islet">${route(ps)}${scenery(id,i,ps,phase,world.get('weather','auto'))}
+      <div class="islet">${scenery(id,i,ps,phase,world.get('weather','auto'))}
         ${cloudBank(id,i,ps,phase)}${i===current?guide(ps,selected,world):''}
         ${ps.map(p=>pin(p,selected,false)+stops(p,selected,done)).join('')}
       </div>
@@ -135,7 +130,7 @@ export function mapView({tiers,selected,done,status,number,list,world}){
   return `<div class="map-window" data-region="${current}">
     <div class="canvas">${districts}</div>
     <div class="map-foot"><div class="zoom">${[['out','minus','Zoom out'],['in','plus','Zoom in'],['reset','fit','Recenter map']].map(([id,g,t])=>`<button class="tool" data-zoom="${id}" aria-label="${t}" title="${t}">${icon(g,17)}</button>`).join('')}</div>
-      <div class="minimap" aria-label="Tier mini-map">${lands.map((ps,i)=>`<button title="Fly to ${tiers[i].level}" aria-label="Fly to ${tiers[i].level}" data-fly="${i}">${route(ps,true)}</button>`).join('')}<i></i></div>
+      <div class="minimap" aria-label="Tier mini-map">${lands.map((ps,i)=>`<button title="Fly to ${tiers[i].level}" aria-label="Fly to ${tiers[i].level}" data-fly="${i}">${route(ps)}</button>`).join('')}<i></i></div>
     </div></div>`
 }
 

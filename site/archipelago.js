@@ -1,10 +1,10 @@
 import {drawing,random,iso,tone,tau,slope} from './drawing.js'
-import {layout,footprint} from './layout.js'
+import {layout,footprint,ground,closest} from './layout.js'
 import {details,wind,monument} from './idle.js'
 import {respond} from './reactions.js'
 import {reduced} from './game.js'
 import {building} from './landmarks.js'
-import {project,east,bend,spacing} from './walkways.js'
+import {project,east,bend,spacing,streets,walkTo} from './walkways.js'
 
 const iron='#384748',wood='#a76540',ivory='#fff1ce'
 function canvas(w,h,density){
@@ -16,9 +16,89 @@ function canvas(w,h,density){
  return c
 }
 
+// Draw in the same ground plane used by routing. Lay the borders down for
+// every street first, so forks meet cleanly without a kerb across a junction.
+function paving(d,plan,rand){
+ const {c,line,ellipse,face,local}=d
+ const {id,roads,quay,parks}=plan
+ const xy=([x,y])=>[x*46,y*46]
+ const lanes=roads.routes.filter(r=>!r.bridge)
+ const flagstone=id==='cyber'||id==='software',sand=parks?'#efd6a4':quay?'#d9c7aa':'#ebdabc'
+ const roadWidth=r=>r.side?48:id==='trade'?79:parks?58:66
+ c.save()
+ c.scale(1,slope)
+ for(const [w,color] of [[9,'#5f513454'],[6,'#ac9679'],[3,'#fff0cd'],[0,sand]]){
+  for(const r of lanes)line([xy(r.a),xy(r.b)],color,roadWidth(r)+w)
+ }
+ for(const r of lanes){
+  const [x,y]=xy(r.a),[endX,endY]=xy(r.b)
+  const length=Math.hypot(endX-x,endY-y),half=roadWidth(r)/2
+  local(x,y,()=>{
+   c.rotate(Math.atan2(endY-y,endX-x))
+   const step=length/Math.ceil(length/(flagstone?22:16))
+   for(let t=step;t<length-1;t+=step){
+    const inset=parks?3+rand()*9:4
+    line([[t,-half+inset],[t,half-inset]],'#99795655',.9)
+    line([[t+1,-half+inset],[t+1,half-inset]],'#fff9dd87',.9)
+    const seam=flagstone?Math.round(t/step)%2*12-6:0
+    line([[t-step,seam],[t,seam]],'#9278544d',1)
+    if(quay||id==='game')for(const side of [-1,1]){
+     const y=side*(half-5)
+     line([[t-step+1,y],[t-1,y]],Math.round(t/step)%2?'#b86c49':'#fff4da',5)
+    }
+    if(parks)for(let j=0;j<5;j++)ellipse(t-rand()*step,(rand()-.5)*half*1.8,1.3,1,'#88664242')
+   }
+  })
+ }
+ for(const n of roads.doors){
+  const [x,y]=xy(roads.nodes[n])
+  ellipse(x,y,15,15,'#b09771','#fff1c9',2)
+  ellipse(x,y,11,11,'#ecd5ae')
+  face([[x-7,y],[x,y-7],[x+7,y],[x,y+7]],'#ae8053')
+ }
+ c.restore()
+ for(const {a,b} of plan.bridges){
+  const [x,y]=xy(a),[ex,ey]=xy(b)
+  const len=Math.hypot(ex-x,ey-y),n=Math.ceil(len/9)
+  const at=(s,t,h=0)=>[x+((ex-x)*s-(ey-y)*t)/len,(y+((ey-y)*s+(ex-x)*t)/len)*slope-h]
+  line([at(0,0,-29),at(len,0,-29)],'#23585165',33)
+  for(const side of [-22,22])for(const t of [8,len-8]){
+   d.drum(...at(t,side,-32),4.5,4,36,'#644633')
+  }
+  for(const z of [-6,1])for(let i=0;i<n;i++){
+   const f=i*len/n,g=(i+1)*len/n
+   face([at(f,-24,z),at(f,24,z),at(g,24,z),at(g,-24,z)],z<0?'#795036':i%3?'#d79e66':'#e7b17b','#86583e',.85)
+   if(z>0)for(const side of [-19,19])ellipse(...at(f+4,side,z),1.2,.8,'#84563a')
+  }
+  for(const side of [-22,22])for(const t of [8,len-8]){
+   d.drum(...at(t,side),4.5,4,12,wood)
+   d.drum(...at(t,side,11),4.5,4.5,2,ivory)
+  }
+ }
+}
+
+// Set the progress dashes into the paving, below the player and props.
+// Use the actual route through each junction, including timber spans.
+function trail(d,plan,land){
+ const quests=[...land.querySelectorAll('.node')]
+ const roads=streets(plan.id,plan.tier)
+ const accent=getComputedStyle(land).getPropertyValue('--deep').trim()||'#a76540'
+ const {c,line}=d
+ c.save()
+ c.setLineDash([2,9])
+ for(let i=quests.length-2;i>=0;i--){
+  const a=roads.points[roads.stops[i]],b=roads.points[roads.stops[i+1]]
+  const points=[a,...walkTo(roads,a[0],a[1],b[0],b[1])]
+  const open=!quests[i].classList.contains('locked')
+  c.globalAlpha=open?.8:.92
+  line(points.map(([x,y])=>[x*10,y*8]),open?accent:'#fffbe7',open?3.4:3)
+ }
+ c.restore()
+}
+
 function shore(d,rand,plan){
  const {face,box,plane,ellipse,line,glow,local}=d
- const {id,u,v,blocks,coast,tiles,bridges,pier}=plan
+ const {id,u,v,blocks,coast,tiles,berth}=plan
  // Follow each exposed stone, including the recessed water in the inlets.
  for(const [x,y,a,b] of coast){
   const at=(t,off)=>iso((x+a*t+b*off)*23,(y+b*t+a*off)*23,-30)
@@ -41,23 +121,22 @@ function shore(d,rand,plan){
     if(right)box(a+21,b,2,22.6,-30+j*11,j===2?8:10.5,c,true)
    }
   }
-  const color=tone(left||right?'#efdfc1':(x+y)%2?'#e4d4ba':'#e7d7bf',.96+rand()*.055)
-  plane(a-.4,b-.4,23.8,23.8,0,'#cab99f')
-  plane(a+.3,b+.3,22.4,22.4,0,color)
-  const [px,py]=iso(a,b)
-  line([[px-22,py+13],[px,py+.5],[px+22,py+13]],'#ffffef80',.75)
- }
- for(const {along,edge,length} of bridges){
-  const pt=(s,t)=>along?[(u+s)*23,(edge+t)*23]:[(edge+t)*23,(v+s)*23]
-  const plank=(s,w,z,h,ink)=>box(...pt(s,-.84),along?w:39,along?39:w,z,h,ink,true)
-  plank(-1.2,23*length,-7,6,'#6a4838')
-  const count=Math.round(length*3.8)
-  for(let j=0;j<count;j++)plank(-1.2+j*length/count,23*length/count-.35,-1,2,j%3?'#ce9966':'#dea672')
-  for(const t of [-.78,.78])for(const s of [-1.08,length-1.32]){
-   const [x,y]=iso(...pt(s,t))
-   d.drum(x,y,3.4,3.4,11,wood);d.drum(x,y-10,3.6,3.6,2,ivory)
+  const border=left||right||!plan.land(x-.5,y+.5)||!plan.land(x+.5,y-.5)
+  const turf=id==='game'?'#b4be63':id==='ai'?'#86ad72':id==='music'?'#9cb56a':'#9eb16c'
+  const grass=!border&&(!plan.quay||Math.cos(x*.71+y*.34+plan.tier)>.45)
+  const color=tone(grass?turf:border?'#efdfc1':(x+y)%2?'#e4d4ba':'#e7d7bf',.96+rand()*(grass?.09:.055))
+  plane(a-.4,b-.4,23.8,23.8,0,grass?color:'#cab99f')
+  if(!grass){
+   plane(a+.3,b+.3,22.4,22.4,0,color)
+   const [px,py]=iso(a,b)
+   line([[px-22,py+13],[px,py+.5],[px+22,py+13]],'#ffffef80',.75)
+  }else for(let k=0;k<8;k++){
+   const [px,py]=iso(a+rand()*23,b+rand()*23)
+   const h=2+rand()**3*5
+   face([[px-1,py],[px+1,py-h],[px+1,py]],k%2?'#ffefac87':'#3b68234f')
   }
  }
+ paving(d,plan,rand)
  for(const [i,{x,y,rx,ry}] of blocks.entries()){
   const w=rx*46-1,h=ry*46-1,a=x*23-w/2,b=y*23-h/2
   const deck=id==='trade'&&i===0||id==='cloud'&&i%2===0||id==='software'&&i===0
@@ -99,7 +178,7 @@ function shore(d,rand,plan){
   }
  })
  // Reflected timber is broken into bands rather than blurring the pier.
- local(...iso(pier*23,230),()=>{
+ local(...iso(berth[0]*23,berth[1]*23),()=>{
   const {drum}=d
   for(let i=0;i<60;i++){
    const x=rand()*80-90,y=42+rand()*28-x*.32
@@ -227,6 +306,7 @@ function model(land,tier,id,scale){
  const rand=random(193+Math.max(0,id.charCodeAt(0))*173+tier*431)
  const plan=layout(id,tier)
  base.local(500,404,()=>shore(base,rand,plan))
+ trail(base,plan,land)
  if(tier>0)spans.push(-1)
  if(tier<3)spans.push(1)
  for(const s of spans){span(base,s,0);span(base,s,-1)}
@@ -272,53 +352,58 @@ function model(land,tier,id,scale){
   },kinds[i],i)
   objects.at(-1).size=size
  })
- // Place furniture along the edges of its own block. Changing the size
- // of the square or opening a channel keeps the paths clear.
- function fit(u,v){
-  const i=u<0?v>0?0:1:v<0?2:3
-  const {x,y,rx,ry}=plan.blocks[i]
-  const dx=(u-5*Math.sign(u))*rx/3,dy=(v-5*Math.sign(v))*ry/3
-  const garden=id==='music'||id==='ai'||id==='net'&&i===1
-  const radius=garden?Math.hypot(dx/rx,dy/ry):Math.max(Math.abs(dx/rx),Math.abs(dy/ry))
-  const factor=plan.detached&&i===3?Math.min(1,1.035/radius):Math.min(1,1.15/radius)
-  return [x+dx*factor,y+dy*factor]
+ // Furnish the open ground between lots. Reserve the entire width of
+ // each street, the pier landing and a clear approach to each entrance.
+ const {roads}=plan,spots=[]
+ const [hu,hv]=plan.berth
+ const [mx,my]=ground([plan.u,plan.v])
+ const reserved=roads.doors.map(n=>roads.nodes[n])
+ const candidates=plan.tiles.map(([x,y])=>[x+.5,y+.5,rand()]).sort((a,b)=>a[2]-b[2])
+ for(const [u,v] of candidates){
+  const p=ground([u,v]),[x,y]=p
+  if(Math.abs(x)>8.65||Math.abs(y)>9.3||Math.hypot(hu-u,hv-v)<2.3)continue
+  if(Math.hypot(u-plan.u,v-plan.v)<2.2)continue
+  if(plan.blocks.some(b=>Math.max(Math.abs(b.x-u),Math.abs(b.y-v))<2.78))continue
+  const clearance=Math.min(...roads.routes.map(({a,b})=>{
+   const [sx,sy]=closest(p,a,b)
+   return Math.hypot(sx-x,sy-y)
+  }))
+  if(clearance<1.02||reserved.some(([a,b])=>Math.abs(x-a)<.8&&Math.abs(y-b)<1.6))continue
+  const verge=!plan.land(u+1,v)||!plan.land(u,v+1)
+  const obscures=Math.abs(x-mx)<1.55&&y>my-1&&y<my+4.2||plan.sites.some(site=>{
+   const [a,b]=ground(site)
+   return Math.abs(a-x)<2.35&&y>b-1.15&&y<b+5.5
+  })
+  spots.push({u,v,x,y,clearance,verge,obscures})
  }
- const trees=[[-7.3,-6.9],[-4.6,-7.45],[-7.4,-3.2],[-7.5,4.1],[-6.4,7.45],
-  [2.8,-7.4],[7.35,-4.6],[7.4,-7.4],[7.35,3.4],[3.5,7.4],[7.36,6.6]]
+ const used=[]
+ function place(count,r,eligible,put){
+  for(const p of spots){
+   if(!eligible(p)||used.some(q=>Math.hypot(q.x-p.x,q.y-p.y)<q.r+r))continue
+   used.push({...p,r})
+   put(p,count)
+   if(!--count)break
+  }
+ }
  const greens=['#528459','#89a457','#31705a','#71953f','#adb449']
- for(const [i,[u,v]] of trees.entries()){
-  // Leave the crane swing, the racing lane and the catapult wheel clear.
-  if((i===8||i===9)&&['game','cloud'].includes(id)||id==='game'&&[3,4,6,10].includes(i))continue
-  if(i===10||i===9&&id==='music'||i===6&&['ai','cloud','music','software'].includes(id))continue
+ place(plan.parks?12:plan.quay?5:8,.87,p=>!p.obscures&&!p.verge&&p.clearance>1.32&&p.y<7,({u,v},i)=>{
   const pine=(i+tier+(id==='net'?2:0))%3===0
-  const color=greens[(i+2*tier)%greens.length]
-  const height=(i>=8?.76:1)*(.9+rand()*.16)
-  prop(...fit(u,v),132,165,46,d=>{
-   d.c.scale(i>=8?.62:.84,height)
+  const color=greens[(i+2*tier)%greens.length],h=.73+rand()*.3
+  prop(u,v,132,165,39,d=>{
+   d.c.scale(.76,h)
    tree(d,pine,i+67*tier,color)
   },'tree')
- }
- for(const [u,v] of [[-7.6,-1.4],[-1.5,7.5],[7.5,1.4],[1.5,-7.5],[-1.45,-2.6],[1.45,2.7]])
-  prop(...fit(u,v),24,91,10,lamp,'lamp')
- for(const [u,v] of [[-4.3,-1.23],[4.5,-1.17],...(id==='game'?[]:[[4.2,7.6]])])prop(...fit(u,v),68,50,29,bench,'bench')
- for(const [u,v] of [[-7.4,2.7],[-7.25,6.5],[-3.4,7.52],[-2.43,6.9],[7.3,-2.46],[2.6,-3.2],
-  [-2.65,-6.8],[7.4,4.9],[6.3,7.35],[2.46,3.4],[-3.6,2.29],[5.4,-7.5]])prop(...fit(u,v),48,34,18,d=>bush(d,rand),'bush')
- for(const s of [-1,1])for(let i=0;i<4;i++){
-  const u=-7.8+i*1.42
-  const x=s>0?9.72:u,y=s>0?u:9.72
-  if(!plan.land(x,y)||!plan.land(x+.62*(s<0),y+.62*(s>0)))continue
-  prop(x,y,44,39,19,d=>{
-   const end=s>0?-1:1
+ })
+ place(5,.69,p=>p.clearance<1.48&&!p.obscures,({u,v})=>prop(u,v,24,91,10,lamp,'lamp'))
+ place(3,1.02,p=>p.clearance<1.85&&!p.verge,({u,v})=>prop(u,v,68,50,29,bench,'bench'))
+ place(13,.49,p=>!p.verge&&p.clearance>1.18,({u,v})=>prop(u,v,48,34,18,d=>bush(d,rand),'bush'))
+ place(8,.68,p=>p.verge&&Math.abs(p.x)<8,({u,v})=>{
+  const end=plan.land(u+1,v)?1:-1
+  prop(u,v,44,39,19,d=>{
    for(const h of [8,17])d.beam([-16*end,-9-h],[16*end,9-h],3,wood)
-   d.drum(0,0,3.3,3.3,23,iron);d.drum(0,-22,4,4,3,'#dbaf68')
+   d.drum(0,0,4,4,23,iron);d.drum(0,-22,4,4,3,'#dbaf68')
   },'fence')
- }
- const balcony=[[3.7,10.85],[-10.85,3.7],[3.7,-10.85],[10.85,3.7]][plan.cape]
- if(plan.land(...balcony)){
-  prop(...balcony,68,50,29,bench,'bench')
-  const [x,y]=balcony
-  prop(x+(plan.cape%2?0:1.6),y+(plan.cape%2?1.6:0),24,91,10,lamp,'lamp')
- }
+ })
  prop(plan.u,plan.v,100,105,34,plan.center==='fountain'?basin:d=>monument(d,plan.center),plan.center)
 
  objects.sort((a,b)=>a.y-b.y)
@@ -367,7 +452,7 @@ function composite(scene,c,scale,a,shift,dt,full,time){
   left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x+w);bottom=Math.max(bottom,y+h)
  }
  if(full)dirty(-100,0,size,800)
- else if(advance)dirty(88,0,824,624)
+ else if(advance)dirty(45,0,910,706)
  const newPose=a&&(a.pose!==scene.pose||a.walk||dest||a.dust.length)
  scene.pose=a?.pose
  if(scene.previous&&newPose)dirty(...scene.previous)
