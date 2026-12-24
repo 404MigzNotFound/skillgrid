@@ -137,7 +137,7 @@ function lighthouse(d,bell){
  drum(0,-184,29,4,19,bell?'#517872':'#bd4631')
  line([[0,-202],[0,-220]],iron,2.5)
  orb(0,-220,4,4,brass)
- if(bell)face([[1,-218],[24,-213],[1,-207]],'#c85d3e')
+
 }
 
 function tower(d,wind){
@@ -171,7 +171,7 @@ function turret(d,x,y,h,roof){
   for(const x of [-13,6])line([[x,-h+18],[x,-h+35]],iron,5)
   drum(0,-h,24,30,9,stone);drum(0,-h-9,32,2,46,roof)
   line([[0,-h-55],[0,-h-76]],iron,2)
-  d.face([[1,-h-74],[18,-h-69],[1,-h-64]],'#d35436')
+
   orb(0,-h-76,2.5,2.5,brass)
  })
 }
@@ -255,7 +255,7 @@ function catapult(d){
  }
  beam([50,12],[-56,-159],12,'#b9743c')
  for(let i=0;i<5;i++)line([[-34+i*2,-110+i*3],[-22+i*2,-117+i*3]],'#f5ce86',2.6)
- line([[-55,-155],[-42,0]],'#563e26',2)
+
  d.drum(-55,-151,14,28,21,cedar)
  ellipse(-55,-172,23,9,'#553225','#efb565',2)
  orb(-55,-176,15,14,'#444b4d')
@@ -331,8 +331,7 @@ function arena(d){
   const [x,y]=iso(u,46)
   beam([x,y],[x,y-77],3.2,cedar);orb(x,y-77,5,5,brass)
  }
- const flag=(i,j)=>iso(-53+9*i,46,71-j*9+Math.sin(i)*3)
- for(let i=0;i<6;i++)for(let j=0;j<4;j++)face([flag(i,j),flag(i+1,j),flag(i+1,j+1),flag(i,j+1)],(i+j)%2?ivory:'#373d40')
+
 }
 
 function frame(d,crane){
@@ -348,13 +347,11 @@ function frame(d,crane){
  beam(iso(-55,0,145),iso(55,0,145),12,crane?brass:'#bc703f')
  for(const u of [-44,44])ellipse(...iso(u,0,145),6,6,iron,brass,2)
  if(crane){
-  for(const u of [-12,12])line([iso(u,0,144),iso(u,0,68)],iron,2)
-  container(d,-20,-12,40,24,48,'#ca6737')
   crate(d,16,13,22)
  }
 }
 
-function container(d,u,v,w,b,z,color){
+export function container(d,u,v,w,b,z,color){
  d.box(u,v,w,b,z,21,color,true)
  for(let j=4;j<w-1;j+=5)d.line([iso(u+j,v+b,z+1),iso(u+j,v+b,z+19)],tone(color,.75),2.1)
  for(let j=4;j<b-1;j+=6)d.line([iso(u+w,v+j,z+1),iso(u+w,v+j,z+19)],tone(color,.54),1.7)

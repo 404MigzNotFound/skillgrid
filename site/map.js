@@ -1,4 +1,5 @@
-import {spacing} from './walkways.js'
+import {layout,waterline} from './layout.js'
+import {spacing,project,plots as originalSites} from './walkways.js'
 import {refresh,followOcean} from './world.js'
 import {decorations,animateWorld} from './scenery.js'
 import {icon} from './art.js'
@@ -43,15 +44,16 @@ function route(ps,mini=false){
   </svg>`
 }
 function scenery(id,index,ps,phase,sky){
+  const plan=layout(id,index)
   return `<canvas class="island" width="1" height="1" aria-hidden="true"></canvas>
     <svg class="waterline" viewBox="0 0 1000 800" aria-hidden="true">
-     <path d="M32 440L201 537M308 597L500 705 968 440" />
-     <path d="M50 459L194 541M318 610L500 714 952 458" />
-     <path d="M184 611q25 12 53 7m-22-9q14 9 39 3m-11-36q24 12 48 1" />
+     <path d="${waterline(plan,38)}" />
+     <path d="${waterline(plan,45)}" />
+     <path transform="translate(${23*plan.pier} ${13*plan.pier})" d="M184 611q25 12 53 7m-22-9q14 9 39 3m-11-36q24 12 48 1" />
     </svg>
     <div class="scene">
     ${settlement(id,index,ps,phase)}${weather(sky,phase)}${decorations(id,index)}</div>
-    <button type="button" data-prop="gull" class="jetty" aria-label="Greet the gull on the pier">
+    <button type="button" data-prop="gull" class="jetty" style="left:${20+plan.pier*2.3}%;top:${66.5+plan.pier*1.625}%" aria-label="Greet the gull on the pier">
      <svg viewBox="0 0 60 50" aria-hidden="true">
       <ellipse cx="28" cy="41" rx="15" ry="4" fill="#45250c44"/>
       <path d="M25 33v7h4m2-7v7h4" fill="none" stroke="#ec9b33" stroke-width="2"/>
@@ -76,20 +78,24 @@ function scenery(id,index,ps,phase,sky){
      <path d="M64 69V4" stroke="#734428" stroke-width="3"/>
      <path d="M60 11Q35 48 18 59L60 64Z" fill="#fffbdf"/>
      <path d="M69 15L108 69 69 64Z" fill="#f6dbb5"/>
-     <path d="M69 30L96 65 69 61ZM64 4l21 5-21 6Z" fill="#ce5833"/>
+     <path d="M69 30L96 65 69 61Z" fill="#ce5833"/><path class="pennant" d="M64 4l21 5-21 6Z" fill="#ce5833"/>
     </svg><span aria-hidden="true"><i></i><i></i></span></button>
     <div class="breeze" aria-hidden="true"><i></i><i></i><i></i></div>
     <svg class="gulls" viewBox="0 0 80 54" aria-hidden="true">
-      <path d="M7 17q9-3 13 6 6-9 16-6M46 4q6-1 10 5 5-6 12-5M39 33q7-3 11 5 5-7 13-5"/>
+      <path d="M7 17q9-3 13 6 6-9 16-6"/><path d="M46 4q6-1 10 5 5-6 12-5"/><path d="M39 33q7-3 11 5 5-7 13-5"/>
     </svg>`
 }
 export function mapView({tiers,selected,done,status,number,list,world}){
   const current=tiers.findIndex(t=>t.level===selected.level)
-  const lands=tiers.map(t=>{
+  const lands=tiers.map((t,tier)=>{
+    const {sites}=layout(t.path.id,tier)
     const modules=t.path.modules.filter(m=>m.level===t.level)
     return modules.map((m,i)=>{
       const final=m===t.boss
-      return {m,final,state:status(m),msg:final?'Boss · '+t.name:'Quest '+number(t.path.modules.indexOf(m)+1),...plots[i]}
+      const [x,y]=project(...sites[i]),[oldX,oldY]=project(...originalSites[i])
+      const spot=plots[i]
+      return {m,final,state:status(m),msg:final?'Boss · '+t.name:'Quest '+number(t.path.modules.indexOf(m)+1),
+        ...spot,sx:spot.sx+x-oldX,sy:spot.sy+y-oldY}
     })
   })
   if(list)return `<div class="listing">${lands[current].map(p=>pin(p,selected,true)).join('')}</div>`

@@ -7,6 +7,9 @@ import {journal4,validate,combine,mastery,study,admitted,project} from '../site/
 import {encodeWorld,decodeWorld,encodeCode} from '../site/progress.js'
 import {restore,progress,dayNumber} from '../site/core.js'
 import {streets,walkTo,spacing,bend,east,west,distance,project as groundPoint,plots} from '../site/walkways.js'
+import {layout,tracks as islands} from '../site/layout.js'
+import {wind,details} from '../site/idle.js'
+import {drawing} from '../site/drawing.js'
 import {answers} from './answers.js'
 const data=prepare(JSON.parse(readFileSync('site/data/roadmap.json','utf8')))
 const local=()=>{
@@ -161,4 +164,58 @@ test('paving paths avoid the fountain and all four solid building beds',()=>{
   const target=walkTo(roads,45,51,...groundPoint(u,v)).at(-1)
   assert(distance(target,groundPoint(u,v))>8)
  }
+})
+
+test('all 32 shorelines are distinct and roads stay on paving or timber',()=>{
+ const shapes=new Set()
+ for(const id of islands)for(let tier=0;tier<4;tier++){
+  const p=layout(id,tier),roads=streets(id,tier)
+  shapes.add(JSON.stringify(p.tiles))
+  for(const [a,b] of roads.edges){
+   const [ax,ay]=roads.points[a],[bx,by]=roads.points[b]
+   for(let i=0;i<=50;i++){
+    const x=ax+(bx-ax)*i/50,y=ay+(by-ay)*i/50
+    const u=((x-50)/2.3+(y-50.5)/1.625)/2,v=u-(x-50)/2.3
+    const deck=p.bridges.some(({along,mid,edge,length})=>{
+     const t=(along?u:v)-mid
+     return t>=-1.2&&t<=length-1.2&&Math.abs((along?v:u)-edge)<.84
+    })
+    const where=id+' '+tier+' at '+[u,v].map(x=>x.toFixed(2))
+    assert(p.land(Math.floor(u+1e-6)+.5,Math.floor(v+1e-6)+.5)||deck||i===0&&a===0,where+' in water')
+    assert(Math.hypot(u-p.u,v-p.v)>1.11,where+' hits plaza')
+    for(const block of p.blocks)assert(Math.abs(u-block.x)>block.rx||Math.abs(v-block.y)>block.ry,where+' inside a building plot')
+   }
+  }
+  for(const stop of roads.stops){
+   const [x,y]=roads.points[stop]
+   const path=walkTo(roads,...roads.points[0].slice(0,2),x,y)
+   assert(distance(path.at(-1),[x,y])<1e-6)
+  }
+ }
+ assert.equal(shapes.size,32)
+})
+test('every landmark has idle motion and a deterministic still pose',()=>{
+ function frame(kind,t){
+  const ops=[]
+  const ctx=new Proxy({globalAlpha:1},{get(obj,k){
+   if(k in obj)return obj[k]
+   return (...args)=>{
+    assert(args.every(a=>typeof a!=='number'||Number.isFinite(a)),kind+' non-finite '+k)
+    ops.push([obj.globalAlpha,k,...args])
+    if(k.endsWith('Gradient'))return {addColorStop(){}}
+   }
+  }})
+  details(drawing(ctx),{kind,x:320,y:370,phase:.27},t)
+  return ops
+ }
+ const kinds=['house','castle','greenhouse','tower','lighthouse','pier','observatory',
+  'bell tower','concert hall','piano pavilion','amphitheater','vinyl studio','catapult','sprite forge',
+  'pendulum','obstacle arena','container dock','container crane','server pods','turbine','scaling turbine',
+  'dispatch','warehouse','API booth','database silos','cache warehouse','traffic bridge','lamp',
+  ...islands.map(id=>layout(id,0).center)]
+ for(const kind of kinds){
+  assert.notDeepEqual(frame(kind,.2),frame(kind,3.8),kind+' is motionless')
+  assert.deepEqual(frame(kind,null),frame(kind,null))
+ }
+ assert.notEqual(wind(1,100,50,1),wind(1,310,420,2))
 })

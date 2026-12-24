@@ -1,9 +1,10 @@
 import {archipelago} from './archipelago.js'
-import {streets,walkTo,spacing,distance,plots,project} from './walkways.js'
+import {streets,walkTo,spacing,distance,project} from './walkways.js'
 import {reduced} from './game.js'
 import {miniature} from './miniature.js'
 import {animate,refresh} from './world.js'
-const anchors=()=>plots.map(([u,v])=>project(u,v,66))
+import {layout,onLand} from './layout.js'
+const anchors=(id,tier)=>layout(id,tier).sites.map(([u,v])=>project(u,v,66))
 // Each puff has an explicit finite radius and a transparent margin on all four sides.
 // The untransformed mask stays over the open streets as banks travel past them.
 export function cloudBank(id,tier,ps,phase){
@@ -35,7 +36,7 @@ const decor={
 }
 export function settlement(id,tier,ps,phase){
  if(phase<2)return ''
- const spots=anchors()
+ const spots=anchors(id,tier)
  const here=spots.filter((_,i)=>ps[i]?.state==='done'||phase===4)
  const line=here.length>1?`<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M${here.map(([x,y])=>x+','+y).join(' L')+ (phase===4?' Z':'')}" /></svg>`:''
  return `<div aria-hidden="true" class="town-life ${id}">${line}${here.map(([x,y],i)=>`<i style="left:${x}%;top:${y}%;animation-delay:-${i}s"><b>${decor[id][spots.findIndex(p=>p[0]===x&&p[1]===y)]}</b></i>`).join('')}
@@ -167,8 +168,9 @@ function traveler(view,el,key,earned,focus,follow,islands){
   }
   el.style.left=(a.x-offset)+'%';el.style.top=a.y+'%'
   const cheer=a.celebrate>a.time,wave=a.waveUntil>a.time||!a.manual&&a.time<1.65
-  const mood=cheer?'cheer':wave?'wave':'idle'
-  const gesture=still?0:(1-a.walk)*limit((cheer?a.celebrate-a.time:Math.max(a.waveUntil||0,1.65)-a.time)*3,0,1)
+  const pause=a.rest%15.8,look=!still&&!moving&&!cheer&&!wave&&pause>3.2&&pause<5.7
+  const mood=cheer?'cheer':wave?'wave':look?'think':'idle'
+  const gesture=still?0:look?.84*Math.sin(Math.PI*(pause-3.2)/2.5)**2:(1-a.walk)*limit((cheer?a.celebrate-a.time:Math.max(a.waveUntil||0,1.65)-a.time)*3,0,1)
   const gap=moving||a.walk||cheer||wave?1/70:1/18
   if(still||t-lastPaint>=gap){
    lastPaint=t;paint({...a,mood,gesture})
@@ -185,8 +187,8 @@ function traveler(view,el,key,earned,focus,follow,islands){
    moveTo(u,v,true)
   }else if(e.detail){
    const target=walkTo(roads,a.x,a.y,px,py).at(-1)
-   const local=px-spacing*limit(Math.round((px-50)/spacing),0,roads.entries.length-1)
-   if(Math.abs(local-50)/46+Math.abs(py-50.5)/32.5<=1||distance(target,[px,py])<4)moveTo(px,py,true)
+   const region=limit(Math.round((px-50)/spacing),0,roads.entries.length-1)
+   if(onLand(layout(key,region),px-spacing*region,py)||distance(target,[px,py])<4)moveTo(px,py,true)
   }
  }
  return {frame,measure,a}
@@ -203,7 +205,7 @@ export function arrive(view,id,focus,zoom,follow){
  }
  function frame(t,dt){
   walker?.frame(t,dt)
-  islands.paint(walker?.a,dt)
+  islands.paint(walker?.a,dt,t)
  }
  measure(zoom)
  frame(0,0)
