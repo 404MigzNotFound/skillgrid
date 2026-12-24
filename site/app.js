@@ -20,20 +20,34 @@ import { security } from './security.js'
 import { network } from './network.js'
 import { trading } from './trading.js'
 import { ai } from './ai.js'
+import {journal4,project,admitted,study} from './journey.js'
+import {dayNumber} from './core.js'
+import {sprig} from './living.js'
+let world,help=0,wrong=0
+const view=()=>project(data,p,world)
 const labs={...security,...network,...trading,...ai}
 const header=document.querySelector('#header'),app=document.querySelector('#app'),dialog=document.querySelector('dialog')
 let panel,storage,activeUser=null,misses=0
 let data,p,path,node,screen='map',list=false,store,attempt,stage='',labPassed=false,casePassed=false,trial,practiceOnly=false
 let solo,returnTarget
 const times=()=>records(activeUser,store.epoch)
-const collection=()=>trophies(data,p,done)
+const collection=()=>trophies(data,view(),done)
 function stopRun(){
   solo?.clock?.cancel()
   solo=null
 }
-const done=n=>p.done.includes(n.id)
-const current=s=>s.nodes.find(n=>!done(n))||s.nodes.at(-1)
-const locked=n=>!accessible(n,p.done)
+const done=n=>p.done.includes(n.id)||!!world.get('pass.'+n.id)
+const current=s=>s.nodes.find(n=>!done(n)&&data.levels.indexOf(n.level)>=world.get('place.'+s.id,0))||s.nodes.find(n=>!done(n))||s.nodes.at(-1)
+const locked=n=>!admitted(path,n,p,world,data.levels)
+function saveStep(n,step,epoch,errors=0){
+  if(accessible(n,p.done))return store.save(n,step,epoch,errors)
+  if(store.epoch!==epoch||locked(n))return false
+  if(step==='finish'){
+    world.set('pass.'+n.id,3-(errors&1)-((errors>>1)&1))
+    world.set('active.'+dayNumber(),1)
+  }else{world.set('step.'+n.id,step);world.set('fail.'+n.id,errors)}
+  return true
+}
 const group=n=>path.modules.find(m=>m.id===n.module)
 const members=m=>path.nodes.filter(n=>n.module===m.id)
 const complete=m=>m.lessons.every(done)
@@ -50,7 +64,7 @@ function select(s,n=current(s)){
   atmosphere(s.id)
 }
 function soundAndStats(){
-  const {xp,streak,level,remaining}=progress(data,p)
+  const {xp,streak,level,remaining}=progress(data,view())
   const badges=milestones(data,done).filter(b=>b.earned)
   const recent=badges.at(-1)
   return `<div class="stats">
@@ -110,7 +124,7 @@ function tiers(){
         ${b.level}<small>${b.count}/${b.total}</small></button>`).join('')}</div></details>`
 }
 function roadmap(){
-  const map=mapView({tiers:bosses(),selected:node,done,
+  const map=mapView({world,tiers:bosses(),selected:node,done,
     number,status:m=>complete(m)?'done':locked(pick(members(m)))?'locked':'ready',
     list})
   return `<div class="workspace"><section class="tree" aria-label="Quest map">${paths()}
@@ -141,15 +155,16 @@ function detail(){
     ${figure()}
     ${locked(node)?`<small class="prereq">${icon('lock',14)} Complete ${esc(current(path).title)} next to earn XP.</small>`:''}
     <div class="actions">
-      <button class="primary" data-open="${node.id}">${done(node)?'Review quest':locked(node)?'Practice only':p.checkpoints[node.id]?'Resume quiz':'Start quest'} ${icon('right',20)}</button>${watch()}
+      <button class="primary" data-open="${node.id}">${done(node)?'Review quest':locked(node)?'Practice only':view().checkpoints[node.id]?'Resume quiz':'Start quest'} ${icon('right',20)}</button>${watch()}
     </div>
+    <div class="garden-bar"><button data-g="next">Recommended next</button><button data-g="daily">Daily challenges</button></div>
   </div>`
 }
 function directory(){
-  return board(path,node,tiers(),levels(),p,times(),locked,figure(),progress(data,p).streak)
+  return board(path,node,tiers(),levels(),view(),times(),locked,figure(),progress(data,view()).streak)
 }
 function awards(){
-  return vault(data,p,collection())
+  return vault(data,view(),collection())
 }
 function modal(title,inner){
   if(!dialog.open)returnTarget=document.activeElement
@@ -178,6 +193,7 @@ function switchUser(id){
   activeUser=id||null
   store=journal(data,storage,undefined,id?SUPABASE_URL+'.'+id:'')
   p=guest&&id?moveGuest(previous,store):store.read()
+  world.switchTo(id,store.epoch,SUPABASE_URL)
   if(dialog.open)dialog.close()
   dialog.replaceChildren()
   stage='';labPassed=casePassed=false
@@ -213,10 +229,12 @@ function loadRoute(){
 }
 function leave(home=false){
   const source=returnTarget
+  const reveal=dialog.querySelector('.result')&&screen==='map'&&!list&&!solo&&done(node)
+  if(reveal)node=current(path)
   stopRun()
   if(home){screen='map';node=current(path)}
   stage='';labPassed=casePassed=false
-  dialog.close();dialog.replaceChildren();render(home?'tier':false);route()
+  dialog.close();dialog.replaceChildren();render(home?'tier':!!reveal);route()
   const prior=source?.closest('[data-inspect]')?.dataset.inspect
   if(prior!=null&&screen==='trophy'){
     app.querySelector(`[data-inspect="${prior}"]`)?.focus({preventScroll:true})
@@ -228,14 +246,14 @@ function sync(){
   const previous=store.epoch
   p=store.read()
   p.last=path.id
-  if(previous!==store.epoch){leave(true);return}
+  if(previous!==store.epoch){world.switchTo(activeUser,store.epoch,SUPABASE_URL);leave(true);return}
   if(!dialog.open && done(node))node=current(path)
   render();panel.update()
 }
 function restart(){
   misses=0
   labPassed=casePassed=false
-  if(!practiceOnly&&!locked(node)&&!store.save(node,0,attempt)){sync();return}
+  if(!practiceOnly&&!locked(node)&&!saveStep(node,0,attempt)){sync();return}
   p=store.read()
   p.last=path.id
   const next=dialog.querySelector('#continue')
@@ -247,19 +265,24 @@ function start(n,push=true,restoreStage){
   app.querySelector('.briefing')?.remove()
   node=n
   attempt=store.epoch
-  misses=p.misses[n.id]||0
+  help=0;wrong=world.get('fail.'+n.id,0)
+  misses=view().misses[n.id]||0
   practiceOnly=locked(n)
   labPassed=casePassed=false
   stage='predict'
   route(push)
-  if(!practiceOnly&&p.checkpoints[n.id]){
+  if(!practiceOnly&&view().checkpoints[n.id]){
     labPassed=casePassed=true
     quiz()
   }else if(['practice','case','quiz'].includes(restoreStage))practice()
   else predict()
 }
+function companion(pose,words,hint=false){
+  const mode=world.get('sprig','always')
+  return mode==='hidden'||mode==='hints'&&!hint?'':'<div class="field-note">'+sprig(pose)+'<span>'+esc(words)+'</span></div>'
+}
 function options(q,key){
-  return `<div class="stack answers">${q.choices.map((choice,i)=>`<button class="chip" data-tilt data-${key}="${i}">${String.fromCharCode(65+i)} · ${esc(choice)}</button>`).join('')}</div><p role="status"></p>`
+  return `<div class="stack answers">${q.choices.map((choice,i)=>`<button class="chip" data-tilt data-${key}="${i}">${String.fromCharCode(65+i)} · ${esc(choice)}</button>`).join('')}</div><p role="status"></p><div class="guide-tip"></div><button class="help-step" data-clue="0">Need a clue?</button><p class="clue-text" aria-live="polite"></p>`
 }
 function predict(){
   const n=node,q=n.quizzes[0]
@@ -293,14 +316,16 @@ function finishRun(expired=false){
   let bonus=0
   if(ms&&solo.eligible&&store.epoch===solo.epoch){
     const snapshot=store.read()
-    if(store.epoch===solo.epoch&&snapshot.done.includes(node.id)&&!snapshot.speed[node.id]){
+    if(store.epoch===solo.epoch&&done(node)&&!view().speed[node.id]){
       const fraction=ms/(1000*budget(node))
       bonus=5*Math.min(combo,fraction<=.6?3:fraction<=.85?2:1)
-      p=store.adopt({...snapshot,speed:{...snapshot.speed,[node.id]:bonus}})
+      if(!snapshot.done.includes(node.id))world.set('speed.'+node.id,bonus)
+      else p=store.adopt({...snapshot,speed:{...snapshot.speed,[node.id]:bonus}})
       p.last=path.id
       panel.pending()
     }
   }
+  if(!expired&&ms)world.set('record.'+node.id,Math.max(1,10000000-Math.round(ms)))
   const message=expired?'Try the same mission again or practice without the clock.':
     clock?times().save(node.id,ms):'Free practice complete. Your quest progress is unchanged.'
   stopRun()
@@ -374,10 +399,14 @@ function respond(el,key){
   const q=applied?trial:node.quizzes[prediction?0:1]
   const i=+el.dataset[key],status=dialog.querySelector('[role=status]')
   if(i!==q.answer){
+    wrong++
+    if(!practiceOnly)world.set('fail.'+node.id,Math.min(3,wrong))
+    const tip=dialog.querySelector('.guide-tip')
+    if(tip)tip.innerHTML=companion('think',wrong>1?'Try the clue below.':'Try a different approach.',true)
     if(prediction)misses|=1
     if(key==='answer'){
       misses|=2
-      if(!store.save(node,1,attempt,misses)){sync();return}
+      if(!saveStep(node,1,attempt,misses)){sync();return}
       p=store.read();p.last=path.id;panel.pending()
     }
     el.disabled=true
@@ -389,13 +418,15 @@ function respond(el,key){
   }
   if(prediction||applied){
     if(applied){
-      if(!store.save(node,1,attempt,misses)){sync();return}
+      if(!saveStep(node,1,attempt,misses)){sync();return}
       p=store.read();p.last=path.id;panel.pending()
       casePassed=true
     }
     dialog.querySelectorAll('.answers button').forEach(b=>b.disabled=true)
     el.classList.add('correct')
     correct(el)
+    const tip=dialog.querySelector('.guide-tip')
+    if(tip)tip.innerHTML=companion('cheer','That fits! Try it in practice.')
     status.classList.remove('encourage')
     status.textContent=applied?q.why:q.explanation
     dialog.querySelector('#continue').innerHTML=prediction?'<button class="primary" data-action="practice">Start exercise →</button>':'<button class="primary" data-action="quiz">Take quiz →</button>'
@@ -404,8 +435,11 @@ function respond(el,key){
   }
   const review=done(node)
   const before=collection()
-  if(!store.save(node,'finish',attempt,misses)){sync();return}
+  if(!saveStep(node,'finish',attempt,misses)){sync();return}
   p=store.read();p.last=path.id;panel.pending()
+  const knowledge=study(world,node.id,!wrong&&!misses&&!help,wrong||Number(!!misses),help)
+  world.set('fail.'+node.id,0)
+  if(!review)world.set('date.'+node.id,dayNumber())
   const last=path.nodes.every(done)
   stage='';labPassed=casePassed=false;route();render()
   const won=collection().filter((b,i)=>b.earned&&!before[i].earned)
@@ -417,7 +451,9 @@ function respond(el,key){
     ${milestone?`<strong>${milestone.name} study badge earned</strong>${unlock?'<span>'+nextTier+' unlocked</span>':''}`:''}
     ${won.filter(b=>!b.boss).map(b=>`<strong class="new-trophy">${icon('trophy',20)} ${b.name} unlocked</strong>`).join('')}
     <h2>${review?'Correct!':'+'+node.xp+' XP'}</h2><p>${q.explanation}</p>
-    <small>Best quiz score · ${p.scores[node.id]} / 2</small>
+    <small>Best quiz score · ${view().scores[node.id]} / 2 · ${knowledge.state}</small>
+    ${companion('cheer',won.length?'A new trophy for the shelf!':'Nice work! Your island remembers.')}
+    <div class="garden-controls"><small>How did it feel?</small>${['Hard','Steady','Easy'].map((x,i)=>'<button data-feel="'+i+'">'+x+'</button>').join('')}</div>
     <p>${last?path.title+' path complete!':'Up next · '+current(path).title}</p>
     ${last?'':'<button class="primary" data-action="resume">Next lesson →</button>'}
     <button class="chip" data-action="home">Back to skill tree</button></div>`)
@@ -427,6 +463,30 @@ document.addEventListener('click',e=>{
   const el=e.target.closest('button')
   if(!el||!data||el.disabled||!el.isConnected)return
   const d=el.dataset
+  if(d.clue!==undefined){
+    const i=Number(d.clue),q=stage==='case'?trial:node.quizzes[stage==='predict'?0:1]
+    help++
+    const notes=[node.points[0],stage==='case'?trial.prompt:node.points.at(-1),node.example,q.explanation||q.why]
+    dialog.querySelector('.clue-text').textContent=notes[i]
+    dialog.querySelector('.guide-tip').innerHTML=companion('point',['Start with this idea.','Focus on the highlighted part.','Compare this example.','Follow the reasoning and try again.'][i],true)
+    if(i===1)dialog.querySelector('.scenario,.walk,h3')?.classList.add('focus-clue')
+    el.dataset.clue=i+1;el.textContent=['Show me where','Worked example','Walk me through it','All clues shown'][i];el.disabled=i===3
+    return
+  }
+  if(d.feel!==undefined){
+    world.set('confidence.'+node.id,Number(d.feel));el.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===el)));return
+  }
+  if(d.g){
+    const scope=world.scope
+    import('./garden.js').then(({open})=>{
+      if(scope!==world.scope)return
+      open(d.g,{data,j:world,p:view,path,node,modal,dialog,done,current,collection,go:(s,n,quick=false)=>{
+        dialog.close();dialog.replaceChildren();screen='map';select(s,n);render('tier');route(true)
+        if(n){if(quick)training(n,'quick');else start(n)}
+      }})
+    })
+    return
+  }
   if(d.inspect!==undefined){
     const b=collection()[Number(d.inspect)]
     modal(b.name,inspect(b,tags))
@@ -497,7 +557,7 @@ document.addEventListener('click',e=>{
   switch(d.action){
     case 'profile':panel.show();break
     case 'reset':panel.show(true);break
-    case 'erase':if(panel.signedIn())break;p=store.reset();select(data.paths[0]);leave(true);break
+    case 'erase':if(panel.signedIn())break;p=store.reset();world.switchTo(null,store.epoch);select(data.paths[0]);leave(true);break
     case 'close':leave();break
     case 'home':leave(true);break
     case 'practice':practice();break
@@ -540,6 +600,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{
   if(e.altKey||e.metaKey||e.ctrlKey||e.defaultPrevented)return
   if(e.key==='Escape'&&!dialog.open){dismiss();return}
+  if(e.target.closest('.grove'))return
   if(!data||e.target.matches('input,textarea,select,video,[contenteditable]')||studioShortcut(e)||app.querySelector('.expanded,.tier[open]'))return
   const direction={w:'up',a:'left',s:'down',d:'right',arrowup:'up',arrowdown:'down',arrowleft:'left',arrowright:'right'}[e.key.toLowerCase()]
   if(dialog.open||screen!=='map'){
@@ -590,7 +651,12 @@ async function boot(){
   try{storage=localStorage}catch{}
   store=journal(data,storage)
   p=store.read()
-  panel=profilePanel({dialog,modal,data,read:()=>p,apply,switchUser,hasStorage:()=>store.available})
+  world=journal4(storage,diff=>{if(diff&&!dialog.open)render();panel?.status()})
+  world.switchTo(null,store.epoch)
+  window.addEventListener('storage',e=>world.storageEvent(e))
+  window.addEventListener('online',world.refresh)
+  window.addEventListener('focus',world.refresh)
+  panel=profilePanel({world,view,dialog,modal,data,read:()=>p,apply,switchUser,hasStorage:()=>store.available})
   panel.start()
   loadRoute()
   window.addEventListener('hashchange',loadRoute)

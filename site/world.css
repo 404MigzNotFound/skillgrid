@@ -37,11 +37,13 @@ body{isolation:isolate}
 .rails .done,.rails .ready{stroke:var(--deep);stroke-width:2.5}
 .rails .done{animation:course 3s linear infinite}
 @keyframes course{to{stroke-dashoffset:-100}}
-.mist{pointer-events:none;position:absolute;inset:4%;overflow:hidden}
-.mist:after,.mist:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 36% 34%,#eff6efcd,transparent 43%),radial-gradient(ellipse at 64% 68%,#eff5ead9,transparent 42%);animation:drift 19s ease-in-out alternate infinite}
-.mist:after{animation-delay:-10s;opacity:.6}
-@keyframes drift{from{transform:translateX(-9%)}to{transform:translateX(9%)}}
-.fog .island{opacity:.78}
+.fog .island{filter:saturate(.78) brightness(.97)}
+.mist{position:absolute;inset:0;pointer-events:none;overflow:visible;z-index:1}
+.mist i{position:absolute;display:block;transform-origin:center;animation:cloud-pass var(--duration) ease-in-out var(--delay) alternate infinite}
+@keyframes cloud-pass{from{transform:translate3d(-4%,2%,0) scale(.97)}to{transform:translate3d(5%,-3%,0) scale(1.04)}}
+.mist i:nth-child(even){animation-direction:alternate-reverse}
+.mist i:nth-child(3n){animation-name:high-pass}
+@keyframes high-pass{from{transform:translate3d(2%,5%,0)}to{transform:translate3d(-5%,-5%,0) scale(1.05)}}
 .canvas .node,.stops{position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;display:flex;align-items:center;justify-content:center;z-index:2}
 .canvas .node{background:var(--paper);border-radius:16px;box-shadow:0 3px 0 #d6cbb7,0 6px 13px #172e2742;gap:7px;min-height:43px;padding:6px 13px 6px 7px;width:max-content;max-width:28%;text-align:left;line-height:1.08}
 .canvas .node:after{content:'';background:inherit;position:absolute;top:calc(100% - 5px);left:calc(50% - 6px);width:12px;height:12px;transform:rotate(45deg);border-radius:2px;box-shadow:2px 2px #d6cbb7}
