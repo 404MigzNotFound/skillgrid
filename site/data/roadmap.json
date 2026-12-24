@@ -1,0 +1,706 @@
+{
+  "schemaVersion": 1,
+  "xpPerLevel": 500,
+  "paths": [
+    {
+      "id": "cyber",
+      "title": "Cybersecurity",
+      "icon": "shield",
+      "color": "#ab88ff",
+      "ink": "#8050ef",
+      "nodes": [
+        {
+          "id": "cyber-1",
+          "title": "Network Basics",
+          "icon": "globe",
+          "level": "Beginner",
+          "requires": [],
+          "minutes": 5,
+          "xp": 100,
+          "summary": "Follow a packet from your laptop to a web server and see how HTTPS protects it.",
+          "points": [
+            "A packet is a small envelope of data. IP addresses tell routers where to send it.",
+            "HTTPS uses TLS to protect the contents between endpoints. Routers can still see delivery details."
+          ],
+          "lab": "journey",
+          "task": "Visit all four stops on the HTTPS route.",
+          "quiz": {
+            "question": "Which detail must a router read to forward this packet?",
+            "choices": [
+              "Your password",
+              "The destination IP",
+              "The private message"
+            ],
+            "answer": 1,
+            "explanation": "The destination IP directs the packet while TLS protects the message."
+          }
+        },
+        {
+          "id": "cyber-2",
+          "title": "Linux Essentials",
+          "icon": "terminal",
+          "level": "Beginner",
+          "requires": [
+            "cyber-1"
+          ],
+          "minutes": 6,
+          "xp": 100,
+          "summary": "Read a briefing in a tiny simulated Linux terminal.",
+          "points": [
+            "A shell takes text commands. Think of it as a keyboard remote for a filesystem.",
+            "Use pwd to check your location, ls to list files and cat to read one."
+          ],
+          "lab": "shell",
+          "task": "List the files, then read the briefing in the terminal.",
+          "quiz": {
+            "question": "Which command displays your current directory?",
+            "choices": [
+              "pwd",
+              "cat",
+              "ls"
+            ],
+            "answer": 0,
+            "explanation": "pwd prints the working directory."
+          }
+        },
+        {
+          "id": "cyber-3",
+          "title": "Cryptography",
+          "icon": "key",
+          "level": "Intermediate",
+          "requires": [
+            "cyber-2"
+          ],
+          "minutes": 7,
+          "xp": 150,
+          "summary": "Design safe password storage for a fictional app.",
+          "points": [
+            "Encryption is reversible with a key. Password verification usually compares a fresh hash with a stored hash.",
+            "A unique salt separates equal passwords. Use a dedicated slow password hash such as Argon2id."
+          ],
+          "lab": "vault",
+          "task": "Build a storage plan with a long, unique passphrase, per-user salt and password hashing.",
+          "quiz": {
+            "question": "Why use a different salt for each account?",
+            "choices": [
+              "It makes logins faster",
+              "It lets you recover passwords",
+              "Equal passwords get different stored hashes"
+            ],
+            "answer": 2,
+            "explanation": "The salt changes the input to the hashing function for each account."
+          }
+        },
+        {
+          "id": "cyber-4",
+          "title": "Web App Security",
+          "icon": "code",
+          "level": "Intermediate",
+          "requires": [
+            "cyber-3"
+          ],
+          "minutes": 7,
+          "xp": 150,
+          "summary": "Keep data separate from SQL instructions in a simulated contact search.",
+          "points": [
+            "SQL injection happens when input can change a query’s structure.",
+            "A parameterized query fixes the instructions first and binds values separately."
+          ],
+          "lab": "query",
+          "task": "Select the parameterized template and look up O’Neil using a bound value.",
+          "quiz": {
+            "question": "What keeps a name separate from the SQL instructions?",
+            "choices": [
+              "A bound parameter",
+              "A longer form field",
+              "A hidden search button"
+            ],
+            "answer": 0,
+            "explanation": "The database treats a bound value as data."
+          }
+        },
+        {
+          "id": "cyber-5",
+          "title": "Ethical Hacking",
+          "icon": "shield",
+          "level": "Advanced",
+          "requires": [
+            "cyber-4"
+          ],
+          "minutes": 8,
+          "xp": 200,
+          "summary": "Turn a written testing agreement into a clear scope checklist.",
+          "points": [
+            "Rules of engagement set allowed actions, targets and time windows. Permission for one asset does not extend to its neighbors.",
+            "Stop at the agreed boundary and ask the owner before expanding scope."
+          ],
+          "lab": "scope",
+          "task": "Select only the two actions allowed by the written scope.",
+          "quiz": {
+            "question": "The owner adds a new server without updating the scope. What next?",
+            "choices": [
+              "Assume it is included",
+              "Ask for written authorization",
+              "Test it after hours"
+            ],
+            "answer": 1,
+            "explanation": "Confirm authorization for the new scope before doing any work."
+          }
+        },
+        {
+          "id": "cyber-6",
+          "title": "SOC & Defense",
+          "icon": "radar",
+          "level": "Advanced",
+          "requires": [
+            "cyber-5"
+          ],
+          "minutes": 9,
+          "xp": 200,
+          "summary": "Correlate alerts and put together a handoff for the incident team.",
+          "points": [
+            "A security operations center (SOC) compares logs across systems. Shared accounts and timestamps can connect events.",
+            "Preserve evidence and escalate according to the response plan. A single alert is a clue, not a verdict."
+          ],
+          "lab": "soc",
+          "task": "Choose the three records linked to the flagged sign-in and escalate the case.",
+          "quiz": {
+            "question": "Which handoff best supports the responder?",
+            "choices": [
+              "Just the last alert",
+              "A guess about who did it",
+              "The timeline, account and original log references"
+            ],
+            "answer": 2,
+            "explanation": "A traceable timeline helps the next analyst verify the evidence."
+          }
+        }
+      ]
+    },
+    {
+      "id": "net",
+      "title": "Networking",
+      "icon": "network",
+      "color": "#56c6ff",
+      "ink": "#139ee9",
+      "nodes": [
+        {
+          "id": "net-1",
+          "title": "OSI Model",
+          "icon": "layers",
+          "level": "Beginner",
+          "requires": [],
+          "minutes": 5,
+          "xp": 100,
+          "summary": "Trace a message through all seven layers of the OSI model.",
+          "points": [
+            "The OSI model groups network jobs into seven layers. A sender moves from application down to physical.",
+            "Layer 3 uses IP addresses across networks. Layer 2 delivers frames on the local link."
+          ],
+          "lab": "osi",
+          "task": "Explore all seven layers from application to physical.",
+          "quiz": {
+            "question": "Which OSI layer handles IP routing?",
+            "choices": [
+              "Network",
+              "Session",
+              "Physical"
+            ],
+            "answer": 0,
+            "explanation": "The network layer is Layer 3. It moves packets between networks."
+          }
+        },
+        {
+          "id": "net-2",
+          "title": "TCP/IP",
+          "icon": "activity",
+          "level": "Beginner",
+          "requires": [
+            "net-1"
+          ],
+          "minutes": 6,
+          "xp": 100,
+          "summary": "Build a TCP connection one message at a time.",
+          "points": [
+            "IP moves packets. TCP adds an ordered byte stream and retransmits missing data.",
+            "A typical TCP connection starts with SYN, SYN-ACK and ACK. Think of it as a call and a two-way confirmation."
+          ],
+          "lab": "handshake",
+          "task": "Send the three handshake messages in the right order.",
+          "quiz": {
+            "question": "Which message answers the first SYN?",
+            "choices": [
+              "FIN",
+              "ACK alone",
+              "SYN-ACK"
+            ],
+            "answer": 2,
+            "explanation": "The server acknowledges the client and sends its own SYN."
+          }
+        },
+        {
+          "id": "net-3",
+          "title": "Subnetting",
+          "icon": "grid",
+          "level": "Intermediate",
+          "requires": [
+            "net-2"
+          ],
+          "minutes": 8,
+          "xp": 150,
+          "summary": "Split an IPv4 network into smaller address blocks.",
+          "points": [
+            "The prefix counts network bits. The remaining bits give 2 to the power of (32 − prefix) addresses.",
+            "A normal LAN reserves the first and last addresses. A /31 point-to-point link uses both, and /32 identifies one host."
+          ],
+          "lab": "subnet",
+          "task": "Set a prefix that gives the smallest normal LAN for 50 hosts.",
+          "quiz": {
+            "question": "How many total addresses are in a /26?",
+            "choices": [
+              "26",
+              "64",
+              "62"
+            ],
+            "answer": 1,
+            "explanation": "Six host bits give 64 addresses, including network and broadcast."
+          }
+        },
+        {
+          "id": "net-4",
+          "title": "Routing & Switching",
+          "icon": "network",
+          "level": "Intermediate",
+          "requires": [
+            "net-3"
+          ],
+          "minutes": 7,
+          "xp": 150,
+          "summary": "Choose the most specific route for a packet leaving a LAN.",
+          "points": [
+            "Switches use MAC addresses within a LAN. Routers select the next hop between networks.",
+            "Among matching routes, the longest prefix wins. It names the smallest matching block."
+          ],
+          "lab": "routing",
+          "task": "Forward 10.2.4.8 through the most specific matching route.",
+          "quiz": {
+            "question": "Which device normally forwards packets between IP networks?",
+            "choices": [
+              "Router",
+              "Layer 2 switch",
+              "Repeater"
+            ],
+            "answer": 0,
+            "explanation": "The router reads the destination IP and selects a next hop."
+          }
+        },
+        {
+          "id": "net-5",
+          "title": "Firewalls",
+          "icon": "shield",
+          "level": "Advanced",
+          "requires": [
+            "net-4"
+          ],
+          "minutes": 8,
+          "xp": 200,
+          "summary": "Define a minimal inbound rule and run three packet checks.",
+          "points": [
+            "A firewall compares traffic with a policy. Direction, protocol and destination port all matter.",
+            "A default-deny policy drops traffic unless a rule allows it. TCP port 443 is commonly used by HTTPS."
+          ],
+          "lab": "firewall",
+          "task": "Allow only inbound TCP 443 for the test server and deny everything else.",
+          "quiz": {
+            "question": "What happens to an unmatched packet with default deny?",
+            "choices": [
+              "It gets priority",
+              "It passes through",
+              "It is blocked"
+            ],
+            "answer": 2,
+            "explanation": "The fallback action applies when there is no matching allow rule."
+          }
+        },
+        {
+          "id": "net-6",
+          "title": "DNS & HTTP",
+          "icon": "globe",
+          "level": "Advanced",
+          "requires": [
+            "net-5"
+          ],
+          "minutes": 8,
+          "xp": 200,
+          "summary": "Trace a cold page load through DNS, TCP, TLS and HTTP.",
+          "points": [
+            "DNS can translate a host name into an IP address. For this HTTPS over TCP example, TLS protects the HTTP exchange.",
+            "A request names a resource. The server replies with a status such as 200 for success or 404 for a missing resource."
+          ],
+          "lab": "webflow",
+          "task": "Step through the five events of an uncached HTTPS page load.",
+          "quiz": {
+            "question": "A server returns HTTP 404. What did it tell you?",
+            "choices": [
+              "The Wi-Fi is off",
+              "The requested resource was not found",
+              "The TLS handshake has begun"
+            ],
+            "answer": 1,
+            "explanation": "An HTTP response came back. The requested resource was missing."
+          }
+        }
+      ]
+    },
+    {
+      "id": "trade",
+      "title": "Trading",
+      "icon": "trend",
+      "color": "#52e4ac",
+      "ink": "#18b685",
+      "nodes": [
+        {
+          "id": "trade-1",
+          "title": "Market Mechanics",
+          "icon": "exchange",
+          "level": "Beginner",
+          "requires": [],
+          "minutes": 5,
+          "xp": 100,
+          "summary": "Cross a fictional order book to see the cost of the spread.",
+          "points": [
+            "The bid is the best price offered by buyers. The ask is the lowest price sellers currently offer.",
+            "The spread is ask minus bid. A market buy typically trades near the ask, subject to liquidity."
+          ],
+          "lab": "book",
+          "task": "Buy two units and then sell both against the same quotes.",
+          "quiz": {
+            "question": "Bid $99 and ask $101. What is the spread?",
+            "choices": [
+              "$1",
+              "$2",
+              "$100"
+            ],
+            "answer": 1,
+            "explanation": "Subtract the bid from the ask. Each unit costs $2 to round-trip at these quotes."
+          }
+        },
+        {
+          "id": "trade-2",
+          "title": "Price Action",
+          "icon": "candles",
+          "level": "Beginner",
+          "requires": [
+            "trade-1"
+          ],
+          "minutes": 6,
+          "xp": 100,
+          "summary": "Inspect candle bodies and wicks on a simulated chart.",
+          "points": [
+            "A candle stores the open, high, low and close for one interval. Wicks mark the extremes.",
+            "A green body closes above the open. A red body closes below it. Neither predicts the next candle."
+          ],
+          "lab": "candles",
+          "task": "Select a green candle with a high of at least $100.",
+          "quiz": {
+            "question": "A candle opens at $100 and closes at $97. What color is it here?",
+            "choices": [
+              "Red",
+              "Green",
+              "It depends on the high"
+            ],
+            "answer": 0,
+            "explanation": "The close is $3 below the open."
+          }
+        },
+        {
+          "id": "trade-3",
+          "title": "Technical Indicators",
+          "icon": "activity",
+          "level": "Intermediate",
+          "requires": [
+            "trade-2"
+          ],
+          "minutes": 7,
+          "xp": 150,
+          "summary": "Change the length of a moving average and compare its response.",
+          "points": [
+            "A simple moving average (SMA) averages the last N closing prices, including the current close.",
+            "A longer window usually smooths more noise and responds more slowly to changes."
+          ],
+          "lab": "average",
+          "task": "Compare the 3-candle and 10-candle averages on the chart.",
+          "quiz": {
+            "question": "Which price drops out when the average moves one bar forward?",
+            "choices": [
+              "The largest",
+              "The newest",
+              "The oldest"
+            ],
+            "answer": 2,
+            "explanation": "A moving window replaces its oldest observation with the latest close."
+          }
+        },
+        {
+          "id": "trade-4",
+          "title": "Risk Management",
+          "icon": "target",
+          "level": "Intermediate",
+          "requires": [
+            "trade-3"
+          ],
+          "minutes": 8,
+          "xp": 150,
+          "summary": "Set a stop-loss and take-profit, then replay a paper trade.",
+          "points": [
+            "For a long trade, planned risk equals (entry − stop) × units. Planned reward equals (target − entry) × units.",
+            "A stop is a trigger. Real fills may differ. The exercise assumes exact fills and ignores fees and gaps."
+          ],
+          "lab": "risk",
+          "task": "Place a long trade with $20 or less planned risk and at least 2 units of reward per unit of risk.",
+          "quiz": {
+            "question": "Entry $100, stop $98, target $106. What is risk to reward?",
+            "choices": [
+              "1 to 2",
+              "1 to 3",
+              "3 to 1"
+            ],
+            "answer": 1,
+            "explanation": "The planned loss is $2 per unit and the planned gain is $6."
+          }
+        },
+        {
+          "id": "trade-5",
+          "title": "Order Types",
+          "icon": "layers",
+          "level": "Advanced",
+          "requires": [
+            "trade-4"
+          ],
+          "minutes": 7,
+          "xp": 200,
+          "summary": "Test market, limit and stop orders against a changing ask.",
+          "points": [
+            "A market order prioritizes execution. A buy limit sets the highest acceptable price and may never fill.",
+            "A buy stop triggers a market order when the trigger is reached. This simplified venue uses the ask as its trigger."
+          ],
+          "lab": "orders",
+          "task": "Use a buy limit at $98 and advance the quotes until it fills.",
+          "quiz": {
+            "question": "Which order sets a ceiling on your purchase price?",
+            "choices": [
+              "Buy limit",
+              "Buy market",
+              "Buy stop-market"
+            ],
+            "answer": 0,
+            "explanation": "A buy limit can execute at its limit or lower, or remain unfilled."
+          }
+        },
+        {
+          "id": "trade-6",
+          "title": "Algorithmic Basics",
+          "icon": "code",
+          "level": "Advanced",
+          "requires": [
+            "trade-5"
+          ],
+          "minutes": 9,
+          "xp": 200,
+          "summary": "Backtest a simple rule and see how costs change the outcome.",
+          "points": [
+            "A backtest replays rules on old data. Only use information available at the decision time.",
+            "This rule buys one unit next open after a close above its SMA, then sells at that day’s close. A short simulation cannot establish future returns."
+          ],
+          "lab": "backtest",
+          "task": "Compare the same moving-average rule with and without trading costs.",
+          "quiz": {
+            "question": "Which timing avoids using the future?",
+            "choices": [
+              "Buy at yesterday’s low after today closes",
+              "Select only winning days",
+              "Act at the next open after a closing signal"
+            ],
+            "answer": 2,
+            "explanation": "The closing signal is known before the next open."
+          }
+        }
+      ]
+    },
+    {
+      "id": "ai",
+      "title": "Artificial Intelligence",
+      "icon": "cpu",
+      "color": "#ffb365",
+      "ink": "#ef893c",
+      "nodes": [
+        {
+          "id": "ai-1",
+          "title": "Math Foundations",
+          "icon": "grid",
+          "level": "Beginner",
+          "requires": [],
+          "minutes": 6,
+          "xp": 100,
+          "summary": "Use a dot product to score two features in a tiny model.",
+          "points": [
+            "A vector is an ordered list of numbers. A dot product multiplies matching entries, then adds them up.",
+            "Weights control each feature’s contribution. A negative weight can pull a score down."
+          ],
+          "lab": "dot",
+          "task": "Set the two weights so [2, 3] · [a, b] equals 7.",
+          "quiz": {
+            "question": "What is [2, 1] · [3, 4]?",
+            "choices": [
+              "7",
+              "10",
+              "24"
+            ],
+            "answer": 1,
+            "explanation": "Multiply in pairs and add. 2 × 3 + 1 × 4 = 10."
+          }
+        },
+        {
+          "id": "ai-2",
+          "title": "Python for AI",
+          "icon": "code",
+          "level": "Beginner",
+          "requires": [
+            "ai-1"
+          ],
+          "minutes": 6,
+          "xp": 100,
+          "summary": "Transform a list of training examples with a Python expression.",
+          "points": [
+            "A list holds examples in order. A comprehension like [x * 2 for x in data] transforms each one.",
+            "Scaling values to a similar range can make training easier. This simulator runs only the expressions shown."
+          ],
+          "lab": "python",
+          "task": "Build a comprehension that scales [0, 5, 10] into [0, 0.5, 1].",
+          "quiz": {
+            "question": "Which expression takes the first item of data?",
+            "choices": [
+              "data[1]",
+              "data[-1]",
+              "data[0]"
+            ],
+            "answer": 2,
+            "explanation": "Python lists start at index 0. The index −1 points to the last element."
+          }
+        },
+        {
+          "id": "ai-3",
+          "title": "Machine Learning",
+          "icon": "trend",
+          "level": "Intermediate",
+          "requires": [
+            "ai-2"
+          ],
+          "minutes": 7,
+          "xp": 150,
+          "summary": "Fit a line to three samples and test it on a new point.",
+          "points": [
+            "Training adjusts parameters to reduce prediction error. Here the model is y = w × x + b.",
+            "Mean squared error (MSE) averages squared differences. Check the final fit on a held-out example."
+          ],
+          "lab": "fit",
+          "task": "Reach zero training error, then test your line on the hidden example.",
+          "quiz": {
+            "question": "Why reserve a test set?",
+            "choices": [
+              "To check generalization",
+              "To hide training errors",
+              "To supply extra labels while fitting"
+            ],
+            "answer": 0,
+            "explanation": "A held-out set estimates performance on examples unseen during fitting."
+          }
+        },
+        {
+          "id": "ai-4",
+          "title": "Neural Networks",
+          "icon": "nodes",
+          "level": "Intermediate",
+          "requires": [
+            "ai-3"
+          ],
+          "minutes": 8,
+          "xp": 150,
+          "summary": "Tune two weights and a bias to turn on an output neuron.",
+          "points": [
+            "A neuron adds weighted inputs and a bias. A sigmoid squashes that sum into a value between 0 and 1.",
+            "Here two hidden units pass positive values through ReLU. Their outputs feed the final neuron."
+          ],
+          "lab": "neural",
+          "task": "Raise the output above 0.90 by changing weights or bias.",
+          "quiz": {
+            "question": "Which parameter can shift the output even when both inputs are zero?",
+            "choices": [
+              "The input size",
+              "The bias",
+              "The batch size"
+            ],
+            "answer": 1,
+            "explanation": "The bias adds a value independent of the inputs."
+          }
+        },
+        {
+          "id": "ai-5",
+          "title": "LLMs & Prompts",
+          "icon": "chat",
+          "level": "Advanced",
+          "requires": [
+            "ai-4"
+          ],
+          "minutes": 9,
+          "xp": 200,
+          "summary": "Type a short prompt and inspect a toy attention pattern.",
+          "points": [
+            "Language models process tokens, which can be parts of words. A useful prompt names the task, context and output format.",
+            "Attention mixes information across tokens. This toy uses word and punctuation tokens with illustrative scores, not a trained model."
+          ],
+          "lab": "attention",
+          "task": "Use at least five tokens, repeat a word and select its later occurrence.",
+          "quiz": {
+            "question": "Why specify a response format?",
+            "choices": [
+              "To change the model weights",
+              "To guarantee the facts",
+              "To guide the output structure"
+            ],
+            "answer": 2,
+            "explanation": "A format steers the shape of the answer. You still need to check its claims."
+          }
+        },
+        {
+          "id": "ai-6",
+          "title": "AI Agents",
+          "icon": "cpu",
+          "level": "Advanced",
+          "requires": [
+            "ai-5"
+          ],
+          "minutes": 9,
+          "xp": 200,
+          "summary": "Guide an agent through a tool call, a check and a human approval.",
+          "points": [
+            "An agent can plan, call tools and inspect results before acting. Restrict each tool to the permissions it needs.",
+            "Gate consequential actions behind approval. Stop on missing evidence or a failed check."
+          ],
+          "lab": "agent",
+          "task": "Prepare a meeting invitation with verified availability and approval before the simulated send.",
+          "quiz": {
+            "question": "What should happen when required approval is missing?",
+            "choices": [
+              "Pause and request approval",
+              "Send a smaller invitation",
+              "Assume permission"
+            ],
+            "answer": 0,
+            "explanation": "The approval gate prevents unauthorized side effects."
+          }
+        }
+      ]
+    }
+  ]
+}

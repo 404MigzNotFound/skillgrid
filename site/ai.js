@@ -1,0 +1,90 @@
+import { button,choices,slider,field,output,sequence,escapeText } from './widgets.js'
+import { neuron,tokenize,attention } from './core.js'
+const ai={
+  dot(ui){
+    let a=0,b=0
+    ui.html(slider('a','Weight a',-4,4,0)+slider('b','Weight b',-4,4,0)+output())
+    function draw(){
+      const score=2*a+3*b
+      ui.show(`<div class="formula">2 × (${a}) + 3 × (${b}) = <strong>${score}</strong></div>Target 7 · ${Math.abs(7-score)} away`)
+      if(score===7)ui.pass()
+    }
+    ui.change=(k,v)=>{if(k==='a')a=v;else b=v;draw()}
+    draw()
+  },
+  python(ui){
+    const forms=['x + 10','x / 10','x * 10']
+    let index=0
+    function draw(run=false){
+      const data=[0,5,10],fn=[x=>x+10,x=>x/10,x=>x*10][index]
+      ui.html(`<pre>data = [0, 5, 10]\ny = [${forms[index]} for x in data]</pre>`+
+        choices(forms,index)+button('run','Run example')+output(run?`y = [${data.map(fn).join(', ')}]`:'Choose an expression. Keep the first item at zero.'))
+      if(run && index===1)ui.pass()
+    }
+    ui.act=k=>{if(k!=='run')index=+k;draw(k==='run')}
+    draw()
+  },
+  fit(ui){
+    const model={w:1,b:0}
+    ui.html('<div class="board"></div>'+slider('w','Slope w',0,3,1)+slider('b','Bias b',-1,3,0)+button('test','Test on hidden point')+output())
+    function draw(test=false){
+      const {w,b}=model, predict=x=>w*x+b
+      const rows=[[1,3],[2,5],[3,7]]
+      const mse=rows.reduce((s,[x,y])=>s+(y-predict(x))**2,0)/rows.length
+      if(test && mse===0)rows.push([4,9])
+      ui.find('.board').innerHTML=`<svg viewBox="0 0 330 160" role="img" aria-label="Training points with model line"><path d="M25 5V140H320" fill="none" stroke="#77778e"/><path d="M25 ${140-b*8}L285 ${140-predict(4)*8}" stroke="var(--accent)" stroke-width="2.5"/>
+        ${rows.map(([x,y])=>`<circle cx="${25+x*65}" cy="${140-y*8}" r="5" fill="#80f7ce"/><text x="${25+x*65}" y="${127-y*8}" text-anchor="middle" fill="white">(${x}, ${y})</text>`).join('')}</svg>`
+      ui.show(`y = ${w}x + (${b}) · MSE ${mse.toFixed(2)}<br>`+(mse?'Fit all three green dots first.':test?'Test x = 4 → predicted 9, actual 9.':'Ready for the held-out example.'))
+      if(test && mse===0)ui.pass()
+    }
+    ui.change=(k,v)=>{model[k]=v;draw()}
+    ui.act=()=>draw(true)
+    draw()
+  },
+  neural(ui){
+    const model={w1:0,w2:0,bias:0}
+    ui.html('<div class="board"></div>'+slider('w1','Weight 1',-4,4,0,.1)+slider('w2','Weight 2',-4,4,0,.1)+slider('bias','Bias',-3,3,0,.1)+output())
+    function draw(){
+      const {w1,w2,bias}=model,out=neuron(w1,w2,bias)
+      const node=(x,y,v,color)=>`<circle cx="${x}" cy="${y}" r="23" fill="#19192a" stroke="${color}" stroke-width="2"/><text x="${x}" y="${y+4}" text-anchor="middle" fill="white">${v}</text>`
+      ui.find('.board').innerHTML=`<svg viewBox="0 0 356 150" role="img" aria-label="Two ReLU units feed one sigmoid neuron">
+        ${[w1,w2].map((w,i)=>`<path d="M33 ${35+80*i}H134" stroke="#7d849c"/><path d="M134 ${35+80*i}L298 75" stroke="${w<0?'#ff8294':'#56dbb1'}" stroke-width="${1+Math.abs(w)*1.5}"/>
+        ${node(33,35+80*i,i?.5:1,'#85829a')}${node(134,35+80*i,i?.5:1,'var(--accent)')}<text x="214" y="${i?118:39}" fill="white">${w}</text>`).join('')}
+        ${node(298,75,out.toFixed(3),'var(--accent)')}<g fill="#adaac6" text-anchor="middle"><text x="83" y="79">ReLU</text><text x="298" y="115">Sigmoid</text></g></svg>`
+      ui.show(`Weighted sum ${(w1+.5*w2+bias).toFixed(2)} · Output ${(out*100).toFixed(2)}%<div class="meter"><i style="width:${out*100}%"></i></div>`)
+      if(out>.9)ui.pass()
+    }
+    ui.change=(k,v)=>{model[k]=v;draw()}
+    draw()
+  },
+  attention(ui){
+    let tokens=[],selected=-1
+    const example='Summarize the report in three bullets'
+    ui.html(field('prompt','Prompt • toy causal attention',example,140)+button('sample','Try a repeated word')+output())
+    function draw(){
+      if(!tokens.length){ui.show('Type a few words to create tokens.');return}
+      const weights=attention(tokens,selected)
+      ui.show(`<b>${tokens.length} tokens</b> · Selected token ${selected+1}<div class="tokens">${tokens.map((t,i)=>`<button data-act="${i}" class="${i===selected?'active':''}" style="--intensity:${weights[i]}">${escapeText(t)}<small>${(weights[i]*100).toFixed(1)}%</small></button>`).join('')}</div>Earlier matches and nearby tokens receive more weight. Future tokens are masked.`)
+    }
+    ui.change=(_,value)=>{tokens=tokenize(value);selected=tokens.length-1;draw()}
+    ui.act=k=>{
+      if(k==='sample'){
+        const s='Explain gravity then summarize gravity in bullets'
+        ui.find('input').value=s;ui.change('prompt',s);return
+      }
+      selected=+k;draw()
+      const word=tokens[selected].toLowerCase()
+      if(tokens.length>=5 && /\p{L}/u.test(word) && tokens.slice(0,selected).some(t=>t.toLowerCase()===word)) ui.pass()
+    }
+    ui.change('prompt',example)
+  },
+  agent(ui){
+    sequence(ui,['Verify availability','Approve draft','Look up calendar','Simulate send'],[2,0,1,3],[
+      'Read-only calendar tool returned Friday at 14:00. Verify that both people are free.',
+      'Both are free. Draft ready for human approval.',
+      'Approved for Friday at 14:00. The simulated send is now allowed.',
+      'Invitation simulated. No messages or data left this browser.'
+    ])
+  }
+}
+export { ai }
