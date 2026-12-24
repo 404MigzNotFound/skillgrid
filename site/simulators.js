@@ -197,6 +197,7 @@ function simulator(ui,name){
     ui.find('.board').innerHTML=chart
     ui.show(info+(check?`<br><strong>${met?'Target reached.':'Check the target and adjust your settings.'}</strong>`:''))
     if(check&&met)ui.pass()
+    else if(check)ui.retry?.('confirm')
   }
   ui.change=(key,value)=>{values[Number(key.slice(1))]=value;show()}
   ui.act=k=>{if(k==='confirm')show(true)}

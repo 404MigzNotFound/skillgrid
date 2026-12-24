@@ -74,7 +74,8 @@ for(const n of data.paths.flatMap(s=>s.nodes))test(n.lab+' needs interaction and
   const setup=n.drill?exercise(n):labs[n.lab]
   let passed=false,html=''
   const els=new Map()
-  const ui={html:s=>{html=s},show:()=>{},pass:()=>{passed=true},find:k=>{
+  const ui={html:s=>{html=s},show:()=>{},pass:()=>{passed=true},
+    retry:k=>assert.fail('Unexpected retry on solution step '+k),find:k=>{
     if(!els.has(k))els.set(k,{value:'',textContent:'',focus(){},classList:{add(){},remove(){},toggle(){}}})
     return els.get(k)
   }}

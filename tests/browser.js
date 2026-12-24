@@ -264,7 +264,17 @@ try{
   // motion preference change while the exercise is open.
   await click('[data-quick="'+first.id+'"]')
   const [a,b]=first.drill.items
-  await lab((a.answer+1)%first.drill.options.length)
+  // A miss moves only the chosen button. Repeated taps restart the nudge
+  // without queuing animations or blocking another response.
+  await page.evaluate(wrong=>{
+    const button=document.querySelector('#lab [data-act="'+wrong+'"]')
+    for(let i=0;i<2;i++){
+      button.click()
+      const shakes=document.getAnimations().filter(a=>a.id==='retry-shake')
+      if(shakes.length!==1||shakes[0].effect.target!==button||button.disabled)throw Error('Incorrect retry target')
+      if(!document.querySelector('#lab .readout').textContent.includes('Try again'))throw Error('Missing retry hint')
+    }
+  },(a.answer+1)%first.drill.options.length)
   assert.equal(await page.locator('#lab .check-stamp').count(),0)
   await page.evaluate(answer=>{
     document.querySelector('#lab [data-act="'+answer+'"]').click()
@@ -275,6 +285,10 @@ try{
   },a.answer)
   await page.emulateMedia({reducedMotion:'reduce'})
   await lab('next')
+  await page.evaluate(wrong=>{
+    document.querySelector('#lab [data-act="'+wrong+'"]').click()
+    if(document.getAnimations().some(a=>a.id==='retry-shake'))throw Error('Shook with reduced motion enabled')
+  },(b.answer+1)%first.drill.options.length)
   await lab(b.answer)
   assert.equal(await page.locator('#lab .correct .check-stamp').count(),1)
   assert.equal(await page.locator('#lab .sparks').count(),0)
@@ -284,7 +298,7 @@ try{
   assert.equal(await page.locator('.tab-ink').count(),0)
   await click('nav [data-page=flask]')
   await page.emulateMedia({reducedMotion:'no-preference'})
-  console.log('PASS rapid tab changes, wrong answer, success animation and reduced motion')
+  console.log('PASS rapid tab changes, retry shakes, success animation and reduced motion')
   await click('[data-timed="'+first.id+'"]')
   // The clock checks the actual deadline, including when a tab was suspended.
   await page.evaluate(()=>{
@@ -340,7 +354,9 @@ try{
           press('dialog [data-reset-figure]')
           const q=n.quizzes[0]
           for(const i of [0,1,2].filter(i=>i!==q.answer)){
-            press('[data-predict="'+i+'"]')
+            const choice=document.querySelector('[data-predict="'+i+'"]')
+            choice.click()
+            if(!choice.getAnimations().some(a=>a.id==='retry-shake'))throw Error('Missing prediction retry')
             if(document.querySelector('dialog [role=status]').textContent!==q.hints[i])throw Error('Prediction hint')
           }
           if(document.querySelector('dialog .check-stamp'))throw Error('Reward for a wrong prediction')
@@ -357,12 +373,17 @@ try{
           if(!document.querySelector('dialog .check-stamp'))throw Error('Missing lab feedback')
           press('[data-action=case]')
           press('[data-case="0"]')
-          if(!document.querySelector('[data-action=quiz]'))press('[data-case="1"]')
+          if(!document.querySelector('[data-action=quiz]')){
+            if(!document.querySelector('[data-case="0"]').getAnimations().some(a=>a.id==='retry-shake'))throw Error('Missing case retry')
+            press('[data-case="1"]')
+          }
           if(!document.querySelector('.answers .correct .check-stamp'))throw Error('Missing case feedback')
           press('[data-action=quiz]')
           const q=n.quizzes[1]
           for(const i of [0,1,2].filter(i=>i!==q.answer)){
-            press('[data-answer="'+i+'"]')
+            const choice=document.querySelector('[data-answer="'+i+'"]')
+            choice.click()
+            if(!choice.getAnimations().some(a=>a.id==='retry-shake'))throw Error('Missing quiz retry')
             if(document.querySelector('dialog [role=status]').textContent!==q.hints[i])throw Error('Final hint')
           }
           press('[data-answer="'+q.answer+'"]')

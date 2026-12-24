@@ -83,10 +83,34 @@ document.addEventListener('click',e=>{
 },true)
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
 export const reduced=()=>motion.matches
+
+// One short, damped nudge. Keep the control clickable throughout the retry.
+let nudge,lastRetry=-Infinity
+function stopNudge(){
+  nudge?.cancel()
+  nudge=null
+}
+motion.addEventListener('change',stopNudge)
+export function retry(target){
+  if(!target?.isConnected)return
+  stopNudge()
+  const now=performance.now()
+  if(enabled&&now-lastRetry>200){
+    play([392,329.63],.026,.21,1,.025)
+    lastRetry=now
+  }
+  if(reduced()||!target.animate)return
+  nudge=target.animate([0,-4,3,-2,1,0].map(x=>({
+    translate:x+'px',easing:'ease-in-out'
+  })),{id:'retry-shake',duration:270})
+  nudge.onfinish=e=>{if(nudge===e.target)nudge=null}
+}
+
 // A short ascending interval for each solved step. The final quest keeps its
 // own longer fanfare, and only the journal can award XP.
 export function correct(target,step=0){
   if(!target?.isConnected||target.querySelector('.check-stamp'))return
+  stopNudge()
   const scale=[523.25,587.33,659.25,783.99,880,1046.5,1174.66]
   const note=scale[Math.max(0,Math.min(step,scale.length-1))]
   play([note,note*1.5],.037,.26,1,.025)

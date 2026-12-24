@@ -15,8 +15,8 @@ Try pwd, ls, cat filename, help or clear.</pre>
       <form><span>student:~$</span><input aria-label="Terminal command" maxlength="80" autocomplete="off" spellcheck="false"><button>Run</button></form></div>`+
       choices(['pwd','ls','cat brief.txt']))
     const line=ui.find('input'),screen=ui.find('pre')
-    ui.act=k=>{line.value=['pwd','ls','cat brief.txt'][k];ui.submit()}
-    ui.submit=()=>{
+    ui.act=k=>{line.value=['pwd','ls','cat brief.txt'][k];ui.submit(k)}
+    ui.submit=key=>{
       const cmd=line.value.trim().replace(/\s+/g,' ')
       line.value=''
       if(cmd==='clear'){screen.textContent='';line.focus();return}
@@ -29,6 +29,7 @@ Try pwd, ls, cat filename, help or clear.</pre>
       screen.textContent+=`\n$ ${cmd}\n${commands.get(cmd)??'Unknown command or file. Try help.'}`
       screen.scrollTop=screen.scrollHeight
       if(cmd==='cat brief.txt' && listed)ui.pass()
+      else if(cmd==='cat brief.txt'||!commands.has(cmd))ui.retry?.(key)
       line.focus()
     }
   },
@@ -62,7 +63,8 @@ Try pwd, ls, cat filename, help or clear.</pre>
         const id=new Map([["o'neil",42],['mika',18]]).get(n)
         ui.show(`Fixed query + bound value → ${id?'contact #'+id:'no exact match'}. Input was treated as data.`)
         if(id===42)ui.pass()
-      }
+        else ui.retry?.(k)
+      }else if(k==='run')ui.retry?.(k)
     }
     show()
   },
