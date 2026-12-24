@@ -1,4 +1,8 @@
 import {drawing,iso} from './drawing.js'
+import {coasts} from './coasts.js'
+import {portLight} from './ports.js'
+import {circuitry} from './metropolis.js'
+import {reflections} from './tides.js'
 import {layout} from './layout.js'
 import {runway,skySpan} from './platforms.js'
 import {power} from './outposts.js'
@@ -20,10 +24,14 @@ function shade(image,scale,color){
 }
 export function nightLayer(scene,scale){
  const {realm,tier}=scene
- const tint=realm==='game'?'#17144594':realm?'#13215cad':'#10233fc2'
+ const tint=realm==='game'?'#17144594':realm?'#13215cad':coasts[scene.id].dusk
  const base=shade(scene.floor,scale,tint),d=drawing(base)
  base.translate(100,0)
  if(realm)d.local(500,404,()=>runway(d,layout(realm,tier)))
+ else{
+  reflections(d,scene)
+  if(scene.id==='ai')d.local(500,404,()=>circuitry(d,layout('ai',tier)))
+ }
  for(const rail of scene.rails){
   const strip=shade(rail.bitmap,scale,'#1729409c')
   if(realm){
@@ -39,6 +47,7 @@ export function nightLayer(scene,scale){
   c.translate(o.w/2,o.y-o.top)
   if(o.size)c.scale(...o.size)
   if(realm)power(drawing(c),o,realm,tier)
+  else if(o.index!==undefined)portLight(drawing(c),o.kind,scene.id)
   if(o.panes?.length){
    const pen=drawing(c)
    // Coordinates come directly from the two isometric walls. The
@@ -58,22 +67,23 @@ export function nightLayer(scene,scale){
    d.glow(o.x-33,o.y+26,72,33,'#f09a383b')
   }
   if(o.kind==='lamp'){
-   d.glow(o.x,o.y,68,32,'#ffa83992')
-   d.glow(o.x,o.y,33,15,'#ffe395ad')
+   const cold=scene.id==='ai'
+   d.glow(o.x,o.y,68,32,cold?'#3879e292':'#ffa83992')
+   d.glow(o.x,o.y,33,15,cold?'#90fff7ad':'#ffe395ad')
   }
   o.dark=c.canvas
  }
  scene.dark=base.canvas
 }
 
-export function weatherDetail(d,o,t,night,wet){
+export function weatherDetail(d,o,t,night,wet,id){
  const {c,glow,ellipse,face,gradient}=d
  const alpha=c.globalAlpha
  const clock=(t||0)+o.phase
  if(night&&o.kind==='lamp'){
   c.globalAlpha=alpha*night
-  glow(0,-72,39,39,'#ffbe39cf')
-  ellipse(0,-72,4.8,6.4,'#fff3b4')
+  glow(0,-72,39,39,id==='ai'?'#58edffcd':'#ffbe39cf')
+  ellipse(0,-72,4.8,6.4,id==='ai'?'#c6ffff':'#fff3b4')
  }else if(night&&o.kind==='lighthouse'){
   c.globalAlpha=alpha*night
   const angle=clock*.81,x=327*Math.cos(angle),y=114*Math.sin(angle)

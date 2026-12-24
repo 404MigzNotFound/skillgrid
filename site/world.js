@@ -96,20 +96,39 @@ export function atmosphere(id){
 }
 const surf=document.createElement('div')
 surf.className='seascape'
-sky.after(surf)
+const moonPath=document.createElement('div')
+moonPath.className='reflection-path'
+sky.after(surf,moonPath)
 let chartScale
 function charts(scale){
  if(chartScale===scale)return
  chartScale=scale
  const rand=random(367)
- function tile(deep){
+ function tile(exposure){
   const el=document.createElement('canvas')
   const w=768,h=512
   el.width=w*scale;el.height=h*scale
   const c=el.getContext('2d')
   c.scale(scale,scale)
   c.lineCap='round'
-  if(deep){
+  if(exposure==='moon'){
+   // Cool, broken wave ridges. Use this alpha pattern for the narrower
+   // track-colored reflections, too. Both are independent of camera zoom.
+   for(let j=0;j<420;j++){
+    const x=25+rand()*(w-85),y=4+rand()*(h-8),r=2+rand()**3*38
+    c.strokeStyle=j%3?'#9dd6ff4d':'#558eee47'
+    c.lineWidth=.55+rand()*1.2
+    c.beginPath()
+    c.moveTo(x-r*.31,y)
+    c.quadraticCurveTo(x,y-r*.057,x+r,y+.8)
+    c.stroke()
+    if(j%5===0){
+     c.fillStyle='#dbf6ff9a'
+     c.fillRect(x,y+3,r*.45,1.2)
+     c.fillRect(x+r*.65,y+3,2,1.2)
+    }
+   }
+  }else{
    for(let i=0;i<64;i++){
     const r=28+rand()*82,x=r+rand()*(w-2*r),y=r+rand()*(h-2*r)
     const g=c.createRadialGradient(x,y,0,x,y,r)
@@ -117,30 +136,11 @@ function charts(scale){
     g.addColorStop(1,'#ffffff00')
     c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)
    }
-  }else{
-   for(let i=0;i<92;i++){
-    const x=5+rand()*(w-60),y=8+rand()*(h-20),r=rand()**2*33+3
-    c.strokeStyle=i%4?'#fffde88f':'#20575245'
-    c.lineWidth=.6+rand()
-    c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+r*.56,y-1.7,x+r,y);c.stroke()
-    if(i%4===0){
-     c.fillStyle='#fff8e8aa';c.fillRect(x+3,y+3,r*.54,1.25)
-     c.fillRect(x+r+5,y-1,3,1.3)
-    }
-   }
-   for(let j=0;j<15;j++){
-    const x=60+rand()*(w-120),y=26+rand()*(h-52)
-    for(let k=0;k<3;k++){
-     c.beginPath()
-     c.ellipse(x+k*9,y+k*3,20+k*3,5+k,0,tau*.53,tau*.89)
-     c.strokeStyle='#fffce948';c.lineWidth=1;c.stroke()
-    }
-   }
   }
   return 'url('+el.toDataURL()+')'
  }
- document.body.style.setProperty('--foam-chart',tile(false))
- surf.style.backgroundImage=tile(true)
+ surf.style.setProperty('--day-chart',tile('day'))
+ sky.parentElement.style.setProperty('--moon-chart',tile('moon'))
 }
 // Reuse a small grain tile when the mobile address bar or viewport changes size.
 let grain,grainScale
@@ -160,7 +160,7 @@ function tides(){
     tile.width=tile.height=Math.round(256*scale)
     const brush=tile.getContext('2d')
     brush.scale(scale,scale)
-    for(let k=0;k<10922;k++){
+    for(let k=0;k<4700;k++){
       brush.fillStyle=k%2?'#eaffef28':'#134b481d'
       brush.fillRect(rand()*256,rand()*256,.95,.95)
     }

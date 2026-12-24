@@ -1,4 +1,5 @@
-import {layout,waterline} from './layout.js'
+import {layout} from './layout.js'
+import {vessel} from './vessels.js'
 import {spacing,project} from './walkways.js'
 import {markers} from './markers.js'
 import {refresh} from './world.js'
@@ -42,7 +43,7 @@ function route(ps){
 // Keep each crest in map coordinates. The camera can pan every crest
 // with a single parent transform without repainting a screen-sized texture.
 function wavelets(tier){
- const rows=[[-5,2],[14,3],[30,2],[53,1],[68,2],[84,3],[101,2]]
+ const rows=[[-5,1],[14,1],[30,1],[53,1],[68,1],[84,1],[101,1]]
  const waves=[]
  let seed=41+tier*97
  const rand=()=>((seed=seed*16807%2147483647)/2147483647)
@@ -66,12 +67,7 @@ function scenery(id,index,ps,phase,sky){
   if(id==='cloud'||id==='game')return `<canvas class="island" width="1" height="1" aria-hidden="true"></canvas>
     <div class="scene">${settlement(id,index,ps,phase)}${decorations(id,index)}</div>
     ${airborne(id,index,portX,portY)}`
-  return `${wavelets(index)}<canvas class="island" width="1" height="1" aria-hidden="true"></canvas>
-    <svg class="waterline" viewBox="0 0 1000 800" aria-hidden="true">
-     <path d="${waterline(plan,38)}" />
-     <path d="${waterline(plan,45)}" />
-     <path transform="translate(${(portX-27)*10} ${(portY-66.75)*8})" d="M184 611q25 12 53 7m-22-9q14 9 39 3m-11-36q24 12 48 1" />
-    </svg>
+  return `<div class="coast-air" aria-hidden="true"></div>${wavelets(index)}<canvas class="island" width="1" height="1" aria-hidden="true"></canvas>
     <div class="scene">
     ${settlement(id,index,ps,phase)}${weather(sky,phase)}${decorations(id,index)}</div>
     <button type="button" data-prop="gull" class="jetty" style="left:${portX-7}%;top:${portY-.25}%" aria-label="Greet the gull on the pier">
@@ -85,22 +81,8 @@ function scenery(id,index,ps,phase,sky){
       <path d="M19 25l-10-2 9 7" fill="#344861"/>
      </svg><span aria-hidden="true"></span>
     </button>
-    <button type="button" data-prop="boat" class="skiff" aria-label="Splash the sailboat">
-    <svg viewBox="0 0 130 104" aria-hidden="true">
-     <g class="reflection" opacity=".38">
-      <path d="M33 85L110 87 85 95 52 94Z" fill="#78462e"/>
-      <path d="M62 92L26 94 59 101ZM69 92L97 94 72 103Z" fill="#ffefcd"/>
-     </g>
-     <path d="M23 81Q57 68 107 84L94 95 54 94Z" fill="#306565" opacity=".32"/>
-     <path d="M31 91l25 5 26 1m-9 4h20M10 87l17 3M79 90l34-2" fill="none" stroke="#eaf6db" stroke-width="2"/>
-     <path d="M11 66L116 75 92 89 47 86Z" fill="#934c2f"/>
-     <path d="M11 66L116 75 85 60 41 56Z" fill="#edc181"/>
-     <path d="M11 66L116 75" stroke="#fff5da" stroke-width="4"/>
-     <path d="M64 69V4" stroke="#734428" stroke-width="3"/>
-     <path d="M60 11Q35 48 18 59L60 64Z" fill="#fffbdf"/>
-     <path d="M69 15L108 69 69 64Z" fill="#f6dbb5"/>
-     <path d="M69 30L96 65 69 61Z" fill="#ce5833"/><path class="pennant" d="M64 4l21 5-21 6Z" fill="#ce5833"/>
-    </svg><span aria-hidden="true"><i></i><i></i></span></button>
+    <button type="button" data-prop="boat" class="skiff" aria-label="Sound the boat horn">
+    ${vessel(id)}<span aria-hidden="true"><i></i><i></i></span></button>
     <div class="breeze" aria-hidden="true"><i></i><i></i><i></i></div>
     <svg class="gulls" viewBox="0 0 80 54" aria-hidden="true">
       <path d="M7 17q9-3 13 6 6-9 16-6"/><path d="M46 4q6-1 10 5 5-6 12-5"/><path d="M39 33q7-3 11 5 5-7 13-5"/>

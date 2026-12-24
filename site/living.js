@@ -219,7 +219,9 @@ export function arrive(view,id,focus,camera,follow){
  }
  function frame(t,dt){
   walker?.frame(t,dt)
-  islands.paint(walker?.a,dt,t,effects.draw(t,dt,reduced()))
+  const light=effects.draw(t,dt,reduced())
+  light.condition=sky.weather
+  islands.paint(walker?.a,dt,t,light)
  }
  measure(camera.z,camera.x,undefined,undefined,camera.y)
  frame(0,0)

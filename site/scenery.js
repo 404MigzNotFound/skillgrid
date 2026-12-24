@@ -1,3 +1,4 @@
+import {harborKind} from './ports.js'
 import {layout,footprint} from './layout.js'
 import {project} from './walkways.js'
 import {industrialSpots} from './island-art.js'
@@ -26,9 +27,10 @@ const stations={
 export function decorations(id,tier){
   const industry=industrialSpots(id,tier),plan=layout(id,tier)
   const spots=(industry?.map(([name])=>name)||landmarks(id,tier)).map((item,i)=>{
-    const [x,y]=project(...plan.sites[i],[74,71,77,60][i]*footprint(plan,i,item)[1])
+    const kind=harborKind(id,i,item)
+    const [x,y]=project(...plan.sites[i],[74,71,77,60][i]*footprint(plan,i,kind)[1])
     const area=x<35?'west':x>65?'east':y<39?'north':'south'
-    const label=stations[id]?.[i]||(industry?'':area+' ')+(item==='tower'?'radio tower':item)
+    const label=stations[id]?.[i]||(industry?'':area+' ')+(kind==='tower'?'radio tower':kind)
     const origin=item==='tower'?-18:item==='lighthouse'?-1:43
     return `<button type="button" data-prop="${item}" class="landmark" style="left:${x}%;top:${y}%;--origin:${origin}%" aria-label="Explore ${label}" title="${label}">
         <span aria-hidden="true"><i></i><i></i></span></button>`
