@@ -1,4 +1,5 @@
 // Test the production render loop on a 60 Hz display, outside parallel CI jobs.
+import {fixture} from './fixture.js'
 import {chromium} from 'playwright-core'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -15,6 +16,7 @@ try{
     const errors=[]
     page.on('pageerror',e=>errors.push(e.message))
     page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
+    if(process.env.SKILLGRID_STATIC)await fixture(page)
     await page.goto('http://127.0.0.1:4173/')
     await page.waitForSelector('.stage')
     await page.evaluate(()=>document.fonts.ready)

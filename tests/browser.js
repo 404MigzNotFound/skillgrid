@@ -1,3 +1,4 @@
+import {fixture} from './fixture.js'
 import {checkExpansion} from './expansion-browser.js'
 import {checkIslands,checkBonus} from './music-browser.js'
 import { solve } from './scenarios.js'
@@ -33,6 +34,7 @@ try{
     p.on('pageerror',e=>errors.push(e.message))
     p.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
   })
+  if(process.env.SKILLGRID_STATIC)await fixture(context)
   await context.route('**/config.js',route=>route.fulfill({contentType:'text/javascript',
     body:"export const SUPABASE_URL='',SUPABASE_ANON_KEY=''"}))
   const page=await context.newPage()
@@ -461,6 +463,7 @@ try{
   await checkExpansion(page,data)
   const account=await browser.newPage({viewport:{width:360,height:800}})
   account.on('pageerror',e=>errors.push(e.message))
+  if(process.env.SKILLGRID_STATIC)await fixture(account)
   await account.route('**/config.js',route=>route.fulfill({contentType:'text/javascript',
     body:"export const SUPABASE_URL='https://fixture.supabase.co',SUPABASE_ANON_KEY='sb_publishable_fixture'"}))
   await account.route('**/supabase-sdk.js',route=>route.fulfill({contentType:'text/javascript',path:'tests/mock-client.js'}))

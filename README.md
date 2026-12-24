@@ -1,4 +1,4 @@
-# Skillgrid
+# Skillgrid 4.0
 
 [Open Skillgrid](https://404migznotfound.github.io/skillgrid/) · [Roadmap JSON](site/data/roadmap.json) · [Deployments](https://github.com/404MigzNotFound/skillgrid/actions)
 
@@ -15,6 +15,15 @@ Each discipline has four islands, one per tier. Drag to explore, pinch or use th
 Try the live preview before starting. For example, switch off a security layer, pause a packet in transit, drag an order line or change a model weight. **Watch Visual Briefing** loads a captioned local video with notes or illustrated lesson cards for Music.
 
 Click the boat, lighthouse, radio tower and buildings to discover their reactions. Select one of ten portraits in **Profile / Sync**. Your chosen portrait and speed rewards travel with Save Codes and cloud progress. Earlier six-field codes still import.
+
+## Learning and building
+
+- On **Map**, open **Recommended next** for placement and review. A placement result opens a route without granting skipped XP, trophies or completion. You can return to earlier lessons. Each independent recall moves the next review further out. A miss or hint brings it back to the next day.
+- In **Labs**, choose **Scenarios** for 32 guided cases, or use the free sandbox for experiments. Save a project in this browser or move it with JSON. The lesson previews below the workshop have independent controls. The simulations use small local datasets and simplified rules.
+- Open **Daily challenges** for three activities and a rotating weekly event. Replaying a cleared activity preserves its reward without awarding it twice.
+- In **Vault**, open **My Island** to choose a piece, then tap a free plot. You can also use the arrow buttons, select a piece, flip it, move it, store it or undo an edit. Skill Coins buy cosmetic items. Course requirements are the same for everyone.
+- Use **Knowledge Radar** to find weak topics. Follow a career route, tackle multi-stage capstones, or open **Portfolio** to export a local report and earned PDF certificates. These are personal study records. Exports stay private until you share them.
+- In **Profile / Sync**, open settings to customize Sprig, weather and your display name.
 
 ## Engineering workshops
 
@@ -146,13 +155,21 @@ site/
 tools/briefings.js              Optional offline video renderer
 tools/islands.py                Optional Blender 4.3 scene generator
 sdk/package.json                Pinned SDK and bundler for production
-supabase/user_progress.sql      Table, grants and owner policies
+supabase/user_progress.sql      Original table and owner policies
+supabase/living_world.sql       Additive v4 tables with separate revision checks
+site/journey.js                 Journal, placement and review scheduling
+site/garden.js                  Study, daily and customization panels
+site/cases.js                   Scenario models and evaluation
+site/portfolio.js               Local report and certificate exports
 SUPABASE.md                     Setup and troubleshooting
 tests/
   sync.test.js                  Merge, offline, storage and code tests
   rls.sql                       Disposable PostgreSQL policy checks for CI
   mock-client.js                Isolated auth and sync fixture for Chrome
   core.test.js                  Logic, migration and lab regression tests
+  journey.test.js               Progress, mission and merge tests
+  living-browser.js             Browser journeys, fog and responsive checks
+  capture.js                    Before and after fixtures for visual comparison
   browser.js                    Chrome end-to-end checks
   frames.js                     Desktop and emulated touch frame measurements
   scenarios.js                  Sample actions for every challenge
@@ -175,11 +192,13 @@ The deployment build copies pre-rendered clips. For a changed lesson, run the pr
 
 ### Progress and privacy
 
+Version 4 adds a separate journal for review history, world layouts and challenges. It preserves earlier saves and supports SG1, SG1Z, SG4 and SG4Z codes. A failed upload leaves pending work on the device. Check sync status before changing devices. Sandbox experiments use IndexedDB and separate JSON files. Save codes do not include experiment files.
+
 The app reads earlier completions and local streak dates from `skillgrid.progress.v1`. Each new completion and day gets its own key under `skillgrid.progress.v3.`. Tabs listen for changes. Reset moves to a new epoch before clearing old data. Selecting a track only writes `skillgrid.track`.
 
 Use `#/cyber/cyber-1` to reopen a specific lesson or `#/cyber/cyber-cia-module` for a module. The Labs and Vault views use `#/cyber/labs` and `#/cyber/badges`. Reloading practice restarts that exercise. Completing the unseen case saves a quiz checkpoint. A correct review adds a practice date without duplicate XP.
 
-Guest learning data stays in the current browser until exported or merged on sign-in. Authenticated accounts have separate caches and a private row in Supabase. Clearing browser storage removes unsynced local data. In a shared environment, use separate browser profiles. Progress and quizzes are client-side learning aids, unsuitable for certified assessments.
+Guest learning data stays in the current browser until exported or merged on sign-in. Authenticated accounts have separate caches and owner-only records in Supabase. Clearing browser storage removes unsynced local data. In a shared environment, use separate browser profiles. Progress and quizzes are client-side learning aids, unsuitable for certified assessments.
 
 ### Simulation limits
 
@@ -197,15 +216,15 @@ npm.cmd run test:browser
 node serve.js --dist
 ```
 
-The browser test uses Google Chrome by default. Set CHROME_BIN to use a local Chromium executable. Pages serves only the built `dist/` folder. In [Settings → Pages](https://github.com/404MigzNotFound/skillgrid/settings/pages), select **GitHub Actions** as the source. The workflow checks all 99 labs in graded, quick and timed modes, plus 396 wrong-answer hints in Chrome, deploys on every push to main, and checks the published commit, roadmap and core assets. You can also run it from the Actions tab.
+The browser test uses Google Chrome by default. Set CHROME_BIN to use a local Chromium executable. Pages serves only the built `dist/` folder. In [Settings → Pages](https://github.com/404MigzNotFound/skillgrid/settings/pages), select **GitHub Actions** as the source. The workflow checks all 196 labs in graded, quick and timed modes, 784 wrong-answer hints, 32 cases and eight capstones in Chrome, deploys on every push to main, and checks the published commit, roadmap and core assets. You can also run it from the Actions tab.
 
-To measure animation, stop the preview server and run `npm run test:frames` after building. Allow Chrome an idle machine. It samples 120 frame intervals for each resting map, repeated camera zoom and visible sandbox across all four disciplines. The two viewports are 1280 × 800 at 1× and a touch-emulated 390 × 844 at 2×. The report gives mean animation frame rate, 95th percentile frame time in milliseconds and the count of intervals longer than 25 ms. Refresh rate, system load and hardware affect these results. Check physical phones separately when profiling a device-specific problem.
+To measure animation, stop the preview server and run `npm run test:frames` after building. Allow Chrome an idle machine. It samples 120 frame intervals for each resting map, repeated camera zoom and visible sandbox across all eight disciplines. The two viewports are 1280 × 800 at 1× and a touch-emulated 390 × 844 at 2×. The report gives mean animation frame rate, 95th percentile frame time in milliseconds and the count of intervals longer than 25 ms. Refresh rate, system load and hardware affect these results. Check physical phones separately when profiling a device-specific problem.
 
 After editing files in the cloned repository, review your changes and push them.
 
 ```powershell
 git status --short
-git add -- site tools tests sdk/package.json supabase/user_progress.sql SUPABASE.md .github/workflows/deploy.yml README.md package-lock.json package.json utilities.css serve.js build.js .gitignore
+git add -- site tools tests sdk/package.json supabase/user_progress.sql supabase/living_world.sql SUPABASE.md .github/workflows/deploy.yml README.md package-lock.json package.json utilities.css serve.js build.js .gitignore
 git diff --cached --stat
 git commit -m "Update Skillgrid lessons"
 git push origin main
