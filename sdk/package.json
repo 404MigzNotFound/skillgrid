@@ -1,0 +1,8 @@
+{
+  "name": "skillgrid-browser-sdk",
+  "private": true,
+  "dependencies": {
+    "@supabase/supabase-js": "2.121.0",
+    "esbuild": "0.28.2"
+  }
+}
