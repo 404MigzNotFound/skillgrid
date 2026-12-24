@@ -3,17 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#0c0c12">
+  <meta name="theme-color" content="#0D0F12">
   <meta name="description" content="Explore four interactive skill trees. Practice networking, cybersecurity, trading and AI in guided lessons and labs.">
-  <title>Skillgrid • Learning paths</title>
+  <title>Skillgrid • Skill tree</title>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./tailwind.css">
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./world.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
+  <canvas id="sky" aria-hidden="true"></canvas>
   <header id="header"></header>
-  <main id="app" class="wrap"><p role="status">Loading paths…</p></main>
+  <main id="app" class="workbench"><p role="status">Loading paths…</p></main>
   <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
   <noscript>Turn on JavaScript to use the interactive labs.</noscript>
 </body>

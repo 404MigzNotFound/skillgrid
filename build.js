@@ -11,9 +11,11 @@ if(configStatus(SUPABASE_URL,SUPABASE_ANON_KEY)==='invalid'){
 }
 rmSync('dist',{recursive:true,force:true})
 cpSync('site','dist',{recursive:true})
-const font='node_modules/@fontsource-variable/inter'
-copyFileSync(font+'/files/inter-latin-wght-normal.woff2','dist/inter.woff2')
-copyFileSync(font+'/LICENSE','dist/Inter-LICENSE.txt')
+for(const [id,name] of [['inter','Inter'],['space-grotesk','Space-Grotesk'],['jetbrains-mono','JetBrains-Mono']]){
+  const font='node_modules/@fontsource-variable/'+id
+  copyFileSync(font+'/files/'+id+'-latin-wght-normal.woff2','dist/'+id+'.woff2')
+  copyFileSync(font+'/LICENSE','dist/'+name+'-LICENSE.txt')
+}
 writeFileSync('dist/tailwind.css',readFileSync('utilities.css','utf8')+readFileSync('site/tailwind.css','utf8'))
 writeFileSync('dist/version.json',JSON.stringify({commit:process.env.GITHUB_SHA || 'local'}))
 

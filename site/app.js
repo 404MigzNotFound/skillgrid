@@ -1,13 +1,18 @@
+import {atmosphere} from './world.js'
+import {board,previews,records,budget,seconds,stopwatch} from './arcade.js'
+import {trophies,vault,inspect} from './vault.js'
 import { exercise } from './exercises.js'
 import { accessible,progress } from './core.js'
 import {profilePanel} from './profile.js'
 import {SUPABASE_URL} from './config.js'
 import {journal,moveGuest,ROOT,RESET,TRACK} from './storage.js'
-import {prepare,layout,total} from './course.js'
+import {prepare} from './course.js'
 import {assessment} from './assessment.js'
-import {escapeText} from './widgets.js'
-import { icon,badge,avatar,skyline } from './art.js'
-import { mount } from './widgets.js'
+import {escapeText as esc,mount} from './widgets.js'
+import {icon} from './art.js'
+import {colors,milestones,soundButton,rank,crest,ring,celebrate,reduced} from './game.js'
+import {mapView,wireMap} from './map.js'
+import {mountFigure} from './figures.js'
 import { security } from './security.js'
 import { network } from './network.js'
 import { trading } from './trading.js'
@@ -16,7 +21,13 @@ const labs={...security,...network,...trading,...ai}
 const header=document.querySelector('#header'),app=document.querySelector('#app'),dialog=document.querySelector('dialog')
 let panel,storage,activeUser=null,misses=0
 let data,p,path,node,screen='map',list=false,store,attempt,stage='',labPassed=false,casePassed=false,trial,practiceOnly=false
-const all=()=>data.paths.flatMap(s=>s.nodes)
+let solo,returnTarget
+const times=()=>records(activeUser,store.epoch)
+const collection=()=>trophies(data,p,done)
+function stopRun(){
+  solo?.clock?.cancel()
+  solo=null
+}
 const done=n=>p.done.includes(n.id)
 const current=s=>s.nodes.find(n=>!done(n))||s.nodes.at(-1)
 const locked=n=>!accessible(n,p.done)
@@ -28,98 +39,115 @@ const levels=()=>data.levels.filter(l=>path.modules.some(m=>m.level===l))
 const pick=ns=>ns.find(n=>!done(n))||ns[0]
 const number=n=>String(n).padStart(2,'0')
 const theme=s=>`--accent:${s.color};--ink:${s.ink}`
-const meter=(a,b)=>`<div class="meter" role="progressbar" aria-label="Progress" aria-valuenow="${a}" aria-valuemin="0" aria-valuemax="${b}"><i style="width:${100*a/b}%"></i></div>`
-const level=n=>`<span class="pill ${n.level}">${n.level}</span>`
 const meta=n=>`<div class="meta flex items-center gap-4"><span>${icon('clock',16)} ${n.minutes} min</span><span class="xp">${icon('bolt',16,true)} +${n.xp} XP</span></div>`
 function select(s,n=current(s)){
   path=s;node=n;p.last=s.id
   try{localStorage.setItem(TRACK,s.id)}catch{}
   document.documentElement.style.cssText=theme(s)
+  atmosphere(s.id)
 }
-function render(){
-  const {xp,streak,level:l,remaining}=progress(data,p)
-  const tabs=[['map','Roadmaps'],['flask','Labs'],['trophy','Achievements']]
-  header.innerHTML=`<div class="wrap top flex items-center justify-between">
-    <button class="brand" data-page="map"><img src="./mark.svg" alt="" width="35" height="35">Skillgrid</button>
-    <nav aria-label="Main">${tabs.map(([id,t])=>`<button data-page="${id}" ${screen===id?'aria-current="page"':''}>${icon(id,19)}${t}</button>`).join('')}</nav>
-    <div class="stats flex items-center gap-4"><span title="Complete a challenge each day to keep your streak">${icon('flame',20,true)}${streak} <em>day${streak===1?'':'s'}</em></span>
-    <span class="xp">${icon('bolt',18,true)}${xp} XP</span>
-    <button data-action="profile" class="profile" aria-label="Profile / Sync">${avatar()}${icon('down',16)}</button></div></div>`
+function soundAndStats(){
+  const {xp,streak,level,remaining}=progress(data,p)
+  const badges=milestones(data,done).filter(b=>b.earned)
+  const recent=badges.at(-1)
+  return `<div class="stats">
+    <button class="rank" aria-label="Level ${level}, ${rank(level)}, ${xp} XP. Profile and sync" data-action="profile" title="Level ${level} · ${xp} total XP">
+      ${crest(level)}<span><strong>${rank(level)}</strong>
+      <span class="xp-row"><span class="xp-bar" role="progressbar" aria-label="XP this level" aria-valuenow="${remaining}" aria-valuemin="0" aria-valuemax="${data.xpPerLevel}"><i style="width:${remaining/data.xpPerLevel*100}%"></i></span>
+      <span class="xp">${xp} XP</span></span></span></button>
+    <span class="streak" title="Daily streak · ${streak} days">${icon('flame',20,true)}${streak}</span>
+    <button class="medals" data-page="trophy" title="${recent?'Latest study badge · '+recent.name:'Study badges'}" aria-label="${badges.length} study badges">${icon('medal',21)}${badges.length}${recent?`<span class="latest">${recent.name}</span>`:''}</button>
+    ${soundButton()}
+    <button data-action="profile" class="profile" aria-label="Profile / Sync">${icon('user',18)}</button>
+  </div>`
+}
+function render(focus=false){
+  app.querySelector('.expanded [data-expand]')?.click()
+  const tabs=[['map','tree','Skill tree'],['flask','flask','Labs'],['trophy','trophy','Achievements']]
+  const oldBar=header.querySelector('.xp-bar i')?.style.width
+  header.innerHTML=`<div class="top">
+    <button aria-label="Skillgrid home" class="brand" data-page="map"><img src="./mark.svg" alt="" width="32" height="34">Skillgrid</button>
+    <nav aria-label="Main">${tabs.map(([id,g,t])=>`<button data-page="${id}" ${screen===id?'aria-current="page"':''}>${icon(g,18)}${t}</button>`).join('')}</nav>
+    ${soundAndStats()}</div>`
+  const bar=header.querySelector('.xp-bar i')
+  if(oldBar!==undefined&&oldBar!==bar.style.width&&!reduced()){
+    const target=bar.style.width
+    bar.animate(parseFloat(oldBar)>parseFloat(target)?[{width:oldBar},{width:'100%'},{width:'0%',offset:.55},{width:target}]:[{width:oldBar},{width:target}],{duration:700,easing:'ease-out'})
+  }
   panel.status()
-  const [title,sub]={
-    map:['Learning paths','Choose a path and complete challenges to unlock new skills.'],
-    flask:['Practice labs','Try any lab. Complete the prerequisites to earn XP.'],
-    trophy:['Achievements','Earn badges by completing lessons and building a daily streak.']
-  }[screen]
-  document.title=`${title} • Skillgrid`
-  app.innerHTML=`<div class="intro flex items-center justify-between"><div><h1>${title}</h1><p>${sub}</p></div>
-    <button class="level" data-action="profile"><span class="hex">${l}</span>
-    <span class="lv-track"><span>Level ${l}<small>${remaining} / ${data.xpPerLevel} XP</small></span>${meter(remaining,data.xpPerLevel)}</span></button></div>
-    ${store.available?'':'<p role="status">Storage unavailable. Progress lasts until this tab reloads.</p>'}
-    ${screen==='trophy'?awards():cards()+stages()+(screen==='map'?roadmap():directory())}`
+  document.title=tabs.find(t=>t[0]===screen)[2]+' · Skillgrid'
+  app.innerHTML=`${store.available?'':'<p role="status">Storage unavailable. Progress lasts until this tab reloads.</p>'}
+    ${screen==='trophy'?awards():paths()+(screen==='map'?roadmap():directory())}`
+  if(screen==='flask')previews(app,path)
+  if(screen==='map'){
+    wireMap(app,path.id,focus)
+    mountFigure(app.querySelector('.stage'),node)
+  }
 }
-function cards(){
-  return `<section class="paths" aria-label="Learning paths">${data.paths.map(s=>{
-    const count=s.modules.filter(complete).length
-    return `<button style="${theme(s)}" class="path" data-path="${s.id}" aria-pressed="${s===path}">
-      <strong>${s.title}</strong><small>${count} / ${s.modules.length} modules</small>${meter(count,s.modules.length)}${badge(s.id)}</button>`
-  }).join('')}</section>`
+function paths(){
+  const count=path.nodes.filter(done).length
+  return `<div class="disciplines"><section class="paths" aria-label="Disciplines">${data.paths.map(s=>
+    `<button style="${theme(s)}" class="path" data-path="${s.id}" aria-pressed="${s===path}">
+      ${icon(s.id==='ai'?'cpu':s.id==='trade'?'candles':s.icon,19)}<span>${s.id==='ai'?'AI':s.title}</span></button>`
+  ).join('')}</section>
+  <span class="path-progress">${ring(count,path.nodes.length)}<b>${count} / ${path.nodes.length}</b> lessons</span></div>`
 }
-function treeNode(m,pos){
-  const n=pick(members(m)),state=complete(m)?'done':locked(n)?'locked':'ready'
-  return `<button class="node ${state}" data-node="${m.id}" style="--col:${pos.col};--row:${pos.row}" aria-pressed="${m.id===node.module}" aria-label="${m.title}, ${state}">
-    ${!list && state==='ready'?`<span class="start">${m!==path.modules[0]?'Up next':'Start here'}</span>`:''}
-    <span class="orb">${icon(m.icon,list?21:30)}${state==='ready'?'':`<i>${icon(state==='done'?'check':'lock',13)}</i>`}</span>
-    <span class="node-name">${m.title}</span>${list?level(m)+icon('arrow',17):''}</button>`
-}
-function stages(){
-  return `<section class="stages" style="--tiers:${levels().length}" aria-label="Lesson levels">${levels().map((l,i)=>{
-    const ns=path.modules.filter(m=>m.level===l),count=ns.filter(complete).length
-    return `<button data-tier="${i}" aria-pressed="${node.level===l}"><span>${count===ns.length?icon('check',17):number(i+1)}</span>
-      <strong>${l}</strong><small>${count} / ${ns.length}</small></button>`
-  }).join('')}</section>`
+const bosses=()=>milestones(data,done).filter(b=>b.path===path)
+function tiers(){
+  return `<details class="tier"><summary><span>Tier ${number(levels().indexOf(node.level)+1)}</span>${node.level}${icon('down',17)}</summary>
+    <div class="tier-menu">${bosses().map((b,i)=>
+      `<button data-tier="${i}" aria-pressed="${node.level===b.level}">${b.earned?icon('check',16):locked(pick(members(b.path.modules.find(m=>m.level===b.level))))?icon('lock',15):icon('flag',15)}
+        ${b.level}<small>${b.count}/${b.total}</small></button>`).join('')}</div></details>`
 }
 function roadmap(){
-  const active=path.modules.filter(m=>m.level===node.level)
-  const {rows,cols,positions}=layout(active.length)
-  return `<div class="workspace"><section class="panel tree">
-    <div class="tree-head flex items-center justify-between"><h2>${icon('network',22)} Skill tree</h2>
-    <div class="switch" aria-label="View">${[['map','Map'],['list','List']].map(([id,l],i)=>`<button data-view="${id}" aria-pressed="${list===!!i}">${icon(id,16)} ${l}</button>`).join('')}</div></div>
-    <div class="${list?'listing':'canvas'}" style="--rows:${rows};--cols:${cols}">
-    ${list?'':`<svg viewBox="0 0 600 320" preserveAspectRatio="none" aria-hidden="true" class="route">
-      ${positions.slice(1).map(({x,y},i)=>{
-        const a=positions[i]
-        const d=a.y===y?`M${a.x} ${a.y}H${x}`:`M${a.x} ${a.y}H${x>300?596:4}V${y}H${x}`
-        return `<path d="${d}" class="${complete(active[i])?'passed':''}" vector-effect="non-scaling-stroke"/>`
-      }).join('')}</svg>`}
-    ${active.map((m,i)=>treeNode(m,positions[i])).join('')}</div>
-    <div class="legend">${[['ready','Available'],['done','Completed'],['locked','Locked']].map(([c,t])=>`<span><i class="${c}"></i>${t}</span>`).join('')}</div></section>
-    <aside class="panel detail" aria-live="polite">${detail()}</aside></div>`
+  const map=mapView({tiers:bosses(),selected:node,done,
+    number:m=>number(path.modules.indexOf(m)+1),status:m=>complete(m)?'done':locked(pick(members(m)))?'locked':'ready',
+    list})
+  return `<div class="workspace"><section class="tree" aria-label="Quest map">
+    <div class="tree-head">${tiers()}
+    <div class="switch" aria-label="View">${[['map','Map'],['list','List']].map(([id,l],i)=>`<button data-view="${id}" title="${l}" aria-label="${l}" aria-pressed="${list===!!i}">${icon(id,17)}</button>`).join('')}</div></div>
+    ${map}</section><aside class="detail">${detail()}</aside></div>`
 }
+function figure(){
+  return `<div class="stage" data-tilt>
+    <div class="stage-tools"><span><i></i>Interactive sandbox</span><div>
+      <button class="tool" data-reset-figure aria-label="Reset sandbox" title="Reset sandbox">${icon('restart',17)}</button>
+      <button class="tool" data-expand aria-label="Expand sandbox" title="Expand sandbox">${icon('fullscreen',17)}</button>
+    </div></div>
+    <div class="figure"></div><div class="caption" aria-live="polite">${icon('cursor',17)}<span></span></div>
+  </div>`
+}
+const watch=()=>`<button class="watch" data-brief aria-expanded="false">${icon('watch',20)}<span>Watch Visual Briefing</span></button>`
 function detail(){
   const m=group(node),ns=members(m),i=path.modules.indexOf(m)
-  return `${skyline(path.id)}<div class="details"><div class="eyeline"><span>Module ${number(i+1)} / ${path.modules.length}</span>${level(node)}</div>
-    <h2>${m.topic||m.title}</h2>${tags(node)}
-    ${ns.length>1?`<div class="parts">${ns.map(n=>`<button data-part="${n.id}" aria-pressed="${node===n}">${icon(done(n)?'check':locked(n)?'lock':'right',14)} ${n.title}</button>`).join('')}</div>`:''}<p>${node.summary}</p>${meta(node)}
-    ${locked(node)?`<small class="prereq">${icon('lock',14)} Next required lesson · ${current(path).title}</small>`:''}
-    <button class="primary" data-open="${node.id}">${done(node)?'Review lesson':locked(node)?'Practice only':p.checkpoints[node.id]?'Resume quiz':'Start lesson'} ${icon('right',19)}</button></div>`
+  const boss=bosses().find(b=>b.boss===m)
+  return `<div class="quest">
+    <div class="eyeline"><span>${icon(boss?'crown':'swords',17)}${boss?'Boss':'Quest'} ${number(i+1)}<span class="slash">/</span>${number(path.modules.length)}</span>
+    ${meta(node)}</div>
+    <h1>${esc(m.topic||m.title)}</h1>
+    <p class="summary">${esc(node.summary)}</p>
+    ${ns.length>1?`<div class="parts" aria-label="Quest lessons">${ns.map((n,j)=>`<button data-part="${n.id}" aria-pressed="${node===n}">${done(n)?icon('check',16):locked(n)?icon('lock',14):`<b>${number(j+1)}</b>`} ${esc(n.title)}</button>`).join('')}</div>`:
+      `<div class="single">${icon(boss?'medal':'book',16)}${esc(node.title)}${boss?' · '+boss.name+' milestone':''}</div>`}
+    ${figure()}
+    ${locked(node)?`<small class="prereq">${icon('lock',14)} Complete ${esc(current(path).title)} next to earn XP.</small>`:''}
+    <div class="actions">${watch()}
+      <button class="primary" data-open="${node.id}">${done(node)?'Review quest':locked(node)?'Practice only':p.checkpoints[node.id]?'Resume quiz':'Start quest'} ${icon('right',20)}</button>
+    </div>
+  </div>`
 }
 function directory(){
-  return `<section class="directory" aria-label="${path.title} labs">${path.nodes.filter(n=>n.level===node.level).map(n=>`<button class="panel labcard" data-open="${n.id}">
-    <span class="eyeline">${icon(n.icon,25)}${level(n)}</span><strong>${n.title}</strong><small>${group(n).title}</small><p>${n.task}</p>
-    <span class="go">${locked(n)?'Practice only':done(n)?'Review lab':'Open lab'} ${icon('right',17)}</span></button>`).join('')}</section>`
+  return board(path,node.level,tiers(),levels(),p,times(),locked)
 }
 function awards(){
-  const rows=[
-    ['First steps','Complete your first lesson.',p.done.length>0,'bolt'],
-    ['On a roll','Practice on three consecutive days.',p.days.some(d=>p.days.includes(d-1)&&p.days.includes(d-2)),'flame'],
-    ['Explorer','Finish a lesson in every path.',data.paths.every(s=>s.nodes.some(done)),'map'],
-    ...data.paths.map(s=>[s.title,`Complete all ${s.modules.length} modules · ${total(s.nodes)} XP.`,s.nodes.every(done),s.icon]),
-    ['Grid master',`Finish all ${all().length} lessons · ${total(all())} XP.`,all().every(done),'trophy']]
-  return `<section class="directory" aria-label="Badges">${rows.map(([title,sub,yes,id])=>`<article class="panel award ${yes?'earned':''}">${icon(id,30)}<h2>${title}</h2><p>${sub}</p><small>${icon(yes?'check':'lock',14)} ${yes?'Earned':'Locked'}</small></article>`).join('')}</section>`
+  return vault(data,p,collection())
 }
 function modal(title,inner){
-  dialog.innerHTML=`<div class="modal-head"><h2 id="dialog-title">${title}</h2><button data-action="close" aria-label="Close">${icon('x',22)}</button></div>${inner}`
+  if(!dialog.open)returnTarget=document.activeElement
+  const lesson=stage==='predict'||stage==='practice'
+  dialog.classList.toggle('mission',lesson)
+  dialog.innerHTML=`<div class="modal-head"><h2 id="dialog-title">${title}</h2><button data-action="close" aria-label="Close">${icon('x',22)}</button></div>
+    ${lesson?`<div class="mission-layout ${solo?'arcade-run':''}"><aside>${figure()}${watch()}</aside>${inner}</div>`:inner}`
+  if(lesson)mountFigure(dialog.querySelector('.stage'),node)
   if(!dialog.open)dialog.showModal()
   dialog.scrollTop=0
   dialog.querySelector('[data-action="close"]').focus()
@@ -135,11 +163,13 @@ function apply(next,fromImport=false){
   if(fromImport)panel.pending()
 }
 function switchUser(id){
+  stopRun()
   const previous=store,guest=!activeUser
   activeUser=id||null
   store=journal(data,storage,undefined,id?SUPABASE_URL+'.'+id:'')
   p=guest&&id?moveGuest(previous,store):store.read()
   if(dialog.open)dialog.close()
+  dialog.replaceChildren()
   stage='';labPassed=casePassed=false
   // Preserve direct lesson links on session restoration, but recheck access.
   if(location.hash.split('/').length===3)loadRoute()
@@ -150,10 +180,12 @@ function phase(active){
 }
 const url=()=>`#/${path.id}${stage?'/'+node.id:screen==='flask'?'/labs':screen==='trophy'?'/badges':''}`
 function route(push=false){
-  window.history[push?'pushState':'replaceState']({stage,screen,list,selected:node.id},'',url())
+  window.history[push?'pushState':'replaceState']({stage,screen,list,solo:solo?.mode,selected:node.id},'',url())
 }
 function loadRoute(){
+  stopRun()
   if(dialog.open)dialog.close()
+  dialog.replaceChildren()
   const [,id,part,extra]=window.location.hash.split('/')
   let last
   try{last=localStorage.getItem(TRACK)}catch{}
@@ -165,13 +197,21 @@ function loadRoute(){
   screen=part==='labs'||(found&&history.screen==='flask')?'flask':part==='badges'?'trophy':'map'
   list=!!history.list;stage=''
   render()
-  if(found)start(found,false,history.stage)
+  if(found&&history.solo)training(found,history.solo,false)
+  else if(found)start(found,false,history.stage)
   else route()
 }
 function leave(home=false){
+  const source=returnTarget
+  stopRun()
   if(home){screen='map';node=current(path)}
   stage='';labPassed=casePassed=false
-  dialog.close();render();route()
+  dialog.close();dialog.replaceChildren();render(home?'tier':false);route()
+  const prior=source?.closest('[data-inspect]')?.dataset.inspect
+  if(prior!=null&&screen==='trophy'){
+    app.querySelector(`[data-inspect="${prior}"]`)?.focus({preventScroll:true})
+    return
+  }
   ;(app.querySelector(`[data-open="${node.id}"]`)||app.querySelector(`[data-node="${node.module}"]`))?.focus({preventScroll:true})
 }
 function sync(){
@@ -192,6 +232,8 @@ function restart(){
   if(next)next.innerHTML='<button class="primary" disabled>Complete the lab to continue</button>'
 }
 function start(n,push=true,restoreStage){
+  stopRun()
+  app.querySelector('.briefing')?.remove()
   node=n
   attempt=store.epoch
   misses=p.misses[n.id]||0
@@ -206,7 +248,7 @@ function start(n,push=true,restoreStage){
   else predict()
 }
 function options(q,key){
-  return `<div class="stack answers">${q.choices.map((choice,i)=>`<button class="chip" data-${key}="${i}">${String.fromCharCode(65+i)} · ${escapeText(choice)}</button>`).join('')}</div><p role="status"></p>`
+  return `<div class="stack answers">${q.choices.map((choice,i)=>`<button class="chip" data-${key}="${i}">${String.fromCharCode(65+i)} · ${esc(choice)}</button>`).join('')}</div><p role="status"></p>`
 }
 function predict(){
   const n=node,q=n.quizzes[0]
@@ -219,11 +261,41 @@ function predict(){
     <h3>${q.question}</h3>${options(q,'predict')}
     <div id="continue"></div>${tags(n)}</div>`)
 }
+// Arcade play uses only the lab controller. It never opens an assessment,
+// consumes a checkpoint, writes XP or calls the cloud save queue.
+function training(n,mode,push=true){
+  stopRun()
+  node=n
+  stage='practice'
+  practiceOnly=true
+  solo={mode}
+  route(push)
+  practice()
+}
+function finishRun(expired=false){
+  if(!solo)return
+  const {clock,mode}=solo
+  const ms=expired?null:clock?.elapsed()
+  if(clock&&!expired&&ms==null)return
+  const message=expired?'Try the same mission again or practice without the clock.':
+    clock?times().save(node.id,ms):'Free practice complete. Your quest progress is unchanged.'
+  stopRun()
+  stage='';route();render()
+  modal(expired?'Time’s up':'Mission clear',`<div class="modal-body result">
+    <div class="prize">${icon(expired?'timer':'check',38)}</div>
+    <h2>${ms?seconds(ms):esc(node.title)}</h2><p>${message}</p>
+    <button class="primary" data-${mode}="${node.id}">Play again</button>
+    ${mode==='timed'?`<button class="chip" data-quick="${node.id}">Practice without a timer</button>`:''}
+    <button class="chip" data-action="close">Back to ${screen==='map'?'skill tree':'arcade'}</button></div>`)
+  if(!expired)celebrate(dialog.querySelector('.result'),0,false,'Mission clear')
+}
 function practice(){
   const n=node
   stage='practice';route()
   labPassed=casePassed=false
-  modal(n.title,`<div class="modal-body">${phase(1)}
+  const timed=solo?.mode==='timed'
+  const banner=timed?'':solo?'<div class="free">Quick play · No XP</div>':phase(1)
+  modal(n.title,`<div class="modal-body">${banner}
     <section class="task"><h3>${icon('flask',18)} ${practiceOnly?'Practice only':'Lab challenge'}</h3><p>${n.task}</p>
     ${path.id==='trade'?'<small>Simulated prices. No real orders.</small>':''}
     <details class="hint"><summary>Worked example</summary><p>${n.example}</p></details>
@@ -231,16 +303,24 @@ function practice(){
     <div id="continue" aria-live="polite"><button class="primary" disabled>Complete the lab to continue</button></div>
     <button class="text-link" data-action="restart">Restart exercise</button></div>`)
   const next=dialog.querySelector('#continue')
+  if(timed){
+    dialog.querySelector('.modal-head').insertAdjacentHTML('beforeend',
+      `<div class="countdown" role="timer"><span>${icon('timer',17)} Timed challenge</span><b>${budget(n)}s</b></div>`)
+    solo.clock?.cancel()
+    solo.clock=stopwatch(dialog.querySelector('.countdown'),n,()=>finishRun(true))
+  }
+  if(solo)next.innerHTML=''
   mount(dialog.querySelector('#lab'),n.drill?exercise(n):labs[n.lab],()=>{
     if(labPassed)return
+    if(solo){finishRun();return}
     labPassed=true
     next.innerHTML=practiceOnly||locked(n)?`<p>Practice complete. Finish ${current(path).title} to earn XP in order.</p><button class="primary" data-action="resume">Next required lesson</button>`:
       '<button class="primary" data-action="case">Try an unseen case →</button>'
-  },restart)
+  },()=>{if(!solo)restart()})
 }
 function challenge(){
   if(!labPassed||practiceOnly||locked(node)||stage!=='practice')return
-  const settings=Object.fromEntries([...dialog.querySelectorAll('input[type=range]')].map(el=>[el.dataset.field,+el.value]))
+  const settings=Object.fromEntries([...dialog.querySelectorAll('#lab input[type=range]')].map(el=>[el.dataset.field,+el.value]))
   let variant=Math.floor(Math.random()*node.transfer.cases.length)
   try{
     const key='skillgrid.variant.'+node.id,old=sessionStorage.getItem(key)
@@ -249,7 +329,7 @@ function challenge(){
   }catch{}
   trial=assessment(node,variant,Math.random()<.5,settings)
   stage='case';route()
-  modal(node.title,`<div class="modal-body">${phase(2)}<small>New case</small><div class="scenario">${escapeText(trial.prompt)}</div><h3>${trial.task}</h3>${options(trial,'case')}<div id="continue"></div><button class="text-link" data-action="retry">Start over</button></div>`)
+  modal(node.title,`<div class="modal-body">${phase(2)}<small>New case</small><div class="scenario">${esc(trial.prompt)}</div><h3>${trial.task}</h3>${options(trial,'case')}<div id="continue"></div><button class="text-link" data-action="retry">Start over</button></div>`)
 }
 function quiz(){
   if(!casePassed||!labPassed||practiceOnly||locked(node))return
@@ -291,38 +371,86 @@ function respond(el,key){
     return
   }
   const review=done(node)
+  const before=collection()
   if(!store.save(node,'finish',attempt,misses)){sync();return}
   p=store.read();p.last=path.id;panel.pending()
   const last=path.nodes.every(done)
   stage='';labPassed=casePassed=false;route();render()
-  modal(review?'Review complete':'Lesson complete',`<div class="modal-body result">${badge(path.id)}
+  const won=collection().filter((b,i)=>b.earned&&!before[i].earned)
+  const milestone=won.find(b=>b.boss)
+  const nextTier=levels()[levels().indexOf(node.level)+1]
+  const unlock=nextTier&&current(path).level===nextTier
+  modal(review?'Review complete':milestone?'Boss cleared':'Quest complete',`<div class="modal-body result ${milestone?'victory':''}">
+    <div class="prize">${icon(milestone?'crown':'check',42)}</div>
+    ${milestone?`<strong>${milestone.name} study badge earned</strong>${unlock?'<span>'+nextTier+' unlocked</span>':''}`:''}
+    ${won.filter(b=>!b.boss).map(b=>`<strong class="new-trophy">${icon('trophy',20)} ${b.name} unlocked</strong>`).join('')}
     <h2>${review?'Correct!':'+'+node.xp+' XP'}</h2><p>${q.explanation}</p>
     <small>Best quiz score · ${p.scores[node.id]} / 2</small>
     <p>${last?path.title+' path complete!':'Up next · '+current(path).title}</p>
     ${last?'':'<button class="primary" data-action="resume">Next lesson →</button>'}
-    <button class="chip" data-action="home">Back to roadmap</button></div>`)
+    <button class="chip" data-action="home">Back to skill tree</button></div>`)
+  if(!review||won.length)celebrate(dialog.querySelector('.result'),review?0:node.xp,milestone,won.length?'Trophy unlocked':'',complete(group(node)))
 }
 document.addEventListener('click',e=>{
   const el=e.target.closest('button')
   if(!el||!data||el.disabled||!el.isConnected)return
   const d=el.dataset
-  if(d.page){screen=d.page;render();route(true);window.scrollTo(0,0)}
-  for(const k of ['path','view','tier','node','part']){
+  if(d.inspect!==undefined){
+    const b=collection()[Number(d.inspect)]
+    modal(b.name,inspect(b,tags))
+    return
+  }
+  if(d.visit){
+    const next=data.paths.find(s=>s.id===d.visit)
+    const tier=d.level?pick(next.nodes.filter(n=>n.level===d.level)):current(next)
+    dialog.close();dialog.replaceChildren();screen='map'
+    select(next,tier);render('tier');route(true);window.scrollTo(0,0);return
+  }
+  if(d.quick||d.timed){
+    training(path.nodes.find(n=>n.id===(d.quick||d.timed)),d.timed?'timed':'quick',!dialog.open)
+    return
+  }
+  if(d.page){
+    screen=d.page;render(screen==='map'?'tier':false);route(true);window.scrollTo(0,0)
+    if(el.classList.contains('medals'))document.querySelector('#study-badges').scrollIntoView()
+  }
+  for(const k of ['path','view','tier','node','part','side','fly']){
     if(d[k]===undefined)continue
     if(k==='path')select(data.paths.find(s=>s.id===d.path))
     if(k==='view')list=d.view==='list'
-    if(k==='tier')node=pick(path.nodes.filter(n=>n.level===levels()[+d.tier]))
+    if(k==='tier'||k==='fly')node=pick(path.nodes.filter(n=>n.level===levels()[+d[k]]))
     if(k==='node')node=pick(path.nodes.filter(n=>n.module===d.node))
-    if(k==='part')node=path.nodes.find(n=>n.id===d.part)
-    render();route(k==='path')
-    app.querySelector(`[data-${k}="${d[k]}"]`)?.focus({preventScroll:true})
-    if(k==='node'&&matchMedia('(max-width: 850px)').matches)app.querySelector('aside').scrollIntoView({block:'nearest'})
+    if(k==='part'||k==='side')node=path.nodes.find(n=>n.id===d[k])
+    render(['path','tier','fly'].includes(k)?'tier':k==='node'||k==='side');route(k==='path')
+    const nextControl=k==='tier'?'.tier summary':`[data-${k}="${d[k]}"]`
+    app.querySelector(nextControl)?.focus({preventScroll:true})
+    if(k==='node'&&list&&matchMedia('(max-width: 760px)').matches)app.querySelector('aside').scrollIntoView({block:'start'})
+  }
+  if('brief' in d)briefing(el)
+  if('expand' in d){
+    const stagePanel=el.closest('.stage')
+    const expanded=stagePanel.classList.toggle('expanded')
+    // Keep keyboard focus in the enlarged figure without remounting its controls.
+    const scope=dialog.open?dialog:document.body
+    let child=stagePanel
+    while(child!==scope){
+      for(const sibling of child.parentElement.children){
+        if(sibling!==child)sibling.inert=expanded
+      }
+      child=child.parentElement
+    }
+    el.title=expanded?'Exit expanded view':'Expand sandbox'
+    el.setAttribute('aria-label',el.title)
+    el.innerHTML=icon(expanded?'x':'fullscreen',17)
+    el.focus({preventScroll:true})
   }
   if(d.step!==undefined){
     dialog.querySelectorAll('[data-step]').forEach(b=>b.setAttribute('aria-pressed',String(el===b)))
     dialog.querySelector('.note').textContent=[...node.points,node.example][+d.step]
   }
-  if(d.open)start(path.nodes.find(n=>n.id===d.open))
+  if(d.open){
+    start(path.nodes.find(n=>n.id===d.open))
+  }
   for(const key of ['predict','case','answer'])if(d[key]!==undefined)respond(el,key)
   switch(d.action){
     case 'profile':panel.show();break
@@ -334,15 +462,81 @@ document.addEventListener('click',e=>{
     case 'case':challenge();break
     case 'quiz':quiz();break
     case 'retry':restart();if(stage)predict();break
-    case 'restart':restart();if(stage)practice();break
+    case 'restart':if(!solo)restart();if(stage)practice();break
     case 'resume':screen='map';node=current(path);render();start(node);break
   }
 })
-dialog.addEventListener('cancel',e=>{e.preventDefault();leave()})
+function briefing(button){
+  const parent=button.closest('.quest,.mission-layout aside')
+  const old=parent.querySelector('.briefing')
+  button.setAttribute('aria-expanded',String(!old))
+  button.querySelector('span').textContent=old?'Watch Visual Briefing':'Close briefing'
+  if(old){old.remove();button.focus({preventScroll:true});return}
+  const drawer=document.createElement('section')
+  drawer.className='briefing'
+  drawer.innerHTML=`<div><strong>${esc(node.title)}</strong><button class="tool" aria-label="Close briefing">${icon('x',18)}</button></div>
+    <video src="./briefings/${node.id}.webm" muted controls playsinline loop ${reduced()?'':'autoplay'} aria-label="${esc(node.title)} visual briefing"></video>
+    <details><summary>Read briefing</summary>${[...node.points,node.example].map(t=>`<p>${esc(t)}</p>`).join('')}</details>`
+  drawer.querySelector('button').onclick=()=>briefing(button)
+  parent.querySelector('.stage').after(drawer)
+  drawer.querySelector('button').focus({preventScroll:true})
+  drawer.scrollIntoView({block:'nearest',behavior:reduced()?'instant':'smooth'})
+}
+function dismiss(){
+  const scope=dialog.open?dialog:app
+  const close=scope.querySelector('.expanded [data-expand]')||scope.querySelector('.briefing button')
+  if(close)close.click()
+  else if(dialog.open)leave()
+  else if(app.querySelector('.tier[open]'))app.querySelector('.tier').open=false
+}
+dialog.addEventListener('cancel',e=>{e.preventDefault();dismiss()})
+document.addEventListener('click',e=>{
+  if(!e.target.closest('.tier'))app.querySelector('.tier[open]')?.removeAttribute('open')
+})
+document.addEventListener('keydown',e=>{
+  if(e.altKey||e.metaKey||e.ctrlKey||e.defaultPrevented)return
+  if(e.key==='Escape'&&!dialog.open){dismiss();return}
+  if(!data||e.target.matches('input,textarea,select,video,[contenteditable]')||app.querySelector('.expanded,.tier[open]'))return
+  const direction={w:'up',a:'left',s:'down',d:'right',arrowup:'up',arrowdown:'down',arrowleft:'left',arrowright:'right'}[e.key.toLowerCase()]
+  if(dialog.open||screen!=='map'){
+    if(!direction)return
+    const region=dialog.open?dialog:app
+    const buttons=[...region.querySelectorAll('button:enabled,summary,input')].filter(el=>el.getClientRects().length&&!el.closest('[inert]'))
+    if(!buttons.length)return
+    e.preventDefault()
+    const active=buttons.indexOf(e.target)
+    const backward=['up','left'].includes(direction)
+    let next=buttons[active<0?0:(active+(backward?-1:1)+buttons.length)%buttons.length]
+    const item=e.target.closest('.labcard,.collectible')
+    if(item&&['up','down'].includes(direction)){
+      const siblings=[...item.parentNode.children]
+      const columns=getComputedStyle(item.parentNode).gridTemplateColumns.split(' ').length
+      const other=siblings[siblings.indexOf(item)+(backward?-columns:columns)]
+      if(other)next=other.querySelector('button')
+    }
+    next.focus();return
+  }
+  if(e.key==='Enter'&&(e.target===document.body||e.target.matches('.node'))){
+    e.preventDefault()
+    if(e.target.matches('.node')&&e.target.dataset.node!==node.module){
+      node=pick(path.nodes.filter(n=>n.module===e.target.dataset.node))
+      render(true)
+    }
+    start(node);return
+  }
+  if(!direction)return
+  e.preventDefault()
+  const index=path.modules.indexOf(group(node))
+  const next=path.modules[index+(['down','right'].includes(direction)?1:-1)]
+  if(!next)return
+  node=pick(members(next));render(true);route()
+  app.querySelector('.node[aria-pressed=true]')?.focus({preventScroll:true})
+})
 async function boot(){
   const response=await fetch('./data/roadmap.json')
   if(!response.ok)throw new Error('Missing roadmap')
   data=prepare(await response.json())
+  for(const s of data.paths)s.color=s.ink=colors[s.id]
   try{storage=localStorage}catch{}
   store=journal(data,storage)
   p=store.read()

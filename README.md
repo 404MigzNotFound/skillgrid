@@ -8,9 +8,23 @@
 2. **Practice** — Change the controls and inspect the result. Start over clears the attempt while preserving earned XP.
 3. **Apply** — Solve a different case, then pass the final knowledge check. Locked labs stop before the assessment.
 
+## Playing the skill tree
+
+Drag the map and pinch, scroll or use the zoom buttons. The mini-map jumps between tiers. Circles open modules, diamonds open related lessons or a practice drill, and crowns mark the end of each tier. Use WASD or the arrow keys to move between quests, Enter to start and Escape to close the active view. A list view is also available.
+
+Try the live preview before starting. For example, switch off a security layer, pause a packet in transit, drag an order line or change a model weight. **Watch Visual Briefing** loads a captioned local video and lesson notes on demand.
+
+**Labs** opens the mission arcade. Quick Play goes straight to a lab. Timed challenges allow ten seconds per estimated lesson minute, with a 45-second minimum. Restarting creates a fresh attempt. Both modes leave XP and quiz checkpoints untouched. Personal best times are local to this browser, profile and reset period. Select the cover or quest link for the normal graded path.
+
+**Achievements** opens the trophy vault. Select a medal to see its requirements and progress. Study badges link back to their corresponding tier.
+
+Each tier ends in a crown node. Completing every lesson in that tier earns its study badge. The badge represents course progress, with exam topics listed in Achievements. The HUD shows total XP and fills its bar every 500 XP. Ranks advance every five levels. Badges, levels and rank derive from the same completions that sync across devices.
+
+Sound effects start muted. The speaker button saves the preference locally as `skillgrid.fx`. Reduced-motion mode disables automatic playback, camera easing and celebration effects.
+
 ## Save and sync
 
-The avatar opens **Profile / Sync**. Copy or import a private progress code without an account. Sign in with GitHub or email and password to merge guest progress with your saved lessons, quiz bests and streak. Use **Sync now** to refresh after changing devices.
+The profile icon opens **Profile / Sync**. Copy or import a private progress code without an account. Sign in with GitHub or email and password to merge guest progress with your saved lessons, quiz bests and streak. Use **Sync now** to refresh after changing devices.
 
 See the [Supabase setup guide](SUPABASE.md), [database schema and policies](supabase/user_progress.sql) and [public client settings](site/config.js). Only the public project URL and publishable key belong in the client.
 
@@ -49,14 +63,14 @@ Open [the source preview](http://127.0.0.1:4173/). Stop it with Ctrl+C before ru
 
 ## Architecture
 
-The static SPA uses browser ES modules and SVG. Production combines four local layout utilities and Inter. The preview uses system fonts. No analytics, accounts, API keys or remote model calls are required.
+The static app uses browser ES modules, Canvas, SVG and Web Audio. Production bundles Space Grotesk, Inter and JetBrains Mono locally. All diagrams and WebM clips use relative paths. The preview uses system fonts. No analytics, accounts, API keys or remote model calls are required.
 
 ```text
 .github/workflows/deploy.yml    Build, test and publish on main
 .gitignore
 README.md
 package.json                    Scripts and build-only dependencies
-build.js                        Copy static files, Inter font and license
+build.js                        Copy static assets, fonts and licenses
 serve.js                        Loopback preview server
 utilities.css                   Production font face
 site/
@@ -72,7 +86,18 @@ site/
   course.js                     Module grouping and grid positions
   assessment.js                 Alternating assessment cases
   core.js                       Progress, subnet, trading and AI math
-  art.js                        Icons, pixel badges and skyline SVG
+  art.js                        Stroke icons
+  game.js                       HUD, rank, milestone logic, Web Audio and celebrations
+  world.js                      Shared animation clock, camera-independent sky and tilt
+  world.css                     Map, stage, arcade and vault surfaces
+  map.js                        Topographic paths, mini-map, camera and input
+  arcade.js                     Practice cards, timer and local records
+  vault.js                      Study badges, collectible medals and inspection
+  live.js                       Packet effects, encapsulation and order replay
+  figures.js                    Ungraded interactive lesson previews
+  stack.js                      Projected CIA and OSI layers
+  briefings/                    Lesson videos, loaded on request
+  lessons.css                   Dialogs, labs and account controls
   widgets.js                    Shared controls, flows and lab events
   exercises.js                  Scenario, classification and sequencing controllers
   simulators.js                 Interactive calculations and live charts
@@ -82,6 +107,7 @@ site/
   ai.js                         Original AI labs
   style.css                     Components and responsive styles
   tailwind.css                  Source-preview utilities
+tools/briefings.js              Optional offline video renderer
 sdk/package.json                Pinned SDK and bundler for production
 supabase/user_progress.sql      Table, grants and owner policies
 SUPABASE.md                     Setup and troubleshooting
@@ -100,6 +126,10 @@ tests/
 2. Keep lesson IDs and XP stable. Preserve prior orders for migration and set each lesson’s prerequisites to the preceding lesson IDs. The course loader flattens lessons for progression.
 3. Give each lesson three diagram labels, two short teaching points, a worked example, a practice task, two quizzes with distractor hints and two transfer cases.
 4. Implement the controller or use a drill in exercises.js. Update the test solution and run both suites. The Chrome suite plays every lab with a fresh local profile.
+
+### Updating a visual briefing
+
+The deployment build copies pre-rendered clips. For a changed lesson, run the production build once for the fonts, then run `node tools/briefings.js cyber-cia` with the lesson ID. The optional authoring step needs Chrome or CHROME_BIN and ffmpeg with libvpx. Omit the ID to render the whole set. Rebuild before testing. Each 21-second loop includes three captioned steps and no audio track.
 
 ### Progress and privacy
 
@@ -125,13 +155,13 @@ npm.cmd run test:browser
 node serve.js --dist
 ```
 
-The browser test uses Google Chrome by default. Set CHROME_BIN to use a local Chromium executable. Pages serves only the built `dist/` folder. In [Settings → Pages](https://github.com/404MigzNotFound/skillgrid/settings/pages), select **GitHub Actions** as the source. The workflow checks all 99 labs and 396 wrong-answer hints in Chrome, deploys on every push to main, and checks the published commit, roadmap and core assets. You can also run it from the Actions tab.
+The browser test uses Google Chrome by default. Set CHROME_BIN to use a local Chromium executable. Pages serves only the built `dist/` folder. In [Settings → Pages](https://github.com/404MigzNotFound/skillgrid/settings/pages), select **GitHub Actions** as the source. The workflow checks all 99 labs in graded, quick and timed modes, plus 396 wrong-answer hints in Chrome, deploys on every push to main, and checks the published commit, roadmap and core assets. You can also run it from the Actions tab.
 
 After editing files in the cloned repository, review your changes and push them.
 
 ```powershell
 git status --short
-git add -- site tests sdk/package.json supabase/user_progress.sql SUPABASE.md .github/workflows/deploy.yml README.md package-lock.json package.json utilities.css serve.js build.js .gitignore
+git add -- site tools tests sdk/package.json supabase/user_progress.sql SUPABASE.md .github/workflows/deploy.yml README.md package-lock.json package.json utilities.css serve.js build.js .gitignore
 git diff --cached --stat
 git commit -m "Update Skillgrid lessons"
 git push origin main
