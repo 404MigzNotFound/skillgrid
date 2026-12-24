@@ -43,7 +43,13 @@ export function combine(a,b){
  for(const [k,r] of Object.entries(b))out[k]=winner(k,a[k],r)
  return out
 }
+export function resetNumber(epoch){
+ const m=/^reset-(\d+)$/.exec(epoch)
+ return m?Number(m[1]):0
+}
+const preferences=records=>Object.fromEntries(Object.entries(records).filter(([k])=>['name','isle','weather','sprig','shield'].includes(k)))
 export function journal4(storage,changed=()=>{}){
+ let generation=0,refreshBase,projects='',projectEpoch
  let prefix='',entries={},owner,client,version=0,timer,busy=false,again=false,available=true,pending=false
  const get=(k,fallback)=>entries[k]?.[1]??fallback
  const keys=start=>Object.keys(entries).filter(k=>k.startsWith(start))
@@ -94,11 +100,19 @@ export function journal4(storage,changed=()=>{}){
      const row=await db.read(uid)
      if(stamp!==version)return
      if(row&&(row.progress?.v!==4||!Number.isSafeInteger(row.revision)||row.revision<1))throw Error('Future version')
-     const remote=row?validate(row.progress.entries,domain):{}
+     if(row&&!plain(row.progress.entries))throw Error('Invalid cloud records')
+     const records=row?row.progress.entries:{}
+     const {__reset=0,...facts}=records
+     if(!Number.isSafeInteger(__reset)||__reset<0)throw Error('Invalid reset marker')
+     if(__reset>generation){refreshBase?.();throw Error('Refresh the account first')}
+     // The progress row commits a reset once. Stale domains cannot restore old rewards.
+     const stale=__reset<generation
+     const remote=validate(stale?preferences(facts):facts,domain)
      diff=ingest(remote)||diff
      const merged=Object.fromEntries(keys('').filter(k=>group(k)===domain).map(k=>[k,entries[k]]))
-     if(Object.keys(remote).length===Object.keys(merged).length&&Object.keys(merged).every(k=>same(remote[k],merged[k])))break
-     if(await db.write(uid,{v:4,entries:merged},row?.revision))break
+     if(!stale&&Object.keys(remote).length===Object.keys(merged).length&&Object.keys(merged).every(k=>same(remote[k],merged[k])))break
+     const next=generation?{...merged,__reset:generation}:merged
+     if(await db.write(uid,{v:4,entries:next},row?.revision))break
      if(stamp!==version)return
      if(n===4)throw Error('Retry later')
     }
@@ -108,11 +122,24 @@ export function journal4(storage,changed=()=>{}){
   }catch{if(stamp===version)pending=true}
   finally{if(stamp===version){busy=false;if(again){again=false;schedule()}changed(diff)}}
  }
- function switchTo(id,epoch,project=''){
+ function switchTo(id,epoch,project='',restarting=false){
+  const keep=restarting?preferences(entries):{}
   const guest=!owner&&id&&prefix?{...entries}:null,old=prefix
   clearTimeout(timer);version++;owner=id;pending=busy=again=false;entries={};available=true
-  prefix='skillgrid.journey.v4.'+(id?project+'.'+id:'guest')+'.'+epoch+':'
+  const root='skillgrid.journey.v4.'+(id?project+'.'+id:'guest')+'.'
+  prefix=root+epoch+':'
+  generation=id?resetNumber(epoch):0
+  // An explicit learning reset keeps the same private experiment folder.
+  const alias='skillgrid.experiments.'+epoch
+  if(id)projectEpoch='original'
+  else try{
+   if(restarting&&projectEpoch)storage.setItem(alias,projectEpoch)
+   const previous=storage.getItem(alias)
+   projectEpoch=previous&&/^(original|[a-f0-9-]{36})$/.test(previous)?previous:epoch
+  }catch{projectEpoch=epoch}
+  projects=root+projectEpoch+':'
   read()
+  if(restarting)ingest(keep)
   if(guest){
    ingest(guest)
    if(available)try{for(const [k,r] of Object.entries(guest))if(storage.getItem(old+k)===JSON.stringify(r))storage.removeItem(old+k)}catch{available=false}
@@ -128,7 +155,7 @@ export function journal4(storage,changed=()=>{}){
    if(ingest({[e.key.slice(prefix.length)]:JSON.parse(e.newValue)})){schedule();changed(true)}
   }catch{available=false}
  }
- return {get,set,keys,switchTo,refresh,storageEvent,connect:f=>{client=f},export:()=>({...entries}),
+ return {get,set,keys,switchTo,refresh,storageEvent,connect:(f,refresh)=>{client=f;refreshBase=refresh},get projects(){return projects},export:()=>({...entries}),
   import:x=>{ingest(x);schedule()},get scope(){return prefix},get pending(){return pending},get available(){return available}}
 }
 // Review intervals in local calendar days. Only independent retrieval lengthens the gap.

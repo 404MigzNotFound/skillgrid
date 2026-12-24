@@ -34,45 +34,59 @@ export function tableFor(client,name='user_progress'){
   }
 }
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
-export async function reconcile(data,db,id,local,valid=()=>true){
+// A successful revision-checked write to user_progress starts a fresh generation.
+// Other devices must switch journals before they can merge any older work.
+function cloudState(data,row){
+  if(!row)return {generation:0,progress:null}
+  if(!Number.isSafeInteger(row.revision)||row.revision<1)throw Error('Invalid revision')
+  const {reset=0,...progress}=row.progress
+  if(!Number.isSafeInteger(reset)||reset<0)throw Error('Invalid reset marker')
+  return {generation:reset,progress:validated(data,progress)}
+}
+const tagged=(progress,n)=>n?{...progress,reset:n}:progress
+export async function reconcile(data,db,id,local,valid=()=>true,generation=0,advance){
   for(let attempt=0;attempt<5&&valid();attempt++){
     const row=await db.read(id)
     if(!valid())return
-    if(row && (!Number.isSafeInteger(row.revision)||row.revision<1))throw Error('Invalid revision')
-    const remote=row?validated(data,row.progress):null
+    const {progress:remote,generation:remoteGeneration}=cloudState(data,row)
+    if(remoteGeneration!==generation){
+      if(remoteGeneration<generation||!advance)throw Error('Inconsistent save generation')
+      advance(remoteGeneration,false)
+      return
+    }
     const result=snapshot(data,remote?merge(data,local,remote):local)
     validated(data,result)
     if(remote&&same(result,snapshot(data,remote)))return result
-    if(await db.write(id,result,row?.revision))return result
+    if(await db.write(id,tagged(result,generation),row?.revision))return result
   }
   if(valid())throw Error('Concurrent update')
 }
 
 // Coalesce rapid edits. A new account invalidates old reads, writes and timers.
-export function syncQueue({data,db,read,apply,change,notify,delay=650}){
+export function syncQueue({data,db,read,apply,change,notify,delay=650,generation=()=>0,advance,settled=()=>{}}){
   let id=null,epoch=0,running=false,queued=false,timer
   const refresh=async()=>{
     clearTimeout(timer)
     if(!id)return
     if(running){queued=true;return}
-    const stamp=epoch,valid=()=>stamp===epoch
+    const stamp=epoch,start=generation(),valid=()=>stamp===epoch&&generation()===start
     running=true
     queued=false
     notify('syncing')
     try{
-      const result=await reconcile(data,db,id,snapshot(data,read()),valid)
+      const result=await reconcile(data,db,id,snapshot(data,read()),valid,start,advance)
       if(!valid())return
       // New local work may have arrived while the request was in flight.
       const next=merge(data,read(),result)
       if(!same(snapshot(data,read()),snapshot(data,next)))apply(next)
       if(!same(snapshot(data,read()),result))queued=true
-      if(!queued)notify('synced')
+      if(!queued){settled();notify('synced')}
     }catch{
       if(valid())notify('pending')
     }finally{
-      if(valid()){
+      if(stamp===epoch){
         running=false
-        if(queued)pending()
+        if(queued||generation()!==start)pending()
       }
     }
   }
@@ -94,7 +108,24 @@ export function syncQueue({data,db,read,apply,change,notify,delay=650}){
     if(id)refresh()
     else notify('local')
   }
-  return {account,refresh,pending}
+  async function resetProgress(){
+    if(!id||running||!advance)throw Error('Sync first')
+    const start=generation(),stamp=epoch,uid=id
+    const current=()=>epoch===stamp&&id===uid&&generation()===start
+    clearTimeout(timer)
+    running=true;queued=false;notify('syncing')
+    try{
+      const row=await db.read(uid)
+      if(!current()||!row||cloudState(data,row).generation!==start||queued)throw Error('Save changed')
+      const {avatar}=read()
+      const blank=snapshot(data,{done:[],days:[],avatar})
+      if(!await db.write(uid,tagged(blank,start+1),row.revision))throw Error('Save changed')
+      if(current())advance(start+1,true)
+    }finally{
+      if(epoch===stamp){running=false;pending()}
+    }
+  }
+  return {account,refresh,pending,resetProgress}
 }
 
 export function authActions(auth,redirectTo){
@@ -127,8 +158,8 @@ export async function connect(url,key,hooks){
     try{callbackError=!!(await client.auth.exchangeCodeForSession(code)).error}
     catch{callbackError=true}
   }
-  hooks.world?.connect(name=>tableFor(client,name))
   const queue=syncQueue({...hooks,db:tableFor(client)})
+  hooks.world?.connect(name=>tableFor(client,name),queue.refresh)
   const {data:{session},error}=await client.auth.getSession()
   if(error)callbackError=true
   queue.account(session?.user??null)

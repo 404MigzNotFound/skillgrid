@@ -130,7 +130,15 @@ dialog:has(.account){max-width:min(94vw,510px)}
 .account textarea{resize:vertical;font-size:13px;overflow-wrap:anywhere}
 .account-feedback,.storage-note{text-align:center;color:var(--mint);overflow-wrap:anywhere}
 .account-feedback.problem,.storage-note{color:#a13620}
-.reset-link{color:var(--muted);font-size:12px}
+.reset-link{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;border-radius:12px;font-size:14px;font-weight:650;color:#983e28;background:transparent;border:1px solid #d8b6a4}
+.reset-link:hover{background:#f7e5d9}
+dialog:has(.reset-confirm){max-width:min(94vw,470px)}
+.reset-confirm{display:grid;gap:14px;line-height:1.5}
+.reset-confirm input{display:block;width:100%;padding:11px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font:600 16px var(--mono);margin-top:6px}
+.reset-confirm [role=status]:empty{display:none}
+.reset-confirm .account-actions{grid-template-columns:1fr 1fr}
+.reset-confirm .danger:enabled{color:white;background:#9a3e28;border-color:#863923}
+.reset-confirm .danger:disabled{opacity:.56}
 @media(max-width:600px){.account{padding:14px}.account-box{padding:12px}}
 @media(max-width:440px){
  .sync-stats b{font-size:14px}.sync-stats small{font-size:10px}

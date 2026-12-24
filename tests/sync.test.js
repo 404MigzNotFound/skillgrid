@@ -100,6 +100,15 @@ test('guest adoption preserves earlier progress and isolates accounts and resets
   assert.deepEqual(cache('a').read(),merged)
   assert.equal(disk.getItem(STORE),null)
 })
+test('a reset keeps the avatar, a guest transfer leaves it only on the intended account',()=>{
+  const disk=memory(),guest=journal(data,disk),account=journal(data,disk,undefined,'a')
+  const avatar={id:3,at:12}
+  guest.adopt({...earned(0),avatar})
+  assert.deepEqual(guest.reset().avatar,avatar)
+  assert.deepEqual(moveGuest(guest,account).avatar,avatar)
+  assert.equal(guest.read().avatar,null)
+  assert.equal(moveGuest(guest,journal(data,disk,undefined,'b')).avatar,null)
+})
 test('failed account writes keep the guest copy and the in-memory merge',()=>{
   const disk=memory()
   const guest=journal(data,disk)
@@ -239,4 +248,33 @@ test('profile choices and one-time speed rewards survive codes and cloud merges'
   assert.throws(()=>validated(data,{...row,avatar:{id:10,at:11}}))
   assert.throws(()=>validated(data,{...row,speed:{[id]:9999}}))
   assert.throws(()=>validated(data,{...row,speed:{[nodes[1].id]:5}}))
+})
+
+test('a completed reset prevents a stale device from re-uploading earlier progress',async()=>{
+ let row={revision:7,progress:snapshot(data,earned(0))},active=0,writes=0
+ const db={read:async()=>row,write:async()=>{
+   // A reset commits while an older tab is writing. Its revision check fails.
+   writes++;row={revision:8,progress:{...snapshot(data,blank()),reset:1}}
+   return false
+ }}
+ const result=await reconcile(data,db,'A',earned(1),()=>true,0,n=>active=n)
+ assert.equal(result,undefined);assert.equal(writes,1);assert.equal(active,1)
+ assert.deepEqual(row.progress.done,[])
+ db.write=async(id,progress,revision)=>{assert.equal(revision,row.revision);row={progress,revision:revision+1};return true}
+ await reconcile(data,db,'A',earned(2),()=>true,1)
+ assert.deepEqual(row.progress.done,[nodes[2].id]);assert.equal(row.progress.reset,1)
+ await assert.rejects(reconcile(data,db,'A',earned(0),()=>true,2,()=>{}))
+})
+test('a rejected or offline reset keeps the signed-in journal unchanged',async()=>{
+ let p=earned(0),advances=0,offline=false
+ const db={read:async()=>{if(offline)throw Error('Offline');return {revision:1,progress:snapshot(data,p)}},write:async()=>false}
+ let done
+ const ready=new Promise(r=>{done=r})
+ const q=syncQueue({data,db,read:()=>p,apply:v=>p=v,change(){},notify:s=>{if(s==='synced')done()},advance:()=>advances++})
+ q.account({id:'A'});await ready
+ await assert.rejects(q.resetProgress())
+ offline=true
+ await assert.rejects(q.resetProgress())
+ q.account(null)
+ assert.equal(advances,0);assert.deepEqual(p.done,[nodes[0].id])
 })

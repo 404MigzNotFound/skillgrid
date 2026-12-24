@@ -11,7 +11,7 @@ const glyph={
   enter:'M5 15v5h14v-5 M12 3v12m-4-4 4 4 4-4'
 }
 const svg=id=>`<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${glyph[id]}"/></svg>`
-export function profilePanel({dialog,modal,data,read,apply,switchUser,world,view,hasStorage}){
+export function profilePanel({dialog,modal,data,read,apply,switchUser,world,view,hasStorage,generation,advance,settled}){
   const config=configStatus(url,key)
   let state='local',user=null,cloud,mode=config==='ready'?'loading':config
   const find=s=>dialog.querySelector(s)
@@ -75,17 +75,49 @@ export function profilePanel({dialog,modal,data,read,apply,switchUser,world,view
         </form>
       </details>`
   }
-  function show(confirm=false){
-    if(confirm&&!user){
-      modal('Reset local progress?',`<div class="modal-body"><p>This erases this device’s guest lessons, XP, streak and quiz scores. Save a progress code first if you want a backup.</p>
-        <button class="chip danger" data-action="erase">Erase local progress</button><button class="chip" data-action="profile">Cancel</button></div>`)
+  function iconReset(){
+    return '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 1 1 3 8M3 4v7h7"/></svg>'
+  }
+  function confirmReset(){
+    if(user&&(state!=='synced'||world.pending)){
+      feedback('Connect and finish syncing before resetting this account. Try Sync now.',true)
       return
     }
+    const account=user?.id,scope=world.scope,stats=progress(data,view()),count=view().done.length
+    modal(account?'Reset synced progress?':'Reset guest progress?',`<section class="modal-body reset-confirm">
+      <p><strong>${stats.xp.toLocaleString()} XP · ${count} ${count===1?'lesson':'lessons'}</strong></p>
+      <p>${account?'This resets your signed-in account on every device when it syncs.':'This resets guest progress on this browser only.'} It clears lessons, XP, streaks, scores, mastery, challenges, coins, rewards and your island layout.</p>
+      <p>Your avatar, settings and saved experiments stay. For a backup, cancel and choose <b>Copy Progress Code</b> first.</p>
+      ${account?'<label>Type <strong>RESET</strong> to confirm<input type="text" autocomplete="off" spellcheck="false" maxlength="5" placeholder="RESET"></label>':''}
+      <p role="status"></p>
+      <div class="account-actions"><button class="chip" data-action="profile">Cancel</button>
+      ${account?'<button class="chip danger" data-cloud-reset disabled>Reset progress</button>':'<button class="chip danger" data-action="erase">Reset progress</button>'}</div>
+    </section>`)
+    if(!account)return
+    const root=find('.reset-confirm'),button=find('[data-cloud-reset]'),input=find('.reset-confirm input'),note=root.querySelector('[role=status]')
+    input.oninput=()=>{button.disabled=input.value!=='RESET'}
+    button.onclick=async()=>{
+      if(button.disabled||input.value!=='RESET'||!root.isConnected||user?.id!==account||world.scope!==scope)return
+      if(state!=='synced'||world.pending){note.textContent='Finish syncing and try again.';return}
+      button.disabled=input.disabled=true
+      note.textContent='Resetting synced progress…'
+      try{await cloud.resetProgress()}
+      catch{
+        if(root.isConnected){
+          note.textContent='Reset could not be confirmed. Return to Profile and sync before trying again.'
+          input.value=''
+        }
+      }
+    }
+  }
+  function show(confirm=false){
+    if(confirm)return confirmReset()
     modal('Profile / Sync',`<section class="modal-body account">
       ${gallery(read().avatar?.id)}
       <div class="garden-bar"><button data-g="island">My Island</button><button data-g="radar">Learning</button><button data-g="settings">Settings</button></div>
       <small data-world-state></small>
       <div class="account-progress">${stats()}</div>
+      <button type="button" class="reset-link" data-action="reset">${iconReset()} Reset progress</button>
       <div class="account-box">
         <div class="account-line"><span class="account-name"></span><span class="sync-state" role="status"></span></div>
         <p class="sync-message"></p>
@@ -106,7 +138,6 @@ export function profilePanel({dialog,modal,data,read,apply,switchUser,world,view
       </div>
       <p class="storage-note" hidden>Device storage unavailable. Copy a code before closing this tab.</p>
       <p class="account-feedback" role="status"></p>
-      ${user?'':'<button class="text-link reset-link" data-action="reset">Reset local progress</button>'}
     </section>`)
     status()
     const scope=find('.account')
@@ -212,7 +243,7 @@ export function profilePanel({dialog,modal,data,read,apply,switchUser,world,view
   async function start(){
     if(config!=='ready')return
     try{
-      cloud=await connect(url,key,{data,world,read,apply,notify:status,change:next=>{
+      cloud=await connect(url,key,{data,world,generation,advance,settled,read,apply,notify:status,change:next=>{
         const visible=showing()
         user=next
         switchUser(next?.id)

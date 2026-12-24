@@ -89,8 +89,8 @@ function scene(s,sel){
  }
  return content
 }
-export function sandbox(c,initial=cases.find(m=>m.track===c.path.id).id,seed){
- const {page,button,j,data}=c,m=cases[initial],t=m.track,scope=j.scope
+export function sandbox(c,initial=cases.find(m=>m.track===c.path.id).id,seed,projectName){
+ const {page,button,j,data}=c,m=cases[initial],t=m.track,scope=j.scope,projects=j.projects
  let s=seed||experiment(initial),past=[],future=[],sel=-1,run=false,speed=1,drag=null
  const tracks=data.paths.find(p=>p.id===t)
  const field=(k,label,min,max)=>`<label>${label}<input data-extra="${k}" type="range" min="${min}" max="${max}" value="${s[k]}"><output>${s[k]}</output></label>`
@@ -111,7 +111,7 @@ export function sandbox(c,initial=cases.find(m=>m.track===c.path.id).id,seed){
  ${t==='cloud'?button('rollback','Roll back to v8'):''}</div>
  <output role="status"></output>
  <details><summary>Experiments on this device</summary>
- <label>Project name<input id="title" maxlength="48" value="${m.title}"></label>
+ <label>Project name<input id="title" maxlength="48" value="${esc(projectName||m.title)}"></label>
  <div class="garden-controls">${button('save','Save') }${button('duplicate','Duplicate')}${button('export','Export JSON')}</div>
  <label>Load<select id="saved"></select></label>${button('load','Open saved experiment')}
  <label>Import JSON<input id="import" type="file" accept=".json"></label><p id="file-status"></p></details>
@@ -156,8 +156,8 @@ export function sandbox(c,initial=cases.find(m=>m.track===c.path.id).id,seed){
  const loop=animate(svg,(_,dt)=>{if(run&&(elapsed+=dt*speed)>1/30){elapsed=0;s.frame=(s.frame+1)%999999;draw()}})
  loop.paused=true;loop.manual=true
  const play=on=>{run=on;loop.paused=!on;$('[data-do=pause]').textContent=on?'Pause':'Resume';if(on)refresh(svg)}
- const list=async()=>{try{$('#saved').innerHTML=(await files(scope)).map(k=>'<option>'+esc(k)+'</option>').join('')}catch{note('Storage unavailable. Export JSON to keep a copy.')}}
- const load=raw=>{const v=parse(raw);if(root.isConnected&&scope===j.scope)sandbox(c,v.id,v)}
+ const list=async()=>{try{$('#saved').innerHTML=(await files(projects)).map(k=>'<option>'+esc(k)+'</option>').join('')}catch{note('Storage unavailable. Export JSON to keep a copy.')}}
+ const load=(raw,title)=>{const v=parse(raw);if(root.isConnected&&scope===j.scope)sandbox(c,v.id,v,title)}
  root.onclick=async e=>{
   const b=e.target.closest('[data-do]');if(!b)return
   const {do:a,val:v}=b.dataset,i=+v,price=closes[s.frame%20]
@@ -167,9 +167,9 @@ export function sandbox(c,initial=cases.find(m=>m.track===c.path.id).id,seed){
   if(a==='test')return msg('Router can reach '+Math.max(0,reachable(s)-1)+' other nodes on this model link. '+subnet(s.address,s.bits).hosts+' usable addresses.')
   if(a==='export')return download('Skillgrid-experiment.json',JSON.stringify(s))
   if(['save','duplicate','load'].includes(a))try{
-   if(a==='load'){if(!$('#saved').value)return note('Save an experiment first.');return load(await files(scope,$('#saved').value))}
+   if(a==='load'){if(!$('#saved').value)return note('Save an experiment first.');const title=$('#saved').value;return load(await files(projects,title),title)}
    const name=($('#title').value.trim()||m.title)+(a==='duplicate'?' '+Date.now():'')
-   await files(scope,name,JSON.stringify(s));await list();note('Saved '+name);return
+   await files(projects,name,JSON.stringify(s));await list();note('Saved '+name);return
   }catch{return note('Could not open device storage. Try JSON export.')}
   if(a==='undo'||a==='redo'){
    const from=a==='undo'?past:future,to=a==='undo'?future:past
