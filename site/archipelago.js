@@ -357,9 +357,9 @@ function composite(scene,c,scale,a,shift,dt,full,time){
  const x=a?a.x*10-shift:-1000,y=a?a.y*8:0
  const w=a?.width||0,h=w*7/6
  const dest=a&&!a.ring.hidden
- // Landscapes update at 24 Hz. Walk cycles, clicks and fades retain the
+ // Landscapes update at 20 Hz. Walk cycles, clicks and fades retain the
  // full display cadence. Keep the same ambient pose for partial redraws.
- const now=reduced()?null:Math.floor(time*24)/24
+ const now=reduced()?null:Math.floor(time*20)/20
  const advance=scene.time!==now
  scene.time=now
  let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
@@ -368,14 +368,16 @@ function composite(scene,c,scale,a,shift,dt,full,time){
  }
  if(full)dirty(-100,0,size,800)
  else if(advance)dirty(88,0,824,624)
- if(scene.previous)dirty(...scene.previous)
+ const newPose=a&&(a.pose!==scene.pose||a.walk||dest||a.dust.length)
+ scene.pose=a?.pose
+ if(scene.previous&&newPose)dirty(...scene.previous)
  if(scene.ripple)dirty(...scene.ripple)
  scene.ripple=dest?[a.tx*10-shift-44,a.ty*8-26,88,52]:null
  if(scene.ripple&&scene.ripple[0]>-200&&scene.ripple[0]<1100)dirty(...scene.ripple)
  else scene.ripple=null
  const here=a&&x>-100-w&&x<1100+w
  scene.previous=here?[x-w*.65,y-h,w*1.3,h*1.32]:null
- if(here)dirty(...scene.previous)
+ if(here&&newPose)dirty(...scene.previous)
  for(const o of objects){
   if(o.elapsed<1.65){
    o.elapsed=reduced()?Infinity:o.elapsed+dt
@@ -402,8 +404,9 @@ function composite(scene,c,scale,a,shift,dt,full,time){
  c.beginPath()
  c.rect(x0,y0,Math.ceil((right+100)*scale)-x0,Math.ceil(bottom*scale)-y0)
  c.clip()
- c.clearRect(0,0,floor.width,floor.height)
+ c.globalCompositeOperation='copy'
  c.drawImage(floor,0,0)
+ c.globalCompositeOperation='source-over'
  c.setTransform(scale,0,0,scale,scale*100,0)
  if(scene.ripple)ring(c,a.tx*10-shift,a.ty*8,a)
  for(const f of a?.dust||[]){
@@ -429,7 +432,11 @@ function composite(scene,c,scale,a,shift,dt,full,time){
     c.transform(1,0,o.lean,1,0,0)
     c.drawImage(o.bitmap,-o.w/2,o.top-o.y,o.w,o.height)
    })
-  }else c.drawImage(o.bitmap,o.left,o.top,o.w,o.height)
+  }else{
+   // Cached props already have the target density. Preserve native pixels.
+   c.drawImage(o.bitmap,Math.round(o.left*scale)/scale,Math.round(o.top*scale)/scale,
+    o.bitmap.width/scale,o.bitmap.height/scale)
+  }
   const active=o.index!==undefined||o.kind==='lamp'||o.kind===scene.plan.center
   if(active||o.elapsed<1.65)d.local(o.x,o.y,()=>{
    if(o.size)c.scale(...o.size)
@@ -450,9 +457,9 @@ export function archipelago(view,id){
   const el=land.querySelector('canvas.island')
   return {el,land,tier,c:el.getContext('2d')}
  })
- let width=0,zoom=1,ratio=0
- function measure(z){
-  zoom=z
+ let width=0,zoom=1,ratio=0,pan=0,viewport=Infinity
+ function measure(z,x=pan,w=viewport){
+  pan=x;viewport=w;zoom=z
   width=islands[0].el.parentElement.clientWidth
   ratio=Math.min(window.devicePixelRatio||1,3)
  }
@@ -484,7 +491,14 @@ export function archipelago(view,id){
     })
     item.scene=next
    }
-   if(full||!land.classList.contains('offstage'))composite(item.scene,c,scale,a,tier*spacing*10,dt,full,time)
+   // A neighbor's bridge may be visible long before its town. Keep its
+   // cached deck, but only advance the landscape once it enters the view.
+   const center=pan+tier*spacing/100*width*zoom
+   const visible=Math.abs(center)<viewport/2+width*zoom*.46
+   const hasWalker=a&&Math.abs(a.x-tier*spacing-50)<73
+   if(full||visible||hasWalker||item.scene.previous){
+    composite(item.scene,c,scale,a,tier*spacing*10,dt,full,time)
+   }
   }
  }
  // A painted pixel is a hit even outside a landmark's accessible button.

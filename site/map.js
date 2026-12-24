@@ -43,9 +43,30 @@ function route(ps,mini=false){
     ${mini?ps.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="7" fill="${p.final?'var(--gold)':'currentColor'}"/>`).join(''):''}
   </svg>`
 }
+// Keep each crest in map coordinates. The camera can pan every crest
+// with a single parent transform without repainting a screen-sized texture.
+function wavelets(tier){
+ const rows=[[-5,2],[14,3],[30,2],[53,1],[68,2],[84,3],[101,2]]
+ const waves=[]
+ let seed=41+tier*97
+ const rand=()=>((seed=seed*16807%2147483647)/2147483647)
+ for(const [y,count] of rows)for(let i=0;i<count;i++){
+  const left=(i+(rand()-.5)*.45)/(count-.5)*50
+  const side=rand()<.5?1:-1
+  for(const x of [left-6,100-left]){
+   const style='left:'+x+'%;top:'+(y+rand()*12-6)+'%;width:'+(4+rand()*5)+'%;'+
+     '--flow:'+(side*(20+rand()*28))+'px;animation-duration:'+(5+rand()*5)+'s;animation-delay:-'+(rand()*10)+'s'
+   waves.push(`<svg aria-hidden="true" class="swell" viewBox="0 0 84 22" style="${style}">
+    <path d="M2 8q19-5 42-1t37-2M17 14q12-3 23-1t19-1" stroke="#38766e66" stroke-width="2"/>
+    <path d="M3 6q19-5 41-1t36-2M17 12q12-3 23-1m4 1h6m-23 6h9m-19-1h2"/>
+   </svg>`)
+  }
+ }
+ return waves.join('')
+}
 function scenery(id,index,ps,phase,sky){
   const plan=layout(id,index)
-  return `<canvas class="island" width="1" height="1" aria-hidden="true"></canvas>
+  return `${wavelets(index)}<canvas class="island" width="1" height="1" aria-hidden="true"></canvas>
     <svg class="waterline" viewBox="0 0 1000 800" aria-hidden="true">
      <path d="${waterline(plan,38)}" />
      <path d="${waterline(plan,45)}" />
@@ -161,7 +182,7 @@ export function wireMap(root,id,focus=false){
     overview.classList.toggle('glide',animate&&!reduced())
     overview.style.transform=`translate3d(${(-camera.x/(step*z))*100}%,${-camera.y/(h*z)*100}%,0) scale(${1/z})`
     followOcean(camera,animate)
-    terrain?.measure(follow?Math.max(follow.z,1):z)
+    terrain?.measure(follow?Math.max(follow.z,1):z,camera.x,w)
     refresh(view)
     zoomIn.disabled=z>=2
     zoomOut.disabled=z<=.7

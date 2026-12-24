@@ -97,46 +97,19 @@ export function atmosphere(id){
 const surf=document.createElement('div')
 surf.className='seascape'
 sky.after(surf)
-const swells=Array.from({length:2},()=>{
- const layer=document.createElement('div')
- layer.className='swell'
- surf.append(layer)
- return layer
-})
 let chartScale
 function charts(scale){
  if(chartScale===scale)return
  chartScale=scale
  const rand=random(367)
- function tile(deep,crests=false){
+ function tile(deep){
   const el=document.createElement('canvas')
   const w=768,h=512
   el.width=w*scale;el.height=h*scale
   const c=el.getContext('2d')
   c.scale(scale,scale)
   c.lineCap='round'
-  if(crests){
-   // Groups of short, broken crests. Keep troughs slightly ahead of
-   // the light ridge so they read as water even on pale track colors.
-   for(let i=0;i<30;i++){
-    const x=5+rand()*(w-102),y=7+rand()*(h-38),span=26+rand()*49
-    const direction=i%2?1:-1,depth=1+Math.floor(rand()*3)
-    c.globalAlpha=.58+.42*rand()
-    for(let j=0;j<depth;j++){
-     const start=x+rand()*19,top=y+j*(4+rand()*3),run=span*(1-j*.25)
-     for(const k of [0,1]){
-      const v=top+k*1.6
-      c.strokeStyle=k?'#24656157':'#ffffddec'
-      c.lineWidth=k?1:1.8-j*.32
-      c.beginPath();c.moveTo(start,v)
-      c.bezierCurveTo(start+run*.36,v-4*direction,start+run*.61,v+3*direction,start+run,v-1)
-      c.stroke()
-     }
-    }
-    c.fillStyle='#fffce2'
-    for(let j=0;j<6;j++)c.fillRect(x+rand()*span,y+rand()*14,1+5*rand(),1.3)
-   }
-  }else if(deep){
+  if(deep){
    for(let i=0;i<64;i++){
     const r=28+rand()*82,x=r+rand()*(w-2*r),y=r+rand()*(h-2*r)
     const g=c.createRadialGradient(x,y,0,x,y,r)
@@ -145,7 +118,7 @@ function charts(scale){
     c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)
    }
   }else{
-   for(let i=0;i<55;i++){
+   for(let i=0;i<92;i++){
     const x=5+rand()*(w-60),y=8+rand()*(h-20),r=rand()**2*33+3
     c.strokeStyle=i%4?'#fffde88f':'#20575245'
     c.lineWidth=.6+rand()
@@ -167,7 +140,6 @@ function charts(scale){
   return 'url('+el.toDataURL()+')'
  }
  surf.style.backgroundImage=tile(false)+','+tile(true)
- for(const layer of swells)layer.style.backgroundImage=tile(false,true)
 }
 export function followOcean({x,y,z},glide){
  surf.classList.toggle('glide',glide&&!reduced())
