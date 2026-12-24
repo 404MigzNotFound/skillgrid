@@ -379,7 +379,10 @@ export function archipelago(view,id){
  function paint(a,dt){
   if(!width||ratio!==Math.min(window.devicePixelRatio||1,3))measure(zoom)
   if(!width)return
-  const resolution=Math.min(3200,Math.max(1000,Math.ceil(width*zoom*Math.max(1.6,ratio)/100)*100))
+  // Spend the existing supersampling margin on small camera moves. Larger
+  // zooms round up in half-pixel increments to keep pinch gestures smooth.
+  const density=Math.max(1.6,Math.ceil(Math.max(1.2,ratio)*zoom*2)/2)
+  const resolution=Math.min(3200,Math.max(1000,Math.ceil(width*density/100)*100))
   const scale=resolution/1000
   for(const item of islands){
    const {el,land,tier,c}=item
@@ -391,7 +394,15 @@ export function archipelago(view,id){
    if(full){
     item.scale=scale
     el.width=resolution*1.2;el.height=resolution*.8
-    item.scene=model(land,tier,id,scale)
+    const next=model(land,tier,id,scale)
+    // Repainting a fixed layout at a new density preserves in-flight
+    // reactions and canopy fades. The object order is stable per island.
+    if(item.scene)next.objects.forEach((o,i)=>{
+     const previous=item.scene.objects[i]
+     o.elapsed=previous.elapsed
+     o.alpha=previous.alpha
+    })
+    item.scene=next
    }
    composite(item.scene,c,scale,a,tier*spacing*10,dt,full)
   }
