@@ -1,6 +1,6 @@
 import {gallery,names} from './avatars.js'
 import {progress} from './core.js'
-import {encodeCode,decodeCode,merge} from './progress.js'
+import {encodeWorld,decodeWorld,merge} from './progress.js'
 import {configStatus,connect} from './cloud.js'
 import {SUPABASE_URL as url,SUPABASE_ANON_KEY as key} from './config.js'
 
@@ -11,13 +11,13 @@ const glyph={
   enter:'M5 15v5h14v-5 M12 3v12m-4-4 4 4 4-4'
 }
 const svg=id=>`<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${glyph[id]}"/></svg>`
-export function profilePanel({dialog,modal,data,read,apply,switchUser,hasStorage}){
+export function profilePanel({dialog,modal,data,read,apply,switchUser,world,view,hasStorage}){
   const config=configStatus(url,key)
   let state='local',user=null,cloud,mode=config==='ready'?'loading':config
   const find=s=>dialog.querySelector(s)
   const showing=()=>dialog.open&&!!find('.account')
   function stats(){
-    const p=read(),{xp,streak}=progress(data,p)
+    const p=view(),{xp,streak}=progress(data,p)
     const scores=Object.values(p.scores),total=scores.reduce((a,b)=>a+b,0)
     const stats=[[xp.toLocaleString(),'XP'],[streak,'Day streak'],[p.done.length,p.done.length===1?'Lesson':'Lessons'],[scores.length?total+' / '+2*scores.length:'—','Quiz bests']]
     return `<div class="sync-stats">${stats.map(([amount,name])=>`<div><b>${amount}</b><small>${name}</small></div>`).join('')}</div>
@@ -36,6 +36,8 @@ export function profilePanel({dialog,modal,data,read,apply,switchUser,hasStorage
     const nav=document.querySelector('button.profile')
     if(nav){nav.dataset.sync=state;nav.title='Profile / Sync · '+label}
     if(!showing())return
+    const badge=find('[data-world-state]')
+    if(badge)badge.textContent=!world.available?'World storage unavailable. Copy a code before leaving.':world.pending?'Island and mastery sync pending. Changes kept locally.':''
     find('.sync-state').dataset.sync=state
     find('.sync-state').textContent=label
     find('.account-name').textContent=user?.email|| (user?'Signed in':'This device')
@@ -81,6 +83,8 @@ export function profilePanel({dialog,modal,data,read,apply,switchUser,hasStorage
     }
     modal('Profile / Sync',`<section class="modal-body account">
       ${gallery(read().avatar?.id)}
+      <div class="garden-bar"><button data-g="island">My Island</button><button data-g="radar">Learning</button><button data-g="settings">Settings</button></div>
+      <small data-world-state></small>
       <div class="account-progress">${stats()}</div>
       <div class="account-box">
         <div class="account-line"><span class="account-name"></span><span class="sync-state" role="status"></span></div>
@@ -96,7 +100,7 @@ export function profilePanel({dialog,modal,data,read,apply,switchUser,hasStorage
         </div>
         <div class="code-area" hidden>
           <label><span class="code-label">Paste a Skillgrid code</span>
-            <textarea maxlength="96000" spellcheck="false" autocomplete="off" autocapitalize="off" rows="3" placeholder="SG1…"></textarea></label>
+            <textarea maxlength="4200000" spellcheck="false" autocomplete="off" autocapitalize="off" rows="3" placeholder="SG1…"></textarea></label>
           <button class="primary" data-sync-action="merge">Merge progress</button>
         </div>
       </div>
@@ -154,7 +158,7 @@ export function profilePanel({dialog,modal,data,read,apply,switchUser,hasStorage
     try{
       if(action==='import'){reveal();return}
       if(action==='copy'){
-        const code=await encodeCode(data,read())
+        const code=await encodeWorld(data,read(),world.export())
         if(!current())return
         try{
           await navigator.clipboard.writeText(code)
@@ -163,22 +167,23 @@ export function profilePanel({dialog,modal,data,read,apply,switchUser,hasStorage
         return
       }
       if(action==='merge'){
-        const imported=await decodeCode(data,field.value)
+        const [imported,extra]=await decodeWorld(data,field.value)
         if(!current())return
         const next=merge(data,read(),imported)
         const added=next.done.length-read().done.length
         if(!read().done.length)next.last=imported.last
+        world.import(extra)
         apply(next,true)
         field.value=''
         find('.code-area').hidden=true
         feedback('Merged successfully. '+added+' new lesson'+(added===1?'':'s')+' completed.')
         return
       }
-      if(action==='refresh'){await cloud.refresh();return}
+      if(action==='refresh'){await Promise.all([cloud.refresh(),world.refresh()]);return}
       feedback(action==='logout'?'Signing out…':'Connecting…')
-      if(action==='logout'&&state!=='synced'){
-        await cloud.refresh()
-        if(!hasStorage()&&state!=='synced'){
+      if(action==='logout'&&(state!=='synced'||world.pending)){
+        await Promise.all([cloud.refresh(),world.refresh()])
+        if((!hasStorage()&&state!=='synced')||(!world.available&&world.pending)){
           feedback('Progress is still in memory. Copy a code and sync before signing out.',true)
           return
         }
@@ -207,7 +212,7 @@ export function profilePanel({dialog,modal,data,read,apply,switchUser,hasStorage
   async function start(){
     if(config!=='ready')return
     try{
-      cloud=await connect(url,key,{data,read,apply,notify:status,change:next=>{
+      cloud=await connect(url,key,{data,world,read,apply,notify:status,change:next=>{
         const visible=showing()
         user=next
         switchUser(next?.id)

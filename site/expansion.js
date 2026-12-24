@@ -21,7 +21,15 @@ const tracks=[
 function quiz(text,index,rule){
   const [question,answers]=text.split('?')
   const [right,...choices]=answers.split(';')
-  const hints=choices.map(x=>'Reconsider “'+x+'”. '+rule)
+  const hints=choices.map(x=>{
+    const contrast=Number.isFinite(+right)&&Number.isFinite(+x)
+      ?'Your estimate is '+Math.abs(+x-right)+(+x>right?' too high. ':' too low. ')
+      :/test|scan|build|deploy|release/i.test(question)?'Trace what happens before “'+x+'”. ':
+       /port|host|container/i.test(question)?'Compare “'+x+'” with the listener and its host mapping. ':
+       /gravity|jump|frame|speed/i.test(question)?'Vary one control and watch whether “'+x+'” changes the result. ':
+       'Check “'+x+'” against this rule. '
+    return contrast+rule
+  })
   const answer=index%3
   choices.splice(answer,0,right)
   hints.splice(answer,0,null)

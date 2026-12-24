@@ -1,0 +1,116 @@
+/* Everything below belongs to the original 5:4 camera or an existing paper surface. */
+.town-life,.climate,.town-life svg{pointer-events:none;position:absolute;inset:0;width:100%;height:100%}
+.town-life path{fill:none;stroke:#fff4ac;stroke-width:.45;stroke-dasharray:1 3;animation:relay 5s linear infinite}
+@keyframes relay{to{stroke-dashoffset:-40}}
+.town-life i,.town-life span,.climate i,.climate b{position:absolute}
+.town-life i{height:5%;aspect-ratio:1;border-radius:50%;background:#ffdc7b55;box-shadow:0 0 15px 6px #ffef98a8;animation:warm 3s alternate infinite}
+.town-life b{color:#fff6bf;text-shadow:0 2px #7a552d;font-size:clamp(11px,2.6cqw,24px)}
+.town-life:is(.cyber,.net) i:after{content:"";display:block;position:absolute;inset:-38%;border:2px solid #d1ffeb;border-radius:50%;animation:pulse-town 3s infinite}
+@keyframes pulse-town{to{transform:scale(1.7);opacity:0}}
+.town-life span{width:1.8%;aspect-ratio:.86;border-radius:50% 50% 28% 28%;background:#c86138;border:1px solid #67472e;animation:stroll 11s ease-in-out infinite alternate}
+.town-life span:before{content:"";position:absolute;inset:-60% -9% 32%;background:#f8d697;border:1px solid #67472e;border-radius:50%}
+.ai.town-life span:before{border-radius:22%;background:#dafff7;box-shadow:inset 0 -3px #437077}
+.music.town-life span{animation:warm 1s alternate infinite}
+@keyframes stroll{to{transform:translate(240%,-110%)}}
+@keyframes warm{to{opacity:.65;transform:translateY(-25%)}}
+[data-growth="0"] .moving-town *,[data-growth="1"] .moving-town *{animation-play-state:paused}
+[data-growth="2"] .moving-town{--pace:6s!important}
+[data-growth="4"] .moving-town{--pace:2s!important}
+[data-growth="4"] .island{filter:saturate(1.09) brightness(1.04)}
+.unveiling .scene{animation:dawn 1.35s ease-out}
+.unveiling .mist{animation:parting 1.3s ease-out}
+.sunburst{pointer-events:none;position:absolute;white-space:nowrap;animation:burst-up 1.3s forwards;color:#bb6924;left:0;text-shadow:0 0 6px #fff}
+@keyframes dawn{0%{opacity:.65}50%{filter:brightness(1.17)}}
+@keyframes parting{from{opacity:.96;transform:scale(.83)}60%{opacity:.3;transform:scale(1.07)}}
+@keyframes burst-up{to{transform:translateY(-52px) scale(1.5);opacity:0}}
+.climate{background:radial-gradient(closest-side,#fffbcc22,transparent)}
+.climate.noon{background:radial-gradient(closest-side,#ffc55a25,transparent)}
+.climate.dusk{background:radial-gradient(closest-side,#67528434,transparent)}
+.climate i{border-radius:50%}
+.climate b{top:68%;left:38%;color:#fff7da}
+.leaves i{width:1.2%;height:.9%;background:#bda248;border-radius:90% 0;animation:float-leaf 8s infinite both}
+.rain i{height:3%;width:1px;background:#edffff;animation:float-leaf 1.6s linear infinite}
+.flies i{height:4px;width:4px;background:#ffef9f;box-shadow:0 0 8px 3px #fff8a7;animation:float-leaf 5s alternate infinite}
+@keyframes float-leaf{0%{opacity:0;transform:translate(0,-24px)}50%{opacity:.8}100%{opacity:0;transform:translate(-22px,45px) rotate(35deg)}}
+.path-guide{position:absolute;width:clamp(27px,5cqw,51px);z-index:1;pointer-events:none;translate:-50% -50%}
+.sprig{display:block;width:100%;overflow:visible;pointer-events:none}
+.sprig g,.sprig .arm,.sprig .leg{transform-box:fill-box;transform-origin:center}
+.sprig .body{animation:breathe 3.3s ease-in-out infinite alternate}
+.sprig .head{animation:peek 8s infinite}
+.sprig .eyes{animation:blink 5s infinite}
+.sprig .arm{transform-origin:10% 20%}
+.wave .arm{animation:wave-s 1s 3}
+.walk .leg{animation:stride .18s 4 alternate}
+.walk .leg+.leg{animation-direction:alternate-reverse}
+.sprig.point .arm{transform:rotate(-69deg)}
+.think .head{transform:rotate(-12deg);animation:none}
+.cheer .body{animation:cheer-s .4s 3 alternate}
+.path-guide .sprig{animation:sit .6s 15s forwards}
+@keyframes sit{to{transform:translateY(7%) scaleY(.86)}}
+@keyframes breathe{to{transform:translateY(-2%)}}
+@keyframes blink{45%,49%{transform:scaleY(1)}47%{transform:scaleY(.06)}}
+@keyframes peek{20%,80%{transform:rotate(0)}35%{transform:rotate(-6deg)}65%{transform:rotate(6deg)}}
+@keyframes stride{to{transform:translateY(-35%)}}
+@keyframes wave-s{35%,85%{transform:rotate(-105deg)}60%{transform:rotate(-65deg)}}
+@keyframes cheer-s{to{transform:translateY(-12%) rotate(6deg)}}
+.grove,.field-note,.garden-bar,.trail-row,.garden-grid,.garden-controls,.garden-card{min-width:0}
+.grove{display:grid;gap:15px;overflow-wrap:anywhere;font-size:15px}
+dialog:has(.grove){width:min(94vw,780px)}
+.grove h3,.grove p,.garden-card p,.field-note p{margin:0;line-height:1.45}
+.grove h3{font-size:18px;letter-spacing:-.03em}
+.grove p,.grove small,.field-note{color:#615644}
+.garden-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:12px}
+.garden-bar,.garden-controls,.trail-row,.field-note{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.garden-bar{margin:9px 0 14px}
+.garden-bar button,.grove button[data-do]:not(.primary,.tool,.plain),.garden-controls button,.help-step{background:#f3eddf;border:1px solid var(--edge);border-radius:12px;padding:9px 12px;font-size:14px;font-weight:730;min-height:40px;box-shadow:0 2px #d9ceba}
+.garden-bar button{flex:1;padding:7px 9px;font-size:13px;min-height:38px}
+.grove button,.garden-bar button,.help-step{transition:transform .12s,background .18s}
+.grove button:enabled:hover,.garden-bar button:enabled:hover,.help-step:hover{transform:translateY(-2px)}
+.grove button:active,.garden-bar button:active{transform:translateY(1px)}
+.grove button[data-do][aria-pressed=true]:not(.plain),.garden-bar button:hover{background:#21694f;color:white;box-shadow:0 2px #154c39}
+.grove .primary{background:#21694f;min-height:44px;font-size:15px}
+.grove :is(input:not([type=range]),select,textarea):not(#tools *){border:1px solid #c6bfae;background:#fffdf7;padding:9px;border-radius:10px;font:inherit;color:inherit;max-width:100%;min-width:0}
+.grove input[type=range]:not(#tools *){width:100%;accent-color:#21694f;min-height:28px}
+.grove label:not(#tools *){display:grid;gap:5px;font-weight:650;min-width:0}
+.grove progress{width:100%;accent-color:#267955}
+.garden-card,.field-note,.grove details{padding:15px;background:#f6f0e2;border:1px solid #ded4c3;border-radius:16px}
+.garden-card{display:grid;align-content:start;gap:10px}
+.field-note{flex-wrap:nowrap;text-align:left;font-size:14px;padding:7px 12px}
+.field-note .sprig{width:39px;flex:none}
+.grove summary{cursor:pointer;font-weight:750}
+.grove details[open]>:not(summary){margin-top:12px}
+.grove img.emblem{width:100px;object-fit:contain}
+.grove svg:not(.ic,.sprig){max-width:100%;height:auto}
+.grove .eyeline{color:#246849;font-size:12px}
+.grove output{color:#17614a;font-weight:700}
+.grove .trail-row{justify-content:space-between;border-bottom:1px dashed #d5c8b4;padding:9px 0}
+.grove .trail-row>:first-child{flex:1 1 145px}
+.grove .cleared{color:#17614a}
+.grove .due{color:#a64026}
+.help-step{margin:7px 0}
+.grove button:focus-visible,.garden-bar button:focus-visible,.grove [tabindex]:focus-visible{outline:3px solid #a84624;outline-offset:2px}
+.grove button:disabled{opacity:.6}
+.grove .plain{padding:0}
+.grove .canvas-paper{background:#efe8d8;border:1px solid #d9ceba;border-radius:15px;width:100%;display:block}
+@media(max-width:480px){.modal-body.grove{padding:14px;gap:12px}.grove .garden-card{padding:12px}.garden-bar{gap:5px}.garden-bar button{min-height:42px}.grove .primary{width:100%}}
+@media(prefers-reduced-motion:reduce){.district *,.grove *,.sprig *,.field-note *{animation:none!important;transition:none!important}}
+
+.grove .portrait{width:46px;flex:none}
+.plot-board,.simulator{width:100%;touch-action:none;user-select:none;cursor:grab}
+.plot-board{background:linear-gradient(#8fcec3,#c3e3cf 67%,#84c3ba);border-radius:19px;max-height:48svh}
+.plot-board:active,.simulator:active{cursor:grabbing}
+.calendar{display:grid;grid-template-columns:repeat(14,1fr);gap:4px}
+.calendar span{aspect-ratio:1;border-radius:5px;background:#e6dcc7}
+.calendar .studied{background:#438264}
+.focus-clue{outline:2px dashed #c26b3a;outline-offset:4px}
+#tools .stage{min-height:320px}
+.grove .result{position:relative}
+.grove .result h2{color:#a85e20}
+.grove #readings{display:block}
+.grove .garden-controls>.garden-controls{width:100%;flex-wrap:wrap}
+.grove #extra>label{max-width:100%}
+.grove .garden-bar{margin:0}
+.grove input,.grove select{box-sizing:border-box}
+.grove [data-hit]{cursor:move}
+.grove button,.grove .garden-controls>*,.grove .trail-row>*{max-width:100%;overflow-wrap:anywhere}
+.grove select{white-space:nowrap;text-overflow:ellipsis}

@@ -3,6 +3,7 @@ import {decorations,animateWorld} from './scenery.js'
 import {icon} from './art.js'
 import {reduced} from './game.js'
 
+import {weather,cloudBank,settlement,guide,arrive} from './living.js'
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v))
 const small=matchMedia('(max-width: 860px)')
 
@@ -40,19 +41,19 @@ function route(ps,mini=false){
     ${mini?ps.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="7" fill="${p.final?'var(--gold)':'currentColor'}"/>`).join(''):''}
   </svg>`
 }
-function scenery(id,index,active){
+function scenery(id,index,active,ps,phase,sky){
   const file=islandArt(id,index)
   return `<div class="shoal" aria-hidden="true"></div>
     <div class="scene">
     <img class="island" ${active?'src="'+file+'" fetchpriority="high"':'data-src="'+file+'"'} width="1760" height="1408" alt="" draggable="false">
-    ${industry(id,index)||decorations(id,index)}</div>
+    ${settlement(id,index,ps,phase)}${weather(sky,phase)}${industry(id,index)||decorations(id,index)}</div>
     <button type="button" data-prop="boat" class="skiff" aria-label="Splash the sailboat"><span aria-hidden="true"><i></i><i></i></span></button>
     <div class="breeze" aria-hidden="true"><i></i><i></i><i></i></div>
     <svg class="gulls" viewBox="0 0 80 54" aria-hidden="true">
       <path d="M7 17q9-3 13 6 6-9 16-6M46 4q6-1 10 5 5-6 12-5M39 33q7-3 11 5 5-7 13-5"/>
     </svg>`
 }
-export function mapView({tiers,selected,done,status,number,list}){
+export function mapView({tiers,selected,done,status,number,list,world}){
   const current=tiers.findIndex(t=>t.level===selected.level)
   const lands=tiers.map(t=>{
     const modules=t.path.modules.filter(m=>m.level===t.level)
@@ -62,23 +63,26 @@ export function mapView({tiers,selected,done,status,number,list}){
     })
   })
   if(list)return `<div class="listing">${lands[current].map(p=>pin(p,selected,true)).join('')}</div>`
-  const world=lands.map((ps,i)=>{
+  const districts=lands.map((ps,i)=>{
     const locked=ps.every(p=>p.state==='locked')
-    return `<section aria-label="${tiers[i].level} quests" class="district ${i===current?'active':'offstage'} ${locked?'fog':''}" style="left:${i*100}%">
-      <div class="islet">${route(ps)}${scenery(tiers[i].path.id,i,i===current)}
-        ${locked?'<div class="mist"></div>':''}
+    const count=ps.filter(p=>p.state==='done').length
+    const phase=locked?0:count===ps.length?4:count>=ps.length-1?3:count||ps.some(p=>p.m.lessons.some(done))?2:1
+    const id=tiers[i].path.id
+    return `<section data-growth="${phase}" aria-label="${tiers[i].level} quests" class="district ${i===current?'active':'offstage'} ${locked?'fog':''}" style="left:${i*100}%">
+      <div class="islet">${route(ps)}${scenery(id,i,i===current,ps,phase,world.get('weather','auto'))}
+        ${cloudBank(id,i,ps,phase)}${i===current?guide(ps,selected,world):''}
         ${ps.map(p=>pin(p,selected,false)+stops(p,selected,done)).join('')}
       </div>
     </section>`
   }).join('')
   return `<div class="map-window" data-region="${current}">
-    <div class="canvas">${world}</div>
+    <div class="canvas">${districts}</div>
     <div class="map-foot"><div class="zoom">${[['out','minus','Zoom out'],['in','plus','Zoom in'],['reset','fit','Recenter map']].map(([id,g,t])=>`<button class="tool" data-zoom="${id}" aria-label="${t}" title="${t}">${icon(g,17)}</button>`).join('')}</div>
       <div class="minimap" aria-label="Tier mini-map">${lands.map((ps,i)=>`<button title="Fly to ${tiers[i].level}" aria-label="Fly to ${tiers[i].level}" data-fly="${i}">${route(ps,true)}</button>`).join('')}<i></i></div>
     </div></div>`
 }
 
-let camera={x:0,y:0,z:1},key='',sizing,visible
+let camera={x:0,y:0,z:1},key='',sizing,visible,prior
 export function wireMap(root,id,focus=false){
   sizing?.disconnect()
   visible?.disconnect()
@@ -86,6 +90,7 @@ export function wireMap(root,id,focus=false){
   const view=root.querySelector('.map-window')
   if(!view)return
   animateWorld(view)
+  arrive(view,id,focus)
   const plane=view.querySelector('.canvas')
   const zoomOut=view.querySelector('[data-zoom=out]'),zoomIn=view.querySelector('[data-zoom=in]')
   const index=Number(view.dataset.region),overview=view.querySelector('.minimap i')
@@ -133,7 +138,7 @@ export function wireMap(root,id,focus=false){
       y:home?0:clamp((h/2-y)*z,-extent,extent),z}
     paint(true)
   }
-  if(key!==id){key=id;reset(false)}
+  if(key!==id||(!focus&&prior!==index)){key=id;reset(false)}
   else{paint();if(focus)plane.getBoundingClientRect()}
   // Commit the previous transform before starting a camera move on a fresh DOM.
   if(focus==='tier')reset()
@@ -200,9 +205,14 @@ export function wireMap(root,id,focus=false){
     node.onpointerleave=()=>node.style.removeProperty('--pull')
     node.onfocus=()=>{if(node.matches(':focus-visible')&&(!focus||node!==target))center(node)}
   }
+  prior=index
+  let width=plane.clientWidth,height=plane.clientHeight
   sizing=new ResizeObserver(()=>{
-    if(view.dataset.size&&view.dataset.size!==String(view.clientWidth))reset(false)
-    view.dataset.size=view.clientWidth
+    if(!width||!height)return reset(false)
+    camera.x*=plane.clientWidth/width;camera.y*=plane.clientHeight/height
+    width=plane.clientWidth;height=plane.clientHeight
+    if(view.dataset.size)paint(false)
+    view.dataset.size=width+'x'+height
   })
   sizing.observe(view)
 }

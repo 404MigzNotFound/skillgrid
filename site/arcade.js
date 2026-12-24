@@ -58,6 +58,7 @@ export function board(path,n,tiers,levels,progress,times,locked,figure,streak){
   return `<section class="arcade" aria-label="${path.title} labs">
     <div class="lab-index">
       <div class="gallery-head"><h1>Practice labs</h1>${tiers}</div>
+      <div class="garden-bar"><button data-g="missions">Scenarios</button><button data-g="sandbox">Free sandbox</button><button data-g="daily">Today</button></div>
       <details class="lab-book" open>
         <summary>Choose lab <span>${chapter} of ${rows.length}</span> ${icon('down',16)}</summary>
         <div class="lab-choices">${rows.map((item,i)=>{

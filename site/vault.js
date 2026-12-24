@@ -58,6 +58,7 @@ export function vault(data,p,items){
     </button></article>`
   const split=items.findIndex(i=>i.boss)
   return `<section class="vault">
+    <div class="garden-bar"><button data-g="island">My Island</button><button data-g="radar">Knowledge Radar</button><button data-g="career">Careers</button><button data-g="bosses">Capstones</button><button data-g="portfolio">Portfolio</button></div>
     <div class="gallery-head"><div><small>${icon('trophy',17)} Achievements</small><h1>Trophy vault</h1></div>
       <div class="player">${crest(level)}<div><strong>${rank(level)}</strong><small>${xp.toLocaleString()} XP · ${items.filter(b=>b.earned).length} / ${items.length} collected</small></div></div>
     </div><div class="shelf">${items.slice(0,split).map(tile).join('')}</div>
