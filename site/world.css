@@ -342,6 +342,9 @@ body{isolation:isolate}
 .map-window .district{pointer-events:none}
 .map-window :is(.node,.satellite,.landmark,.skiff){pointer-events:auto}
 .map-window .islet>.rails{z-index:1}
+.map-window .landmark{cursor:inherit}
+.map-window .landmark:hover:not(.pointed,.awake,:focus-visible) span:after{opacity:0}
+.map-window .landmark.pointed:not(.awake) span:after{opacity:.65}
 /* Source canvases are composited into the depth pass below foliage. */
 .map-window .path-guide,.map-window .walk-ring{opacity:0}
 .map-window .walk-ring{animation:none;border:0;box-shadow:none;background:none}

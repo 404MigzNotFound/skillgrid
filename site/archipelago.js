@@ -417,7 +417,14 @@ export function archipelago(view,id){
   const model=islands[tier].scene?.objects.find(o=>o.index===index)
   if(model&&!reduced())model.elapsed=0
  }
- function interactions(actor){
+ // Keep a small tap target at the center of open structures such as
+ // the radio mast. Transparent button margins belong to the pavement.
+ function centered(e,mark){
+  if(e.type==='click'&&!e.detail)return true
+  const rect=mark.getBoundingClientRect()
+  return Math.hypot(e.clientX-rect.left-rect.width/2,e.clientY-rect.top-rect.height/2)<=20
+ }
+ function interactions(actor,walk){
   view.addEventListener('click',e=>{
    if(e.defaultPrevented||e.target.closest('button:not(.landmark),a,input,summary'))return
    const mark=e.target.closest('.landmark')
@@ -429,20 +436,39 @@ export function archipelago(view,id){
    }else if(hit?.o&&hit.o.index===undefined){
     if(!reduced())hit.o.elapsed=0
     e.preventDefault()
-   }else if(mark){
-    const item=islands.find(t=>t.land.contains(mark))
-    const index=[...item.land.querySelectorAll('.landmark')].indexOf(mark)
-    activate(item.tier,index)
-   }else if(hit?.o){
-    e.preventDefault()
-    hit.land.querySelectorAll('.landmark')[hit.o.index].click()
+   }else{
+    const painted=hit?.o&&hit.land.querySelectorAll('.landmark')[hit.o.index]
+    if(painted&&painted!==mark){
+     e.preventDefault()
+     painted.click()
+     return
+    }
+    const target=painted||(mark&&centered(e,mark)?mark:null)
+    if(target){
+     const item=islands.find(t=>t.land.contains(target))
+     activate(item.tier,[...item.land.querySelectorAll('.landmark')].indexOf(target))
+    }else if(mark)e.preventDefault()
+    walk?.(e,target)
    }
   })
-  view.addEventListener('pointermove',e=>{
-   if(e.pointerType==='mouse'&&!e.buttons){
-    view.style.cursor=pick(e,actor)?'pointer':''
+  let current
+  function hover(next,interactive){
+   if(current!==next){
+    current?.classList.remove('pointed')
+    current=next
+    current?.classList.add('pointed')
    }
+   view.style.cursor=interactive?'pointer':''
+  }
+  view.addEventListener('pointermove',e=>{
+   if(e.pointerType!=='mouse')return
+   if(e.buttons||e.target.closest('button:not(.landmark)'))return hover()
+   const mark=e.target.closest('.landmark'),hit=pick(e,actor)
+   const target=hit?hit.o?.index!==undefined&&hit.land.querySelectorAll('.landmark')[hit.o.index]
+    :mark&&centered(e,mark)&&mark
+   hover(target||null,hit||target)
   },{passive:true})
+  view.addEventListener('pointerleave',()=>hover())
  }
  return {paint,measure,interactions,activate}
 }

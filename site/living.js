@@ -90,7 +90,7 @@ function traveler(view,el,key,earned,focus,follow,islands){
  const a=actor
  a.canvas=canvas
  a.ring=ring
- islands.interactions(a)
+ islands.interactions(a,walk)
  let paint,lastPaint=-1,total=0,remaining=0
  function measure(z){
   const width=el.parentElement.clientWidth
@@ -174,11 +174,9 @@ function traveler(view,el,key,earned,focus,follow,islands){
    lastPaint=t;paint({...a,mood,gesture})
   }
  }
- view.addEventListener('click',e=>{
-  if(e.defaultPrevented||e.target.closest('button:not(.landmark),a,input,summary'))return
+ function walk(e,landmark){
   const ground=view.querySelector('.active .islet'),box=ground.getBoundingClientRect()
   const px=offset+100*(e.clientX-box.left)/box.width,py=100*(e.clientY-box.top)/box.height
-  const landmark=e.target.closest('.landmark')
   if(landmark){
    const section=landmark.closest('.district')
    const n=[...view.querySelectorAll('.district')].indexOf(section)
@@ -190,7 +188,7 @@ function traveler(view,el,key,earned,focus,follow,islands){
    const local=px-spacing*limit(Math.round((px-50)/spacing),0,roads.entries.length-1)
    if(Math.abs(local-50)/46+Math.abs(py-50.5)/32.5<=1||distance(target,[px,py])<4)moveTo(px,py,true)
   }
- })
+ }
  return {frame,measure,a}
 }
 export function arrive(view,id,focus,zoom,follow){
