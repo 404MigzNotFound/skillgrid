@@ -62,7 +62,7 @@ export function surface(canvas,draw,cap=1.5){
   if(!c)return
   let w,h
   const resize=new ResizeObserver(([entry])=>{
-    const d=Math.min(cap,window.devicePixelRatio||1)
+    const d=Math.min(cap,window.devicePixelRatio||1,2)
     w=entry.contentRect.width;h=entry.contentRect.height
     canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)
     c.setTransform(d,0,0,d,0,0)
@@ -76,15 +76,15 @@ export function surface(canvas,draw,cap=1.5){
     c.restore()
   },()=>resize.disconnect())
 }
-// Two seamless charts travel with the map. The deep patches pass more
-// slowly than the foam. The underlying track gradient stays unchanged.
+// Anchor deep water in screen space. The crests travel with the islands
+// using the existing camera matrix, including during animated glides.
 const sky=document.querySelector('#sky')
 export function atmosphere(id){
   const previous=document.body.dataset.region
   if(previous===id)return
   const sea=sky.parentElement
   sea.querySelector('.last-tide')?.remove()
-  if(previous&&!reduced()&&sea.animate){
+  if(previous&&!reduced()&&sea.animate&&document.documentElement.dataset.theme!=='night'){
     const tide=document.createElement('div')
     tide.className='last-tide'
     tide.style.backgroundImage=getComputedStyle(sea).backgroundImage
@@ -139,44 +139,8 @@ function charts(scale){
   }
   return 'url('+el.toDataURL()+')'
  }
- chartsInView[0].style.backgroundImage=tile(false)
- chartsInView[1].style.backgroundImage=tile(true)
-}
-// Transform a pair of repeating charts instead of re-rasterizing a
-// screen-sized background on every pan and every frame of a zoom.
-// Wrap in texture coordinates so even the fourth island needs just
-// half a tile of overscan on each edge.
-const chartsInView=[document.createElement('div'),document.createElement('div')]
-surf.append(...chartsInView)
-const wrap=(offset,period)=>offset-Math.round(offset/period)*period
-function positionWater(x,y,z){
- for(let i=0;i<2;i++){
-  const speed=i?.55:1,scale=i?.55+.45*z:z
-  const u=wrap(x*speed,768*scale),v=wrap(y*speed,512*scale)
-  chartsInView[i].style.transform='translate3d('+u+'px,'+v+'px,0) scale('+scale+')'
- }
-}
-let water,drift
-export function followOcean({x,y,z},glide){
- if(drift)cancelAnimationFrame(drift)
- drift=0
- if(!water||!glide||reduced()){
-  water={x,y,z}
-  positionWater(x,y,z)
-  return
- }
- // Interpolate unwrapped offsets. Interpolating already wrapped transforms
- // would send the waves backwards when a gesture passes a tile boundary.
- const from=water,start=performance.now()
- function step(now){
-  const t=Math.min(1,Math.max(0,(now-start)/550))
-  const k=1-(1-t)**4
-  const lerp=(a,b)=>a+(b-a)*k
-  water={x:lerp(from.x,x),y:lerp(from.y,y),z:lerp(from.z,z)}
-  positionWater(water.x,water.y,water.z)
-  drift=t<1?requestAnimationFrame(step):0
- }
- drift=requestAnimationFrame(step)
+ document.body.style.setProperty('--foam-chart',tile(false))
+ surf.style.backgroundImage=tile(true)
 }
 // Reuse a small grain tile when the mobile address bar or viewport changes size.
 let grain,grainScale
@@ -184,7 +148,7 @@ function tides(){
   const ctx=sky.getContext('2d')
   if(!ctx)return
   const w=sky.clientWidth,h=sky.clientHeight
-  const scale=Math.min(window.devicePixelRatio||1,3)
+  const scale=Math.min(window.devicePixelRatio||1,2)
   charts(scale)
   sky.width=w*scale;sky.height=h*scale
   ctx.scale(scale,scale)

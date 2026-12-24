@@ -1,7 +1,7 @@
 import {layout,waterline} from './layout.js'
 import {spacing,project} from './walkways.js'
 import {markers} from './markers.js'
-import {refresh,followOcean} from './world.js'
+import {refresh} from './world.js'
 import {decorations,animateWorld} from './scenery.js'
 import {icon} from './art.js'
 import {reduced} from './game.js'
@@ -129,6 +129,7 @@ export function mapView({tiers,selected,done,status,number,list,world}){
   }).join('')
   return `<div class="map-window" data-region="${current}">
     <div class="canvas">${districts}</div>
+    <canvas class="precipitation" aria-hidden="true" width="1" height="1"></canvas>
     <div class="map-foot"><div class="zoom">${[['out','minus','Zoom out'],['in','plus','Zoom in'],['reset','fit','Recenter map']].map(([id,g,t])=>`<button class="tool" data-zoom="${id}" aria-label="${t}" title="${t}">${icon(g,17)}</button>`).join('')}</div>
       <div class="minimap" aria-label="Tier mini-map">${lands.map((ps,i)=>`<button title="Fly to ${tiers[i].level}" aria-label="Fly to ${tiers[i].level}" data-fly="${i}">${route(ps)}</button>`).join('')}<i></i></div>
     </div></div>`
@@ -145,9 +146,11 @@ export function wireMap(root,id,focus=false){
   const zoomOut=view.querySelector('[data-zoom=out]'),zoomIn=view.querySelector('[data-zoom=in]')
   const index=Number(view.dataset.region),overview=view.querySelector('.minimap i')
   const count=plane.children.length
-  let step,follow,terrain,width,height,isletWidth
+  let step,follow,terrain,width,height,isletWidth,originX,originY
   function layout(){
     width=plane.clientWidth;height=plane.clientHeight
+    originX=width/2
+    originY=plane.offsetTop+height/2
     const islet=plane.querySelector('.islet')
     isletWidth=islet.clientWidth
     step=parseFloat(getComputedStyle(islet).width)*spacing/100
@@ -176,11 +179,10 @@ export function wireMap(root,id,focus=false){
     camera.x=clamp(camera.x,-dx-step*z*(count-1),dx)
     camera.y=clamp(camera.y,-dy,dy)
     plane.classList.toggle('glide',animate&&!reduced())
-    plane.style.transform=`translate3d(${camera.x}px,${camera.y}px,0) scale(${z})`
+    plane.style.transform=`matrix3d(${z},0,0,0,0,${z},0,0,0,0,1,0,${camera.x},${camera.y},0,1)`
     overview.classList.toggle('glide',animate&&!reduced())
     overview.style.transform=`translate3d(${(-camera.x/(step*z))*100}%,${-camera.y/(h*z)*100}%,0) scale(${1/z})`
-    followOcean(camera,animate)
-    terrain?.measure(follow?Math.max(follow.z,1):z,camera.x,w,isletWidth)
+    terrain?.measure(z,camera.x,w,isletWidth,camera.y)
     refresh(view)
     if(zoomIn.disabled!==(z>=2))zoomIn.disabled=z>=2
     if(zoomOut.disabled!==(z<=.7))zoomOut.disabled=z<=.7
@@ -220,38 +222,45 @@ export function wireMap(root,id,focus=false){
     paint()
   })
   animateWorld(view)
-  // Sum high-frequency wheel/pinch events immediately, then submit the
-  // latest transform and measurements only once per display frame.
-  let glide=false
-  function queue(animate){
-    glide=animate
-    if(!frame)frame=requestAnimationFrame(()=>{frame=0;if(view.isConnected)paint(glide)})
+  // Coalesce high-frequency input before touching layout or the compositor.
+  let wheelDelta=0,pointerX,pointerY
+  function queue(){
+    if(frame)return
+    frame=requestAnimationFrame(()=>{
+      frame=0
+      if(!view.isConnected)return
+      if(wheelDelta){
+        const rect=view.getBoundingClientRect()
+        zoom(wheelDelta,pointerX-rect.left-originX,pointerY-rect.top-originY)
+        wheelDelta=0
+      }
+      paint()
+    })
   }
-  function zoom(delta,x=0,y=0,input){
+  function zoom(delta,x=0,y=0){
     follow=null
     const z=clamp(Math.round((camera.z+delta)*100)/100,.7,2)
     const ratio=z/camera.z
     camera={z,x:x-(x-camera.x)*ratio,y:y-(y-camera.y)*ratio}
-    if(input)queue(input==='wheel')
-    else paint(true)
   }
   for(const button of view.querySelectorAll('[data-zoom]'))button.onclick=()=>{
     const action=button.dataset.zoom
     if(action==='reset')reset()
-    else zoom(action==='in' ? .15:-.15)
+    else{zoom(action==='in' ? .15:-.15);paint(true)}
   }
   view.addEventListener('wheel',e=>{
-    if(e.ctrlKey||small.matches)return
+    if(e.ctrlKey||small.matches||!e.deltaY)return
     e.preventDefault()
-    const rect=view.getBoundingClientRect()
-    zoom(e.deltaY<0 ? .10:-.10,e.clientX-rect.left-rect.width/2,e.clientY-rect.top-plane.offsetTop-height/2,'wheel')
+    pointerX=e.clientX;pointerY=e.clientY
+    wheelDelta+=e.deltaY<0?.1:-.1
+    queue()
   },{passive:false})
   view.onpointerdown=e=>{
     if(e.button||e.target.closest('.map-foot'))return
     fingers.set(e.pointerId,e)
     if(fingers.size===2){
       const [a,b]=fingers.values()
-      pinch={distance:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),z:camera.z}
+      pinch={rect:view.getBoundingClientRect(),distance:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),z:camera.z}
       drag=null;skipClick=true;return
     }
     if(!e.isPrimary)return
@@ -261,9 +270,10 @@ export function wireMap(root,id,focus=false){
   view.onpointermove=e=>{
     if(fingers.has(e.pointerId))fingers.set(e.pointerId,e)
     if(pinch&&fingers.size===2){
-      const [a,b]=fingers.values(),rect=view.getBoundingClientRect()
+      const [a,b]=fingers.values(),rect=pinch.rect
       zoom(pinch.z*Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/Math.max(pinch.distance,1)-camera.z,
-        (a.clientX+b.clientX)/2-rect.left-rect.width/2,(a.clientY+b.clientY)/2-rect.top-plane.offsetTop-height/2,'pinch')
+        (a.clientX+b.clientX)/2-rect.left-originX,(a.clientY+b.clientY)/2-rect.top-originY)
+      queue()
       return
     }
     if(!drag||drag.id!==e.pointerId)return
@@ -273,7 +283,7 @@ export function wireMap(root,id,focus=false){
     skipClick=true
     follow=null
     camera.x=drag.x+x;camera.y=drag.y+y
-    queue(false)
+    queue()
   }
   view.addEventListener('click',e=>{
     if(skipClick&&e.detail&&!e.target.closest('.map-foot')){e.stopPropagation();e.preventDefault()}

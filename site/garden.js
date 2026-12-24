@@ -122,7 +122,8 @@ function settings(c){
  const select=(key,title,opts,base)=>`<label>${title}<select data-setting="${key}">${Object.entries(opts).map(([v,label])=>`<option value="${v}" ${String(j.get(key,base))===v?'selected':''}>${label}</option>`).join('')}</select></label>`
  page('Island settings',`<label>Display name<input maxlength="32" data-setting="name" value="${esc(j.get('name','Explorer'))}"></label>
  ${select('sprig','Sprig',{always:'Always visible',hints:'Hints only',hidden:'Hidden'},'always')}
- ${select('weather','Environmental effects',{auto:'Match local time',calm:'Lighting only',rain:'Soft rain',leaves:'Drifting leaves',flies:'Fireflies',off:'Off'},'auto')}
+ ${select('weather','Environmental effects',{auto:'Local weather or timed cycle',clear:'Clear',mist:'Mist',drizzle:'Drizzle',snow:'Snow',calm:'Lighting only',rain:'Soft rain',leaves:'Drifting leaves',flies:'Fireflies',off:'Off'},'auto')}
+ <small>Auto uses your approximate location with permission. Without it, the weather changes every four minutes. Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>.</small>
  ${select('shield','Streak protection',{0:'Off',1:'Bridge one missed day'},0)}
  <p>Changes apply on return. Your display name appears on local exports.</p>${button('back','Done')}`,{back:()=>c.dialog.querySelector('[data-action=close]').click()},root=>{
   root.onchange=e=>{const k=e.target.dataset.setting;if(k)j.set(k,k==='shield'?+e.target.value:e.target.value.replace(/[<>]/g,'').trim()||'Explorer')}

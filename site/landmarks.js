@@ -17,6 +17,7 @@ function windows(d,u,v,direction,w,h,count,levels,door=false,glass=false){
     const width=glass?pitch-3:entrance?20:pitch*.56
     const x=(i+.5)*pitch-width/2,y=entrance?3:row*height+(glass?5:height*.21)
     const a=entrance?height*.78:glass?height-9:height*.56
+    if(!entrance&&d.panes)d.panes.push({u,v,direction,x,y,width,a})
     const frame=light?'#faeccf':'#c7bca5'
     rect(x-2,y-2,width+4,a+5,'#46393148')
     rect(x-1,y-1,width+3,a+3,frame)
@@ -40,6 +41,7 @@ function windows(d,u,v,direction,w,h,count,levels,door=false,glass=false){
 
 function gable(d,w,b,h,rise,color,chimney=true){
  const {face,line,beam,box}=d
+ if(d.panes)d.roof=[w,b,h,rise]
  const ridgeL=iso(-w,0,h+rise),ridgeR=iso(w,0,h+rise)
  const left=iso(-w,b,h),front=iso(w,b,h),right=iso(w,-b,h)
  face([front,right,ridgeR],'#b8a68e')

@@ -1,3 +1,5 @@
+import {sky} from './climate.js'
+import {weatherPass} from './weather.js'
 import {archipelago} from './archipelago.js'
 import {streets,walkTo,spacing,distance,project} from './walkways.js'
 import {reduced} from './game.js'
@@ -44,10 +46,9 @@ export function settlement(id,tier,ps,phase){
 }
 export function weather(mode,phase){
  if(mode==='off')return ''
- const date=new Date(),hour=date.getHours(),light=hour<7||hour>=18?'dusk':hour>=12?'noon':'morning'
- const effect=mode==='auto'?(light==='dusk'?'flies':['leaves','calm','rain','calm'][date.getDate()%4]):mode
- const season=date.getMonth()===11?'❄':date.getMonth()<5?'✿':'❧'
- return `<div class="climate ${light} ${['rain','flies','leaves'].includes(effect)?effect:'calm'}" aria-hidden="true">${Array.from({length:effect==='rain'?19:8},(_,i)=>`<i style="left:${8+i*29%85}%;top:${10+i*19%65}%;animation-delay:-${i*1.31}s"></i>`).join('')}${phase>=3?'<b>'+season+'</b>':''}</div>`
+ const effect=mode==='leaves'?'leaves':mode==='flies'?'flies':'fireflies'
+ const date=new Date(),season=date.getMonth()===11?'❄':date.getMonth()<5?'✿':'❧'
+ return `<div class="climate ${effect}" aria-hidden="true">${Array.from({length:8},(_,i)=>`<i style="left:${8+i*29%85}%;top:${10+i*19%65}%;animation-delay:-${i*1.31}s"></i>`).join('')}${phase>=3?'<b>'+season+'</b>':''}</div>`
 }
 export function sprig(pose='idle'){
  return `<canvas width="216" height="252" class="sprig" data-pose="${pose}" aria-hidden="true"></canvas>`
@@ -96,7 +97,7 @@ function traveler(view,el,key,earned,focus,follow,islands){
  function measure(z,width=el.parentElement.clientWidth){
   if(!width)return
   a.width=limit(100000/width,85,117)
-  const pixels=Math.min(600,Math.ceil(a.width*width/1000*z*Math.max(2,Math.min(3,devicePixelRatio||1))/6)*6)
+  const pixels=Math.min(600,Math.ceil(a.width*width/1000*(z>1.25?2:1.25)*2/6)*6)
   if(!paint||canvas.width<pixels||canvas.width>pixels*1.45){
    canvas.width=pixels;canvas.height=pixels*7/6
    paint=miniature(canvas);lastPaint=-1
@@ -203,16 +204,17 @@ export function arrive(view,id,focus,camera,follow){
  const islands=archipelago(view,id,reduced,refresh)
  const walker=el?traveler(view,el,id,open,focus,follow,islands):null
  if(!walker){actor=null;islands.interactions(null)}
- function measure(z,pan,viewport,isletWidth){
-  islands.measure(z,pan,viewport,isletWidth);walker?.measure(z,isletWidth)
+ const effects=weatherPass(view,sky)
+ function measure(z,pan,viewport,isletWidth,y){
+  islands.measure(z,pan,viewport,isletWidth,y);walker?.measure(z,isletWidth)
  }
  function frame(t,dt){
   walker?.frame(t,dt)
-  islands.paint(walker?.a,dt,t)
+  islands.paint(walker?.a,dt,t,effects.draw(t,dt,reduced()))
  }
- measure(camera.z,camera.x)
+ measure(camera.z,camera.x,undefined,undefined,camera.y)
  frame(0,0)
- animate(view,frame,islands.dispose)
+ animate(view,frame,()=>{islands.dispose();effects.dispose()})
  if(open&&!reduced()){
   land.classList.add('unveiling')
   const newNode=land.querySelector('.node.ready')||land.querySelector('.boss')

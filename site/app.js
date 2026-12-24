@@ -1,5 +1,6 @@
 import {studioShortcut} from './studio.js'
 import {portrait} from './avatars.js'
+import {wireClimate} from './climate.js'
 import {atmosphere} from './world.js'
 import {prepareTabs} from './tabs.js'
 import {board,records,budget,seconds,stopwatch} from './arcade.js'
@@ -86,7 +87,12 @@ function render(focus=false,action){
   header.innerHTML=`<div class="top">
     <button aria-label="Skillgrid home" class="brand" data-page="map"><img src="./mark.svg" alt="" width="32" height="34">Skillgrid</button>
     <nav aria-label="Main">${tabs.map(([id,g,t])=>`<button data-page="${id}" ${screen===id?'aria-current="page"':''}>${icon(g,18)}${t}</button>`).join('')}</nav>
+    <div class="sky-tools">
+      <button type="button" data-weather-pill></button>
+      <button type="button" data-lighting></button>
+    </div>
     ${soundAndStats()}</div>`
+  wireClimate(world.get('weather','auto'))
   const bar=header.querySelector('.xp-bar i')
   if(oldBar!==undefined&&oldBar!==bar.style.width&&!reduced()){
     const target=bar.style.width
@@ -492,11 +498,11 @@ document.addEventListener('click',e=>{
   if(d.feel!==undefined){
     world.set('confidence.'+node.id,Number(d.feel));el.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===el)));return
   }
-  if(d.g){
+  if(d.g||d.weatherPill!==undefined){
     const scope=world.scope
     import('./garden.js').then(({open})=>{
       if(scope!==world.scope)return
-      open(d.g,{data,j:world,p:view,path,node,modal,dialog,done,current,collection,go:(s,n,quick=false)=>{
+      open(d.g||'settings',{data,j:world,p:view,path,node,modal,dialog,done,current,collection,go:(s,n,quick=false)=>{
         dialog.close();dialog.replaceChildren();screen='map';select(s,n);render('tier');route(true)
         if(n){if(quick)training(n,'quick');else start(n)}
       }})

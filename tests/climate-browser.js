@@ -1,0 +1,134 @@
+// Standalone, network-free browser regression. Uses the production map with
+// a simulated local clock, browser permission and Open-Meteo responses.
+import {chromium} from 'playwright-core'
+import assert from 'node:assert/strict'
+import {fixture} from './fixture.js'
+
+const browser=await chromium.launch(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{channel:'chrome'})
+const errors=[]
+const base='http://127.0.0.1:4173/'
+const at=time=>new Date('2026-05-20T'+time+':00Z')
+async function visit(permission,code,dpr=1){
+ const page=await browser.newPage({timezoneId:'UTC',viewport:{width:dpr>2?390:1280,height:800},
+  deviceScaleFactor:dpr,reducedMotion:'reduce'})
+ page.setDefaultTimeout(9000)
+ page.on('pageerror',err=>errors.push(err.message))
+ await fixture(page,'site')
+ await page.clock.setFixedTime(at('17:59'))
+ await page.addInitScript(granted=>{
+  Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition(ok,fail){
+   if(granted)ok({coords:{latitude:12.345678,longitude:45.654321}})
+   else fail({code:1})
+  }}})
+ },permission)
+ const calls=[]
+ await page.route('https://api.open-meteo.com/**',route=>{
+  calls.push(new URL(route.request().url()))
+  return code===null?route.abort():route.fulfill({json:{current:{weather_code:code}}})
+ })
+ await page.goto(base)
+ await page.waitForSelector('.active .island')
+ return {page,calls}
+}
+const state=page=>page.evaluate(()=>[document.documentElement.dataset.theme,document.documentElement.dataset.weather,
+ document.querySelector('[data-weather-pill]').dataset.source])
+async function time(page,hhmm){
+ await page.clock.setFixedTime(at(hhmm))
+ await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')))
+}
+async function pixels(page){
+ return page.locator('.active .island').evaluate(el=>{
+  const c=el.getContext('2d')
+  return [...c.getImageData(el.width/2,el.height/2,1,1).data]
+ })
+}
+try{
+ const {page,calls}=await visit(true,61)
+ await page.waitForSelector('[data-source=local]')
+ assert.deepEqual(await state(page),['day','rain','local'])
+ assert.equal(calls.length,1)
+ assert.equal(calls[0].searchParams.get('latitude'),'12.3')
+ assert.equal(calls[0].searchParams.get('longitude'),'45.7')
+ assert.equal(calls[0].searchParams.get('current'),'weather_code')
+ const day=await pixels(page)
+ assert.equal(day[3],255)
+ await time(page,'18:00')
+ await page.waitForFunction(()=>document.documentElement.dataset.theme==='night')
+ await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+ const night=await pixels(page)
+ assert.equal(night[3],255)
+ assert(night[0]<day[0])
+ const toggle=page.locator('[data-lighting]')
+ await toggle.click()
+ assert.equal((await state(page))[0],'day')
+ await toggle.click()
+ await page.reload()
+ await page.waitForSelector('[data-lighting=moon]')
+ await time(page,'06:00')
+ assert.equal((await state(page))[0],'night')
+ await toggle.click()
+ assert.equal((await state(page))[0],'day')
+ await time(page,'05:59')
+ assert.equal((await state(page))[0],'night')
+ const mapping=await page.evaluate(async()=>{
+  const {conditions}=await import('./climate.js')
+  return [0,3,48,51,65,71,86,97,200,null].map(conditions)
+ })
+ assert.deepEqual(mapping,['clear','mist','mist','drizzle','rain','snow','snow','rain',null,null])
+ // The camera must keep the same canvas, avoid new silhouette reads
+ // and apply a burst of wheel events with one compositor update.
+ await page.evaluate(async()=>{
+  const frame=()=>new Promise(requestAnimationFrame)
+  await frame();await frame()
+  const view=document.querySelector('.map-window'),plane=view.querySelector('.canvas')
+  const original=document.querySelector('.active .island')
+  const proto=CanvasRenderingContext2D.prototype,read=proto.getImageData
+  let reads=0,updates=0
+  const mutations=new MutationObserver(changes=>updates+=changes.length)
+  mutations.observe(plane,{attributes:true,attributeFilter:['style']})
+  proto.getImageData=function(...args){reads++;return read.apply(this,args)}
+  try{
+   const box=view.getBoundingClientRect()
+   for(let i=0;i<10;i++)view.dispatchEvent(new WheelEvent('wheel',{deltaY:-90,
+    clientX:box.left+box.width/2,clientY:box.top+box.height/2,cancelable:true}))
+   await frame();await frame();await frame()
+   if(updates!==1||new DOMMatrix(plane.style.transform).a!==2)throw Error('Unbatched wheel input '+updates+' '+plane.style.transform)
+   if(reads||original!==document.querySelector('.active .island'))throw Error('Rebuilt scene on zoom')
+  }finally{
+   proto.getImageData=read
+   mutations.disconnect()
+  }
+ })
+ await page.click('[data-zoom=reset]')
+ for(const w of [320,360,390,430,768,820,1024,1280,1440]){
+  await page.setViewportSize({width:w,height:844})
+  const fit=await page.evaluate(()=>{
+   const buttons=[...document.querySelectorAll('.top button')].map(el=>el.getBoundingClientRect())
+   return buttons.every((a,i)=>a.left>=0&&a.right<=innerWidth&&buttons.every((b,j)=>i===j||
+    a.right<=b.left+1||b.right<=a.left+1||a.bottom<=b.top+1||b.bottom<=a.top+1))
+  })
+  assert(fit,'Overlapping HUD at '+w)
+ }
+ await page.close()
+ const denied=await visit(false,0)
+ const before=await state(denied.page)
+ assert.equal(before[2],'cycle')
+ await time(denied.page,'18:03')
+ assert.notEqual((await state(denied.page))[1],before[1])
+ assert.equal(denied.calls.length,0)
+ await denied.page.click('[data-weather-pill]')
+ await denied.page.selectOption('[data-setting=weather]','snow')
+ await denied.page.click('dialog [data-action=close]')
+ assert.deepEqual(await state(denied.page),['night','snow','manual'])
+ await denied.page.emulateMedia({reducedMotion:'no-preference'})
+ await denied.page.waitForFunction(()=>document.querySelector('.precipitation').width>1)
+ await denied.page.emulateMedia({reducedMotion:'reduce'})
+ await denied.page.waitForFunction(()=>document.querySelector('.precipitation').width===1)
+ await denied.page.close()
+ const offline=await visit(true,null,4)
+ assert.equal(offline.calls.length,1)
+ assert.equal((await state(offline.page))[2],'cycle')
+ assert(await offline.page.evaluate(()=>document.querySelector('#sky').width===innerWidth*2))
+ assert.deepEqual(errors,[])
+ console.log('PASS lighting boundaries, persistence, weather, permission fallback, motion and HUD')
+}finally{await browser.close()}
