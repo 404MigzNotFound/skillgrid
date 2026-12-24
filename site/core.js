@@ -51,10 +51,11 @@ function finish(p,n,today=dayNumber()) {
   return n.xp
 }
 function progress(data,p,today=dayNumber()) {
-  const xp=data.paths.flatMap(s=>s.nodes).reduce((a,n)=>a+(p.done.includes(n.id)?n.xp+(p.speed?.[n.id]||0):0),0)
+  const xp=data.paths.flatMap(s=>s.nodes).reduce((a,n)=>a+(p.done.includes(n.id)?n.xp+(p.speed?.[n.id]||0):0),p.extra||0)
   let streak=0, day=today-Number(!p.days.includes(today))
   const dates = new Set(p.days)
-  while (dates.has(day--)) streak++
+  let grace=!!p.shield
+  while(dates.has(day)||(grace&&dates.has(day-1))){if(!dates.has(day))grace=false;else streak++;day--}
   return {xp,level:1+Math.floor(xp/data.xpPerLevel),remaining:xp%data.xpPerLevel,streak}
 }
 function ipNum(s) {

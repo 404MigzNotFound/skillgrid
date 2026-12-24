@@ -13,8 +13,8 @@ export function configStatus(url,key){
 
 // Compare-and-swap avoids replacing another device's newer work. Row-level
 // security checks the authenticated owner independently of these filters.
-export function tableFor(client){
-  const table=()=>client.from('user_progress')
+export function tableFor(client,name='user_progress'){
+  const table=()=>client.from(name)
   return {
     async read(id){
       const {data,error}=await table().select('progress,revision').eq('user_id',id).maybeSingle()
@@ -127,6 +127,7 @@ export async function connect(url,key,hooks){
     try{callbackError=!!(await client.auth.exchangeCodeForSession(code)).error}
     catch{callbackError=true}
   }
+  hooks.world?.connect(name=>tableFor(client,name))
   const queue=syncQueue({...hooks,db:tableFor(client)})
   const {data:{session},error}=await client.auth.getSession()
   if(error)callbackError=true

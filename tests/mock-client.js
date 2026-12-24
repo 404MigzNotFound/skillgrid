@@ -23,7 +23,13 @@ export function createClient(){
         return {data:{}}
       }
     },
-    from(){
+    from(name){
+      if(name!=='user_progress'){
+        const key=rowKey+'.'+name
+        let patch
+        return {select(){return this},eq(){return this},insert(r){patch={revision:1,...r};return this},update(r){patch=r;return this},
+          async maybeSingle(){if(patch)localStorage.setItem(key,JSON.stringify(patch));return {data:JSON.parse(localStorage.getItem(key))}}}
+      }
       let changes=null,expected
       return {
         select(){return this},
