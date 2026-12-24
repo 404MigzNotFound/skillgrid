@@ -1,0 +1,173 @@
+/* Keep all new UI on the existing paper, line, accent and HUD scales. */
+.portrait{display:block;background:#fff1d4 url(./portraits.webp) no-repeat;background-size:500% 200%;border-radius:50%;aspect-ratio:1;box-shadow:inset 0 0 0 1px var(--edge);width:100%}
+.stats .profile .portrait{width:37px}
+.faces{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 6px}
+.faces h3{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
+.faces h3 small{font-size:13px;color:var(--mint);font-family:Figtree,system-ui}
+.faces button{padding:5px;border-radius:13px;display:flex;align-items:center;flex-direction:column;gap:5px;line-height:1.1;font-weight:700;font-size:12px}
+.faces .portrait{width:min(100%,68px);transition:transform .25s var(--spring)}
+.faces button:hover .portrait{transform:translateY(-2px) rotate(-4deg)}
+.faces button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--mint);background:#20704f10;color:var(--mint)}
+.faces button[aria-pressed=true] .portrait{animation:select-face .38s var(--spring)}
+@keyframes select-face{0%{transform:scale(.78)}68%{transform:scale(1.1)}}
+.lab-banner{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:96px;margin:0 0 12px}
+.lab-banner img{width:clamp(88px,23%,142px);flex:none;aspect-ratio:5/4;animation:drift-card 4.3s ease-in-out alternate infinite;filter:drop-shadow(0 5px 2px #65472a22)}
+.lab-banner h2{margin:6px 0 10px}
+.mission-flags{display:flex;gap:5px;flex-wrap:wrap}
+.mission-flags small,.mastered,.prize-text,.combo{display:inline-block;font:700 11px/1.4 Figtree,system-ui;border-radius:20px;background:#e0efe2;color:var(--mint);padding:3px 8px}
+.mission-flags small:first-child,.combo{background:#fae7ce;color:#914417}
+.mastered{margin-left:6px;font-size:11px;padding:1px 6px}
+.lab-choice{border-radius:14px;border:1px solid transparent;transition:background .2s,box-shadow .2s,transform .24s var(--spring)}
+.lab-choices{gap:6px}
+.lab-choice:not([aria-pressed=true]){background:#fffbf270;box-shadow:0 2px #ded4c252;border-color:#ad8c6317}
+.lab-choice:hover{background:var(--paper);box-shadow:0 3px #d8cbb2}
+.lab-choice[aria-pressed=true]{box-shadow:0 3px #dacbb3,inset 3px 0 var(--accent)}
+.music-mini{display:grid;place-items:center;width:clamp(44px,4.5vw,68px);color:#fff9e9}
+.music-mini .ic{margin:0;background:var(--mint);width:39px;height:39px;color:inherit;padding:7px;border-radius:50%;box-shadow:0 3px #12513c,inset 0 0 0 3px #ffffff34}
+.checklist button,.answers .chip,#lab .choices .chip,#lab .stack .chip,.bins .chip{border-radius:12px;border:1px solid var(--edge);background:var(--panel);box-shadow:0 3px #d6cbb7;min-height:43px;padding:8px 11px;transition:translate .2s var(--spring),background .2s,transform .2s var(--spring)}
+.checklist button{margin-bottom:7px}
+.checklist b{display:grid;place-items:center;height:25px;width:25px;flex:none;border-radius:9px;background:#eee7d8;color:var(--text);font-weight:700}
+.checklist button[aria-pressed=true] b{color:white;background:var(--bright)}
+.checklist button[aria-pressed=true],.bins .chip.active,#lab :is(.stack,.choices) .chip.active{background:var(--tint);box-shadow:0 2px var(--accent);border-color:var(--accent);color:var(--bright)}
+#lab .chip.correct,.answers .chip.correct,.checklist .rewarded[aria-pressed=true]{background:#e0f1df;border-color:var(--mint);box-shadow:0 2px var(--mint);color:#15563b}
+@media(hover:hover){
+ :is(.checklist,.answers,.bins,#lab) button:enabled:hover{translate:0 -2px}
+}
+:is(.checklist,.answers,.bins,#lab) button:enabled:active,.lab-choice:active{translate:0 2px;box-shadow:0 1px #af9e88}
+button.try-again,.answers button:disabled:not(.correct),#lab .chip.try-again{color:#89371c!important;background:#ffe1bf!important;box-shadow:0 3px #d67b48!important;border-color:#c36535!important;opacity:1}
+.answers:has(.try-again)+[role=status],#lab:has(.try-again) .readout{color:#853d22;background:#ffedd7;border-radius:11px}
+.modal-head .countdown{gap:8px;justify-content:flex-start;padding-bottom:4px}
+.countdown:after{display:none}
+.countdown .combo{margin-left:auto;letter-spacing:0;white-space:nowrap}
+.modal-head .countdown b{display:grid;place-items:center;background:radial-gradient(closest-side,var(--paper) 83%,transparent 85%),conic-gradient(currentColor var(--remaining),#493d271f 0);border-radius:50%;height:56px;aspect-ratio:1;font-size:14px;letter-spacing:0}
+.countdown.urgent b{animation:urgent-ring .7s ease-in-out infinite alternate}
+@keyframes urgent-ring{to{box-shadow:0 0 0 5px #cc492823}}
+@keyframes drift-card{to{transform:translateY(-5px) rotate(1.2deg)}}
+.cheer{pointer-events:none;position:fixed;z-index:90;color:#fffbe9;font-size:14px;font-weight:800;background:var(--mint);box-shadow:0 3px #144937;border-radius:22px;padding:6px 14px;white-space:nowrap;translate:-50% -50%;animation:cheer-rise 1s ease-out forwards}
+.cheer i{position:absolute;left:50%;top:50%;width:6px;height:9px;background:#efb449;border-radius:2px}
+.cheer i:nth-child(3n){background:#e06c46}
+.cheer i:nth-child(3n+1){background:#63baa1}
+@keyframes cheer-rise{0%{transform:scale(.55);opacity:0}16%{transform:scale(1.08);opacity:1}65%{transform:translateY(-12px);opacity:1}100%{transform:translateY(-32px);opacity:0}}
+/* Instruments live inside the normal expandable sandbox. */
+.studio{width:min(96%,880px);margin:5px auto 0;container-type:inline-size}
+.sources,.tuning,.music-check{display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:center}
+.studio button,.studio select{touch-action:manipulation}
+.sources button,.tuning button,.tuning select,.music-check button{border-radius:10px;padding:6px 9px;font:700 clamp(12px,3cqw,15px)/1.18 Figtree,system-ui;min-height:36px;border:1px solid var(--edge);background:var(--paper);color:var(--text);box-shadow:0 2px #d5c9b4}
+.sources [aria-pressed=true]:not(.tool),.music-check .primary{background:var(--mint);color:#fff}
+.sources .tool{display:grid;place-items:center;min-width:34px;width:auto;margin-left:auto}
+.tuning{margin:10px 0;font-size:13px}
+.studio .grand{display:block;color:#574333;width:100%;height:clamp(110px,30cqw,174px)}
+.lit-note{color:var(--accent);cursor:pointer}
+.piano{height:clamp(99px,24cqw,190px);display:flex;position:relative;isolation:isolate;margin:6px 0 0;border:4px solid #48392e;border-top:7px solid #48392e;background:#48392e;border-radius:10px;box-shadow:0 3px #33281e}
+.piano .ivory{font:600 clamp(9px,2.3cqw,13px)/1.3 var(--mono);display:flex;flex-direction:column;justify-content:flex-end;align-items:center;width:6.666667%;height:100%;background:linear-gradient(#e0dbd0,#fffdf6 55%);border:1px solid #78685a;border-radius:0 0 5px 5px;box-shadow:inset 0 -4px #d8cfb9;padding:0 0 8px;color:#48392e;touch-action:none;position:relative}
+.piano small{opacity:.7;font-size:.9em}
+.piano .ebony{position:absolute;top:0;left:var(--left);width:4.5%;translate:-50% 0;height:60%;background:linear-gradient(90deg,#272521,#514c46,#272521);z-index:1;box-shadow:inset 0 -5px #16130f,0 3px 3px #0004;color:var(--paper);border-color:#271e17}
+.piano .guide:before{content:'';width:7px;height:7px;border-radius:50%;margin-bottom:4px;background:#d67c4c}
+.piano .guide.ebony:before{background:#ffce73}
+.piano [aria-pressed=true],.piano button:active{background:#67b191;box-shadow:inset 0 -3px #36755c;color:#172b21}
+.piano .ebony[aria-pressed=true]{background:#1d6c55;color:white}
+.heard{position:relative;text-align:center;font:700 clamp(11px,3.2cqw,15px)/1.3 var(--mono);color:var(--bright);margin-top:10px}
+.strings{padding:4px;border-radius:12px;background:linear-gradient(100deg,#95623f,#c89160 60%,#8b593d);box-shadow:0 4px #62402b;color:var(--paper)}
+.strings>div{display:grid;grid-template-columns:1.5fr repeat(6,minmax(0,1fr));align-items:center;text-align:center;font:600 clamp(10px,2.8cqw,14px) var(--mono)}
+.strings button{position:relative;border-right:2px solid #e0c8a7;min-height:36px}
+.strings button:first-of-type{border-right:5px solid #fff2ce}
+.strings button:before{content:'';position:absolute;background:#f5e0b7;inset:50% 0 auto;height:var(--thickness);box-shadow:0 1px #52331c}
+.strings button span{display:inline-grid;place-items:center;position:relative;width:24px;height:24px;border-radius:50%;background:#6f452e;color:white}
+.strings button[aria-pressed=true] span{background:#215d4a;box-shadow:0 0 0 2px #ffe0a3}
+.drums{display:grid;grid-template-columns:1fr 1fr;gap:9px;width:min(100%,410px);margin:auto}
+.drums button{background:var(--paper);border:1px solid var(--edge);box-shadow:0 4px #d6c8ac;border-radius:16px;font-size:14px;font-weight:700;padding:8px}
+.drums svg{display:block;width:74px;margin:auto}
+.drums button[aria-pressed=true]{background:#e3f2e7}
+.drums button:active{translate:0 3px;box-shadow:0 1px #b3a68c}
+.music-task{display:grid;gap:10px;min-width:0}
+.music-task strong{font:800 22px var(--display)}
+.music-task .readout{position:relative}
+.score-guide{display:grid;gap:8px;margin:10px auto}
+.score-guide p{background:#f1ebdd;border-radius:12px;padding:12px;animation:drift-card 2s ease-in-out alternate infinite}
+.score-guide b{display:block;color:var(--mint)}
+.score-guide p:nth-child(2){animation-delay:-.65s}
+.score-guide p:nth-child(3){animation-delay:-1.3s}
+@container(max-width:430px){
+ .piano small{font-size:9px}
+ .piano .ivory span{font-size:9px}
+ .sources button,.tuning button,.tuning select{font-size:11px;padding:5px}
+ .sources .tool{margin:0}
+}
+@container(max-width:315px){
+ .piano small{display:none}
+ .piano .ivory span{font-size:8px}
+ .piano .ivory{padding-bottom:6px}
+ .sources button{padding:4px}
+}
+@media(min-width:861px) and (max-width:1360px){
+ .tree .disciplines .path{font-size:clamp(12px,1.1vw,15px);padding-inline:clamp(5px,.8vw,12px);gap:5px}
+}
+@media(max-width:760px){
+ .mission-layout:has(.music-task) .modal-body{order:0;padding-top:8px}
+ .mission-layout:has(.music-task)>aside{padding-bottom:0}
+ .mission-layout:has(.music-task) .watch{display:none}
+ .music-task .readout{padding:8px}
+ .lab-banner{min-height:75px}
+ .lab-banner img{width:76px}
+ .stats .profile .portrait{width:30px}
+}
+@media(max-width:525px){
+ .tree .disciplines .path,.path{padding-inline:clamp(4px,1.45vw,7px);font-size:clamp(10.5px,3vw,13px);gap:3px}
+ .path .ic{display:none}
+ .faces button{font-size:10px;padding:2px}
+ .modal-head .countdown{font-size:10px;letter-spacing:0;gap:4px}
+ .modal-head .countdown b{height:49px;font-size:12px}
+ .combo{padding:3px 5px}
+}
+@media(max-width:365px){
+ .tree .disciplines .path,.path{padding-inline:3px;font-size:10.5px}
+ .faces button span:last-child{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+ .cheer{display:none}
+}
+
+/* Diorama details are anchored in the original camera frame. */
+.scene,.breeze{position:absolute;inset:0;pointer-events:none}
+[data-region=music] .scene{inset:4% 5% 6%}
+[data-region=music] .island,.lab-banner img[src*="music"]{clip-path:inset(0 0 3.4%)}
+.landmark{position:absolute;pointer-events:auto;translate:-50% -50%;width:17%;height:24%;border-radius:48%;padding:0}
+.landmark span,.skiff span{position:absolute;width:100%;left:0;top:var(--origin,75%);pointer-events:none}
+.landmark span:after{content:'';position:absolute;left:50%;top:0;translate:-50% -50%;width:65%;aspect-ratio:1;border-radius:50%;background:radial-gradient(#ffe692de,transparent 69%);opacity:0;transition:opacity .28s}
+.landmark:is(:hover,:focus-visible) span:after{opacity:.65}
+.landmark.awake span:after{opacity:1;scale:1.55}
+.landmark[data-prop=lighthouse] span i:first-child{display:block;position:absolute;width:145%;height:clamp(28px,7cqh,62px);top:0;left:50%;translate:0 -50%;transform-origin:left center;background:linear-gradient(90deg,#fff9aece,transparent);clip-path:polygon(0 44%,100% 0,100% 100%,0 56%);animation:beacon 7s ease-in-out infinite}
+@keyframes beacon{0%,100%{transform:rotate(-10deg) scaleX(1)}25%{transform:rotate(30deg) scaleX(.1);opacity:.24}50%{transform:rotate(12deg) scaleX(-1);opacity:.92}75%{transform:scaleX(.06);opacity:.06}}
+[data-prop=tower] span>i:not(.echo),.skiff span>i:not(.splash),.echo{position:absolute;border-radius:50%;aspect-ratio:1;width:68%;left:50%;translate:-50% -50%;border:2px solid #fffadc;opacity:0;animation:transmit 3.4s ease-out infinite}
+[data-prop=tower] span>i:nth-child(2),.skiff span>i:nth-child(2){animation-delay:-1.7s}
+@keyframes transmit{0%{transform:scale(.07);opacity:.95}80%,100%{transform:scale(1);opacity:0}}
+.skiff{padding:0;animation:sail 9s ease-in-out infinite alternate,bob 2.8s ease-in-out infinite alternate}
+.skiff:hover{filter:drop-shadow(0 1px 4px #fff7bd)}
+.skiff span>i:not(.splash){animation-name:wake;rotate:21deg;aspect-ratio:3.5}
+.echo{animation:none;border-color:#fff6b7;width:95%}
+.splash,.glint{position:absolute;left:50%;top:0;border-radius:50%;background:#fffbe7;width:6px;height:10px;box-shadow:0 1px #65bdb9}
+.glint{border-radius:2px;rotate:45deg;background:#ffdb70;width:8px;height:8px}
+@keyframes wake{from{transform:scale(.75);opacity:.85}to{transform:scale(1.95);opacity:0}}
+@keyframes bob{from{translate:0 -3%}to{translate:0 3.5%}}
+.islet>.rails path{animation:course 6s linear infinite}
+.crown-leaves{position:absolute;background-image:var(--art);mask-image:radial-gradient(ellipse 50% 50%,black 68%,transparent 100%);transform-origin:center bottom;animation:rustle 3.2s ease-in-out infinite alternate}
+@keyframes rustle{from{transform:rotate(-1.7deg)}to{transform:rotate(2.15deg)}}
+.breeze i{position:absolute;top:32%;left:5%;width:5px;aspect-ratio:1;background:#ffffda;border-radius:50%;box-shadow:22px 7px 1px #ffffdac2,-35px 14px #fff7c079;animation:motes 14s linear infinite;opacity:0}
+.breeze i:nth-child(2){left:45%;top:66%;animation-delay:-7s}
+.breeze i:nth-child(3){left:63%;top:18%;animation-delay:-10s}
+@keyframes motes{25%,65%{opacity:.84}to{transform:translate(23cqw,-12cqh)}}
+.canvas.glide{transition:transform .55s cubic-bezier(.22,.84,.27,1.065)}
+.piano .ebony small{color:#fff}
+@media(min-width:861px){
+ .quest .stage:not(.expanded) .studio .grand{height:96px}
+ .quest .stage:not(.expanded) .piano{height:94px}
+ .quest .stage:not(.expanded) .piano .ivory{padding-bottom:5px}
+ .quest .stage:not(.expanded) .piano .ivory small{font-size:9px}
+ .quest .stage:not(.expanded) .tuning{margin:6px 0}
+ .quest .stage:not(.expanded) .studio{margin-top:0}
+ .quest .stage:not(.expanded) .studio :is(.sources,.tuning) :is(button,select){min-height:32px;padding-block:4px}
+}
+
+.answers+.encourage{color:#863c1f;background:#ffedd7;border-radius:11px;padding:9px}
+.answers+.encourage:before{content:'Keep going! ';font-weight:800}

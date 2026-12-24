@@ -9,7 +9,7 @@ const active={
 }
 const running=new Set()
 function play(el,frames,duration,cleanup){
-  const motion=el.animate(frames,{duration,easing:'cubic-bezier(.2,.84,.24,1)',id:'tab-motion',fill:cleanup?'both':'none'})
+  const motion=el.animate(frames,{duration,easing:'cubic-bezier(.22,.86,.28,1.075)',id:'tab-motion',fill:cleanup?'both':'none'})
   running.add(motion)
   motion.onfinish=motion.oncancel=()=>{
     running.delete(motion)
@@ -61,8 +61,8 @@ function slide(button,kind,from,to){
 function enter(el,dx,dy=0,duration=320){
   if(!el)return
   play(el,[
-    {opacity:0,transform:`translate3d(${dx}px,${dy}px,0)`},
-    {opacity:1,transform:'translate3d(0,0,0)'}
+    {opacity:0,transform:`translate3d(${dx}px,${dy}px,0) scale(.982)`},
+    {opacity:1,transform:'translate3d(0,0,0) scale(1)'}
   ],duration)
 }
 

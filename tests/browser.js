@@ -1,3 +1,4 @@
+import {checkIslands,checkBonus} from './music-browser.js'
 import { solve } from './scenarios.js'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
@@ -7,6 +8,11 @@ import {prepare,total} from '../site/course.js'
 const data=prepare(JSON.parse(readFileSync('dist/data/roadmap.json','utf8')))
 const nodes=data.paths.flatMap(s=>s.nodes)
 for(const n of nodes){
+  if(n.drill?.kind==='music'){
+    assert.equal(n.points.length,2)
+    assert.ok(n.example)
+    continue
+  }
   const clip=readFileSync('dist/briefings/'+n.id+'.webm')
   assert.equal(clip.readUInt32BE(0),0x1a45dfa3,n.id+' missing WebM header')
 }
@@ -77,6 +83,7 @@ try{
   await page.reload()
   await page.waitForSelector('[data-sound][aria-pressed=true]')
   await click('[data-sound]')
+  await checkIslands(page)
   const camera=()=>page.locator('.canvas').evaluate(el=>el.style.transform)
   const home=await camera()
   await click('[data-zoom=in]')
@@ -139,7 +146,7 @@ try{
   assert.notEqual(await speed(),positive)
   assert.equal(await page.locator('.synapse').first().getAttribute('stroke'),'#227c88')
   await click('[data-page=trophy]')
-  await click('[data-inspect="8"]')
+  await click('#study-badges ~ .shelf [data-inspect]')
   await page.waitForSelector('dialog .sealed .medallion')
   await click('dialog [data-visit]')
   assert.equal(await page.locator('.path[aria-pressed=true]').getAttribute('data-path'),'cyber')
@@ -227,6 +234,14 @@ try{
           const el=document.querySelector('#lab [data-field="'+key+'"]')
           el.value=String(value)
           el.dispatchEvent(new Event('input',{bubbles:true}))
+        }else if(String(move).startsWith('play:')){
+          const value=move.slice(5)
+          const studio=document.querySelector('dialog .studio')
+          const key=studio.querySelector('[data-play="'+value+'"]')
+          if(key)key.click()
+          else for(let j=0;j<Math.abs(Number(value));j++){
+            studio.querySelector('[data-acc="'+Math.sign(Number(value))+'"]').click()
+          }
         }else document.querySelector('#lab [data-act="'+move+'"]').click()
       }
     },solve(n))
@@ -424,7 +439,8 @@ try{
   await click('article.unlocked button')
   assert.match(await page.locator('dialog .exhibit small').innerText(),/Unlocked/)
   await action('close')
-  console.log('PASS all 99 Quick Play and Timed runs, timer expiry, isolated progress and 16 boss unlocks')
+  console.log('PASS all 124 Quick Play and Timed runs, timer expiry, isolated progress and 20 boss unlocks')
+  await checkBonus(page,earned)
   await action('profile');await action('reset');await action('erase')
   assert.equal((await page.locator('.stats .xp').innerText()).trim(),'0 XP')
   const account=await browser.newPage({viewport:{width:360,height:800}})

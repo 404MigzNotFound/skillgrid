@@ -1,3 +1,4 @@
+import {newest} from './avatars.js'
 import { STORE, dayNumber, restore, accessible, finish } from './core.js'
 
 import {merge,recordQuiz} from './progress.js'
@@ -24,6 +25,9 @@ export function journal(data, storage, uuid=()=>crypto.randomUUID(), account='')
       const base=restore(data,JSON.stringify({...saved,done:[...saved.done,...earned]}))
       base.checkpoints={}
       base.misses={}
+      let face
+      try{face=JSON.parse(get(prefix()+'avatar'))}catch{}
+      base.avatar=newest(face,base.avatar)
       const days=new Set(base.days), today=dayNumber(), scope=prefix()
       for(let i=0;i<storage.length;i++){
         const key=storage.key(i)
@@ -34,6 +38,8 @@ export function journal(data, storage, uuid=()=>crypto.randomUUID(), account='')
       }
       for(const n of nodes){
         if(base.done.includes(n.id)){
+          const bonus=[15,10,5].find(k=>get(scope+'speed.'+n.id+'.'+k))
+          if(bonus)base.speed[n.id]=bonus
           const best=[2,1,0].find(k=>get(scope+'score.'+n.id+'.'+k))
           if(best!==undefined)base.scores[n.id]=Math.max(best,base.scores[n.id]??0)
           continue
@@ -57,8 +63,11 @@ export function journal(data, storage, uuid=()=>crypto.randomUUID(), account='')
     const before=read(),scope=prefix()
     state=merge(data,before,incoming)
     if(available)try{
+      if(state.avatar && JSON.stringify(state.avatar)!==JSON.stringify(before.avatar))
+        storage.setItem(scope+'avatar',JSON.stringify(state.avatar))
       for(const day of state.days)if(!before.days.includes(day))storage.setItem(scope+'day.'+day,'1')
       for(const id of state.done){
+        if(state.speed[id]!==before.speed[id])storage.setItem(scope+'speed.'+id+'.'+state.speed[id],'1')
         if(!before.done.includes(id))storage.setItem(scope+'done.'+id,'1')
         if(state.scores[id]!==before.scores[id])storage.setItem(scope+'score.'+id+'.'+state.scores[id],'1')
         if(before.checkpoints[id]){

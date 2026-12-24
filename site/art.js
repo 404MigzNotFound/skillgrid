@@ -1,5 +1,6 @@
 // Local stroke icons share a 24-unit grid.
 const shapes={
+  music:'M9 18V5l12-3v13M9 9l12-3M9 18a3.5 3 0 1 1-7 0 3.5 3 0 0 1 7 0M21 15a3.5 3 0 1 1-7 0 3.5 3 0 0 1 7 0',
   star:"m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z",timer:"M21 14a9 9 0 1 1-18 0 9 9 0 0 1 18 0M9 1h6M12 9v5l3 2M18 6l2-2",
   tree:'M12 2 7 7l5 5 5-5-5-5zM12 12v2M5 16v-2h14v2M2 19l3-3 3 3-3 3zM16 19l3-3 3 3-3 3z',
   rank:'m3 6 9 5 9-5v5l-9 5-9-5zM3 15l9 5 9-5',

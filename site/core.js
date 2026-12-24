@@ -1,4 +1,5 @@
 // Progress is a set of unique IDs. XP and levels are derived, never incremented.
+import { newest } from './avatars.js'
 const STORE = 'skillgrid.progress.v1'
 function dayNumber(d = new Date()) {
   return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000
@@ -35,7 +36,9 @@ function restore(data, raw) {
   }
   // A second device just across midnight can be one calendar day ahead.
   const days = Array.isArray(p?.days) ? [...new Set(p.days.filter(x=>Number.isInteger(x) && x<=dayNumber()+1 && x>0))].sort((a,b)=>a-b) : []
-  return {done, days, checkpoints, scores, misses, last: data.paths.find(s=>s.id===p?.last)?.id || data.paths[0].id}
+  const speed={}
+  for(const id of done)if([5,10,15].includes(p?.speed?.[id]))speed[id]=p.speed[id]
+  return {done, days, checkpoints, scores, misses, speed, avatar:newest(p?.avatar,null), last: data.paths.find(s=>s.id===p?.last)?.id || data.paths[0].id}
 }
 function accessible(n, done) { return done.includes(n.id) || n.requires.every(id=>done.includes(id)) }
 function finish(p,n,today=dayNumber()) {
@@ -48,7 +51,7 @@ function finish(p,n,today=dayNumber()) {
   return n.xp
 }
 function progress(data,p,today=dayNumber()) {
-  const xp=data.paths.flatMap(s=>s.nodes).reduce((a,n)=>a+(p.done.includes(n.id)?n.xp:0),0)
+  const xp=data.paths.flatMap(s=>s.nodes).reduce((a,n)=>a+(p.done.includes(n.id)?n.xp+(p.speed?.[n.id]||0):0),0)
   let streak=0, day=today-Number(!p.days.includes(today))
   const dates = new Set(p.days)
   while (dates.has(day--)) streak++

@@ -18,7 +18,7 @@ try{
     await page.goto('http://127.0.0.1:4173/')
     await page.waitForSelector('.stage')
     await page.evaluate(()=>document.fonts.ready)
-    for(const track of ['cyber','net','trade','ai']){
+    for(const track of ['cyber','net','trade','ai','music']){
       await page.locator('[data-path="'+track+'"]').click()
       await page.evaluate(async()=>{
         window.scrollTo({top:0,behavior:'instant'})

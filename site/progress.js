@@ -1,10 +1,11 @@
+import {newest,validAvatar} from './avatars.js'
 import {restore,dayNumber} from './core.js'
 
 // XP and streaks are computed from these facts. Never add two XP totals.
 const clean=(data,value)=>restore(data,JSON.stringify(value))
 export function snapshot(data,progress){
-  const {done,days,checkpoints,scores,misses}=clean(data,progress)
-  return {v:1,done,days,checkpoints,scores,misses}
+  const {done,days,checkpoints,scores,misses,avatar,speed}=clean(data,progress)
+  return {v:1,done,days,checkpoints,scores,misses,...(avatar?{avatar}:{}),...(Object.keys(speed).length?{speed}:{})}
 }
 export function merge(data,left,right){
   const max=(a,b,combine=Math.max)=>{
@@ -18,6 +19,8 @@ export function merge(data,left,right){
     checkpoints:max(left.checkpoints,right.checkpoints),
     scores:max(left.scores,right.scores),
     misses:max(left.misses,right.misses,(a,b)=>a|b),
+    avatar:newest(left.avatar,right.avatar),
+    speed:max(left.speed,right.speed),
     last:left.last
   })
 }
@@ -30,13 +33,14 @@ const plain=o=>o!==null&&typeof o==='object'&&!Array.isArray(o)
 function invalid(){throw Error('Incompatible or damaged progress data')}
 // Reject future or malformed data before any cloud write or local import.
 export function validated(data,x){
-  if(!plain(x)||x.v!==1||Object.keys(x).length!==6||!Array.isArray(x.done)||!Array.isArray(x.days))invalid()
+  if(!plain(x)||x.v!==1||Object.keys(x).some(k=>!['v','done','days','scores','checkpoints','misses','avatar','speed'].includes(k))||!Array.isArray(x.done)||!Array.isArray(x.days))invalid()
   const ids=new Set(data.paths.flatMap(s=>s.nodes.map(n=>n.id)))
   if(x.done.length>ids.size || x.done.some(id=>!ids.has(id)))invalid()
   if(x.days.length>7000||x.days.some(day=>!Number.isInteger(day)||day<=0||day>dayNumber()+1))invalid()
+  if('avatar' in x&&!validAvatar(x.avatar))invalid()
   const result=clean(data,x)
   if(result.done.length!==x.done.length||result.days.length!==x.days.length)invalid()
-  for(const field of ['scores','misses','checkpoints']){
+  for(const field of ['scores','misses','checkpoints',...('speed' in x?['speed']:[])]){
     if(!plain(x[field]))invalid()
     for(const [id,value] of Object.entries(x[field])){
       if(!ids.has(id)||result[field][id]!==value)invalid()
@@ -70,8 +74,10 @@ function b64(bytes){
   return btoa(raw).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
 }
 export async function encodeCode(data,p){
-  const {done,days,checkpoints,scores,misses}=snapshot(data,p)
-  const payload=JSON.stringify([done,days,checkpoints,scores,misses,p.last])
+  const {v,done,days,checkpoints,scores,misses,...extras}=snapshot(data,p)
+  const fields=[done,days,checkpoints,scores,misses,p.last]
+  if(Object.keys(extras).length)fields.push(extras)
+  const payload=JSON.stringify(fields)
   let bytes=new TextEncoder().encode(payload),prefix='SG1'
   if(bytes.length>limit)invalid()
   if(bytes.length>100&&typeof CompressionStream==='function'){
@@ -89,8 +95,9 @@ export async function decodeCode(data,code){
   if(bytes.length>limit||b64(bytes)!==encoded||checksum(bytes)!==sum)invalid()
   if(prefix==='SG1Z')bytes=await transform(bytes,new DecompressionStream('gzip'))
   const parts=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
-  if(!Array.isArray(parts)||parts.length!==6)invalid()
-  const [done,days,checkpoints,scores,misses,last]=parts
+  if(!Array.isArray(parts)||![6,7].includes(parts.length))invalid()
+  const [done,days,checkpoints,scores,misses,last,extras={}]=parts
+  if(!plain(extras)||Object.keys(extras).some(k=>k!=='speed'&&k!=='avatar'))invalid()
   if(!data.paths.some(s=>s.id===last))invalid()
-  return {...validated(data,{v:1,done,days,checkpoints,scores,misses}),last}
+  return {...validated(data,{v:1,done,days,checkpoints,scores,misses,...extras}),last}
 }
