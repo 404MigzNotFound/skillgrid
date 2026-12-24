@@ -1,0 +1,19 @@
+// Keep lesson IDs stable across regrouping. Modules own tier, order and exam tags.
+export function prepare(data) {
+  for (const s of data.paths) {
+    s.modules = s.nodes.map(n=>n.lessons?n:{
+      id:n.id, title:n.title, level:n.level, icon:n.icon, lessons:[n]
+    })
+    s.nodes=s.modules.flatMap(m=>m.lessons.map(n=>({...n,level:m.level,module:m.id,certifications:m.certifications||[]})))
+  }
+  return data
+}
+export function layout(count) {
+  const cols=count===4?2:Math.min(3,count)
+  const rows=Math.ceil(count/cols)
+  return {cols,rows,positions:Array.from({length:count},(_,i)=>{
+    const row=Math.floor(i/cols), col=row%2?cols-1-i%cols:i%cols
+    return {row:row+1,col:col+1,x:(col+.5)*600/cols,y:(row+.5)*320/rows}
+  })}
+}
+export const total=nodes=>nodes.reduce((sum,n)=>sum+n.xp,0)

@@ -20,9 +20,11 @@ const trading={
     let held=0, cash=500
     function draw(msg){
       ui.html(`<div class="quotes"><b>Bid $99</b><b>Ask $101</b></div>`+choices(['Buy 2 at ask','Sell 2 at bid'])+
-        output(`${held} units · ${money(cash)} cash<br>${msg}`))
+        output(`${held} units · ${money(cash)} cash<br>${msg}`)+button('reset','Reset account'))
     }
     ui.act=k=>{
+      if(k==='reset'){held=0;cash=500;draw('New account · $500 cash');return}
+      if(+k===0 && !held && cash<202){draw('Insufficient cash for two units. Reset the account to try again.');return}
       if(+k===0 && !held){held=2;cash-=202;draw('You paid $202 for two units. Now sell them.')}
       else if(+k===1 && held){held=0;cash+=198;draw('You received $198. The spread cost $4 on two units.');ui.pass()}
       else draw(held?'Sell the two units before buying again.':'Buy before selling in this exercise.')
@@ -30,15 +32,21 @@ const trading={
     draw('Starting cash $500 · Two-unit trades')
   },
   candles(ui){
-    ui.html(chart({interactive:true})+output('Choose a candle to inspect its prices.'))
+    const bars=candles()
+    let i=0
+    ui.html(chart({interactive:true})+'<div class="stepper">'+button('prev','Previous')+button('next','Next')+'</div>'+output())
     ui.act=k=>{
-      const b=candles()[+k]
+      i=Math.max(0,Math.min(bars.length-1,k==='prev'?i-1:k==='next'?i+1:+k))
+      const b=bars[i]
+      ui.find('[data-act="prev"]').disabled=i===0
+      ui.find('[data-act="next"]').disabled=i===bars.length-1
       ui.find('.hits .selected')?.classList.remove('selected')
-      ui.find(`[data-act="${k}"]`).classList.add('selected')
+      ui.find(`[data-act="${i}"]`).classList.add('selected')
       const good=b.c>b.o && b.h>=100
-      ui.show(`Bar ${+k+1} · Open ${b.o} · High ${b.h} · Low ${b.l} · Close ${b.c}<br>${good?'Green body and a high of at least $100.':'Find a rising candle whose wick reaches $100.'}`)
+      ui.show(`Bar ${i+1} of ${bars.length}<br>Open ${b.o} · High ${b.h} · Low ${b.l} · Close ${b.c}<br>${good?'Green body and a high of at least $100.':'Find a rising candle whose wick reaches $100.'}`)
       if(good) ui.pass()
     }
+    ui.act('0')
   },
   average(ui){
     const seen=new Set()
@@ -80,7 +88,7 @@ const trading={
       const filled=order===0 || (order===1?asks[i]<=98:asks[i]>=103)
       if(price===null && filled)price=asks[i]
       ui.html(choices(['Market buy','Buy limit $98','Buy stop $103'],order)+`<div class="trail">${asks.slice(0,i+1).map(p=>'$'+p).join(' → ')}</div>`+
-        button('next','Next quote')+button('reset','Restart')+output(price===null?'Waiting for trigger or limit.':`Filled at $${price}. Choose another order to replay.`))
+        (i===asks.length-1?'<button class="chip" data-act="next" disabled>Next quote</button>':button('next','Next quote'))+button('reset',i===asks.length-1?'Replay':'Restart')+output(price===null?'Waiting for trigger or limit.':`Filled at $${price}. Choose another order to replay.`))
       if(order===1 && price===98)ui.pass()
     }
     ui.act=k=>{

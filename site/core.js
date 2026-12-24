@@ -65,9 +65,9 @@ function replay(stop,target,qty,quotes) {
   const exit=hit<0?quotes.at(-1):quotes[hit]<=stop?stop:target
   return {hit,exit,pnl:(exit-100)*qty,reason:hit<0?'Time exit':exit===stop?'Stop-loss':'Take-profit'}
 }
-function backtest(window,fee) {
-  const line=sma(closes,window)
-  const trades=candles().filter((bar,i)=>i>=window && bar.o>line[i-1])
+function backtest(window,fee,series=closes) {
+  const line=sma(series,window)
+  const trades=candles(series).filter((bar,i)=>i>=window && bar.o>line[i-1])
   return {count:trades.length,pnl:trades.reduce((s,b)=>s+b.c-b.o-fee,0)}
 }
 function neuron(w1,w2,b) { return 1/(1+Math.exp(-(w1+0.5*w2+b))) }

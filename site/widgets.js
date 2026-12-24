@@ -62,16 +62,27 @@ function checklist(ui,intro,items,correct,submit,success){
   render()
 }
 // Each lab owns one root and its event handlers. All user input stays in this view.
-function mount(root,setup,pass) {
+function mount(root,setup,pass,reset=()=>{}) {
   const ui={
-    html:markup=>{root.innerHTML=markup},
+    html:markup=>{
+      const active=root.ownerDocument.activeElement
+      const id=root.contains(active)?active.dataset.act:undefined
+      root.innerHTML=markup
+      if(id!==undefined){
+        const target=Array.from(root.querySelectorAll('[data-act]')).find(b=>b.dataset.act===id&&!b.disabled)
+        ;(target||root.querySelector('[data-act="reset"]'))?.focus({preventScroll:true})
+      }
+    },
     find:s=>root.querySelector(s),
     show:html=>{root.querySelector('.readout').innerHTML=html},
     pass
   }
   root.onclick=e=>{
     const el=e.target.closest('[data-act]')
-    if(el) ui.act?.(el.dataset.act)
+    if(el&&!el.disabled){
+      if(el.dataset.act==='reset')reset()
+      ui.act?.(el.dataset.act)
+    }
   }
   root.oninput=e=>{
     const {type,value,dataset}=e.target
