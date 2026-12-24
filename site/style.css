@@ -201,8 +201,8 @@ body:has(.expanded),body:has(dialog[open]){overflow:hidden}
 .trace>div button b{display:block;color:var(--muted);font:500 12px var(--mono);margin-bottom:4px}
 .trace [aria-pressed=true],.trace button:hover{color:var(--bright)}
 .trace .dial{margin-top:20px}
-.decisions strong{display:block;font-size:clamp(17px,2.65cqw,24px);text-align:center;padding:0 6% 14px;line-height:1.25}
-.decisions svg{height:56px;color:#495761}
+.decisions .drag-card{max-width:100%;font-size:clamp(17px,3.3cqw,22px);line-height:1.25;text-align:center;text-wrap:balance;overflow-wrap:anywhere}
+.decisions>svg{height:46px;color:#776f61}
 .another{margin:14px auto 0;gap:12px;min-height:44px;color:var(--bright);font-size:14px}
 .another svg{width:15px;height:15px;color:inherit}
 .meters svg{max-height:210px}
@@ -219,11 +219,15 @@ body:has(.expanded),body:has(dialog[open]){overflow:hidden}
   .stage-tools>span{font-size:10px}
   .caption{padding:12px 15px 17px}
   .dial{font-size:12px}
-  .bins{flex-direction:column}
-  .decisions>svg{height:35px}
+  .decisions>svg{height:39px}
   .trace>div{flex-wrap:wrap}
   .trace>div button{font-size:12px;padding:6px}
   .trace>div button:nth-last-child(n+4),.trace>div:has(:nth-child(4)) button{flex-basis:38%}
+}
+@container (max-width:430px){
+  .bins{flex-direction:column}
+  .decisions>svg{display:none}
+  .decisions .bins{margin-top:22px;gap:10px}
 }
 @container (max-width:413px){
   .stack-scene{grid-template-columns:100%;gap:7px}
