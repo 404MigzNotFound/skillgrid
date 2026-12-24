@@ -1,14 +1,14 @@
 name: Deploy Skillgrid
 on:
   push:
-    branches: [main]
+    branches: [main, 'qa/living-world']
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -26,7 +26,7 @@ jobs:
           --health-interval 5s
           --health-timeout 4s
           --health-retries 10
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -47,11 +47,14 @@ jobs:
       - run: npm run install:sdk
       - run: npm run build
       - run: npm run test:browser
+      - run: npm run test:frames
       - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main'
         with:
           path: dist
 
   deploy:
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -83,13 +86,15 @@ jobs:
             try {
               const version = await (await read("version.json")).json()
               if (version.commit !== process.env.GITHUB_SHA) throw new Error("Previous release is cached")
+              if (version.tracks!==8 || version.modules!==114 || version.lessons!==196 || version.scenarios!==32) throw Error("Missing world content")
+              await Promise.all(["garden.js","garden.css","living.js","missions.js","mission-art.js","cases.js","journey.js","free.js","portfolio.js","island.js","map.js","world.css","music-course.js","expansion.js","engineering.js","physics.js","operations.js"].map(read))
               const html = await (await read("")).text()
               const data = await (await read("data/roadmap.json")).json()
               if (!html.includes("./app.js") || data.paths.length !== 4 || data.paths.some(p=>!p.nodes.length || data.levels.some(l=>!p.nodes.some(n=>n.level===l)))) throw new Error("Incomplete release")
               await Promise.all(["app.js","cloud.js","supabase-sdk.js","config.js","profile.js","progress.js","storage.js","assessment.js","course.js","widgets.js","core.js","network.js","security.js","trading.js","ai.js","exercises.js","simulators.js","art.js","mark.svg","style.css","tailwind.css","inter.woff2"].map(read))
               const lessons=data.paths.flatMap(s=>s.nodes.flatMap(n=>n.lessons||[n]))
               if(lessons.some(n=>!n.transfer || !n.quizzes.every(q=>q.hints))) throw Error("Incomplete lesson")
-              console.log("Verified",base.href,version.commit,lessons.length,"labs")
+              console.log("Verified",base.href,version.commit,version.lessons,"labs",version.scenarios,"scenarios")
               break
             } catch (error) {
               console.warn(error.message)
