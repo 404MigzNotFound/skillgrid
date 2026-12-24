@@ -6,6 +6,7 @@ import {cases,defaults,cleared,tracks} from '../site/cases.js'
 import {journal4,validate,combine,mastery,study,admitted,project} from '../site/journey.js'
 import {encodeWorld,decodeWorld,encodeCode} from '../site/progress.js'
 import {restore,progress,dayNumber} from '../site/core.js'
+import {streets,walkTo} from '../site/walkways.js'
 import {answers} from './answers.js'
 const data=prepare(JSON.parse(readFileSync('site/data/roadmap.json','utf8')))
 const local=()=>{
@@ -63,4 +64,62 @@ test('guest adoption and account isolation, offline retry, version collision and
  j.switchTo('B','original');assert.equal(j.get('name'),undefined)
  j.switchTo(null,'original');assert.equal(j.get('name'),undefined)
  assert.equal(combine({name:[1,'old']},{name:[2,'new']}).name[1],'new')
+})
+
+test('a cloud reset retires old mastery, rewards and layouts even after an interrupted sync',async()=>{
+ const s=local(),j=journal4(s)
+ const rows={
+  user_world:{name:[7,'Fern'],layout:[9,[[0,2,2,0]]]},
+  user_mastery:{'place.cyber':[8,2]},
+  user_challenges:{'mission.1':[7,3]}
+ }
+ j.switchTo('A','reset-1','project')
+ j.connect(domain=>({read:async()=>({revision:1,progress:{v:4,entries:rows[domain]}}),write:async(uid,p)=>{rows[domain]=p.entries;return true}}))
+ await j.refresh()
+ assert.equal(j.pending,false)
+ assert.equal(j.get('name'),'Fern');assert.equal(j.get('layout'),undefined)
+ assert.equal(j.get('place.cyber'),undefined);assert.equal(j.get('mission.1'),undefined)
+ assert.deepEqual(rows.user_world,{__reset:1,name:[7,'Fern']})
+ assert.deepEqual(rows.user_challenges,{__reset:1})
+ const stale=journal4(local())
+ stale.switchTo('A','original','project')
+ stale.set('mission.1',3)
+ let notified=false
+ stale.connect(domain=>({read:async()=>({revision:2,progress:{v:4,entries:rows[domain]}}),write:async()=>{assert.fail('stale write')}}),()=>notified=true)
+ await stale.refresh()
+ assert(notified);assert(stale.pending)
+})
+test('guest reset preserves settings and private project folder after reload but resets rewards',()=>{
+ const s=local(),j=fresh(s),folder=j.projects
+ j.set('mission.0',3);j.set('weather','off')
+ j.switchTo(null,'new','',true)
+ const next=journal4(s);next.switchTo(null,'new')
+ assert.equal(next.get('mission.0'),undefined)
+ assert.equal(next.get('weather'),'off');assert.equal(next.projects,folder)
+ next.switchTo('B','original','project')
+ assert.notEqual(next.projects,folder)
+})
+
+test('all island stops and mid-stride turns follow connected streets',()=>{
+ for(const id of ['cyber','net','trade','ai','music','software','game','cloud']){
+  for(const tier of [0,1,2,3]){
+   const roads=streets(id,tier),{points,stops}=roads
+   assert.equal(stops.length,4)
+   for(const i of stops)assert(points[i])
+   for(const [x,y,parent] of points.slice(1)){
+    const [px,py]=points[parent]
+    for(const stop of stops){
+     const [tx,ty]=points[stop]
+     let a=(px+x)/2,b=(py+y)/2
+     for(const [u,v] of walkTo(roads,a,b,tx,ty)){
+      const mx=(u+a)/2,my=(v+b)/2
+      const [nx,ny]=walkTo(roads,a,b,mx,my).at(-1)
+      assert(Math.hypot(mx-nx,my-ny)<1e-6,'Shortcut off the path on '+id)
+      a=u;b=v
+     }
+     assert(Math.hypot(a-tx,b-ty)<1e-6)
+    }
+   }
+  }
+ }
 })

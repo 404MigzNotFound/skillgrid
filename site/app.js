@@ -20,7 +20,7 @@ import { security } from './security.js'
 import { network } from './network.js'
 import { trading } from './trading.js'
 import { ai } from './ai.js'
-import {journal4,project,admitted,study} from './journey.js'
+import {journal4,project,admitted,study,resetNumber} from './journey.js'
 import {dayNumber} from './core.js'
 import {sprig} from './living.js'
 let world,help=0,wrong=0
@@ -187,9 +187,25 @@ function apply(next,fromImport=false){
   if(!stage)route()
   if(fromImport)panel.pending()
 }
+let incomingGuest=null
+function generation(){return activeUser?resetNumber(store.epoch):0}
+function advance(g,requested){
+  if(activeUser&&(!g||g<=generation()))return
+  const transferred=requested?null:incomingGuest
+  incomingGuest=null
+  clearCombo()
+  p=store.reset(activeUser?'reset-'+g:undefined)
+  world.switchTo(activeUser,store.epoch,SUPABASE_URL,true)
+  if(transferred){
+    p=store.adopt(transferred.progress)
+    world.import(transferred.world)
+  }
+  select(data.paths[0]);leave(true)
+}
 function switchUser(id){
   stopRun()
   const previous=store,guest=!activeUser
+  incomingGuest=guest&&id?{progress:previous.read(),world:world.export()}:null
   activeUser=id||null
   store=journal(data,storage,undefined,id?SUPABASE_URL+'.'+id:'')
   p=guest&&id?moveGuest(previous,store):store.read()
@@ -246,7 +262,7 @@ function sync(){
   const previous=store.epoch
   p=store.read()
   p.last=path.id
-  if(previous!==store.epoch){world.switchTo(activeUser,store.epoch,SUPABASE_URL);leave(true);return}
+  if(previous!==store.epoch){world.switchTo(activeUser,store.epoch,SUPABASE_URL);incomingGuest=null;clearCombo();leave(true);panel.pending();return}
   if(!dialog.open && done(node))node=current(path)
   render();panel.update()
 }
@@ -557,7 +573,7 @@ document.addEventListener('click',e=>{
   switch(d.action){
     case 'profile':panel.show();break
     case 'reset':panel.show(true);break
-    case 'erase':if(panel.signedIn())break;p=store.reset();world.switchTo(null,store.epoch);select(data.paths[0]);leave(true);break
+    case 'erase':if(!panel.signedIn())advance(0,true);break
     case 'close':leave();break
     case 'home':leave(true);break
     case 'practice':practice();break
@@ -656,7 +672,7 @@ async function boot(){
   window.addEventListener('storage',e=>world.storageEvent(e))
   window.addEventListener('online',world.refresh)
   window.addEventListener('focus',world.refresh)
-  panel=profilePanel({world,view,dialog,modal,data,read:()=>p,apply,switchUser,hasStorage:()=>store.available})
+  panel=profilePanel({generation,advance,settled:()=>{incomingGuest=null},world,view,dialog,modal,data,read:()=>p,apply,switchUser,hasStorage:()=>store.available})
   panel.start()
   loadRoute()
   window.addEventListener('hashchange',loadRoute)

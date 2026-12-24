@@ -114,12 +114,15 @@ export function journal(data, storage, uuid=()=>crypto.randomUUID(), account='')
     }catch{available=false;return true}
   }
   return {read,save,adopt,get epoch(){return epoch},get available(){return available},
-    reset(){
-      const previous=prefix()
-      epoch=uuid()
+    reset(nextEpoch,keepAvatar=true){
+      if(nextEpoch&&available&&get(resetKey)===nextEpoch)return read()
+      const previous=prefix(),face=keepAvatar&&state.avatar
+      epoch=nextEpoch||uuid()
       state=restore(data,null)
+      if(face)state.avatar=face
       if(available)try{
         storage.setItem(resetKey,epoch)
+        if(face)storage.setItem(prefix()+'avatar',JSON.stringify(face))
         if(!account)storage.removeItem(STORE)
         for(let i=storage.length-1;i>=0;i--){
           const key=storage.key(i)
@@ -134,6 +137,6 @@ export function journal(data, storage, uuid=()=>crypto.randomUUID(), account='')
 // Only clear the guest journal after its data has been saved to this account.
 export function moveGuest(guest,account){
   const result=account.adopt(guest.read())
-  if(account.available&&guest.available)guest.reset()
+  if(account.available&&guest.available)guest.reset(undefined,false)
   return result
 }
