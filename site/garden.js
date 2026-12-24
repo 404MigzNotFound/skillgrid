@@ -73,7 +73,7 @@ function next(c,s){
  const {current,button,go,page,j}=c
  const n=current(s),weak=recommendations(c,s)[0],path=paths.find(p=>p[0]===j.get('career'))
  const item=(label,text,act)=>`<div class="trail-row"><span><b>${esc(label)}</b><br><small>${text}</small></span>${button(act,'Open')}</div>`
- page('Recommended next',`${j.get('sprig','always')==='always'?'<div class="field-note">'+sprig('wave')+'Welcome! Tap a quest flag, then try the sandbox before predicting.</div>':''}
+ page('Recommended next',`${j.get('sprig','always')==='always'?'<div class="field-note">'+sprig('wave')+'Tap the island to walk with Sprig. Choose a quest flag to try its sandbox.</div>':''}
  ${item(n.title,'Continue your '+n.level+' route.','resume')}
  ${item(weak.n.title,weak.m.due&&weak.m.due<=dayNumber()?'Due for recall.':weak.m.count?'Build independent recall here.':'Establish your first practice result.','review')}
  ${item('Short challenge','Practice a skill with no quest penalty.','short')}

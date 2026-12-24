@@ -1,5 +1,8 @@
+import {streets,walkTo} from './walkways.js'
 import {industrialSpots} from './island-art.js'
 import {reduced} from './game.js'
+import {miniature} from './miniature.js'
+import {animate,refresh} from './world.js'
 const anchors=(id,tier)=>industrialSpots(id,tier)?.map(([,x,y])=>[6+.88*x,6+.87*y])||
  (id==='music'?[[25,36],[52,30],[79,35],[54,63]]:[[26,35],[50,27],[74,37],[50,62]])
 // Each puff has an explicit finite radius and a transparent margin on all four sides.
@@ -46,39 +49,122 @@ export function weather(mode,phase){
  const season=date.getMonth()===11?'❄':date.getMonth()<5?'✿':'❧'
  return `<div class="climate ${light} ${['rain','flies','leaves'].includes(effect)?effect:'calm'}" aria-hidden="true">${Array.from({length:effect==='rain'?19:8},(_,i)=>`<i style="left:${8+i*29%85}%;top:${10+i*19%65}%;animation-delay:-${i*1.31}s"></i>`).join('')}${phase>=3?'<b>'+season+'</b>':''}</div>`
 }
-// Original vector puppet. Separate limbs keep gestures legible at map scale.
 export function sprig(pose='idle'){
- return `<svg viewBox="0 0 64 76" class="sprig ${pose}" aria-hidden="true" stroke="#553f2d" stroke-linejoin="round" stroke-width="2.1">
- <ellipse cx="32" cy="70" rx="21" ry="4" fill="#355c4638" stroke="none"/>
- <g class="body"><rect x="8" y="37" rx="5" width="20" height="23" fill="#bc793e"/>
- <g fill="#805236"><rect class="leg" x="21" y="56" width="10" height="13" rx="4"/><rect class="leg" x="35" y="56" width="10" height="13" rx="4"/></g>
- <path fill="#8ba978" d="M22 39Q12 47 18 60Q34 66 49 60L43 39Z"/><path fill="#fff0ce" d="M27 43H39L41 60H25Z"/>
- <path fill="#fff0ce" d="M18 44Q7 54 17 57L23 49Z"/><path class="arm" fill="#fff0ce" d="M43 45Q49 59 56 52Q60 46 47 41Z"/>
- <path fill="#c65436" d="M18 38Q32 44 46 37L44 46L33 47L22 55L18 50L25 46L17 44Z"/>
- <g class="head"><rect x="12" y="14" width="41" height="29" rx="14" fill="#ffe2b6"/>
- <path fill="#759c74" d="M12 24Q11 5 31 6Q50 5 52 24Z"/><path fill="#ffedc5" d="M5 22Q33 15 59 22Q66 28 31 25Q2 29 5 22Z"/>
- <path fill="#86b770" d="M31 12Q13 9 20 2Q30 1 31 12Q35 0 43 3Q44 10 31 12Z"/>
- <g class="eyes" fill="#3c3326"><ellipse cx="25" cy="32" rx="1.6" ry="2.6"/><ellipse cx="42" cy="32" rx="1.6" ry="2.6"/></g>
- <path d="M31 36Q34 39 37 36" stroke-linecap="round" fill="none"/><path stroke="#e49d79" stroke-width="3" d="M17 35h5m23 0h5"/></g></g></svg>`
+ return `<canvas width="216" height="252" class="sprig" data-pose="${pose}" aria-hidden="true"></canvas>`
 }
+// Use the same miniature in hints and on the map. The game clock unmounts it
+// when a lesson closes, and skips invisible actors and reduced-motion frames.
+const portraits=new WeakSet()
+function mountPortraits(){
+ for(const el of document.querySelectorAll('dialog .sprig')){
+  if(portraits.has(el))continue
+  portraits.add(el)
+  const paint=miniature(el,true)
+  let last=-1
+  const pose={heading:.26,mood:el.dataset.pose,gesture:1}
+  paint(pose)
+  animate(el,t=>{
+   if(t-last<1/24)return
+   last=t
+   paint({...pose,time:t,gesture:pose.mood==='cheer'?Math.max(0,Math.min(1,3-t*1.4)):1})
+  })
+ }
+}
+new MutationObserver(mountPortraits).observe(document.querySelector('dialog'),{childList:true,subtree:true})
+
+
 export function guide(ps,n,j){
  if(j.get('sprig','always')!=='always')return ''
- const p=ps.find(p=>p.m.id===n.module)||ps[0]
- return `<div class="path-guide" aria-hidden="true" style="left:${p.sx+(p.sx>60?-10:10)}%;top:${p.sy+8}%">${sprig('wave')}</div>`
+ const index=Math.max(0,ps.findIndex(p=>p.m.id===n.module))
+ return `<div class="path-guide" aria-hidden="true" data-post="${index}">${sprig()}</div><i class="walk-ring" aria-hidden="true" hidden></i>`
 }
-let last,prev
+let last,actor
+const limit=(v,lo,hi)=>Math.min(hi,Math.max(lo,v))
+const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a))
+const tilt=Math.sin(.46)
+function traveler(el,key,earned,roads){
+ const canvas=el.querySelector('canvas'),ground=el.parentElement,ring=ground.querySelector('.walk-ring')
+ const paint=miniature(canvas),post=Number(el.dataset.post),stop=roads.stops[post],[x,y]=roads.points[stop]
+ const fresh=actor?.key!==key
+ if(fresh)actor={key,post,x,y,tx:x,ty:y,route:[],heading:x>50?-.49:.49,phase:0,walk:0,time:0,rest:0,manual:false}
+ const a=actor
+ let lastPaint=-1
+ function moveTo(tx,ty,manual=false){
+  a.route=walkTo(roads,a.x,a.y,tx,ty)
+  ;[tx,ty]=a.route.at(-1)
+  a.tx=tx;a.ty=ty;a.rest=0;a.manual=manual
+  ring.style.left=tx+'%';ring.style.top=ty+'%'
+  ring.hidden=reduced()||!manual
+  refresh(canvas)
+ }
+ if(post!==a.post){a.post=post;moveTo(x,y)}
+ else if(!fresh&&a.manual&&a.walk)moveTo(a.tx,a.ty,true)
+ if(earned)a.celebrate=a.time+1.65
+ // Measure movement on the ground plane, accounting for foreshortening and zoom.
+ let sx,sz
+ const measure=()=>{
+  const m=canvas.offsetWidth/2.14
+  sx=ground.clientWidth/(100*m)||1;sz=ground.clientHeight/(100*m*tilt)||1
+ }
+ measure()
+ const resize=new ResizeObserver(measure)
+ resize.observe(ground)
+ function frame(t,dt){
+  const still=reduced()
+  if(still){a.x=a.tx;a.y=a.ty;a.walk=0;a.route=[];ring.hidden=true}
+  a.time+=dt
+  while(a.route.length&&Math.hypot(a.route[0][0]-a.x,a.route[0][1]-a.y)<.04)a.route.shift()
+  const [tx,ty]=a.route[0]||[a.tx,a.ty]
+  const dx=(tx-a.x)*sx,dz=(ty-a.y)*sz,len=Math.hypot(dx,dz)
+  const moving=len>.005&&!still
+  if(moving){
+   const turn=angleDelta(a.heading,Math.atan2(dx,dz))
+   a.heading+=limit(turn,-dt*11,dt*11)
+   const speed=(a.route.length>1?1:Math.min(1,len*4))*Math.max(0,Math.cos(turn))
+   a.walk+=limit(speed-a.walk,-dt*9,dt*6.5)
+   const stride=Math.min(len,dt*2.06*a.walk)
+   a.phase=(a.phase+stride/1.264)%1
+   a.x+=stride*dx/(len*sx);a.y+=stride*dz/(len*sz)
+   a.rest=0
+  }else{
+   a.x=a.tx;a.y=a.ty
+   a.walk=Math.max(0,a.walk-dt*6)
+   ring.hidden=true
+   a.rest+=dt
+   if(a.rest>.22)a.heading+=limit(angleDelta(a.heading,a.x>52?-.53:.46),-dt*5,dt*5)
+   // A small out-and-back stroll keeps the guide near the quest until a player directs it.
+   if(!still&&!a.manual&&a.rest>6.5){
+    const home=Math.hypot(a.tx-x,a.ty-y)<.01
+    const [px,py]=roads.points[roads.points[stop][2]??1]
+    moveTo(home?px:x,home?py:y)
+   }
+  }
+  el.style.left=a.x+'%';el.style.top=a.y+'%'
+  const cheer=a.celebrate>a.time,wave=!a.manual&&a.time<1.65
+  const mood=cheer?'cheer':wave?'wave':'idle'
+  const gesture=still?0:(1-a.walk)*limit((cheer?a.celebrate-a.time:1.65-a.time)*3,0,1)
+  const gap=moving||a.walk||cheer||wave?1/70:1/18
+  if(still||t-lastPaint>=gap){
+   lastPaint=t;paint({...a,mood,gesture})
+  }
+ }
+ ground.addEventListener('click',e=>{
+  if(!e.detail||e.defaultPrevented||e.target.closest('button:not(.landmark),a,input,summary'))return
+  const box=ground.getBoundingClientRect()
+  const px=100*(e.clientX-box.left)/box.width,py=100*(e.clientY-box.top)/box.height
+  // Only accept points over the island. Roof taps land at the building entrance.
+  if(Math.abs(px-50)/49+Math.abs(py-52)/43>1.04)return
+  moveTo(px,py,true)
+ })
+ frame(0,0)
+ animate(canvas,frame,()=>resize.disconnect())
+}
 export function arrive(view,id,focus){
  const land=view.querySelector('.active'),el=land.querySelector('.path-guide'),key=id+view.dataset.region
  const count=land.querySelectorAll('.node.done').length
  const open=last?.key===key&&count>last.count
- if(el&&!reduced()){
-  if(prev?.key===key&&focus){
-   const r=el.parentElement
-   el.animate([{transform:`translate(${(prev.x-parseFloat(el.style.left))*r.clientWidth/100}px,${(prev.y-parseFloat(el.style.top))*r.clientHeight/100}px)`},{transform:'none'}],{duration:680,easing:'ease-in-out'})
-   el.firstChild.classList.add('walk')
-  }
-  prev={key,x:parseFloat(el.style.left),y:parseFloat(el.style.top)}
- }
+ if(el)traveler(el,key,open,streets(id,Number(view.dataset.region)))
+ else actor=null
  if(open&&!reduced()){
   land.classList.add('unveiling')
   const newNode=land.querySelector('.node.ready')||land.querySelector('.boss')

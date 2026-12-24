@@ -76,7 +76,7 @@ function campaign(c,b){
  <p>${ratings.filter(Boolean).length} / ${ids.length} handoffs ready · ${reserve}% response capacity. Each assisted or repeated check uses four points. Replay a checkpoint to recover capacity.</p>
  <progress value="${ratings.filter(Boolean).length}" max="${ids.length}"></progress>
  <div>${ids.map((id,i)=>`<div class="trail-row"><span>${i+1}. ${cases[id].title} ${stars(ratings[i])}</span>${ratings[i]||i===next?button('start',ratings[i]?'Replay':'Continue',i):'Waiting'}</div>`).join('')}</div>
- ${next<0?'<div class="field-note">'+sprig('cheer')+'Project complete · '+stars(j.get('boss.'+b))+' · Your certificate is in Portfolio.</div>':'<p>Each successful stage saves a checkpoint. Failed checks leave previous stages intact.</p>'}
+ ${next<0?'<div class="field-note">'+ (j.get('sprig','always')==='always'?sprig('cheer'):'') +'Project complete · '+stars(j.get('boss.'+b))+' · Your certificate is in Portfolio.</div>':'<p>Each successful stage saves a checkpoint. Failed checks leave previous stages intact.</p>'}
  ${button('list','All capstones')}`,{start:k=>play(c,cases[ids[k]],{boss:b,index:+k}),list:()=>bosses(c)})
 }
 export function controls(m,x){
