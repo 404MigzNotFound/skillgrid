@@ -109,6 +109,41 @@ try{
   })
   assert(fit,'Overlapping HUD at '+w)
  }
+ // The same live storm stays in the HUD while each high-altitude map
+ // depicts it below the deck. A tier hop must preserve the worker's
+ // transferred floor even on the next partial redraw around the actor.
+ const click=selector=>page.locator(selector).first().evaluate(el=>el.click())
+ for(const [track,effect,animation] of [['cloud','.sheet-light','lightning'],['game','.meteor-0','comet']]){
+  await click('[data-path='+track+']')
+  await page.waitForSelector('.horizon[data-track='+track+']')
+  assert.equal(await page.locator('.map-window :is(.swell,.waterline,.skiff)').count(),0)
+  assert.equal(await page.locator('.canvas').evaluate(el=>getComputedStyle(el,'::before').display),'none')
+  assert.equal(await page.locator(effect).evaluate(el=>getComputedStyle(el).animationName),'none')
+  for(let tier=0;tier<4;tier++){
+   await click('[data-fly="'+tier+'"]')
+   await page.waitForFunction(()=>document.querySelector('.active .island').width>1)
+   assert.equal(await page.locator('.active .landmark').count(),4)
+   assert(await page.evaluate(async()=>{
+    const {refresh}=await import('./world.js')
+    const view=document.querySelector('.map-window')
+    refresh(view)
+    await new Promise(requestAnimationFrame)
+    const guide=view.querySelector('.active .path-guide'),canvas=view.querySelector('.active .island')
+    const x=canvas.width*(10+parseFloat(guide.style.left))/120
+    const y=canvas.height*parseFloat(guide.style.top)/100
+    return canvas.getContext('2d').getImageData(x,y,1,1).data[3]>0
+   }),track+' missing floor at tier '+tier)
+  }
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  assert.equal(await page.locator(effect).evaluate(el=>getComputedStyle(el).animationName),animation)
+  assert.equal(await page.locator('.precipitation').evaluate(el=>el.width),1)
+  assert.deepEqual((await state(page)).slice(1),['rain','local'])
+  await page.emulateMedia({reducedMotion:'reduce'})
+ }
+ await click('[data-path=cyber]')
+ await page.emulateMedia({reducedMotion:'no-preference'})
+ await page.waitForFunction(()=>document.querySelector('.precipitation').width>1)
+ assert.equal(await page.locator('.horizon').count(),0)
  await page.close()
  const denied=await visit(false,0)
  const before=await state(denied.page)
@@ -130,5 +165,5 @@ try{
  assert.equal((await state(offline.page))[2],'cycle')
  assert(await offline.page.evaluate(()=>document.querySelector('#sky').width===innerWidth*2))
  assert.deepEqual(errors,[])
- console.log('PASS lighting boundaries, persistence, weather, permission fallback, motion and HUD')
+ console.log('PASS lighting boundaries, persistence, weather, permission fallback, motion, sky and orbit tiers, HUD')
 }finally{await browser.close()}

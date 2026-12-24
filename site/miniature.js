@@ -94,7 +94,7 @@ export function miniature(canvas,portrait=false){
   }
  }
  const skin=0xe3a275,hair=0x30251f,linen=0xfff0cf,trim=0xe8d9b7,slate=0x313d3d,leather=0x663e28,sage=0x496d59,rust=0xc5542d
- return function pose({time:t=0,heading=-.45,phase=0,walk=0,mood='idle',gesture=0}={}){
+ return function pose({key,time:t=0,heading=-.45,phase=0,walk=0,mood='idle',gesture=0}={}){
   depth.fill(-1e6);colors.fill(0);angle=heading
   const cycle=2*PI*phase,pace=sin(cycle),rest=1-walk
   const cheer=mood==='cheer'?gesture:0,think=mood==='think'?gesture:0,point=mood==='point'?gesture:0
@@ -131,19 +131,31 @@ export function miniature(canvas,portrait=false){
   segment(local(0,-.405,0),local(0,-.355,0),.166,.17,leather,12)
   segment(local(0,-.384,.148),local(0,-.349,.148),.032,.03,0xe7b455,6)
   segment(local(0,.031,0),local(0,.214,0),.096,.081,skin)
-  // Waxed canvas pack, flap, rolled trail map and leather straps.
-  oval(local(0,-.11,-.175),.207,.237,.119,0x96512f,torsion)
-  oval(local(0,-.158,-.232),.171,.139,.073,0xb86734,torsion)
-  oval(local(0,-.032,-.236),.198,.123,.067,0xbe7138,torsion)
-  segment(local(-.197,.065,-.21),local(.197,.065,-.21),.055,.055,sage)
-  for(const side of [-1,1]){
-   segment(local(.122*side,.065,-.21),local(.147*side,.065,-.21),.06,.06,leather)
-   segment(local(.088*side,-.174,-.296),local(.088*side,-.04,-.297),.015,.017,leather,6)
-   segment(local(.088*side,-.115,-.3),local(.088*side,-.088,-.3),.018,.018,0xdab366,6)
-   const path=[[.152,.03,-.171],[.173,.079,-.048],[.166,.047,.087],[.147,-.124,.113],[.166,-.264,.065],[.177,-.285,-.098]]
-   const strap=path.map(([x,y,z])=>local(side*x,y,z))
-   strap.slice(1).forEach((q,i)=>segment(strap[i],q,.022,.022,leather,6))
-   segment(local(side*.15,-.105,.115),local(side*.15,-.077,.117),.024,.023,0xd7a24d,6)
+  const space=key==='game'
+  if(space){
+   oval(local(0,-.12,-.185),.225,.24,.124,0x45578b,torsion)
+   for(const side of [-1,1]){
+    const x=.195*side
+    segment(local(x,-.27,-.2),local(x,.064,-.2),.082,.079,0xd7eaff)
+    segment(local(x,-.32,-.2),local(x,-.23,-.2),.089,.064,0x4e6187)
+    segment(local(x,-.155,-.2),local(x,-.09,-.2),.085,.085,0xff7a4d)
+    if(walk)segment(local(x,-.31,-.2),local(x,-.32-walk*(.28+.065*sin(t*35)),-.27),.071,.008,0x51ffff)
+   }
+  }else{
+   // Waxed canvas pack, flap, rolled trail map and leather straps.
+   oval(local(0,-.11,-.175),.207,.237,.119,0x96512f,torsion)
+   oval(local(0,-.158,-.232),.171,.139,.073,0xb86734,torsion)
+   oval(local(0,-.032,-.236),.198,.123,.067,0xbe7138,torsion)
+   segment(local(-.197,.065,-.21),local(.197,.065,-.21),.055,.055,sage)
+   for(const side of [-1,1]){
+    segment(local(.122*side,.065,-.21),local(.147*side,.065,-.21),.06,.06,leather)
+    segment(local(.088*side,-.174,-.296),local(.088*side,-.04,-.297),.015,.017,leather,6)
+    segment(local(.088*side,-.115,-.3),local(.088*side,-.088,-.3),.018,.018,0xdab366,6)
+    const path=[[.152,.03,-.171],[.173,.079,-.048],[.166,.047,.087],[.147,-.124,.113],[.166,-.264,.065],[.177,-.285,-.098]]
+    const strap=path.map(([x,y,z])=>local(side*x,y,z))
+    strap.slice(1).forEach((q,i)=>segment(strap[i],q,.022,.022,leather,6))
+    segment(local(side*.15,-.105,.115),local(side*.15,-.077,.117),.024,.023,0xd7a24d,6)
+   }
   }
   // Scarf and short sleeves.
   oval(local(0,.103,.013),.143,.055,.135,rust,torsion)
@@ -178,6 +190,21 @@ export function miniature(canvas,portrait=false){
   const glance=.24*sin(t*1.07)*rest+.09*sin(t*2.1+.34)+.3*point
   const look=torsion+glance
   const head=(x,y,z)=>add(face,rot([x,y,z],look))
+  if(space){
+   oval(head(0,.037,0),.299,.31,.286,0xe6f2ff,look,0,16)
+   oval(head(0,.048,.125),.278,.24,.211,0x334a87,look,0,16)
+   oval(head(0,.051,.172),.251,.212,.184,0x182254,look,0,16)
+   for(const side of [-1,1]){
+    oval(head(side*.284,.018,-.003),.058,.12,.109,0x687ccc,look)
+    oval(head(side*.324,.021,0),.033,.084,.08,0x6affff,look)
+    oval(head(side*.084,.057,.346),.021,t%4.75>4.61?.006:.05,.016,0x87ffff,look)
+   }
+   oval(head(-.119,.193,.278),.065,.021,.018,0xe2ffff,look,.48)
+   segment(head(.221,.137,-.074),head(.245,.352,-.096),.014,.014,0x8695dc,6)
+   oval(head(.245,.352,-.096),.041,.041,.041,0xff7298,look)
+   ctx.putImageData(bitmap,0,0)
+   return
+  }
   oval(face,.177,.205,.175,skin,look,0,14)
   oval(head(0,-.058,.027),.159,.141,.144,0xeab389,look,0,12)
   oval(head(0,-.052,.167),.023,.024,.021,skin,look)

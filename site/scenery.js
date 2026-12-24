@@ -19,12 +19,16 @@ function landmarks(id,tier){
     tier===2?'tower':tier===3?'castle':'house',
     ['greenhouse','observatory','pier','castle'][order],tier===2?'greenhouse':'house']
 }
+const stations={
+ cloud:['container skyport','server racks','wind turbine','weather radar'],
+ game:['trajectory launcher','pixel forge arcade','low gravity test dome','telemetry dish']
+}
 export function decorations(id,tier){
   const industry=industrialSpots(id,tier),plan=layout(id,tier)
   const spots=(industry?.map(([name])=>name)||landmarks(id,tier)).map((item,i)=>{
     const [x,y]=project(...plan.sites[i],[74,71,77,60][i]*footprint(plan,i,item)[1])
     const area=x<35?'west':x>65?'east':y<39?'north':'south'
-    const label=(industry?'':area+' ')+(item==='tower'?'radio tower':item)
+    const label=stations[id]?.[i]||(industry?'':area+' ')+(item==='tower'?'radio tower':item)
     const origin=item==='tower'?-18:item==='lighthouse'?-1:43
     return `<button type="button" data-prop="${item}" class="landmark" style="left:${x}%;top:${y}%;--origin:${origin}%" aria-label="Explore ${label}" title="${label}">
         <span aria-hidden="true"><i></i><i></i></span></button>`

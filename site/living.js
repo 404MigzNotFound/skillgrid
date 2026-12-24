@@ -139,7 +139,13 @@ function traveler(view,el,key,earned,focus,follow,islands){
    const stride=Math.min(len,dt*16*a.multiplier*a.walk)
    remaining=Math.max(0,remaining-stride)
    const cycle=a.phase+stride/(a.width*.059*Math.sqrt(a.multiplier))
-   if(Math.floor(cycle*2)!==Math.floor(a.phase*2)){
+   if(key==='game'){
+    // Emit from alternating nozzles behind the torso at most 20 times/s.
+    if(stride&&(!a.dust.length||a.dust.at(-1).age>=.05)){
+     const sin=Math.sin(a.heading),cos=Math.cos(a.heading),side=a.phase<.5?1:-1
+     a.dust.push({x:a.x*10+a.width*(side*.09*cos-.15*sin),y:a.y*8-a.width*(side*.04*sin+.045*cos),age:0})
+    }
+   }else if(Math.floor(cycle*2)!==Math.floor(a.phase*2)){
     const side=Math.floor(cycle*2)%2?1:-1
     a.dust.push({x:a.x*10+side*5*Math.cos(a.heading),y:a.y*8-side*3*Math.sin(a.heading),age:0})
    }
@@ -204,7 +210,10 @@ export function arrive(view,id,focus,camera,follow){
  const islands=archipelago(view,id,reduced,refresh)
  const walker=el?traveler(view,el,id,open,focus,follow,islands):null
  if(!walker){actor=null;islands.interactions(null)}
- const effects=weatherPass(view,sky)
+ // Above the cloud line and in orbit, the horizon interprets the
+ // forecast. Inherit the live lighting clock without surface precipitation.
+ const high=id==='cloud'||id==='game'
+ const effects=weatherPass(view,high?Object.assign(Object.create(sky),{weather:'calm'}):sky)
  function measure(z,pan,viewport,isletWidth,y){
   islands.measure(z,pan,viewport,isletWidth,y);walker?.measure(z,isletWidth)
  }
