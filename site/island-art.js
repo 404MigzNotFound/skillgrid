@@ -8,10 +8,13 @@ export function islandArt(id,tier){
   return (id==='music'?'./':'./islands/')+id+(tier?'-'+tier:'')+'.webp'
 }
 // Landmark hit areas and motion paths share the sprite's projection.
+export function industrialSpots(id,tier){
+  return id==='cloud'&&tier===3?[['warehouse',26,42],['server pods',33,21],['turbine',86,24],['container crane',61,35]]:districts[id]
+}
 export function industry(id,tier){
   if(!(id in districts))return ''
   const port=id==='cloud'&&tier===3
-  const spots=port?[['warehouse',26,42],['server pods',33,21],['turbine',86,24],['container crane',61,35]]:districts[id]
+  const spots=industrialSpots(id,tier)
   const buttons=spots.map(([name,x,y])=>`<button class="landmark" data-prop="${name}" aria-label="Explore ${name}" title="${name}" style="left:${x}%;top:${y}%;--origin:45%"><span></span></button>`).join('')
   const cargo=Array.from({length:2+tier},(_,i)=>`<i style="animation-delay:-${i*4.5/(2+tier)}s"></i>`).join('')
   const motion=id==='software'?`<div class="bridge-cars">${cargo}</div><i class="data-glow"></i>`:
