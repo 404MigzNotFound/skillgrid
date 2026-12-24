@@ -189,15 +189,30 @@ function decision(root,tell,n){
   let current=0
   function draw(){
     const row=cases[current],options=row.choices||d.options
-    root.innerHTML=`<div class="decisions"><strong>${esc(row.question||row.prompt)}</strong>
+    root.innerHTML=`<div class="decisions"><strong class="drag-card">${esc(row.question||row.prompt)}</strong>
       <svg viewBox="0 0 500 56" preserveAspectRatio="none" aria-hidden="true">${options.map((_,k)=>{
         const x=500*(k+.5)/options.length
         return `<path class="decision-wire" style="animation-delay:${k*-.28}s" d="M250 0C250 36 ${x} 14 ${x} 55" fill="none" stroke="currentColor" stroke-dasharray="5 4" stroke-width="2"/>`
       }).join('')}</svg><div class="bins">${options.map((t,i)=>`<button class="chip" data-tilt data-bin="${i}">${esc(t)}</button>`).join('')}</div>
       <button class="another" data-next>Next example ${icon('right',15)}</button></div>`
-    tell('Choose a match to test your reasoning.')
+    tell('Drag the card onto a match, or tap a destination.')
     const paths=root.querySelectorAll('.decision-wire')
     const bins=root.querySelectorAll('[data-bin]')
+    const card=root.querySelector('.drag-card')
+    card.onpointerdown=e=>{
+      if(e.button)return
+      card.setPointerCapture(e.pointerId)
+      const reset=()=>{card.style.translate='';card.onpointermove=null;card.onpointerup=null}
+      card.onpointermove=m=>{card.style.translate=(m.clientX-e.clientX)+'px '+(m.clientY-e.clientY)+'px'}
+      card.onpointercancel=reset
+      card.onpointerup=m=>{
+        const target=Array.from(bins).find(el=>{
+          const r=el.getBoundingClientRect()
+          return m.clientX>=r.left&&m.clientX<=r.right&&m.clientY>=r.top&&m.clientY<=r.bottom
+        })
+        reset();target?.click()
+      }
+    }
     bins.forEach((b,i)=>b.onclick=()=>{
       bins.forEach((v,j)=>{
         v.classList.toggle('active',i===j)
@@ -290,9 +305,12 @@ function checklist(root,tell,n){
   const {options,correct,reason}=n.drill
   root.innerHTML=`<div class="instrument checklist"><svg viewBox="0 0 500 64" aria-hidden="true">
     ${options.map((_,i)=>`<g transform="translate(${i*100+50} 30)">
-      <circle r="23" stroke="currentColor" fill="var(--panel)" stroke-width="3"/>
+      <circle data-link="${i}" r="23" stroke="currentColor" fill="var(--panel)" stroke-width="3"/>
       <text fill="currentColor" y="6" font-size="18" text-anchor="middle">${i+1}</text></g>`).join('')}</svg>
     ${options.map((label,i)=>`<button data-tilt aria-pressed="false" data-option="${i}"><b>${i+1}</b>${esc(label)}</button>`).join('')}</div>`
+  for(const point of root.querySelectorAll('[data-link]')){
+    point.parentElement.onclick=()=>root.querySelector('[data-option="'+point.dataset.link+'"]').click()
+  }
   const picked=new Set()
   tell(`Select ${correct.length} actions to build a plan.`)
   root.querySelectorAll('[data-option]').forEach((b,i)=>{
@@ -338,6 +356,8 @@ function route(root,tell,n){
     tell(steps[i-1][1])
   })
 }
+import {explore,arrange} from './explorers.js'
+import {workshop} from './workshops.js'
 import {mountStudio} from './studio.js'
 import {correct as rewardChoice,retry} from './game.js'
 export function mountFigure(shell,n){
@@ -346,10 +366,13 @@ export function mountFigure(shell,n){
   root.dataset.sim=n.lab
   root.dataset.kind=n.drill?.kind||'explore'
   function reset(){
-    if(n.drill?.kind==='music'){
+    if(n.drill?.kind==='workshop')workshop(root,tell,n)
+    else if(n.drill?.kind==='music'){
       if(root.resetStudio)root.resetStudio()
       else mountStudio(root,tell,n)
-    }else if(['cia','osi'].includes(n.lab))layers(root,tell,n.lab==='osi')
+    }else if(explore(root,tell,n))return
+    else if(n.drill?.kind==='order')arrange(root,tell,n)
+    else if(['cia','osi'].includes(n.lab))layers(root,tell,n.lab==='osi')
     else if(n.lab==='orders')orderBook(root,tell,range)
     else if(n.lab==='candles')market(root,tell)
     else if(['dot','neural'].includes(n.lab))model(root,tell,n.lab==='neural')

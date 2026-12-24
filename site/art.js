@@ -1,5 +1,8 @@
 // Local stroke icons share a 24-unit grid.
 const shapes={
+  software:'M7 6l-6 6 6 6M17 6l6 6-6 6M14 3l-4 18',
+  game:'M7 5h10q4 0 5 12t-6-1H8q-7 7-6 1T7 5ZM6 11h4M8 9v4M15 12h1M18 9h1',
+  cloud:'M6 19a5 5 0 0 1-1-10 7 7 0 0 1 14 1 4.5 4.5 0 1 1 0 9H6Z',
   music:'M9 18V5l12-3v13M9 9l12-3M9 18a3.5 3 0 1 1-7 0 3.5 3 0 0 1 7 0M21 15a3.5 3 0 1 1-7 0 3.5 3 0 0 1 7 0',
   star:"m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z",timer:"M21 14a9 9 0 1 1-18 0 9 9 0 0 1 18 0M9 1h6M12 9v5l3 2M18 6l2-2",
   tree:'M12 2 7 7l5 5 5-5-5-5zM12 12v2M5 16v-2h14v2M2 19l3-3 3 3-3 3zM16 19l3-3 3 3-3 3z',

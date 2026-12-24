@@ -84,15 +84,21 @@ function render(focus=false,action){
   app.dataset.track=path.id
   app.innerHTML=`${store.available?'':'<p role="status">Storage unavailable. Progress lasts until this tab reloads.</p>'}
     ${screen==='trophy'?awards():screen==='map'?roadmap():paths()+directory()}`
+  centerTrack()
   wireMap(app,path.id,focus)
   if(screen==='flask'&&compactLabs.matches)app.querySelector('.lab-book').open=false
   if(screen!=='trophy')mountFigure(app.querySelector('.stage'),node)
   animateTabs?.()
 }
+function centerTrack(){
+  const strip=app.querySelector('.paths'),pill=strip?.querySelector('[aria-pressed=true]')
+  if(pill)strip.scrollLeft=pill.offsetLeft-(strip.clientWidth-pill.offsetWidth)/2
+}
+window.addEventListener('resize',centerTrack)
 function paths(){
   return `<div class="disciplines"><section class="paths" aria-label="Disciplines">${data.paths.map(s=>
     `<button style="${theme(s)}" class="path" data-path="${s.id}" aria-pressed="${s===path}">
-      ${icon(s.id==='ai'?'cpu':s.id==='trade'?'candles':s.icon,19)}<span>${s.id==='ai'?'AI':s.title}</span></button>`
+      ${icon(s.id==='ai'?'cpu':s.id==='trade'?'candles':s.icon,19)}<span>${s.id==='ai'?'AI':s.short||s.title}</span></button>`
   ).join('')}</section>
   </div>`
 }
@@ -511,7 +517,7 @@ function briefing(button){
   const drawer=document.createElement('section')
   drawer.className='briefing'
   drawer.innerHTML=`<div><strong>${esc(node.title)}</strong><button class="tool" aria-label="Close briefing">${icon('x',18)}</button></div>
-    ${node.drill?.kind==='music'?
+    ${['music','workshop'].includes(node.drill?.kind)?
       '<div class="score-guide">'+[...node.points,node.example].map((t,i)=>'<p><b>'+node.route[i]+'</b> '+esc(t)+'</p>').join('')+'</div>':
       `<video src="./briefings/${node.id}.webm" muted controls playsinline loop ${reduced()?'':'autoplay'} aria-label="${esc(node.title)} visual briefing"></video>`}
     <details><summary>Read briefing</summary>${[...node.points,node.example].map(t=>`<p>${esc(t)}</p>`).join('')}</details>`

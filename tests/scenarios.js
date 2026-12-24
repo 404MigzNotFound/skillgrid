@@ -17,6 +17,7 @@ const settings={
 function solve(n){
   const d=n.drill
   if(!d)return solutions[n.lab]
+  if(d.kind==='workshop')return [...d.steps.map(k=>'do:'+k),'verify']
   if(d.kind==='music')return d.targets.flatMap(t=>[...[t].flat().map(v=>'play:'+v),'check'])
   if(d.kind==='prompt')return [0,1,2,3,'run']
   if(d.kind==='tune')return [...settings[n.lab].map((v,i)=>['v'+i,v]),'confirm']

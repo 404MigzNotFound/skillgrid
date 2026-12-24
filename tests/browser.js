@@ -1,3 +1,4 @@
+import {checkExpansion} from './expansion-browser.js'
 import {checkIslands,checkBonus} from './music-browser.js'
 import { solve } from './scenarios.js'
 import assert from 'node:assert/strict'
@@ -8,7 +9,7 @@ import {prepare,total} from '../site/course.js'
 const data=prepare(JSON.parse(readFileSync('dist/data/roadmap.json','utf8')))
 const nodes=data.paths.flatMap(s=>s.nodes)
 for(const n of nodes){
-  if(n.drill?.kind==='music'){
+  if(['music','workshop'].includes(n.drill?.kind)){
     assert.equal(n.points.length,2)
     assert.ok(n.example)
     continue
@@ -234,6 +235,19 @@ try{
           const el=document.querySelector('#lab [data-field="'+key+'"]')
           el.value=String(value)
           el.dispatchEvent(new Event('input',{bubbles:true}))
+        }else if(String(move).startsWith('do:')){
+          const cmd=move.slice(3),[name,v]=cmd.split('=')
+          const target=document.querySelector('dialog [data-cmd="'+cmd+'"]')
+          if(target)target.click()
+          else if(['on','off'].includes(v)){
+            const toggle=document.querySelector('dialog [data-cmd^="'+name+'="]')
+            if(toggle?.getAttribute('aria-pressed')!==String(v==='on'))throw Error('Wrong toggle '+name)
+          }else{
+            const knob=document.querySelector('dialog [data-knob="'+name+'"]')
+            if(!knob)throw Error('Missing workshop control '+cmd)
+            knob.value=v
+            knob.dispatchEvent(new Event('input',{bubbles:true}))
+          }
         }else if(String(move).startsWith('play:')){
           const value=move.slice(5)
           const studio=document.querySelector('dialog .studio')
@@ -439,10 +453,12 @@ try{
   await click('article.unlocked button')
   assert.match(await page.locator('dialog .exhibit small').innerText(),/Unlocked/)
   await action('close')
-  console.log('PASS all 124 Quick Play and Timed runs, timer expiry, isolated progress and 20 boss unlocks')
+  console.log('PASS all 196 Quick Play and Timed runs, timer expiry, isolated progress and 32 boss unlocks')
   await checkBonus(page,earned)
   await action('profile');await action('reset');await action('erase')
   assert.equal((await page.locator('.stats .xp').innerText()).trim(),'0 XP')
+  await page.setViewportSize({width:360,height:800})
+  await checkExpansion(page,data)
   const account=await browser.newPage({viewport:{width:360,height:800}})
   account.on('pageerror',e=>errors.push(e.message))
   await account.route('**/config.js',route=>route.fulfill({contentType:'text/javascript',

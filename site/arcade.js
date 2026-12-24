@@ -1,3 +1,4 @@
+import {islandArt} from './island-art.js'
 import {icon} from './art.js'
 import {escapeText as esc} from './widgets.js'
 
@@ -41,6 +42,9 @@ export function stopwatch(el,n,expire){
 }
 
 const props={
+  software:['server','screen','books','chip','globe','key','bars','model'],
+  game:['model','chip','screen','globe','bars','books','coins','pass'],
+  cloud:['server','globe','chip','pass','screen','lock','bars','model'],
   music:['books','screen','pass','globe','bars','model','chip','mail'],
   cyber:['lock','mail','key','pass','globe','screen','server','books'],
   net:['server','screen','globe','pass','mail','model','chip','books'],
@@ -69,7 +73,7 @@ export function board(path,n,tiers,levels,progress,times,locked,figure,streak){
       <div class="lab-number"><span>Lab ${chapter}</span><span class="stars" aria-label="Difficulty ${difficulty} of 4">${[1,2,3,4].map(k=>icon('star',15,k<=difficulty)).join('')}</span></div>
       <div class="lab-banner"><div><h2>${esc(n.title)}</h2>
       <div class="mission-flags"><small>Target · ${budget(n)}s</small>${progress.done.includes(n.id)?'<small>Mastered</small>':''}${streak>=2?'<small>Hot streak · '+streak+' days</small>':''}${best?'<small>Personal best</small>':''}</div></div>
-      <img alt="" src="./${path.id==='music'?'':'islands/'}${path.id}${difficulty>1?'-'+(difficulty-1):''}.webp"></div>
+      <img alt="" src="${islandArt(path.id,difficulty-1)}"></div>
       <p>${esc(n.summary)}</p>
       ${figure}
       <div class="record"><span>${icon('trophy',16)} ${score==null?'No quiz score':score+' / 2 quiz'}</span>

@@ -1,3 +1,4 @@
+import {islandArt,industry} from './island-art.js'
 import {decorations,animateWorld} from './scenery.js'
 import {icon} from './art.js'
 import {reduced} from './game.js'
@@ -40,11 +41,11 @@ function route(ps,mini=false){
   </svg>`
 }
 function scenery(id,index,active){
-  const file=(id==='music'?'./':'./islands/')+id+(index?'-'+index:'')+'.webp'
+  const file=islandArt(id,index)
   return `<div class="shoal" aria-hidden="true"></div>
     <div class="scene">
     <img class="island" ${active?'src="'+file+'" fetchpriority="high"':'data-src="'+file+'"'} width="1760" height="1408" alt="" draggable="false">
-    ${decorations(id,index)}</div>
+    ${industry(id,index)||decorations(id,index)}</div>
     <button type="button" data-prop="boat" class="skiff" aria-label="Splash the sailboat"><span aria-hidden="true"><i></i><i></i></span></button>
     <div class="breeze" aria-hidden="true"><i></i><i></i><i></i></div>
     <svg class="gulls" viewBox="0 0 80 54" aria-hidden="true">
