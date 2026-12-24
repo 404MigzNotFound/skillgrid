@@ -53,6 +53,7 @@ site/
 tests/
   core.test.js                  Logic and 24 lab solutions
   browser.js                    Chrome end-to-end checks
+  scenarios.js                  Sample actions for all 24 challenges
 ```
 
 ### Edit a module
@@ -83,7 +84,7 @@ npm.cmd run test:browser
 node serve.js --dist
 ```
 
-The browser test requires Google Chrome. Pages serves only the built `dist/` folder. In [Settings → Pages](https://github.com/404MigzNotFound/skillgrid/settings/pages), select **GitHub Actions** as the source. The workflow runs on every push to main. You can also run it from the Actions tab.
+The browser test requires Google Chrome. Pages serves only the built `dist/` folder. In [Settings → Pages](https://github.com/404MigzNotFound/skillgrid/settings/pages), select **GitHub Actions** as the source. The workflow runs all 24 labs in Chrome, deploys on every push to main, and checks the published commit, roadmap and core assets. You can also run it from the Actions tab.
 
 After editing files in the cloned repository, review your changes and push them.
 
