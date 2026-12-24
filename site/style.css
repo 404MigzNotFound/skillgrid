@@ -309,3 +309,6 @@ dd{text-align:right}
  .listing .node-name{overflow-wrap:anywhere}
  .details,.detail,.tree,.workspace,.modal-body>*,.task,#lab>*{min-width:0}
 }
+
+.matrix.rubric>div{background:#2a293c;color:#c7c6da}
+.matrix.rubric>div.met{background:#15332e;color:var(--mint)}

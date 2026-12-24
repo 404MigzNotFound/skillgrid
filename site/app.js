@@ -95,14 +95,14 @@ function roadmap(){
 function detail(){
   const m=group(node),ns=members(m),i=path.modules.indexOf(m)
   return `${skyline(path.id)}<div class="details"><div class="eyeline"><span>Module ${number(i+1)} / ${path.modules.length}</span>${level(node)}</div>
-    <h2>${m.title}</h2>${tags(node)}
+    <h2>${m.topic||m.title}</h2>${tags(node)}
     ${ns.length>1?`<div class="parts">${ns.map(n=>`<button data-part="${n.id}" aria-pressed="${node===n}">${icon(done(n)?'check':locked(n)?'lock':'right',14)} ${n.title}</button>`).join('')}</div>`:''}<p>${node.summary}</p>${meta(node)}
     ${locked(node)?`<small class="prereq">${icon('lock',14)} Next required lesson · ${current(path).title}</small>`:''}
     <button class="primary" data-open="${node.id}">${done(node)?'Review lesson':locked(node)?'Practice only':p.checkpoints[node.id]?'Resume quiz':'Start lesson'} ${icon('right',19)}</button></div>`
 }
 function directory(){
   return `<section class="directory" aria-label="${path.title} labs">${path.nodes.filter(n=>n.level===node.level).map(n=>`<button class="panel labcard" data-open="${n.id}">
-    <span class="eyeline">${icon(n.icon,25)}${level(n)}</span><strong>${n.title}</strong><p>${n.task}</p>
+    <span class="eyeline">${icon(n.icon,25)}${level(n)}</span><strong>${n.title}</strong><small>${group(n).title}</small><p>${n.task}</p>
     <span class="go">${locked(n)?'Practice only':done(n)?'Review lab':'Open lab'} ${icon('right',17)}</span></button>`).join('')}</section>`
 }
 function awards(){
@@ -124,7 +124,7 @@ function profile(confirm=false){
   const {xp,streak}=progress(data,p)
   modal('Your progress',`<div class="modal-body"><p>${p.done.length} / ${all().length} lessons · ${xp} / ${total(all())} XP · ${streak} day streak</p>
     ${data.paths.map(s=>`<div class="summary" style="${theme(s)}">${s.title} · ${s.nodes.filter(done).length}/${s.nodes.length}${meter(s.nodes.filter(done).length,s.nodes.length)}</div>`).join('')}
-    <p>Progress is saved in this browser when storage is available. Complete a lab and its quiz on consecutive local dates to keep your streak. Reviews count toward streaks.</p>
+    <p>Progress stays in this browser when storage is available. Finish a lesson or review each day to keep your streak.</p>
     ${confirm?'<p>This will erase all your local XP, badges and progress.</p><button class="chip danger" data-action="erase">Erase progress</button> <button class="chip" data-action="profile">Cancel</button>':'<button class="chip" data-action="reset">Reset progress</button>'}</div>`)
 }
 function phase(active){
@@ -140,7 +140,7 @@ function loadRoute(){
   let last
   try{last=localStorage.getItem(TRACK)}catch{}
   const s=data.paths.find(x=>x.id===(id||last))||data.paths[0]
-  const found=!extra&&s.id===id&&s.nodes.find(x=>x.id===part||x.module===part)
+  const found=!extra&&s.id===id&&(s.nodes.find(x=>x.id===part)||pick(s.nodes.filter(x=>x.module===part)))
   const history=window.history.state||{}
   const selected=s.nodes.find(x=>x.id===history.selected)
   select(s,found||selected||current(s))
@@ -304,7 +304,7 @@ document.addEventListener('click',e=>{
     case 'quiz':quiz();break
     case 'retry':restart();if(stage)predict();break
     case 'restart':restart();if(stage)practice();break
-    case 'resume':screen='map';start(current(path));break
+    case 'resume':screen='map';node=current(path);render();start(node);break
   }
 })
 dialog.addEventListener('cancel',e=>{e.preventDefault();leave()})
