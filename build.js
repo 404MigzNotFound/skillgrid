@@ -1,3 +1,5 @@
+import {prepare} from './site/course.js'
+import {cases} from './site/cases.js'
 import {createRequire} from 'node:module'
 import {resolve} from 'node:path'
 import {configStatus} from './site/cloud.js'
@@ -17,7 +19,14 @@ for(const [id,name] of [['inter','Inter'],['figtree','Figtree'],['bricolage-grot
   copyFileSync(font+'/LICENSE','dist/'+name+'-LICENSE.txt')
 }
 writeFileSync('dist/tailwind.css',readFileSync('utilities.css','utf8')+readFileSync('site/tailwind.css','utf8'))
-writeFileSync('dist/version.json',JSON.stringify({commit:process.env.GITHUB_SHA || 'local'}))
+const course=prepare(JSON.parse(readFileSync('site/data/roadmap.json','utf8')))
+const lessons=course.paths.flatMap(p=>p.nodes)
+const manifest={commit:process.env.GITHUB_SHA||'local',tracks:course.paths.length,
+  modules:course.paths.flatMap(p=>p.modules).length,lessons:lessons.length,
+  quizzes:lessons.flatMap(n=>n.quizzes).length,scenarios:cases.length}
+if(manifest.tracks!==8||manifest.lessons!==196||manifest.modules!==114||manifest.quizzes!==392||manifest.scenarios!==32)
+  throw Error('Incomplete Skillgrid release')
+writeFileSync('dist/version.json',JSON.stringify(manifest))
 
 buildSync({
   stdin:{contents:"export { createClient } from '@supabase/supabase-js'",resolveDir:resolve('sdk')},
