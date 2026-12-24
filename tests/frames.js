@@ -5,6 +5,37 @@ import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import assert from 'node:assert/strict'
 
+// Use the same 120-frame window for button zooms and continuous drags.
+// Keep the mouse pressed in Chromium during a drag. Dispatch one move
+// per frame in the page so protocol round trips don't pace the test.
+async function record({mode,x,y,width}){
+ const frame=()=>new Promise(requestAnimationFrame)
+ const ds=[],view=document.querySelector('.map-window')
+ const plane=view.querySelector('.canvas')
+ const island=view.querySelector('.active .island'),initial=island.width
+ const start=plane.style.transform
+ let changed=false
+ let prev=await frame()
+ for(let i=0;i<120;i++){
+  if(mode==='camera'&&i%30===0)document.querySelector('[data-zoom="'+(i%60?'reset':'in')+'"]').click()
+  if(mode==='drag'){
+   const t=i/119*Math.PI*4
+   view.dispatchEvent(new PointerEvent('pointermove',{
+    pointerId:1,pointerType:'mouse',isPrimary:true,buttons:1,bubbles:true,
+    clientX:x-width*.18*(1-Math.cos(t)),clientY:y+18*Math.sin(t)
+   }))
+  }
+  const now=await frame()
+  ds.push(now-prev)
+  prev=now
+  if(plane.style.transform!==start)changed=true
+  if(island.width<initial)throw Error('Island lost resolution during '+mode)
+ }
+ if((mode==='camera'||mode==='drag')&&!changed)throw Error('Stationary camera during '+mode)
+ const fps=120000/ds.reduce((a,b)=>a+b,0)
+ return {fps:+fps.toFixed(1),p95:+ds.sort((a,b)=>a-b)[113].toFixed(1),over25ms:ds.filter(v=>v>25).length}
+}
+
 const server=spawn(process.execPath,['serve.js','--dist'],{stdio:['ignore','pipe','inherit']})
 let browser
 try{
@@ -27,27 +58,21 @@ try{
         await Promise.all([...document.querySelectorAll('.active img')].map(el=>el.decode()))
       })
       await page.waitForTimeout(850)
-      const result=await page.evaluate(async()=>{
-        const frame=()=>new Promise(requestAnimationFrame)
-        const record=async moving=>{
-          const ds=[]
-          let prev=await frame()
-          for(let i=0;i<120;i++){
-            if(moving&&i%30===0)document.querySelector('[data-zoom="'+(i%60?'reset':'in')+'"]').click()
-            const t=await frame()
-            ds.push(t-prev)
-            prev=t
-          }
-          const fps=120000/ds.reduce((a,b)=>a+b,0)
-          return {fps:+fps.toFixed(1),p95:+ds.sort((a,b)=>a-b)[113].toFixed(1),over25ms:ds.filter(v=>v>25).length}
-        }
-        const idle=await record(false),camera=await record(true)
-        document.querySelector('.stage').scrollIntoView({block:'center',behavior:'instant'})
-        await new Promise(resolve=>setTimeout(resolve,500))
+      const idle=await page.evaluate(record,{mode:'idle'})
+      const camera=await page.evaluate(record,{mode:'camera'})
+      const box=await page.locator('.map-window').boundingBox()
+      const x=box.x+box.width*.58,y=box.y+box.height*.45
+      await page.mouse.move(x,y)
+      await page.mouse.down()
+      const drag=await page.evaluate(record,{mode:'drag',x,y,width:box.width})
+      await page.mouse.up()
+      await page.evaluate(()=>document.querySelector('.stage').scrollIntoView({block:'center',behavior:'instant'}))
+      await page.waitForTimeout(500)
+      await page.evaluate(()=>{
         const bounds=document.querySelector('.figure').getBoundingClientRect()
         if(bounds.top<0||bounds.bottom>innerHeight)throw Error('Sandbox outside the viewport')
-        return {idle,camera,sandbox:await record(false)}
       })
+      const result={idle,camera,drag,sandbox:await page.evaluate(record,{mode:'sandbox'})}
       console.log(mobile?'mobile':'desktop',track,JSON.stringify(result))
     }
     assert.deepEqual(errors,[])

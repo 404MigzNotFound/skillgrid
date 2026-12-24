@@ -2,14 +2,14 @@ import {drawing,random,iso,tone,tau,slope} from './drawing.js'
 import {layout,footprint,ground,closest} from './layout.js'
 import {details,wind,monument} from './idle.js'
 import {respond} from './reactions.js'
-import {reduced} from './game.js'
 import {building} from './landmarks.js'
 import {project,east,bend,spacing,streets,walkTo} from './walkways.js'
 
 const iron='#384748',wood='#a76540',ivory='#fff1ce'
 function canvas(w,h,density){
- const bitmap=document.createElement('canvas')
- bitmap.width=Math.ceil(w*density);bitmap.height=Math.ceil(h*density)
+ const width=Math.ceil(w*density),height=Math.ceil(h*density)
+ const bitmap=typeof document==='undefined'?new OffscreenCanvas(width,height)
+  :Object.assign(document.createElement('canvas'),{width,height})
  const c=bitmap.getContext('2d',{willReadFrequently:density===.5})
  c.scale(density,density)
  c.lineJoin='round';c.lineCap='round'
@@ -79,17 +79,15 @@ function paving(d,plan,rand){
 
 // Set the progress dashes into the paving, below the player and props.
 // Use the actual route through each junction, including timber spans.
-function trail(d,plan,land){
- const quests=[...land.querySelectorAll('.node')]
+function trail(d,plan,{quests,accent}){
  const roads=streets(plan.id,plan.tier)
- const accent=getComputedStyle(land).getPropertyValue('--deep').trim()||'#a76540'
  const {c,line}=d
  c.save()
  c.setLineDash([2,9])
  for(let i=quests.length-2;i>=0;i--){
   const a=roads.points[roads.stops[i]],b=roads.points[roads.stops[i+1]]
   const points=[a,...walkTo(roads,a[0],a[1],b[0],b[1])]
-  const open=!quests[i].classList.contains('locked')
+  const open=quests[i]
   c.globalAlpha=open?.8:.92
   line(points.map(([x,y])=>[x*10,y*8]),open?accent:'#fffbe7',open?3.4:3)
  }
@@ -299,14 +297,14 @@ function span(d,sign,rail){
 }
 
 const size=1200
-function model(land,tier,id,scale){
+export function model(source,tier,id,scale){
  const floor=canvas(size,800,scale)
  floor.translate(100,0)
  const base=drawing(floor),objects=[],spans=[]
  const rand=random(193+Math.max(0,id.charCodeAt(0))*173+tier*431)
  const plan=layout(id,tier)
  base.local(500,404,()=>shore(base,rand,plan))
- trail(base,plan,land)
+ trail(base,plan,source)
  if(tier>0)spans.push(-1)
  if(tier<3)spans.push(1)
  for(const s of spans){span(base,s,0);span(base,s,-1)}
@@ -343,7 +341,7 @@ function model(land,tier,id,scale){
  }
  // Keep footprints in the four beds. Small props are anchored beside the
  // sidewalk, leaving the centerline free even at the corners.
- const kinds=Array.from(land.querySelectorAll('.landmark'),el=>el.dataset.prop)
+ const {kinds}=source
  plan.sites.forEach(([u,v],i)=>{
   const size=footprint(plan,i,kinds[i])
   prop(u,v,256,250,100*size[0],d=>{
@@ -407,7 +405,7 @@ function model(land,tier,id,scale){
  prop(plan.u,plan.v,100,105,34,plan.center==='fountain'?basin:d=>monument(d,plan.center),plan.center)
 
  objects.sort((a,b)=>a.y-b.y)
- return {floor:floor.canvas,objects,spans,plan,activity:1+.05*tier+.065*Number(land.dataset.growth)}
+ return {floor:floor.canvas,objects,spans,center:plan.center,activity:1+.05*tier+.065*source.growth}
 }
 
 function ring(c,x,y,actor){
@@ -436,7 +434,7 @@ function covers(o,x,y,w){
  return false
 }
 
-function composite(scene,c,scale,a,shift,dt,full,time){
+function composite(scene,c,scale,a,shift,dt,full,time,still){
  const {objects,floor,spans}=scene
  const d=drawing(c)
  const x=a?a.x*10-shift:-1000,y=a?a.y*8:0
@@ -444,7 +442,7 @@ function composite(scene,c,scale,a,shift,dt,full,time){
  const dest=a&&!a.ring.hidden
  // Landscapes update at 20 Hz. Walk cycles, clicks and fades retain the
  // full display cadence. Keep the same ambient pose for partial redraws.
- const now=reduced()?null:Math.floor(time*20)/20
+ const now=still?null:Math.floor(time*20)/20
  const advance=scene.time!==now
  scene.time=now
  let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
@@ -465,7 +463,7 @@ function composite(scene,c,scale,a,shift,dt,full,time){
  if(here&&newPose)dirty(...scene.previous)
  for(const o of objects){
   if(o.elapsed<1.65){
-   o.elapsed=reduced()?Infinity:o.elapsed+dt
+   o.elapsed=still?Infinity:o.elapsed+dt
    dirty(o.x-200,o.y-330,400,425)
   }
   if(o.kind==='tree'||o.kind==='bush'){
@@ -522,7 +520,7 @@ function composite(scene,c,scale,a,shift,dt,full,time){
    c.drawImage(o.bitmap,Math.round(o.left*scale)/scale,Math.round(o.top*scale)/scale,
     o.bitmap.width/scale,o.bitmap.height/scale)
   }
-  const active=o.index!==undefined||o.kind==='lamp'||o.kind===scene.plan.center
+  const active=o.index!==undefined||o.kind==='lamp'||o.kind===scene.center
   if(active||o.elapsed<1.65)d.local(o.x,o.y,()=>{
    if(o.size)c.scale(...o.size)
    if(active)details(d,o,now,scene.activity)
@@ -535,55 +533,118 @@ function composite(scene,c,scale,a,shift,dt,full,time){
  c.restore()
 }
 
-// Build only islands near the viewport. Keep the backing scale matched to
-// camera zoom as well as DPR without reallocating a bitmap every stride.
-export function archipelago(view,id){
+// Warm adjoining tiers while the player explores. Keep a bounded cache
+// and a single outstanding job so fast gestures can't queue stale builds.
+function release(scene){
+ scene?.floor.close?.()
+ for(const o of scene?.objects||[])o.bitmap.close?.()
+}
+export function archipelago(view,id,reduced,refresh){
  const islands=Array.from(view.querySelectorAll('.district'),(land,tier)=>{
   const el=land.querySelector('canvas.island')
-  return {el,land,tier,c:el.getContext('2d')}
+  const source={
+   kinds:Array.from(land.querySelectorAll('.landmark'),el=>el.dataset.prop),
+   quests:Array.from(land.querySelectorAll('.node'),el=>!el.classList.contains('locked')),
+   accent:getComputedStyle(land).getPropertyValue('--deep').trim()||'#a76540',
+   growth:Number(land.dataset.growth)
+  }
+  return {el,land,tier,source,c:el.getContext('2d')}
  })
- let width=0,zoom=1,ratio=0,pan=0,viewport=Infinity
- function measure(z,x=pan,w=viewport){
+ let width=0,zoom=1,ratio=0,pan=0,viewport=view.clientWidth
+ let worker,busy=false
+ function dispose(){
+  worker?.terminate()
+  worker=null
+  for(const item of islands){
+   release(item.scene);release(item.ready?.scene)
+   item.scene=item.ready=null
+  }
+ }
+ function fail(){
+  worker?.terminate()
+  worker=null
+  busy=false
+  refresh(view)
+ }
+ if(typeof Worker!=='undefined'&&typeof OffscreenCanvas!=='undefined'&&OffscreenCanvas.prototype.transferToImageBitmap){
+  try{
+   worker=new Worker(new URL('./island-worker.js',import.meta.url),{type:'module'})
+   worker.onerror=worker.onmessageerror=fail
+   worker.onmessage=({data})=>{
+    busy=false
+    const item=islands[data.tier]
+    if(!view.isConnected||!worker){release(data.scene);return}
+    release(item.ready?.scene)
+    item.ready=data
+    refresh(view)
+   }
+  }catch{fail()}
+ }
+ function measure(z,x=pan,w=viewport,isletWidth){
   pan=x;viewport=w;zoom=z
-  width=islands[0].el.parentElement.clientWidth
+  width=isletWidth??islands[0].el.parentElement.clientWidth
   ratio=Math.min(window.devicePixelRatio||1,3)
  }
  function paint(a,dt,time){
   if(!width||ratio!==Math.min(window.devicePixelRatio||1,3))measure(zoom)
   if(!width)return
-  // Spend the existing supersampling margin on small camera moves. Larger
-  // zooms round up in half-pixel increments to keep pinch gestures smooth.
+  // Keep the original supersampling margin, DPR and zoom buckets.
   const density=Math.max(1.6,Math.ceil(Math.max(1.2,ratio)*zoom*2)/2)
   const resolution=Math.min(3200,Math.max(1000,Math.ceil(width*density/100)*100))
   const scale=resolution/1000
+  const still=reduced()
+  let candidate,priority=Infinity
   for(const item of islands){
-   const {el,land,tier,c}=item
-   if(land.classList.contains('offstage')&&!land.classList.contains('active')){
-    if(item.scene){item.scene=null;el.width=el.height=1}
+   const {el,land,tier,c,source}=item
+   const center=Math.abs(pan+tier*spacing/100*width*zoom)
+   const distance=center/(width*zoom)
+   const active=land.classList.contains('active')
+   const onstage=active||!land.classList.contains('offstage')
+   const visible=center<viewport/2+width*zoom*.51
+   const hasWalker=a&&Math.abs(a.x-tier*spacing-50)<73
+   const needed=onstage||hasWalker||center<viewport/2+width*zoom*.6
+   // At high densities cache the next landing only when it approaches.
+   const near=distance<=(resolution<=1800?1.5:1.06)
+   if(!needed&&!near){
+    if(item.scene){release(item.scene);item.scene=null;el.width=el.height=1}
+    if(item.ready){release(item.ready.scene);item.ready=null}
     continue
    }
-   const full=!item.scene||item.scale!==scale
-   if(full){
-    item.scale=scale
-    el.width=resolution*1.2;el.height=resolution*.8
-    const next=model(land,tier,id,scale)
-    // Repainting a fixed layout at a new density preserves in-flight
-    // reactions and canopy fades. The object order is stable per island.
-    if(item.scene)next.objects.forEach((o,i)=>{
-     const previous=item.scene.objects[i]
-     o.elapsed=previous.elapsed
-     o.alpha=previous.alpha
-    })
-    item.scene=next
+   if(item.ready&&item.ready.scale!==scale){
+    release(item.ready.scene)
+    item.ready=null
    }
-   // A neighbor's bridge may be visible long before its town. Keep its
-   // cached deck, but only advance the landscape once it enters the view.
-   const center=pan+tier*spacing/100*width*zoom
-   const visible=Math.abs(center)<viewport/2+width*zoom*.46
-   const hasWalker=a&&Math.abs(a.x-tier*spacing-50)<73
-   if(full||visible||hasWalker||item.scene.previous){
-    composite(item.scene,c,scale,a,tier*spacing*10,dt,full,time)
+   let full=false
+   if(!item.scene||item.scale!==scale){
+    // Always supply a complete first frame, including on browsers without
+    // worker canvases. While zooming retain the last sharp frame until
+    // the new backing store can replace it in one paint.
+    if(item.ready||needed&&(!worker||!item.scene&&(visible||active||hasWalker))){
+     const next=item.ready?.scene??model(source,tier,id,scale)
+     item.ready=null
+     if(item.scene)next.objects.forEach((o,i)=>{
+      const previous=item.scene.objects[i]
+      o.elapsed=previous.elapsed
+      o.alpha=previous.alpha
+     })
+     release(item.scene)
+     item.scale=scale
+     item.scene=next
+     el.width=resolution*1.2;el.height=resolution*.8
+     full=true
+    }else if(worker&&!busy){
+     const rank=distance+(visible?0:4)
+     if(rank<priority){priority=rank;candidate=item}
+    }
    }
+   if(item.scene&&(full||visible||hasWalker||item.scene.previous)){
+    composite(item.scene,c,item.scale,a,tier*spacing*10,dt,full,time,still)
+   }
+  }
+  if(candidate){
+   busy=true
+   const {source,tier}=candidate
+   worker.postMessage({source,tier,id,scale})
   }
  }
  // A painted pixel is a hit even outside a landmark's accessible button.
@@ -660,5 +721,5 @@ export function archipelago(view,id){
   },{passive:true})
   view.addEventListener('pointerleave',()=>hover())
  }
- return {paint,measure,interactions,activate}
+ return {paint,measure,interactions,activate,dispose}
 }

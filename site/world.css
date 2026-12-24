@@ -355,7 +355,9 @@ body{isolation:isolate}
 .map-window .skiff svg{width:100%;display:block}
 .seascape{position:absolute;inset:0;display:none;pointer-events:none}
 body:has(.map-window) .seascape{display:block}
-.seascape.glide{transition:background-position .55s cubic-bezier(.22,.84,.27,1.065),background-size .55s cubic-bezier(.22,.84,.27,1.065)}
+/* 0.7 minimum zoom, plus half a repeating tile in either direction. */
+.seascape>div{position:absolute;inset:calc(-22% - 258px) calc(-22% - 386px);background-position:center;background-size:768px 512px;will-change:transform}
+.seascape>div:first-child{z-index:1}
 body:has(.map-window) .sea>i:not(.ripple){display:none}
 
 .map-window .jetty{position:absolute;pointer-events:auto;left:20%;top:66.5%;width:6%;aspect-ratio:1;overflow:visible;padding:0}

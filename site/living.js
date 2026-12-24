@@ -93,12 +93,11 @@ function traveler(view,el,key,earned,focus,follow,islands){
  a.ring=ring
  islands.interactions(a,walk)
  let paint,lastPaint=-1,total=0,remaining=0
- function measure(z){
-  const width=el.parentElement.clientWidth
+ function measure(z,width=el.parentElement.clientWidth){
   if(!width)return
   a.width=limit(100000/width,85,117)
   const pixels=Math.min(600,Math.ceil(a.width*width/1000*z*Math.max(2,Math.min(3,devicePixelRatio||1))/6)*6)
-  if(!paint||canvas.width!==pixels){
+  if(!paint||canvas.width<pixels||canvas.width>pixels*1.45){
    canvas.width=pixels;canvas.height=pixels*7/6
    paint=miniature(canvas);lastPaint=-1
   }
@@ -197,23 +196,23 @@ function traveler(view,el,key,earned,focus,follow,islands){
  }
  return {frame,measure,a}
 }
-export function arrive(view,id,focus,zoom,follow){
+export function arrive(view,id,focus,camera,follow){
  const land=view.querySelector('.active'),el=land.querySelector('.path-guide'),key=id+view.dataset.region
  const count=land.querySelectorAll('.node.done').length
  const open=last?.key===key&&count>last.count
- const islands=archipelago(view,id)
+ const islands=archipelago(view,id,reduced,refresh)
  const walker=el?traveler(view,el,id,open,focus,follow,islands):null
  if(!walker){actor=null;islands.interactions(null)}
- function measure(z,pan,viewport){
-  islands.measure(z,pan,viewport);walker?.measure(z)
+ function measure(z,pan,viewport,isletWidth){
+  islands.measure(z,pan,viewport,isletWidth);walker?.measure(z,isletWidth)
  }
  function frame(t,dt){
   walker?.frame(t,dt)
   islands.paint(walker?.a,dt,t)
  }
- measure(zoom)
+ measure(camera.z,camera.x)
  frame(0,0)
- animate(view,frame)
+ animate(view,frame,islands.dispose)
  if(open&&!reduced()){
   land.classList.add('unveiling')
   const newNode=land.querySelector('.node.ready')||land.querySelector('.boss')
