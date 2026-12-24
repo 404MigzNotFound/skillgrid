@@ -32,27 +32,10 @@
 .rain i{height:3%;width:1px;background:#edffff;animation:float-leaf 1.6s linear infinite}
 .flies i{height:4px;width:4px;background:#ffef9f;box-shadow:0 0 8px 3px #fff8a7;animation:float-leaf 5s alternate infinite}
 @keyframes float-leaf{0%{opacity:0;transform:translate(0,-24px)}50%{opacity:.8}100%{opacity:0;transform:translate(-22px,45px) rotate(35deg)}}
-.path-guide{position:absolute;width:clamp(27px,5cqw,51px);z-index:1;pointer-events:none;translate:-50% -50%}
-.sprig{display:block;width:100%;overflow:visible;pointer-events:none}
-.sprig g,.sprig .arm,.sprig .leg{transform-box:fill-box;transform-origin:center}
-.sprig .body{animation:breathe 3.3s ease-in-out infinite alternate}
-.sprig .head{animation:peek 8s infinite}
-.sprig .eyes{animation:blink 5s infinite}
-.sprig .arm{transform-origin:10% 20%}
-.wave .arm{animation:wave-s 1s 3}
-.walk .leg{animation:stride .18s 4 alternate}
-.walk .leg+.leg{animation-direction:alternate-reverse}
-.sprig.point .arm{transform:rotate(-69deg)}
-.think .head{transform:rotate(-12deg);animation:none}
-.cheer .body{animation:cheer-s .4s 3 alternate}
-.path-guide .sprig{animation:sit .6s 15s forwards}
-@keyframes sit{to{transform:translateY(7%) scaleY(.86)}}
-@keyframes breathe{to{transform:translateY(-2%)}}
-@keyframes blink{45%,49%{transform:scaleY(1)}47%{transform:scaleY(.06)}}
-@keyframes peek{20%,80%{transform:rotate(0)}35%{transform:rotate(-6deg)}65%{transform:rotate(6deg)}}
-@keyframes stride{to{transform:translateY(-35%)}}
-@keyframes wave-s{35%,85%{transform:rotate(-105deg)}60%{transform:rotate(-65deg)}}
-@keyframes cheer-s{to{transform:translateY(-12%) rotate(6deg)}}
+.path-guide{position:absolute;width:clamp(56px,11cqw,107px);pointer-events:none;z-index:1;translate:-50% -84.2%}
+.sprig{width:100%;height:auto;display:block;pointer-events:none}
+.walk-ring{pointer-events:none;position:absolute;translate:-50% -50%;width:5%;aspect-ratio:2.12;border-radius:50%;border:2px solid #bf4f29;box-shadow:0 0 0 2px #fff5ddbf,inset 0 0 0 1px #fff9eb;background:#ffdc9047;z-index:1;animation:footmark .7s ease-out alternate infinite}
+@keyframes footmark{to{transform:scale(.83);opacity:.76}}
 .grove,.field-note,.garden-bar,.trail-row,.garden-grid,.garden-controls,.garden-card{min-width:0}
 .grove{display:grid;gap:15px;overflow-wrap:anywhere;font-size:15px}
 dialog:has(.grove){width:min(94vw,780px)}
@@ -76,7 +59,7 @@ dialog:has(.grove){width:min(94vw,780px)}
 .garden-card,.field-note,.grove details{padding:15px;background:#f6f0e2;border:1px solid #ded4c3;border-radius:16px}
 .garden-card{display:grid;align-content:start;gap:10px}
 .field-note{flex-wrap:nowrap;text-align:left;font-size:14px;padding:7px 12px}
-.field-note .sprig{width:39px;flex:none}
+.field-note .sprig{width:58px;flex:none}
 .grove summary{cursor:pointer;font-weight:750}
 .grove details[open]>:not(summary){margin-top:12px}
 .grove img.emblem{width:100px;object-fit:contain}
