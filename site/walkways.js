@@ -1,3 +1,4 @@
+import {layout} from './layout.js'
 // All distances are in a shared 100 x 80 drawing, expressed as percentages
 // of the islet box. Each shore is 20 paving units across.
 export const spacing=120
@@ -23,22 +24,48 @@ export function streets(id,tier,count=1){
  for(let i=0;i<count;i++){
   const point=([x,y])=>[x+spacing*i,y]
   const at=(u,v)=>point(project(u,v))
-  const r=quay
+  const plan=layout(id,count===1?tier:i),{u,v,cuts}=plan
+  const r=quay,step=cut=>Math.max(0,cut-2)
   const gate=add(point(west),previous)
   const left=add(at(-r,r),gate)
-  const sw=add(at(0,r),left),harbor=add(at(4.8,r),sw),south=add(at(r,r),harbor),se=add(at(r,0),south)
-  const right=add(at(r,-r),se),ne=add(at(0,-r),right)
-  const north=add(at(-r,-r),ne),nw=add(at(-r,0),north)
+  const port=add(at(plan.sites[0][0]+(cuts(0)?1.9:0),r),left),sw=add(at(u,r),port)
+  const edge=plan.detached?r+1:r
+  const approach=plan.detached?add(at(u+3.38,edge),add(at(u+3.38,r),sw)):sw
+  const harbor=add(at(plan.sites[3][0],edge),approach)
+  const a=step(plan.south),b=step(plan.north)
+  let south=add(at(edge-a,edge),harbor)
+  if(a)south=add(at(edge,edge-a),south)
+  if(plan.detached)south=add(at(r,v+3.38),add(at(edge,v+3.38),south))
+  const se=add(at(r,v),south),eastStop=add(at(r,plan.sites[2][1]+(cuts(2)?1.45:0)),se)
+  const right=add(at(r,-r),eastStop),ne=add(at(u,-r),right)
+  const hill=add(at(plan.sites[1][0],-r),ne)
+  let north=add(at(-r+b,-r),hill)
+  if(b)north=add(at(-r,-r+b),north)
+  const nw=add(at(-r,v),north)
   edges.push([nw,left])
-  const posts=[add(at(0,5.8),sw),add(at(-5,0),nw),add(at(0,-5.8),ne),add(point([68,62]),se)]
-  const doors=[posts[0],posts[1],posts[2],harbor]
+  const standard=id==='cyber'&&(count===1?tier:i)===0
+  const cross=[at(u,v+1.65),at(u-1.65,v),at(u,v-1.65),at(u+1.65,v)]
+  const ends=[sw,nw,ne,se]
+  const entriesByRoad=[at(u,plan.sites[0][1]+.8),at(plan.sites[1][0],v),
+   at(u,plan.sites[2][1]-.8),standard?point([68,62]):at(plan.sites[2][0],v)]
+  const outer=[port,hill,eastStop,harbor]
+  // An inlet interrupts the radial path. Its two banks remain connected
+  // by the perimeter footbridge and a shorter walk around the plaza.
+  const posts=entriesByRoad.map((p,k)=>cuts(k)?null:add(p,ends[k]))
+  const doors=posts.map((p,k)=>p===null||k===3?outer[k]:p)
   entries.push(doors)
   if(i===(count===1?0:tier))stops.push(...doors)
-  const inner=[at(0,1.65),point([45,51]),at(-1.65,0),point([50,46.2]),
-   at(0,-1.65),point([55,50.5]),at(1.65,0),point([50,54.8])]
+  const turns=standard?[point([45,51]),point([50,46.2]),point([55,50.5]),point([50,54.8])]:
+    [[-1,1],[-1,-1],[1,-1],[1,1]].map(([x,y])=>at(u+1.32*x,v+1.32*y))
   const circle=[]
-  for(let j=0;j<8;j++)circle.push(add(inner[j],j%2?circle[j-1]:posts[j/2]))
-  for(let j=1;j<8;j+=2)edges.push([circle[j],circle[(j+1)%8]])
+  const start=posts.findIndex(p=>p!==null)
+  for(let j=0;j<4;j++){
+   const k=(start+j)%4
+   const n=add(cross[k],posts[k]??circle.at(-1))
+   if(j&&posts[k]!==null)edges.push([circle.at(-1),n])
+   circle.push(n,add(turns[k],n))
+  }
+  edges.push([circle.at(-1),circle[0]])
   if(i<count-1)previous=add(point(bend),add(point(east),right))
  }
  return {points,edges,stops,entries}

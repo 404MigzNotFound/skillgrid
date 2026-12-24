@@ -1,8 +1,10 @@
 import {drawing,random,iso,tone,tau,slope} from './drawing.js'
+import {layout,footprint} from './layout.js'
+import {details,wind,monument} from './idle.js'
 import {respond} from './reactions.js'
 import {reduced} from './game.js'
 import {building} from './landmarks.js'
-import {project,plots,east,bend,spacing} from './walkways.js'
+import {project,east,bend,spacing} from './walkways.js'
 
 const iron='#384748',wood='#a76540',ivory='#fff1ce'
 function canvas(w,h,density){
@@ -14,55 +16,90 @@ function canvas(w,h,density){
  return c
 }
 
-function shore(d,rand,grassy){
- const {c,face,box,plane,ellipse,line,glow,local}=d
- // Layer the footing, wet stones and foam along the actual wall.
- function rim(r,z,color,width){
-  line([[-r,-r],[r,-r],[r,r],[-r,r]].map(([x,y])=>iso(x,y,z)),color,width,true)
- }
- rim(238,-31,'#fff9c733',23)
- rim(236,-30,'#42756c45',15)
- rim(235,-30,'#feffddaf',2)
- rim(230,-27,'#2d6560ac',12)
- for(let i=0;i<320;i++){
-  const v=235+rand()**2*33,u=rand()*460-230
-  const [x,y]=i%2?iso(v,u,-30):iso(u,v,-30)
-  line([[x,y],[x+2+rand()*10,y-rand()*2]],i%4?'#fffee18a':'#38716550',.7+rand()*1.3)
- }
- box(-230,-230,460,460,-32,30,'#937c66')
- for(let j=0;j<2;j++)for(let i=0;i<20;i++){
-  const u=-230+i*23
-  for(const s of [1,-1]){
-   const color=tone(j?'#cabb9e':'#968f7d',.94+rand()*.11)
-   const a=s===1?u:222,b=s===1?222:u
-   box(a,b,s===1?22.4:8,s===1?8:22.4,-30+j*12,11.5,color,true)
+function shore(d,rand,plan){
+ const {face,box,plane,ellipse,line,glow,local}=d
+ const {id,u,v,blocks,coast,tiles,bridges,pier}=plan
+ // Follow each exposed stone, including the recessed water in the inlets.
+ for(const [x,y,a,b] of coast){
+  const at=(t,off)=>iso((x+a*t+b*off)*23,(y+b*t+a*off)*23,-30)
+  for(const [off,color,w] of [[.42,'#fff9c737',16],[.24,'#38756c65',12],[.25,'#feffddb8',2],[0,'#2d6560ac',9]])
+   line([at(0,off),at(1,off)],color,w)
+  for(let j=0;j<7;j++){
+   const [px,py]=at(rand(),.32+rand()**2*1.16)
+   line([[px,py],[px+2+rand()*9,py-rand()]],j%4?'#fffde58e':'#38716550',.7+rand())
   }
  }
- box(-230,-230,460,460,-7,6.8,'#ccbaa3')
- for(let x=-10;x<10;x++)for(let y=-10;y<10;y++){
-  const edge=Math.min(x+10,y+10,9-x,9-y)===0
-  const p=iso(x*23,y*23)
-  const color=tone(edge?'#efdfc1':(x+y)%2?'#e4d4ba':'#e7d7bf',.968+rand()*.052)
-  plane(x*23+.38,y*23+.38,22.32,22.32,0,color)
-  line([[p[0]-22,p[1]+13],[p[0],p[1]+.5],[p[0]+22,p[1]+13]],'#ffffef80',.75)
-  if(edge&&rand()<.27)line([[p[0]-4,p[1]+11],[p[0]+2,p[1]+14],[p[0]+8,p[1]+12]],'#897c602d',.75)
+ // Sort cells from back to front so the near bank masks its opposite.
+ for(const [x,y] of tiles){
+  const a=x*23,b=y*23
+  const right=!plan.land(x+1.5,y+.5),left=!plan.land(x+.5,y+1.5)
+  if(left||right){
+   box(a,b,23,23,-31,31,'#937c66')
+   for(const j of [0,1,2]){
+    const c=tone(['#918c7d','#c7b59b','#dac5a6'][j],.96+rand()*.08)
+    if(left)box(a,b+21,22.6,2,-30+j*11,j===2?8:10.5,c,true)
+    if(right)box(a+21,b,2,22.6,-30+j*11,j===2?8:10.5,c,true)
+   }
+  }
+  const color=tone(left||right?'#efdfc1':(x+y)%2?'#e4d4ba':'#e7d7bf',.96+rand()*.055)
+  plane(a-.4,b-.4,23.8,23.8,0,'#cab99f')
+  plane(a+.3,b+.3,22.4,22.4,0,color)
+  const [px,py]=iso(a,b)
+  line([[px-22,py+13],[px,py+.5],[px+22,py+13]],'#ffffef80',.75)
  }
- // Continuous walkways surround low planted beds.
- for(const [u,v] of plots){
-  const x=u*23-68,y=v*23-68
-  box(x-2,y-2,140,140,0,3,'#d2bf9c',true)
-  plane(x,y,136,136,3.1,grassy?'#b4be63':'#9eb16c')
-  for(let j=0;j<490;j++){
-   const a=x+rand()*135,b=y+rand()*135
-   const [px,py]=iso(a,b,3.1)
-   const length=1+rand()**3*6,side=rand()*2-1
-   face([[px-.85,py],[px+side*2,py-length],[px+.8,py]],j%2?'#f4e7a572':'#43632669')
-   if(j%11===0)line([[px+1,py],[px+3,py-3]],'#405c2675',.9)
+ for(const {along,edge,length} of bridges){
+  const pt=(s,t)=>along?[(u+s)*23,(edge+t)*23]:[(edge+t)*23,(v+s)*23]
+  const plank=(s,w,z,h,ink)=>box(...pt(s,-.84),along?w:39,along?39:w,z,h,ink,true)
+  plank(-1.2,23*length,-7,6,'#6a4838')
+  const count=Math.round(length*3.8)
+  for(let j=0;j<count;j++)plank(-1.2+j*length/count,23*length/count-.35,-1,2,j%3?'#ce9966':'#dea672')
+  for(const t of [-.78,.78])for(const s of [-1.08,length-1.32]){
+   const [x,y]=iso(...pt(s,t))
+   d.drum(x,y,3.4,3.4,11,wood);d.drum(x,y-10,3.6,3.6,2,ivory)
   }
  }
- for(const r of [48,43,38])ellipse(0,0,r,r*.565,null,r===43?'#a3907355':'#fffae09c',1.7)
+ for(const [i,{x,y,rx,ry}] of blocks.entries()){
+  const w=rx*46-1,h=ry*46-1,a=x*23-w/2,b=y*23-h/2
+  const deck=id==='trade'&&i===0||id==='cloud'&&i%2===0||id==='software'&&i===0
+  const garden=id==='music'||id==='ai'||id==='net'&&i===1
+  if(!garden)box(a-1,b-1,w+2,h+2,0,3,deck?'#9d7252':'#d2bf9c',true)
+  if(deck){
+   const count=Math.ceil(w/9)
+   for(let j=0;j<count;j++)plane(a+j*w/count,b,w/count-.7,h,3.1,tone('#c48d5a',.93+rand()*.2))
+  }else{
+   const turf=id==='game'?'#b4be63':id==='ai'?'#86ad72':id==='music'?'#9cb56a':'#9eb16c'
+   if(garden){
+    // Elliptical lawns around the concert venues and chamfered glasshouse
+    // gardens break up the square grid of the paving.
+    const sides=id==='music'?40:8
+    for(const level of [0,3]){
+     const rim=[]
+     for(let k=0;k<sides;k++){
+      const angle=(k+.5)*tau/sides
+      const radius=sides===8?1.06:1
+      rim.push(iso(23*x+w*.5*radius*Math.cos(angle),23*y+h*.5*radius*Math.sin(angle),level))
+     }
+     face(rim,level?turf:'#ac9275',level?'#f7e6bd':'#ac9275',3.5)
+    }
+   }else plane(a,b,w,h,3.1,turf)
+   for(let j=0;j<Math.round(w*h/42);j++){
+    const du=rand(),dv=rand()
+    if(garden&&Math.hypot(du-.5,dv-.5)>.48)continue
+    const [px,py]=iso(a+du*w,b+dv*h,3.1)
+    const len=1+rand()**3*6
+    face([[px-.85,py],[px+rand()*4-2,py-len],[px+.8,py]],j%2?'#f4e7a572':'#43632669')
+   }
+  }
+ }
+ local(...iso(u*23,v*23),()=>{
+  for(const r of [48,43,38])ellipse(0,0,r,r*.565,null,r===43?'#a3907355':'#fffae09c',1.7)
+  if(id==='music'||id==='trade'||id==='game')for(let i=0;i<16;i++){
+   const a=i*tau/16
+   line([39,47].map(r=>[Math.cos(a)*r,Math.sin(a)*r*.565]),i%2?'#fff3d3':'#a17b58',2.7)
+  }
+ })
  // Reflected timber is broken into bands rather than blurring the pier.
- local(...iso(0,230),()=>{
+ local(...iso(pier*23,230),()=>{
   const {drum}=d
   for(let i=0;i<60;i++){
    const x=rand()*80-90,y=42+rand()*28-x*.32
@@ -188,7 +225,8 @@ function model(land,tier,id,scale){
  floor.translate(100,0)
  const base=drawing(floor),objects=[],spans=[]
  const rand=random(193+Math.max(0,id.charCodeAt(0))*173+tier*431)
- base.local(500,404,()=>shore(base,rand,id==='game'))
+ const plan=layout(id,tier)
+ base.local(500,404,()=>shore(base,rand,plan))
  if(tier>0)spans.push(-1)
  if(tier<3)spans.push(1)
  for(const s of spans){span(base,s,0);span(base,s,-1)}
@@ -203,6 +241,13 @@ function model(land,tier,id,scale){
   const bitmap=layer.canvas
   const mask=canvas(w,height,.5)
   mask.drawImage(bitmap,0,0,w,height)
+  if(index!==undefined||kind===plan.center){
+   mask.save()
+   mask.translate(w/2,h)
+   if(index!==undefined)mask.scale(...footprint(plan,index,kind))
+   details(drawing(mask),{kind,phase:0},null)
+   mask.restore()
+  }
   mask.globalCompositeOperation='source-in'
   mask.fillStyle='#382c22'
   mask.fillRect(0,0,w,height)
@@ -214,47 +259,70 @@ function model(land,tier,id,scale){
   floor.restore()
   base.glow(x,y,r*1.4,r*.69,'#44342088')
   base.glow(x,y,r*.82,r*.41,'#3d2f21a6')
-  objects.push({bitmap,x,y,w,height,left,top,r,silhouette,alpha:1,kind,index,elapsed:Infinity,fade:index!==undefined||kind==='tree'})
+  objects.push({bitmap,x,y,lean:0,phase:(x*.017+y*.038+tier*2.12)%tau,w,height,left,top,r,silhouette,alpha:1,kind,index,elapsed:Infinity,fade:index!==undefined||kind==='tree'||kind===plan.center})
  }
  // Keep footprints in the four beds. Small props are anchored beside the
  // sidewalk, leaving the centerline free even at the corners.
  const kinds=Array.from(land.querySelectorAll('.landmark'),el=>el.dataset.prop)
- plots.forEach(([u,v],i)=>prop(u,v,256,250,100,d=>{
-  if(kinds[i]==='obstacle arena')d.c.scale(1.08,1.04)
-  if(i===3&&kinds[i]!=='obstacle arena')d.c.scale(.89,.78)
-  building(d,kinds[i],tier,i)
- },kinds[i],i))
+ plan.sites.forEach(([u,v],i)=>{
+  const size=footprint(plan,i,kinds[i])
+  prop(u,v,256,250,100*size[0],d=>{
+   d.c.scale(...size)
+   building(d,kinds[i],tier,i)
+  },kinds[i],i)
+  objects.at(-1).size=size
+ })
+ // Place furniture along the edges of its own block. Changing the size
+ // of the square or opening a channel keeps the paths clear.
+ function fit(u,v){
+  const i=u<0?v>0?0:1:v<0?2:3
+  const {x,y,rx,ry}=plan.blocks[i]
+  const dx=(u-5*Math.sign(u))*rx/3,dy=(v-5*Math.sign(v))*ry/3
+  const garden=id==='music'||id==='ai'||id==='net'&&i===1
+  const radius=garden?Math.hypot(dx/rx,dy/ry):Math.max(Math.abs(dx/rx),Math.abs(dy/ry))
+  const factor=plan.detached&&i===3?Math.min(1,1.035/radius):Math.min(1,1.15/radius)
+  return [x+dx*factor,y+dy*factor]
+ }
  const trees=[[-7.3,-6.9],[-4.6,-7.45],[-7.4,-3.2],[-7.5,4.1],[-6.4,7.45],
   [2.8,-7.4],[7.35,-4.6],[7.4,-7.4],[7.35,3.4],[3.5,7.4],[7.36,6.6]]
  const greens=['#528459','#89a457','#31705a','#71953f','#adb449']
  for(const [i,[u,v]] of trees.entries()){
   // Leave the crane swing, the racing lane and the catapult wheel clear.
   if((i===8||i===9)&&['game','cloud'].includes(id)||id==='game'&&[3,4,6,10].includes(i))continue
-  const pine=(i+tier)%3===0
+  if(i===10||i===9&&id==='music'||i===6&&['ai','cloud','music','software'].includes(id))continue
+  const pine=(i+tier+(id==='net'?2:0))%3===0
   const color=greens[(i+2*tier)%greens.length]
   const height=(i>=8?.76:1)*(.9+rand()*.16)
-  prop(u,v,132,165,46,d=>{
+  prop(...fit(u,v),132,165,46,d=>{
    d.c.scale(i>=8?.62:.84,height)
    tree(d,pine,i+67*tier,color)
   },'tree')
  }
  for(const [u,v] of [[-7.6,-1.4],[-1.5,7.5],[7.5,1.4],[1.5,-7.5],[-1.45,-2.6],[1.45,2.7]])
-  prop(u,v,24,91,10,lamp,'lamp')
- for(const [u,v] of [[-4.3,-1.23],[4.5,-1.17],...(id==='game'?[]:[[4.2,7.6]])])prop(u,v,68,50,29,bench,'bench')
+  prop(...fit(u,v),24,91,10,lamp,'lamp')
+ for(const [u,v] of [[-4.3,-1.23],[4.5,-1.17],...(id==='game'?[]:[[4.2,7.6]])])prop(...fit(u,v),68,50,29,bench,'bench')
  for(const [u,v] of [[-7.4,2.7],[-7.25,6.5],[-3.4,7.52],[-2.43,6.9],[7.3,-2.46],[2.6,-3.2],
-  [-2.65,-6.8],[7.4,4.9],[6.3,7.35],[2.46,3.4],[-3.6,2.29],[5.4,-7.5]])prop(u,v,48,34,18,d=>bush(d,rand),'bush')
+  [-2.65,-6.8],[7.4,4.9],[6.3,7.35],[2.46,3.4],[-3.6,2.29],[5.4,-7.5]])prop(...fit(u,v),48,34,18,d=>bush(d,rand),'bush')
  for(const s of [-1,1])for(let i=0;i<4;i++){
   const u=-7.8+i*1.42
   const x=s>0?9.72:u,y=s>0?u:9.72
+  if(!plan.land(x,y)||!plan.land(x+.62*(s<0),y+.62*(s>0)))continue
   prop(x,y,44,39,19,d=>{
    const end=s>0?-1:1
    for(const h of [8,17])d.beam([-16*end,-9-h],[16*end,9-h],3,wood)
    d.drum(0,0,3.3,3.3,23,iron);d.drum(0,-22,4,4,3,'#dbaf68')
   },'fence')
  }
- prop(0,0,76,72,34,basin,'fountain')
+ const balcony=[[3.7,10.85],[-10.85,3.7],[3.7,-10.85],[10.85,3.7]][plan.cape]
+ if(plan.land(...balcony)){
+  prop(...balcony,68,50,29,bench,'bench')
+  const [x,y]=balcony
+  prop(x+(plan.cape%2?0:1.6),y+(plan.cape%2?1.6:0),24,91,10,lamp,'lamp')
+ }
+ prop(plan.u,plan.v,100,105,34,plan.center==='fountain'?basin:d=>monument(d,plan.center),plan.center)
+
  objects.sort((a,b)=>a.y-b.y)
- return {floor:floor.canvas,objects,spans}
+ return {floor:floor.canvas,objects,spans,plan,activity:1+.05*tier+.065*Number(land.dataset.growth)}
 }
 
 function ring(c,x,y,actor){
@@ -277,24 +345,29 @@ function covers(o,x,y,w){
  if(!o.silhouette||o.y<=y||x<o.left-w*.17||x>o.left+o.w+w*.17||y<o.top)return false
  const {data,width,height}=o.silhouette
  for(const dx of [0,-.09,.09])for(let k=1;k<=8;k++){
-  const col=Math.floor((x+w*dx-o.left)/2),row=Math.floor((y-w*k*.098-o.top)/2)
+  const col=Math.floor((x+w*dx-o.left-o.lean*(y-w*k*.098-o.y))/2),row=Math.floor((y-w*k*.098-o.top)/2)
   if(col>=0&&row>=0&&col<width&&row<height&&data[4*(row*width+col)+3]>110)return true
  }
  return false
 }
 
-function composite(scene,c,scale,a,shift,dt,full){
+function composite(scene,c,scale,a,shift,dt,full,time){
  const {objects,floor,spans}=scene
  const d=drawing(c)
  const x=a?a.x*10-shift:-1000,y=a?a.y*8:0
  const w=a?.width||0,h=w*7/6
  const dest=a&&!a.ring.hidden
- // Only repaint the actor, fading silhouettes and footprints at rest.
+ // Landscapes update at 24 Hz. Walk cycles, clicks and fades retain the
+ // full display cadence. Keep the same ambient pose for partial redraws.
+ const now=reduced()?null:Math.floor(time*24)/24
+ const advance=scene.time!==now
+ scene.time=now
  let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
  function dirty(x,y,w,h){
   left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x+w);bottom=Math.max(bottom,y+h)
  }
  if(full)dirty(-100,0,size,800)
+ else if(advance)dirty(88,0,824,624)
  if(scene.previous)dirty(...scene.previous)
  if(scene.ripple)dirty(...scene.ripple)
  scene.ripple=dest?[a.tx*10-shift-44,a.ty*8-26,88,52]:null
@@ -307,6 +380,11 @@ function composite(scene,c,scale,a,shift,dt,full){
   if(o.elapsed<1.65){
    o.elapsed=reduced()?Infinity:o.elapsed+dt
    dirty(o.x-200,o.y-330,400,425)
+  }
+  if(o.kind==='tree'||o.kind==='bush'){
+   const gust=now===null?0:wind(now,o.x+shift,o.y,o.phase)
+   const shake=o.elapsed<1.65?.074*Math.sin(o.elapsed*10)*(1-o.elapsed/1.65):0
+   o.lean=-(gust*(o.kind==='tree'?.045:.06)+shake)
   }
   const hidden=here&&o.fade&&covers(o,x,y,w)
   const target=hidden?.26:1
@@ -343,23 +421,25 @@ function composite(scene,c,scale,a,shift,dt,full){
   painted=true
  }
  for(const o of objects){
-  if(o.elapsed>=1.65&&(o.left>right+1||o.left+o.w<left-1||o.top>bottom+1||o.top+o.height<top-1))continue
+  if(o.elapsed>=1.65&&(o.left>right+12||o.left+o.w<left-12||o.top>bottom+35||o.top+o.height<top-4))continue
   if(!painted&&o.y>y)player()
   c.globalAlpha=o.alpha
-  if(o.elapsed<1.65&&o.kind==='tree'){
+  if(o.lean){
    d.local(o.x,o.y,()=>{
-    c.rotate(.074*Math.sin(o.elapsed*10)*(1-o.elapsed/1.65))
+    c.transform(1,0,o.lean,1,0,0)
     c.drawImage(o.bitmap,-o.w/2,o.top-o.y,o.w,o.height)
    })
   }else c.drawImage(o.bitmap,o.left,o.top,o.w,o.height)
-  if(o.elapsed<1.65)d.local(o.x,o.y,()=>{
-   if(o.index===3&&o.kind!=='obstacle arena')c.scale(.89,.78)
-   respond(d,o)
+  const active=o.index!==undefined||o.kind==='lamp'||o.kind===scene.plan.center
+  if(active||o.elapsed<1.65)d.local(o.x,o.y,()=>{
+   if(o.size)c.scale(...o.size)
+   if(active)details(d,o,now,scene.activity)
+   if(o.elapsed<1.65)respond(d,o)
   })
   c.globalAlpha=1
  }
  if(!painted)player()
- for(const s of spans)if(s<0?left<128:right>872)span(d,s,1)
+ for(const s of spans)if(s<0?left<103:right>897)span(d,s,1)
  c.restore()
 }
 
@@ -376,7 +456,7 @@ export function archipelago(view,id){
   width=islands[0].el.parentElement.clientWidth
   ratio=Math.min(window.devicePixelRatio||1,3)
  }
- function paint(a,dt){
+ function paint(a,dt,time){
   if(!width||ratio!==Math.min(window.devicePixelRatio||1,3))measure(zoom)
   if(!width)return
   // Spend the existing supersampling margin on small camera moves. Larger
@@ -404,7 +484,7 @@ export function archipelago(view,id){
     })
     item.scene=next
    }
-   composite(item.scene,c,scale,a,tier*spacing*10,dt,full)
+   if(full||!land.classList.contains('offstage'))composite(item.scene,c,scale,a,tier*spacing*10,dt,full,time)
   }
  }
  // A painted pixel is a hit even outside a landmark's accessible button.
@@ -419,7 +499,7 @@ export function archipelago(view,id){
      y>actor.y*8-actor.width*.9&&y<actor.y*8+7)return {actor}
    for(let i=scene.objects.length-1;i>=0;i--){
     const o=scene.objects[i],{data,width,height}=o.silhouette
-    const u=Math.floor((x-o.left)/2),v=Math.floor((y-o.top)/2)
+    const u=Math.floor((x-o.left-o.lean*(y-o.y))/2),v=Math.floor((y-o.top)/2)
     if(u>=0&&v>=0&&u<width&&v<height&&data[4*(v*width+u)+3]>80)return {o,land}
    }
   }

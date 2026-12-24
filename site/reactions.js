@@ -44,6 +44,10 @@ export function respond(d,o){
  const wave=Math.sin(p*tau*2)
  c.globalAlpha*=Math.min(1,arc*5)
  switch(o.kind){
+  case 'cup':case 'windsock':case 'dish':case 'sundial':case 'prism':case 'gear':
+   sparks(d,0,-34,p,o.kind==='prism'?teal:honey,8)
+   break
+  case 'gramophone':music(d,p);break
   case 'tree':case 'bush':
    for(let j=0;j<7;j++){
     const t=(p+j*.13)%1,x=32*Math.sin(t*5+j)+15*t,y=(t-1)*(o.kind==='tree'?97:39)

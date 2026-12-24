@@ -1,4 +1,5 @@
-import {plots,project} from './walkways.js'
+import {layout,footprint} from './layout.js'
+import {project} from './walkways.js'
 import {industrialSpots} from './island-art.js'
 import {boatHorn,reduced} from './game.js'
 
@@ -20,19 +21,15 @@ function landmarks(id,tier){
     ['greenhouse','observatory','pier','castle'][order],tier===2?'greenhouse':'house']
 }
 export function decorations(id,tier){
-  const industry=industrialSpots(id,tier)
+  const industry=industrialSpots(id,tier),plan=layout(id,tier)
   const spots=(industry?.map(([name])=>name)||landmarks(id,tier)).map((item,i)=>{
-    const [x,y]=project(...plots[i],[74,71,77,52][i])
+    const [x,y]=project(...plan.sites[i],[74,71,77,60][i]*footprint(plan,i,item)[1])
     const label=(industry?'':places[i]+' ')+(item==='tower'?'radio tower':item)
     const origin=item==='tower'?-18:item==='lighthouse'?-1:43
     return `<button type="button" data-prop="${item}" class="landmark" style="left:${x}%;top:${y}%;--origin:${origin}%" aria-label="Explore ${label}" title="${label}">
         <span aria-hidden="true"><i></i><i></i></span></button>`
   }).join('')
-  const cargo=Array.from({length:2+tier},(_,i)=>`<i style="animation-delay:-${i*4.5/(2+tier)}s"></i>`).join('')
-  const motion=id==='software'?`<div class="bridge-cars">${cargo}</div><i class="data-glow"></i>`:
-    id==='game'?'<i class="sling"></i><i class="forge-light"></i><i class="pendulum"></i>':
-    id==='cloud'?`<div class="${tier===3?'shipping':'conveyor'}">${cargo}</div><i class="rotor"></i>`:''
-  return (motion?`<div class="moving-town" style="--pace:${4.5-.4*tier}s">${motion}</div>`:'')+spots
+  return spots
 }
 export function animateWorld(view){
   view.addEventListener('click',e=>{

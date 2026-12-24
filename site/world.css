@@ -353,17 +353,6 @@ body{isolation:isolate}
 .map-window .skiff{background:none;left:4%;top:70%;width:14%}
 .map-window .skiff:before{content:none}
 .map-window .skiff svg{width:100%;display:block}
-.map-window .scene .pendulum{left:73%;top:32.4%;height:13%;width:.48%;background:#5b4436}
-.map-window .scene .pendulum:after{width:840%;left:-370%}
-.map-window .scene .forge-light{left:42%;top:27%;width:8%}
-.map-window .scene .sling{left:19%;top:28%}
-.map-window .scene .rotor{left:73%;top:31.8%;width:16%}
-.map-window .scene .data-glow{left:68%;top:35%}
-.map-window .scene .bridge-cars{inset:37% 62% 45% 16%;transform:scaleX(-1)}
-.map-window .scene .bridge-cars i{width:8%;height:9%}
-.map-window .scene .conveyor{inset:26% 58% 38% 17%}
-.map-window .scene .shipping{inset:47% 36% 26% 33%}
-
 .seascape{position:absolute;inset:0;display:none;pointer-events:none}
 body:has(.map-window) .seascape{display:block}
 .seascape.glide{transition:background-position .55s cubic-bezier(.22,.84,.27,1.065),background-size .55s cubic-bezier(.22,.84,.27,1.065)}
@@ -387,3 +376,30 @@ body:has(.map-window) .sea>i:not(.ripple){display:none}
 @keyframes reflect{to{transform:skewX(-19deg) scaleY(.64);opacity:.18}}
 .skiff.awake svg{animation:rock .79s ease-out;transform-origin:50% 83%}
 @keyframes rock{24%{rotate:-9deg}62%{rotate:5deg}}
+
+/* Both wave trains share the camera's origin and zoom. Local translation
+   and opacity run independently of the map's drag and glide transitions. */
+.seascape .swell{position:absolute;inset:-56px;background-position:inherit;background-size:inherit;animation:summer-swell 6.7s linear infinite}
+.seascape .swell+.swell{animation:cross-swell 9.3s linear -4.1s infinite}
+@keyframes summer-swell{
+ 0%{transform:translate3d(-26px,-12px,0);opacity:0}
+ 24%{opacity:.34}47%{opacity:.7}65%{opacity:.39}
+ 100%{transform:translate3d(30px,24px,0);opacity:0}
+}
+@keyframes cross-swell{
+ 0%{transform:translate3d(36px,-25px,0);opacity:0}
+ 32%{opacity:.58}65%{opacity:.31}
+ 100%{transform:translate3d(-18px,19px,0);opacity:0}
+}
+.map-window .waterline path:nth-child(2){animation:tidal-flow 12s linear infinite reverse,shore-break 4.8s ease-in-out infinite}
+@keyframes shore-break{0%,100%{translate:0 -3px;opacity:.19}48%{translate:0 3px;opacity:.55}68%{opacity:.12}}
+.map-window .skiff .pennant{transform-box:fill-box;transform-origin:left center;animation:sea-wind 1.7s ease-in-out alternate infinite}
+@keyframes sea-wind{0%{transform:skewY(-8deg) scaleX(.83)}40%{transform:skewY(6deg) scaleX(1)}100%{transform:skewY(-3deg) scaleX(.94)}}
+.map-window .jetty:not(.awake) .wing{animation:ruffle 7.8s ease-in-out infinite}
+@keyframes ruffle{0%,65%,75%,100%{rotate:0deg}68%,72%{rotate:17deg}70%{rotate:4deg}}
+.map-window .gulls path{animation:soar 3.7s ease-in-out infinite}
+.map-window .gulls path:nth-child(2){animation-delay:-1s;animation-duration:4.2s}
+.map-window .gulls path:nth-child(3){animation-delay:-2.6s;animation-duration:3.85s}
+@keyframes soar{0%,18%,35%,100%{transform:scaleY(1)}9%,27%{transform:scaleY(-.5)}60%{transform:scaleY(.6)}}
+body:has(dialog[open]) .sea .swell,.map-window .offstage *{animation-play-state:paused!important}
+@media(prefers-reduced-motion:reduce){.seascape .swell{opacity:.21;animation:none}}
