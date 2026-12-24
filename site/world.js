@@ -139,13 +139,44 @@ function charts(scale){
   }
   return 'url('+el.toDataURL()+')'
  }
- surf.style.backgroundImage=tile(false)+','+tile(true)
+ chartsInView[0].style.backgroundImage=tile(false)
+ chartsInView[1].style.backgroundImage=tile(true)
 }
+// Transform a pair of repeating charts instead of re-rasterizing a
+// screen-sized background on every pan and every frame of a zoom.
+// Wrap in texture coordinates so even the fourth island needs just
+// half a tile of overscan on each edge.
+const chartsInView=[document.createElement('div'),document.createElement('div')]
+surf.append(...chartsInView)
+const wrap=(offset,period)=>offset-Math.round(offset/period)*period
+function positionWater(x,y,z){
+ for(let i=0;i<2;i++){
+  const speed=i?.55:1,scale=i?.55+.45*z:z
+  const u=wrap(x*speed,768*scale),v=wrap(y*speed,512*scale)
+  chartsInView[i].style.transform='translate3d('+u+'px,'+v+'px,0) scale('+scale+')'
+ }
+}
+let water,drift
 export function followOcean({x,y,z},glide){
- surf.classList.toggle('glide',glide&&!reduced())
- const layer=(u,v)=>'calc(50% + '+u+'px) calc(50% + '+v+'px)'
- surf.style.backgroundPosition=layer(x,y)+','+layer(x*.55,y*.55)
- surf.style.backgroundSize=768*z+'px '+512*z+'px,'+768*(.55+.45*z)+'px '+512*(.55+.45*z)+'px'
+ if(drift)cancelAnimationFrame(drift)
+ drift=0
+ if(!water||!glide||reduced()){
+  water={x,y,z}
+  positionWater(x,y,z)
+  return
+ }
+ // Interpolate unwrapped offsets. Interpolating already wrapped transforms
+ // would send the waves backwards when a gesture passes a tile boundary.
+ const from=water,start=performance.now()
+ function step(now){
+  const t=Math.min(1,Math.max(0,(now-start)/550))
+  const k=1-(1-t)**4
+  const lerp=(a,b)=>a+(b-a)*k
+  water={x:lerp(from.x,x),y:lerp(from.y,y),z:lerp(from.z,z)}
+  positionWater(water.x,water.y,water.z)
+  drift=t<1?requestAnimationFrame(step):0
+ }
+ drift=requestAnimationFrame(step)
 }
 // Reuse a small grain tile when the mobile address bar or viewport changes size.
 let grain,grainScale
