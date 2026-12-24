@@ -116,7 +116,7 @@ try{
   const positive=await speed()
   await page.locator('.figure input').first().press('Home')
   assert.notEqual(await speed(),positive)
-  assert.equal(await page.locator('.synapse').first().getAttribute('stroke'),'#88d9fc')
+  assert.equal(await page.locator('.synapse').first().getAttribute('stroke'),'#227c88')
   await click('[data-page=trophy]')
   await click('[data-inspect="8"]')
   await page.waitForSelector('dialog .sealed .medallion')
@@ -233,6 +233,12 @@ try{
   console.log('PASS two tabs, hash recovery, locked practice, checkpoint, focus, reset and OHLC')
   await page.setViewportSize({width:320,height:840})
   await click('[data-page=flask]')
+  await page.setViewportSize({width:1280,height:800})
+  await page.waitForSelector('.lab-choice')
+  await page.setViewportSize({width:320,height:840})
+  await page.waitForSelector('.lab-book:not([open]) summary')
+  await click('.lab-book summary')
+  await click('[data-lab="'+first.id+'"]')
   await click('[data-timed="'+first.id+'"]')
   // The clock checks the actual deadline, including when a tab was suspended.
   await page.evaluate(()=>{
@@ -253,8 +259,10 @@ try{
           const before=await journal()
           await page.evaluate(({id,index,mode})=>{
             document.querySelector('[data-tier="'+index+'"]').click()
+            document.querySelector('[data-lab="'+id+'"]').click()
             const button=document.querySelector('[data-'+mode+'="'+id+'"]')
-            if(!button.closest('article').querySelector('canvas'))throw Error('Missing preview')
+            const preview=button.closest('article').querySelector('.figure')
+            if(!preview.querySelector('svg')||!preview.querySelector('input,button'))throw Error('Missing playable lab preview')
             button.click()
             if(!document.querySelector(mode==='quick'?'.free':'.countdown'))throw Error('Wrong mode')
           },{id:n.id,index:data.levels.indexOf(n.level),mode})
@@ -273,6 +281,7 @@ try{
             el.click()
           }
           press('[data-tier="'+index+'"]')
+          press('[data-lab="'+n.id+'"]')
           press('[data-open="'+n.id+'"]')
           const preview=document.querySelector('dialog .figure')
           if(!preview.querySelector('svg')||!preview.querySelector('button,input'))throw Error('Missing interactive preview')
@@ -324,6 +333,23 @@ try{
   assert.equal(await page.locator('article.unlocked').count(),data.paths.length*data.levels.length)
   assert.equal(await page.locator('.rank strong').textContent(),'Principal Architect')
   assert.equal(earned,total(nodes))
+  for(const width of [320,375,390,491,740]){
+    await page.setViewportSize({width,height:800})
+    const fits=await page.evaluate(()=>{
+      const streak=document.querySelector('.streak').lastChild
+      const saved=streak.textContent
+      streak.textContent='365'
+      const box=selector=>document.querySelector(selector).getBoundingClientRect()
+      const inside=['.brand','.stats','nav','.profile','.rank strong'].every(s=>{
+        const r=box(s)
+        return r.top>=0&&r.bottom<=box('.top').bottom&&r.left>=0&&r.right<=innerWidth
+      })
+      streak.textContent=saved
+      return inside
+    })
+    assert.ok(fits,'Player header clipped at '+width)
+  }
+  await page.setViewportSize({width:320,height:840})
   await click('article.unlocked button')
   assert.match(await page.locator('dialog .exhibit small').innerText(),/Unlocked/)
   await action('close')

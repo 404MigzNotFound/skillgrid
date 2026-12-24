@@ -5,7 +5,7 @@ import {milestones,crest,rank} from './game.js'
 
 const metals=[
   ['#ffddb4','#b87449','#533123'],['#e9f7ff','#a2b4c9','#465667'],
-  ['#fffac3','#edb54e','#835524'],['#ebfff8','#69e1be','#2c7567']
+  ['#fffac3','#edb54e','#835524'],['#fff6cd','#8cccb8','#417667']
 ]
 let serial=0
 function medal(item){
@@ -23,12 +23,12 @@ function medal(item){
     <polygon points="${polygon(73)}" fill="${dark}" transform="translate(0 5)"/>
     <polygon points="${polygon(73)}" fill="url(#${id})" stroke="${light}"/>
     ${Array.from({length:corners},(_,k)=>`<polygon points="${edge(k,73)} ${edge(k+1,73)} ${edge(k+1,62)} ${edge(k,62)}" fill="${k%2?light:dark}" opacity=".33"/>`).join('')}
-    <polygon points="${polygon(62)}" fill="#121921" stroke="${dark}" stroke-width="3"/>
-    <circle cx="80" cy="78" r="52" fill="${dark}" fill-opacity=".24" stroke="url(#${id})" stroke-dasharray="1 4" stroke-width="4"/>
+    <polygon points="${polygon(62)}" fill="${item.earned?'#253f40':'#faf1d9'}"  stroke="${dark}" stroke-width="3"/>
+    <circle cx="80" cy="78" r="52" fill="${dark}" fill-opacity=".09" stroke="url(#${id})" stroke-dasharray="1 4" stroke-width="4"/>
     <g fill="url(#${id})">${wreath}</g>
-    <g color="${light}" transform="translate(57 53)">${icon(item.glyph,46)}</g>
-    <path d="M80 106l6 7-6 8-6-8Z" fill="${light}"/>
-    <g transform="translate(67 20)" color="${light}">${icon(item.grade===3?'crown':'star',26,true)}</g>
+    <g color="${item.earned?light:dark}" transform="translate(57 53)">${icon(item.glyph,46)}</g>
+    <path d="M80 106l6 7-6 8-6-8Z" fill="${base}"/>
+    <g transform="translate(67 20)" color="${item.earned?light:dark}">${icon(item.grade===3?'crown':'star',26,true)}</g>
   </svg>`
 }
 export function trophies(data,p,done){

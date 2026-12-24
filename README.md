@@ -8,17 +8,17 @@
 2. **Practice** — Change the controls and inspect the result. Start over clears the attempt while preserving earned XP.
 3. **Apply** — Solve a different case, then pass the final knowledge check. Locked labs stop before the assessment.
 
-## Playing the skill tree
+## Exploring the islands
 
-Drag the map and pinch, scroll or use the zoom buttons. The mini-map jumps between tiers. Circles open modules, diamonds open related lessons or a practice drill, and crowns mark the end of each tier. Use WASD or the arrow keys to move between quests, Enter to start and Escape to close the active view. A list view is also available.
+Each discipline has four islands, one per tier. Drag to explore, pinch or use the zoom buttons to look closer, and jump between islands on the mini-map. Choose a building’s label to open a module. Small circular stops open related lessons or a practice drill. Crowns mark the end of each tier. Use WASD or the arrow keys to move between quests, Enter to start and Escape to close the active view. A list view is also available.
 
 Try the live preview before starting. For example, switch off a security layer, pause a packet in transit, drag an order line or change a model weight. **Watch Visual Briefing** loads a captioned local video and lesson notes on demand.
 
-**Labs** opens the mission arcade. Quick Play goes straight to a lab. Timed challenges allow ten seconds per estimated lesson minute, with a 45-second minimum. Restarting creates a fresh attempt. Both modes leave XP and quiz checkpoints untouched. Personal best times are local to this browser, profile and reset period. Select the cover or quest link for the normal graded path.
+In **Labs**, select an exercise from the illustrated index to try its live preview. On phones, tap **Choose lab** to open the index. **Quick play** goes straight to the exercise. Timed challenges allow ten seconds per estimated lesson minute, with a 45-second minimum. Restarting creates a fresh attempt. Both modes leave XP and quiz checkpoints untouched. Personal best times are local to this browser, profile and reset period. Use the quest link to return to the graded path.
 
-**Achievements** opens the trophy vault. Select a medal to see its requirements and progress. Study badges link back to their corresponding tier.
+**Vault** opens your collection of trophies and study badges. Select a medal to see its requirements and progress. Study badges link back to their corresponding tier.
 
-Each tier ends in a crown node. Completing every lesson in that tier earns its study badge. The badge represents course progress, with exam topics listed in Achievements. The HUD shows total XP and fills its bar every 500 XP. Ranks advance every five levels. Badges, levels and rank derive from the same completions that sync across devices.
+Each tier ends in a crown node. Completing every lesson in that tier earns its study badge. The badge represents course progress, with exam topics listed in the Vault. The HUD shows total XP and fills its bar every 500 XP. Ranks advance every five levels. Badges, levels and rank derive from the same completions that sync across devices.
 
 Sound effects start muted. The speaker button saves the preference locally as `skillgrid.fx`. Reduced-motion mode disables automatic playback, camera easing and celebration effects.
 
@@ -63,7 +63,7 @@ Open [the source preview](http://127.0.0.1:4173/). Stop it with Ctrl+C before ru
 
 ## Architecture
 
-The static app uses browser ES modules, Canvas, SVG and Web Audio. Production bundles Space Grotesk, Inter and JetBrains Mono locally. All diagrams and WebM clips use relative paths. The preview uses system fonts. No analytics, accounts, API keys or remote model calls are required.
+The static app uses browser ES modules, Canvas, SVG and Web Audio. Production bundles Bricolage Grotesque, Figtree, Inter and JetBrains Mono locally. All diagrams and WebM clips use relative paths. The preview uses system fonts. No analytics, accounts, API keys or remote model calls are required.
 
 ```text
 .github/workflows/deploy.yml    Build, test and publish on main
@@ -88,14 +88,15 @@ site/
   core.js                       Progress, subnet, trading and AI math
   art.js                        Stroke icons
   game.js                       HUD, rank, milestone logic, Web Audio and celebrations
-  world.js                      Shared animation clock, camera-independent sky and tilt
+  world.js                      Animation clock, cached ocean texture, wakes and tilt
   world.css                     Map, stage, arcade and vault surfaces
-  map.js                        Topographic paths, mini-map, camera and input
-  arcade.js                     Practice cards, timer and local records
+  map.js                        Island routes, mini-map, camera and input
+  arcade.js                     Illustrated lab index, timer and local records
   vault.js                      Study badges, collectible medals and inspection
   live.js                       Packet effects, encapsulation and order replay
   figures.js                    Ungraded interactive lesson previews
   stack.js                      Projected CIA and OSI layers
+  islands/                      Rendered terrain, sailboat and lab miniatures
   briefings/                    Lesson videos, loaded on request
   lessons.css                   Dialogs, labs and account controls
   widgets.js                    Shared controls, flows and lab events
@@ -108,6 +109,7 @@ site/
   style.css                     Components and responsive styles
   tailwind.css                  Source-preview utilities
 tools/briefings.js              Optional offline video renderer
+tools/islands.py                Optional Blender 4.3 scene generator
 sdk/package.json                Pinned SDK and bundler for production
 supabase/user_progress.sql      Table, grants and owner policies
 SUPABASE.md                     Setup and troubleshooting
@@ -117,6 +119,7 @@ tests/
   mock-client.js                Isolated auth and sync fixture for Chrome
   core.test.js                  Logic, migration and lab regression tests
   browser.js                    Chrome end-to-end checks
+  frames.js                     Desktop and emulated touch frame measurements
   scenarios.js                  Sample actions for every challenge
 ```
 
@@ -127,6 +130,10 @@ tests/
 3. Give each lesson three diagram labels, two short teaching points, a worked example, a practice task, two quizzes with distractor hints and two transfer cases.
 4. Implement the controller or use a drill in exercises.js. Update the test solution and run both suites. The Chrome suite plays every lab with a fresh local profile.
 
+### Rendering the scenery
+
+The WebP assets in `site/islands/` ship with the app. To change a scene, edit the Blender script and run `blender -b -t 6 -P tools/islands.py -- cyber 1760 48 0` from the repository root. The last four arguments select the discipline (`cyber`, `net`, `trade` or `ai`), pixel width, samples and zero-based tier. Use `-- objects 320 28` for the lab miniatures or `-- sail 320 48` for the boat. The browser composites the terrain with interactive markers and moving layers. Only visible islands load their terrain.
+
 ### Updating a visual briefing
 
 The deployment build copies pre-rendered clips. For a changed lesson, run the production build once for the fonts, then run `node tools/briefings.js cyber-cia` with the lesson ID. The optional authoring step needs Chrome or CHROME_BIN and ffmpeg with libvpx. Omit the ID to render the whole set. Rebuild before testing. Each 21-second loop includes three captioned steps and no audio track.
@@ -135,7 +142,7 @@ The deployment build copies pre-rendered clips. For a changed lesson, run the pr
 
 The app reads earlier completions and local streak dates from `skillgrid.progress.v1`. Each new completion and day gets its own key under `skillgrid.progress.v3.`. Tabs listen for changes. Reset moves to a new epoch before clearing old data. Selecting a track only writes `skillgrid.track`.
 
-Use `#/cyber/cyber-1` to reopen a specific lesson or `#/cyber/cyber-cia-module` for a module. The Labs and Achievements views use `#/cyber/labs` and `#/cyber/badges`. Reloading practice restarts that exercise. Completing the unseen case saves a quiz checkpoint. A correct review adds a practice date without duplicate XP.
+Use `#/cyber/cyber-1` to reopen a specific lesson or `#/cyber/cyber-cia-module` for a module. The Labs and Vault views use `#/cyber/labs` and `#/cyber/badges`. Reloading practice restarts that exercise. Completing the unseen case saves a quiz checkpoint. A correct review adds a practice date without duplicate XP.
 
 Guest learning data stays in the current browser until exported or merged on sign-in. Authenticated accounts have separate caches and a private row in Supabase. Clearing browser storage removes unsynced local data. In a shared environment, use separate browser profiles. Progress and quizzes are client-side learning aids, unsuitable for certified assessments.
 
@@ -156,6 +163,8 @@ node serve.js --dist
 ```
 
 The browser test uses Google Chrome by default. Set CHROME_BIN to use a local Chromium executable. Pages serves only the built `dist/` folder. In [Settings → Pages](https://github.com/404MigzNotFound/skillgrid/settings/pages), select **GitHub Actions** as the source. The workflow checks all 99 labs in graded, quick and timed modes, plus 396 wrong-answer hints in Chrome, deploys on every push to main, and checks the published commit, roadmap and core assets. You can also run it from the Actions tab.
+
+To measure animation, stop the preview server and run `npm run test:frames` after building. Allow Chrome an idle machine. It samples 120 frame intervals for each resting map, repeated camera zoom and visible sandbox across all four disciplines. The two viewports are 1280 × 800 at 1× and a touch-emulated 390 × 844 at 2×. The report gives mean animation frame rate, 95th percentile frame time in milliseconds and the count of intervals longer than 25 ms. Refresh rate, system load and hardware affect these results. Check physical phones separately when profiling a device-specific problem.
 
 After editing files in the cloned repository, review your changes and push them.
 

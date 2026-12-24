@@ -1,7 +1,7 @@
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { extname, resolve, sep } from 'node:path'
-const mime={'.webm':'video/webm','.js':'text/javascript','.html':'text/html','.json':'application/json','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2'}
+const mime={'.webp':'image/webp','.webm':'video/webm','.js':'text/javascript','.html':'text/html','.json':'application/json','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2'}
 const base=resolve(process.argv.includes('--dist')?'dist':'site')
 const port=Number(process.env.PORT || 4173)
 createServer(async(req,res)=>{

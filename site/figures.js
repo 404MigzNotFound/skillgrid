@@ -80,12 +80,12 @@ function market(root,tell){
     const bar=bars[k-1]
     root.querySelector('.ticker').textContent=`Open ${bar.o}   High ${bar.h}   Low ${bar.l}   Close ${bar.c}`
     plot.innerHTML=`<svg viewBox="0 0 570 216" aria-hidden="true">
-      ${[92,96,100,104,108].map(v=>`<path d="M35 ${y(v)}H530" stroke="#34393d" stroke-dasharray="4 5"/><text x="0" y="${y(v)+5}">${v}</text>`).join('')}
+      ${[92,96,100,104,108].map(v=>`<path d="M35 ${y(v)}H530" stroke="#ac9d88" stroke-dasharray="4 5"/><text x="0" y="${y(v)+5}">${v}</text>`).join('')}
       <rect x="${x(k-1)-width}" y="4" width="${width*2}" height="206" fill="var(--accent)" opacity=".1"/>
       ${bars.map(({c,o,h,l},i)=>{
-        const color=c>=o?'var(--bright)':'#adb5be'
+        const color=c>=o?'var(--bright)':'#a64028'
         return `<g stroke="${color}" stroke-width="2">
-          <path d="M${x(i)} ${y(h)}V${y(l)}"/><rect x="${x(i)-width/2}" y="${y(Math.max(c,o))}" width="${width}" height="${Math.max(1,Math.abs(c-o)*10)}" fill="${o>c?'#171b20':color}"/></g>`
+          <path d="M${x(i)} ${y(h)}V${y(l)}"/><rect x="${x(i)-width/2}" y="${y(Math.max(c,o))}" width="${width}" height="${Math.max(1,Math.abs(c-o)*10)}" fill="${o>c?'#fff9ed':color}"/></g>`
       }).join('')}
       </svg>`
     tell('Scrub to compare candles. This one closed '+(bar.c>bar.o?'above':'below')+' its open.')
@@ -94,7 +94,7 @@ function market(root,tell){
 function model(root,tell,neural){
   root.innerHTML=`<div class="instrument"><div class="plot"></div>${range('Weight a',-4,4,1)}${range('Weight b',-4,4,2)}</div>`
   const plot=root.querySelector('.plot')
-  const circle=(x,y,v,r=26)=>`<circle cx="${x}" cy="${y}" r="${r+6}" stroke="var(--accent)" stroke-opacity=".22" fill="none"/><circle cx="${x}" cy="${y}" r="${r}" fill="#281d17" stroke="var(--bright)"/><text x="${x}" y="${y+7}" text-anchor="middle">${v}</text>`
+  const circle=(x,y,v,r=26)=>`<circle cx="${x}" cy="${y}" r="${r+6}" stroke="var(--accent)" stroke-opacity=".22" fill="none"/><circle cx="${x}" cy="${y}" r="${r}" fill="#fff9ed" stroke="var(--bright)"/><text x="${x}" y="${y+7}" text-anchor="middle">${v}</text>`
   scrub(plot,root.querySelector('input'))
   controls(root,(a,b)=>{
     const inputs=neural?[1,.5]:[2,3],sum=a*inputs[0]+b*inputs[1]
@@ -103,14 +103,14 @@ function model(root,tell,neural){
     plot.innerHTML=`<svg viewBox="0 0 570 225" aria-hidden="true" style="font-size:20px">
       ${[a,b].map((v,i)=>{
         const y=i?173:51,d=`M58 ${y}C167 ${y} 164 112 272 112`
-        return `<path d="${d}" fill="none" stroke="${v<0?'#89949c':'var(--accent)'}" stroke-width="${1+Math.abs(v)*2}" opacity=".7"/>
-        ${v?`<path class="synapse" style="--speed:${2.15/(.5+Math.abs(v))}s;--peak:${2+Math.abs(v)*1.35}" d="${d}" stroke="${v<0?'#88d9fc':'#ffbc73'}" stroke-dasharray="9 43" stroke-linecap="round" fill="none"/>`:''}
+        return `<path d="${d}" fill="none" stroke="${v<0?'#3b9094':'var(--accent)'}" stroke-width="${1.8+Math.abs(v)*2}" opacity=".7"/>
+        ${v?`<path class="synapse" style="--speed:${2.15/(.5+Math.abs(v))}s;--peak:${2+Math.abs(v)*1.35}" d="${d}" stroke="${v<0?'#227c88':'#b3662c'}" stroke-dasharray="9 43" stroke-linecap="round" fill="none"/>`:''}
         ${circle(58,y,inputs[i])}<text x="149" y="${i?190:44}">× ${v}</text>`
       }).join('')}
       <path class="synapse" style="--speed:${2/(1+Math.abs(sum)*.22)}s;--peak:4" d="M272 112H${neural?370:490}" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 5"/>
       ${circle(272,112,'Σ',34)}
       ${neural?`<path d="M370 112H550 M460 24V200" stroke="#53575d"/><polyline points="${curve}" fill="none" stroke="var(--bright)" stroke-width="3"/>
-        <circle cx="${460+sum*15}" cy="${186-142*sigmoid}" r="8" fill="white"/>`:
+        <circle cx="${460+sum*15}" cy="${186-142*sigmoid}" r="8" fill="#573c27"/>`:
         circle(490,112,sum,48)+`<text x="490" y="196" text-anchor="middle">Score</text>`}
       </svg>`
     tell(`${inputs[0]} × (${a}) + ${inputs[1]} × (${b}) = ${sum}`+(neural?' · Sigmoid '+sigmoid.toFixed(3):' · Drag a weight to change the score.'))
@@ -162,10 +162,10 @@ function packets(root,tell,n){
       <path d="M55 78H495" stroke="#57606a" stroke-dasharray="5 6" stroke-width="2"/>
       <path class="signal" d="M55 78h${pos*4.4}" stroke="var(--accent)" stroke-dasharray="9 5" stroke-width="4"/>
       ${labels.map((l,i)=>`<g transform="translate(${55+220*i} 78)">
-        <circle r="39" fill="#12161b" stroke="${focus===i?'var(--accent)':'#545e67'}" stroke-width="3"/>
+        <circle r="39" fill="#37534e" stroke="${focus===i?'var(--accent)':'#545e67'}" stroke-width="3"/>
         <g transform="translate(-16 -16)" color="white">${icon(['terminal',firewall?'shield':'network','layers'][i],32)}</g>
         <text y="75" font-size="17" text-anchor="middle">${esc(l)}</text></g>`).join('')}
-      <path class="datagram" stroke="${closed?'#ff7770':'var(--bright)'}" pathLength="100" d="M55 52H${closed?230:495}" stroke-width="6"/>
+      <path class="datagram" stroke="${closed?'#ad3722':'var(--bright)'}" pathLength="100" d="M55 52H${closed?230:495}" stroke-width="6"/>
       <rect x="${46+pos*4.4}" y="43" width="18" height="18" rx="3" fill="var(--bright)" stroke="white"/></svg>`
     tell(firewall?(closed&&v>=40?'Blocked at the firewall.':closed?'Move the packet toward the closed port.':'HTTPS can pass through the firewall.'):notes[focus])
   })
@@ -202,7 +202,7 @@ function decision(root,tell,n){
       bins.forEach((v,j)=>{
         v.classList.toggle('active',i===j)
         paths[j].classList.toggle('signal',i===j)
-        paths[j].style.stroke=i===j?(i===row.answer?'var(--bright)':'#ff9187'):''
+        paths[j].style.stroke=i===j?(i===row.answer?'var(--bright)':'#a93620'):''
       })
       tell((i===row.answer?'Correct. ':'Try again. ')+(row.why||row.explanation))
     })
@@ -230,7 +230,7 @@ function strategy(root,tell,lab){
           <text x="${at(v)}" y="${i?201:28}" text-anchor="middle">${i?'Ask':'Bid'} $${v}</text>`).join('')}`
       tell(`Spread $${b-a} · Buying two units at the ask and selling at the bid costs $${2*(b-a)}.`)
     }else{
-      marks=`<polyline points="${points(closes)}" stroke="#a3acb6" stroke-width="2.5" fill="none"/>`
+      marks=`<polyline points="${points(closes)}" stroke="#75877e" stroke-width="2.5" fill="none"/>`
       if(stops){
         marks+=[a,100,b].map((v,i)=>`<path d="M25 ${y(v)}H545" stroke="var(--bright)" stroke-width="2" stroke-dasharray="5 5"/>
           <text x="24" y="${y(v)-5}">${['Stop','Entry','Target'][i]} $${v}</text>`).join('')
@@ -261,10 +261,10 @@ function dataLab(root,tell,lab){
     if(lab==='fit'){
       const y=x=>194-(x*v+b)*15
       const errors=[1,2,3].map(x=>x*2+1-(x*v+b))
-      marks=`<path d="M45 10V194H530" stroke="#8b959f" fill="none"/><path d="M45 ${y(0)}L525 ${y(4)}" stroke="var(--accent)" stroke-width="3"/>`
+      marks=`<path d="M45 10V194H530" stroke="#615d4c" fill="none"/><path d="M45 ${y(0)}L525 ${y(4)}" stroke="var(--accent)" stroke-width="3"/>`
       marks+=errors.map((err,i)=>{
         const x=165+i*120,actual=194-15*(3+2*i)
-        return `<path d="M${x} ${actual}v${err*15}" stroke="#bac7d3" stroke-width="2" stroke-dasharray="4 5"/><circle cx="${x}" cy="${actual}" r="7" fill="white"/>`
+        return `<path d="M${x} ${actual}v${err*15}" stroke="#947e65" stroke-width="2" stroke-dasharray="4 5"/><circle cx="${x}" cy="${actual}" r="7" fill="#573c27"/>`
       }).join('')
       tell(`y = ${v}x + (${b}) · Mean squared error ${(errors.reduce((s,e)=>s+e*e,0)/3).toFixed(2)}`)
     }else{
@@ -274,7 +274,7 @@ function dataLab(root,tell,lab){
         const x=(i+.5)*570/values.length,h=focus?num*140:num*7
         return `<g transform="translate(${x} 165)"><rect x="-25" y="${-h}" width="50" height="${h}" rx="4" fill="var(--accent)"/>
           <text text-anchor="middle" y="${-h-8}">${focus?Math.round(num*100)+'%':Number(num.toFixed(1))}</text>
-          <text text-anchor="middle" y="32" fill="${focus&&i===v-1?'var(--bright)':'#cbd1da'}">${focus?tokens[i]:[0,5,10][i]+' × '+v}</text></g>`
+          <text text-anchor="middle" y="32" fill="${focus&&i===v-1?'var(--bright)':'#504c44'}">${focus?tokens[i]:[0,5,10][i]+' × '+v}</text></g>`
       }).join('')
       tell(focus?`Token ${v} · “${tokens[v-1]}” weights earlier matches and nearby tokens. Future tokens are masked.`:
         `[x * ${v} for x in [0, 5, 10]] → [${values.map(z=>Number(z.toFixed(1))).join(', ')}]`)
@@ -298,7 +298,7 @@ function checklist(root,tell,n){
       if(picked.has(i))picked.delete(i)
       else picked.add(i)
       b.setAttribute('aria-pressed',String(picked.has(i)))
-      root.querySelectorAll('g')[i].style.color=picked.has(i)?correct.includes(i)?'var(--bright)':'#ff9088':''
+      root.querySelectorAll('g')[i].style.color=picked.has(i)?correct.includes(i)?'var(--bright)':'#a93620':''
       const good=correct.filter(k=>picked.has(k)).length
       tell(good===correct.length&&picked.size===good?reason:`${good} of ${correct.length} actions match · ${picked.size-good} to reconsider`)
     }
@@ -321,7 +321,7 @@ function route(root,tell,n){
   root.innerHTML=`<div class="trace"><svg viewBox="0 0 500 106" aria-hidden="true">
     <path d="M40 54H460" stroke="#51575c" stroke-width="2" stroke-dasharray="4 5"/>
     <path class="signal" d="M40 54H460" stroke="var(--accent)" stroke-width="3" stroke-dasharray="5 9"/>
-    <g class="probe"><circle r="37" fill="#101418" stroke="var(--accent)" stroke-width="2"/><circle r="46" stroke="var(--accent)" fill="none" stroke-opacity=".4"/>
+    <g class="probe"><circle r="37" fill="#fff9ed" stroke="var(--accent)" stroke-width="2"/><circle r="46" stroke="var(--accent)" fill="none" stroke-opacity=".4"/>
     <g transform="translate(-17 -17)" color="var(--bright)">${icon(n.icon,34)}</g></g></svg>
     <div>${steps.map(([label],i)=>`<button data-stop="${i}"><b>${i+1}</b>${esc(label)}</button>`).join('')}</div>
     ${range('Step',1,steps.length,1)}</div>`

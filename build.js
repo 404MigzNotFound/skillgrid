@@ -11,7 +11,7 @@ if(configStatus(SUPABASE_URL,SUPABASE_ANON_KEY)==='invalid'){
 }
 rmSync('dist',{recursive:true,force:true})
 cpSync('site','dist',{recursive:true})
-for(const [id,name] of [['inter','Inter'],['space-grotesk','Space-Grotesk'],['jetbrains-mono','JetBrains-Mono']]){
+for(const [id,name] of [['inter','Inter'],['figtree','Figtree'],['bricolage-grotesque','Bricolage-Grotesque'],['jetbrains-mono','JetBrains-Mono']]){
   const font='node_modules/@fontsource-variable/'+id
   copyFileSync(font+'/files/'+id+'-latin-wght-normal.woff2','dist/'+id+'.woff2')
   copyFileSync(font+'/LICENSE','dist/'+name+'-LICENSE.txt')

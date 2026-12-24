@@ -2,7 +2,7 @@ import { slider,button,output } from './widgets.js'
 const pct=n=>`${Number((n*100).toFixed(1))}%`
 const money=n=>`${n<0?'−':''}$${Math.abs(n).toFixed(2)}`
 const near=(x,y)=>Math.abs(x-y)<1e-7
-const colors=['var(--accent)','#54e3b2','#ffb963','#ff7f9b']
+const colors=['var(--accent)','#166652','#8b5918','#ae321e']
 function bars(rows){
   return `<div class="measure">${rows.map(([key,ratio,label],i)=>`<div><span>${key}</span><b>${label}</b></div>
     <div class="meter"><i style="width:${100*Math.max(0,Math.min(1,ratio))}%;background:${colors[i%4]}"></i></div>`).join('')}</div>`
@@ -11,10 +11,10 @@ function plot(series,focus,names){
   const high=Math.max(...series.flat()),low=Math.min(...series.flat())
   const x=i=>16+300*i/(series[0].length-1), y=v=>102-85*(v-low)/(high-low||1)
   return `<svg viewBox="0 0 332 122" role="img" aria-label="${names.join(' and ')}">
-    <path d="M16 16H316 M16 60H316 M16 103H316" stroke="#393950" stroke-dasharray="3 4"/>
-    <path d="M${x(focus)} 7v104" stroke="#777590"/>
+    <path d="M16 16H316 M16 60H316 M16 103H316" stroke="#b6a88e" stroke-dasharray="3 4"/>
+    <path d="M${x(focus)} 7v104" stroke="#665b49"/>
     ${series.map((line,k)=>`<polyline fill="none" stroke="${colors[k]}" stroke-width="2.4" points="${line.map((v,i)=>[x(i),y(v)].join(',')).join(' ')}"/>
-      <circle cx="${x(focus)}" cy="${y(line[focus])}" r="5" fill="${colors[k]}" stroke="#141424" stroke-width="2"/>`).join('')}</svg>
+      <circle cx="${x(focus)}" cy="${y(line[focus])}" r="5" fill="${colors[k]}" stroke="#fffaf0" stroke-width="2"/>`).join('')}</svg>
     <div class="plot-key">${names.map((n,k)=>`<span style="color:${colors[k]}">● ${n} · ${Number(series[k][focus].toFixed(3))}</span>`).join('')}</div>`
 }
 function matrix(threshold,security){
@@ -185,7 +185,7 @@ const simulations={
       const x=148+97*Math.cos(a*Math.PI/180), y=135-97*Math.sin(a*Math.PI/180)
       return `<g stroke="${colors[i]}"><path d="M148 135L${x} ${y}" stroke-width="${i===3?4:2}"/><circle cx="${x}" cy="${y}" r="4"/></g><text x="${x}" y="${y-10}" text-anchor="middle" fill="${colors[i]}">${i===3?'':('ABC'[i])}</text>`
     }).join('')
-    return [`<svg viewBox="0 0 300 155" role="img" aria-label="Query vector in red, B at 60 degrees"><path d="M25 135H275M148 15V148" stroke="#62637c"/>${arrows}</svg>`,`Red query ${angle}° · B 60° · Cosine ${Math.cos((angle-60)*Math.PI/180).toFixed(3)}`,angle===60]
+    return [`<svg viewBox="0 0 300 155" role="img" aria-label="Query vector in red, B at 60 degrees"><path d="M25 135H275M148 15V148" stroke="#64584b"/>${arrows}</svg>`,`Red query ${angle}° · B 60° · Cosine ${Math.cos((angle-60)*Math.PI/180).toFixed(3)}`,angle===60]
   }]
 }
 function simulator(ui,name){

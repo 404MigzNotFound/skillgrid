@@ -35,8 +35,8 @@ const ai={
       const errors=held.map(([x,y])=>y-predict(x))
       const testLoss=errors.reduce((sum,e)=>sum+e*e,0)/held.length
       if(test)rows.push(held[0])
-      ui.find('.board').innerHTML=`<svg viewBox="0 0 330 160" role="img" aria-label="Training points with model line"><path d="M25 5V140H320" fill="none" stroke="#77778e"/><path d="M25 ${140-b*8}L285 ${140-predict(4)*8}" stroke="var(--accent)" stroke-width="2.5"/>
-        ${rows.map(([x,y])=>`<circle cx="${25+x*65}" cy="${140-y*8}" r="5" fill="#80f7ce"/><text x="${25+x*65}" y="${127-y*8}" text-anchor="middle" fill="white">(${x}, ${y})</text>`).join('')}</svg>`
+      ui.find('.board').innerHTML=`<svg viewBox="0 0 330 160" role="img" aria-label="Training points with model line"><path d="M25 5V140H320" fill="none" stroke="#786e61"/><path d="M25 ${140-b*8}L285 ${140-predict(4)*8}" stroke="var(--accent)" stroke-width="2.5"/>
+        ${rows.map(([x,y])=>`<circle cx="${25+x*65}" cy="${140-y*8}" r="5" fill="#24785c"/><text x="${25+x*65}" y="${127-y*8}" text-anchor="middle" fill="var(--text)">(${x}, ${y})</text>`).join('')}</svg>`
       ui.show(`y = ${w}x + (${b}) · MSE ${mse.toFixed(2)}<br>`+(test?`Test MSE ${testLoss.toFixed(2)}<br>${held.map(([x,y],i)=>`x = ${x} · predicted ${predict(x)}, actual ${y} · residual ${errors[i]}`).join('<br>')}`:mse?'Fit the three training points.':'Ready for new examples.'))
       if(test && mse===0)ui.pass()
     }
@@ -51,11 +51,11 @@ const ai={
     function draw(){
       const {w1,w2,bias,input}=model,hidden=Math.max(0,input),out=neuron(w1*hidden,w2,bias)
       if(input<0)clipped=true
-      const node=(x,y,v,color)=>`<circle cx="${x}" cy="${y}" r="23" fill="#19192a" stroke="${color}" stroke-width="2"/><text x="${x}" y="${y+4}" text-anchor="middle" fill="white">${v}</text>`
+      const node=(x,y,v,color)=>`<circle cx="${x}" cy="${y}" r="23" fill="#fffaf0" stroke="${color}" stroke-width="2"/><text x="${x}" y="${y+4}" text-anchor="middle" fill="var(--text)">${v}</text>`
       ui.find('.board').innerHTML=`<svg viewBox="0 0 356 150" role="img" aria-label="Two ReLU units feed one sigmoid neuron">
-        ${[w1,w2].map((w,i)=>`<path d="M33 ${35+80*i}H134" stroke="#7d849c"/><path d="M134 ${35+80*i}L298 75" stroke="${w<0?'#ff8294':'#56dbb1'}" stroke-width="${1+Math.abs(w)*1.5}"/>
-        ${node(33,35+80*i,i?.5:input,'#85829a')}${node(134,35+80*i,i?.5:hidden,'var(--accent)')}<text x="214" y="${i?118:39}" fill="white">${w}</text>`).join('')}
-        ${node(298,75,out.toFixed(3),'var(--accent)')}<g fill="#adaac6" text-anchor="middle"><text x="83" y="79">ReLU</text><text x="298" y="115">Sigmoid</text></g></svg>`
+        ${[w1,w2].map((w,i)=>`<path d="M33 ${35+80*i}H134" stroke="#827665"/><path d="M134 ${35+80*i}L298 75" stroke="${w<0?'#b13d2a':'#287969'}" stroke-width="${1+Math.abs(w)*1.5}"/>
+        ${node(33,35+80*i,i?.5:input,'#876d4f')}${node(134,35+80*i,i?.5:hidden,'var(--accent)')}<text x="214" y="${i?118:39}" fill="var(--text)">${w}</text>`).join('')}
+        ${node(298,75,out.toFixed(3),'var(--accent)')}<g fill="#625647" text-anchor="middle"><text x="83" y="79">ReLU</text><text x="298" y="115">Sigmoid</text></g></svg>`
       ui.show(`${clipped?'ReLU clipping observed.':'Try a negative input first.'}<br>Weighted sum ${(w1*hidden+.5*w2+bias).toFixed(2)} · Output ${(out*100).toFixed(2)}%<div class="meter"><i style="width:${out*100}%"></i></div>`)
       if(out>.9&&clipped)ui.pass()
     }

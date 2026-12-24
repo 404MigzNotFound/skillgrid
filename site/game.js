@@ -1,7 +1,7 @@
 // The HUD and milestones are projections of the journal, never another save file.
 import {icon} from './art.js'
 
-export const colors={cyber:'#10B981',net:'#3B82F6',trade:'#F59E0B',ai:'#F97316'}
+export const colors={cyber:'#C44928',net:'#24688D',trade:'#975813',ai:'#735289'}
 const featured={
   cyber:['Security+','CySA+','OSCP+','CISSP'],
   net:['Network+','CCNA','CCNP','CCIE'],
@@ -22,12 +22,11 @@ export function rank(level){
   return titles[Math.min(titles.length-1,Math.floor((level-1)/5))]
 }
 export function crest(level){
-  return `<svg class="crest" viewBox="0 0 54 54" aria-hidden="true">
-    <path fill="#20262c" stroke="#657079" d="M27 1 48 12v26L27 53 6 38V12Z"/>
-    <path fill="#0d1519" stroke="var(--accent)" d="M27 5 45 15v21L27 49 9 36V15Z"/>
-    <path fill="var(--accent)" d="m1 16 10 5v5l-8-5zm52 0-10 5v5l8-5zM3 25l8 5v4l-6-4zm48 0-8 5v4l6-4zM17 35l10 4 10-4-10 9z"/>
-    <path fill="var(--bright)" d="m19 14 8-5 8 5-8-2zM17 35l10 4 10-4-10 6z"/>
-    <text x="27" y="32" text-anchor="middle" fill="white" font-size="19" font-weight="700">${level}</text>
+  return `<svg class="crest" viewBox="0 0 48 50" aria-hidden="true">
+    <path fill="#b3782b" d="m4 7 20-4 20 4v22q-1 10-20 19Q5 39 4 29Z"/>
+    <path fill="#ffc258" stroke="#cf8926" stroke-width="2" d="m4 5 20-4 20 4v21q-1 10-20 19Q5 36 4 26Z"/>
+    <path fill="none" stroke="#ffebaf" stroke-width="2" d="m8 9 16-3 16 3v16q-1 8-16 15Q9 33 8 25Z"/>
+    <text x="24" y="30" text-anchor="middle" fill="#502f19" font-weight="850" font-size="23">${level}</text>
   </svg>`
 }
 export function ring(count,max){
@@ -82,7 +81,8 @@ document.addEventListener('click',e=>{
   play([172],.063,.106,.34)
   play([826],.016,.042,.45)
 },true)
-export const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
+const motion=matchMedia('(prefers-reduced-motion: reduce)')
+export const reduced=()=>motion.matches
 export function celebrate(result,xp,boss,award='',beam=false){
   if(beam||boss)play([155],.039,.28,5)
   play(boss||award==='Trophy unlocked'?[392,523,659,784,1047,1319,1568]:[392,493.88,587.33,784],.045,.55,1,beam ? .13 : 0)
