@@ -6,20 +6,24 @@ function dayNumber(d = new Date()) {
 function restore(data, raw) {
   let p
   try { p = JSON.parse(raw) } catch {}
-  const done = []
+  const done = [], checkpoints = {}
+  // A valid v1 prefix remains reviewable when new lessons are inserted between its IDs.
   for (const path of data.paths) {
     for (const n of path.nodes) {
-      if (Array.isArray(p?.done) && p.done.includes(n.id) && accessible(n,done)) done.push(n.id)
+      const legacy = n.legacy && (n.legacy===1 || done.includes(path.id+'-'+(n.legacy-1)))
+      if (Array.isArray(p?.done) && p.done.includes(n.id) && (legacy || accessible(n,done))) done.push(n.id)
+      else if (accessible(n,done) && [1,2].includes(p?.checkpoints?.[n.id])) checkpoints[n.id]=p.checkpoints[n.id]
     }
   }
   const days = Array.isArray(p?.days) ? [...new Set(p.days.filter(x=>Number.isInteger(x) && x<=dayNumber() && x>0))] : []
-  return {done, days, last: data.paths.find(s=>s.id===p?.last)?.id || data.paths[0].id}
+  return {done, days, checkpoints, last: data.paths.find(s=>s.id===p?.last)?.id || data.paths[0].id}
 }
-function accessible(n, done) { return n.requires.every(id=>done.includes(id)) }
+function accessible(n, done) { return done.includes(n.id) || n.requires.every(id=>done.includes(id)) }
 function finish(p,n,today=dayNumber()) {
   if (!accessible(n,p.done)) return 0
   if (!p.days.includes(today)) p.days.push(today)
   if (p.done.includes(n.id)) return 0
+  delete p.checkpoints[n.id]
   p.done.push(n.id)
   return n.xp
 }

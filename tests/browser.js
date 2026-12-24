@@ -1,4 +1,4 @@
-import { solutions } from './scenarios.js'
+import { solve } from './scenarios.js'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { spawn } from 'node:child_process'
@@ -31,26 +31,42 @@ try {
     assert.equal(info.count,6)
     assert.ok(info.scroll<=width)
   }
+  const data=JSON.parse(readFileSync('dist/data/roadmap.json','utf8'))
+  const path0=data.paths[0]
   await click('[data-view=list]')
   await click('[data-node=cyber-2]')
   await click('[data-open=cyber-2]')
+  await click('[data-action=practice]')
   await click('[data-act="1"]')
   await click('[data-act="2"]')
-  assert.equal(await page.locator('[data-action=quiz]').count(),0)
-  await click('[data-action=resume]')
+  await click('[data-action=quiz]')
+  await click(`[data-answer="${path0.nodes[1].quizzes[0].answer}"]`)
+  await click('[data-action=next-question]')
+  await click(`[data-answer="${path0.nodes[1].quizzes[1].answer}"]`)
+  await click('[data-action=home]')
+  assert.equal((await page.locator('.stats .xp').innerText()).trim(),'0 XP')
+  await click('[data-open=cyber-1]')
+  await click('[data-step="1"]')
+  await click('[data-step="2"]')
+  await click('[data-action=practice]')
   for(let i=0;i<4;i++)await click('[data-act="'+i+'"]')
   await click('[data-action=quiz]')
   await click('[data-answer="0"]')
+  assert.ok(await page.locator('[data-answer="0"]').isDisabled())
   await click('[data-answer="1"]')
+  await page.reload()
+  await click('[data-open=cyber-1]')
+  assert.ok((await page.locator('dialog .eyeline').innerText()).includes('2 / 2'))
+  await click(`[data-answer="${path0.nodes[0].quizzes[1].answer}"]`)
   await click('[data-action=home]')
   await page.reload()
   await page.waitForSelector('[data-node=cyber-2].ready')
-  assert.equal(await page.locator('.stats .xp').innerText().then(t=>t.trim()),'100 XP')
+  assert.equal((await page.locator('.stats .xp').innerText()).trim(),'100 XP')
   await click('[data-page=flask]')
-  const data=JSON.parse(readFileSync('dist/data/roadmap.json','utf8'))
   for(const s of data.paths){
     await click('[data-path="'+s.id+'"]')
     for(const n of s.nodes){
+      if(s.nodes.indexOf(n)%6===0)await click(`[data-tier="${data.levels.indexOf(n.level)}"]`)
       await click('[data-open="'+n.id+'"]')
       assert.ok(await page.locator('#lab').innerHTML())
       const overflow=await page.locator('dialog').evaluate(el=>el.scrollWidth-el.clientWidth)
@@ -61,7 +77,7 @@ try {
   await click('[data-page=trophy]')
   assert.equal(await page.locator('.earned').count(),1)
   assert.deepEqual(errors,[])
-  console.log('Navigation, quiz, persistence and 24 lab views passed.')
+  console.log('Navigation, locked practice, quiz resumption and 72 lab views passed.')
 
   // Play the complete course on a fresh browser profile.
   const learner=await browser.newPage({viewport:{width:390,height:844}})
@@ -74,7 +90,11 @@ try {
     await press('[data-path="'+s.id+'"]')
     for(const n of s.nodes){
       await press('[data-open="'+n.id+'"]')
-      for(const move of solutions[n.lab]){
+      assert.equal(await learner.locator('.walk button').count(),3,n.id)
+      await press('[data-step="1"]')
+      await press('[data-step="2"]')
+      await press('[data-action=practice]')
+      for(const move of solve(n)){
         if(Array.isArray(move)){
           const [key,v]=move
           await learner.locator(`[data-field="${key}"]`).evaluate((input,value)=>{
@@ -84,7 +104,9 @@ try {
         }else await press(`#lab [data-act="${move}"]`)
       }
       await press('[data-action="quiz"]')
-      await press(`[data-answer="${n.quiz.answer}"]`)
+      await press(`[data-answer="${n.quizzes[0].answer}"]`)
+      await press('[data-action="next-question"]')
+      await press(`[data-answer="${n.quizzes[1].answer}"]`)
       await press('[data-action="home"]')
       earned+=n.xp
       assert.equal((await learner.locator('.stats .xp').innerText()).trim(),`${earned} XP`)
