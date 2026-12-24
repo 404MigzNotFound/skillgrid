@@ -1,6 +1,7 @@
 // One clock for visible sandbox instruments on the map and in the lab book.
 // A paused or detached surface never accumulates a backlog of simulation steps.
 import {reduced} from './game.js'
+import {random,tau} from './drawing.js'
 
 const jobs=new Map(),visibility=new IntersectionObserver(entries=>{
   for(const {target,isIntersecting} of entries){
@@ -75,8 +76,8 @@ export function surface(canvas,draw,cap=1.5){
     c.restore()
   },()=>resize.disconnect())
 }
-// A single high-resolution sea chart under the moving boats, whitecaps and birds.
-// Repaint only on resize. Glints and the pointer wake run on the compositor.
+// Two seamless charts travel with the map. The deep patches pass more
+// slowly than the foam. The underlying track gradient stays unchanged.
 const sky=document.querySelector('#sky')
 export function atmosphere(id){
   const previous=document.body.dataset.region
@@ -93,13 +94,67 @@ export function atmosphere(id){
   }
   document.body.dataset.region=id
 }
+const surf=document.createElement('div')
+surf.className='seascape'
+sky.after(surf)
+let chartScale
+function charts(scale){
+ if(chartScale===scale)return
+ chartScale=scale
+ const rand=random(367)
+ function tile(deep){
+  const el=document.createElement('canvas')
+  const w=768,h=512
+  el.width=w*scale;el.height=h*scale
+  const c=el.getContext('2d')
+  c.scale(scale,scale)
+  c.lineCap='round'
+  if(deep){
+   for(let i=0;i<64;i++){
+    const r=28+rand()*82,x=r+rand()*(w-2*r),y=r+rand()*(h-2*r)
+    const g=c.createRadialGradient(x,y,0,x,y,r)
+    g.addColorStop(0,i%3?'#265b5c11':'#fff1ba23')
+    g.addColorStop(1,'#ffffff00')
+    c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)
+   }
+  }else{
+   for(let i=0;i<92;i++){
+    const x=5+rand()*(w-60),y=8+rand()*(h-20),r=rand()**2*33+3
+    c.strokeStyle=i%4?'#fffde88f':'#20575245'
+    c.lineWidth=.6+rand()
+    c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+r*.56,y-1.7,x+r,y);c.stroke()
+    if(i%4===0){
+     c.fillStyle='#fff8e8aa';c.fillRect(x+3,y+3,r*.54,1.25)
+     c.fillRect(x+r+5,y-1,3,1.3)
+    }
+   }
+   for(let j=0;j<15;j++){
+    const x=60+rand()*(w-120),y=26+rand()*(h-52)
+    for(let k=0;k<3;k++){
+     c.beginPath()
+     c.ellipse(x+k*9,y+k*3,20+k*3,5+k,0,tau*.53,tau*.89)
+     c.strokeStyle='#fffce948';c.lineWidth=1;c.stroke()
+    }
+   }
+  }
+  return 'url('+el.toDataURL()+')'
+ }
+ surf.style.backgroundImage=tile(false)+','+tile(true)
+}
+export function followOcean({x,y,z},glide){
+ surf.classList.toggle('glide',glide&&!reduced())
+ const layer=(u,v)=>'calc(50% + '+u+'px) calc(50% + '+v+'px)'
+ surf.style.backgroundPosition=layer(x,y)+','+layer(x*.55,y*.55)
+ surf.style.backgroundSize=768*z+'px '+512*z+'px,'+768*(.55+.45*z)+'px '+512*(.55+.45*z)+'px'
+}
 // Reuse a small grain tile when the mobile address bar or viewport changes size.
 let grain,grainScale
 function tides(){
   const ctx=sky.getContext('2d')
   if(!ctx)return
   const w=sky.clientWidth,h=sky.clientHeight
-  const scale=Math.min(devicePixelRatio,1.5)
+  const scale=Math.min(window.devicePixelRatio||1,3)
+  charts(scale)
   sky.width=w*scale;sky.height=h*scale
   ctx.scale(scale,scale)
   let seed=37
@@ -129,7 +184,7 @@ function tides(){
     ctx.beginPath()
     ctx.moveTo(x,y)
     ctx.quadraticCurveTo(x+len*.6,y-1.7,x+len,y)
-    ctx.strokeStyle=i%4?'#fff9df75':'#23645c32'
+    ctx.strokeStyle=i%4?'#fff9df3b':'#23645c19'
     ctx.lineWidth=rand()*1.2+.45
     ctx.stroke()
     if(!(i%4))ctx.fillRect(x-3,y+4,len*.54,1)

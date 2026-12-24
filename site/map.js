@@ -1,4 +1,5 @@
-import {islandArt,industry} from './island-art.js'
+import {spacing} from './walkways.js'
+import {refresh,followOcean} from './world.js'
 import {decorations,animateWorld} from './scenery.js'
 import {icon} from './art.js'
 import {reduced} from './game.js'
@@ -41,13 +42,42 @@ function route(ps,mini=false){
     ${mini?ps.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="7" fill="${p.final?'var(--gold)':'currentColor'}"/>`).join(''):''}
   </svg>`
 }
-function scenery(id,index,active,ps,phase,sky){
-  const file=islandArt(id,index)
-  return `<div class="shoal" aria-hidden="true"></div>
+function scenery(id,index,ps,phase,sky){
+  return `<canvas class="island" width="1" height="1" aria-hidden="true"></canvas>
+    <svg class="waterline" viewBox="0 0 1000 800" aria-hidden="true">
+     <path d="M32 440L201 537M308 597L500 705 968 440" />
+     <path d="M50 459L194 541M318 610L500 714 952 458" />
+     <path d="M184 611q25 12 53 7m-22-9q14 9 39 3m-11-36q24 12 48 1" />
+    </svg>
     <div class="scene">
-    <img class="island" ${active?'src="'+file+'" fetchpriority="high"':'data-src="'+file+'"'} width="1760" height="1408" alt="" draggable="false">
-    ${settlement(id,index,ps,phase)}${weather(sky,phase)}${industry(id,index)||decorations(id,index)}</div>
-    <button type="button" data-prop="boat" class="skiff" aria-label="Splash the sailboat"><span aria-hidden="true"><i></i><i></i></span></button>
+    ${settlement(id,index,ps,phase)}${weather(sky,phase)}${decorations(id,index)}</div>
+    <button type="button" data-prop="gull" class="jetty" aria-label="Greet the gull on the pier">
+     <svg viewBox="0 0 60 50" aria-hidden="true">
+      <ellipse cx="28" cy="41" rx="15" ry="4" fill="#45250c44"/>
+      <path d="M25 33v7h4m2-7v7h4" fill="none" stroke="#ec9b33" stroke-width="2"/>
+      <path d="M12 24Q23 32 32 22C38 4 50 17 42 26Q39 44 12 24" fill="#fffcea"/>
+      <circle cx="41" cy="19" r="1.5" fill="#19252a"/>
+      <path d="M44 20l8 3-8 1" fill="#ed8b26"/>
+      <path class="wing" d="M34 28Q31 25 10 24L20 32Q33 37 34 28" fill="#9cabb4"/>
+      <path d="M19 25l-10-2 9 7" fill="#344861"/>
+     </svg><span aria-hidden="true"></span>
+    </button>
+    <button type="button" data-prop="boat" class="skiff" aria-label="Splash the sailboat">
+    <svg viewBox="0 0 130 104" aria-hidden="true">
+     <g class="reflection" opacity=".38">
+      <path d="M33 85L110 87 85 95 52 94Z" fill="#78462e"/>
+      <path d="M62 92L26 94 59 101ZM69 92L97 94 72 103Z" fill="#ffefcd"/>
+     </g>
+     <path d="M23 81Q57 68 107 84L94 95 54 94Z" fill="#306565" opacity=".32"/>
+     <path d="M31 91l25 5 26 1m-9 4h20M10 87l17 3M79 90l34-2" fill="none" stroke="#eaf6db" stroke-width="2"/>
+     <path d="M11 66L116 75 92 89 47 86Z" fill="#934c2f"/>
+     <path d="M11 66L116 75 85 60 41 56Z" fill="#edc181"/>
+     <path d="M11 66L116 75" stroke="#fff5da" stroke-width="4"/>
+     <path d="M64 69V4" stroke="#734428" stroke-width="3"/>
+     <path d="M60 11Q35 48 18 59L60 64Z" fill="#fffbdf"/>
+     <path d="M69 15L108 69 69 64Z" fill="#f6dbb5"/>
+     <path d="M69 30L96 65 69 61ZM64 4l21 5-21 6Z" fill="#ce5833"/>
+    </svg><span aria-hidden="true"><i></i><i></i></span></button>
     <div class="breeze" aria-hidden="true"><i></i><i></i><i></i></div>
     <svg class="gulls" viewBox="0 0 80 54" aria-hidden="true">
       <path d="M7 17q9-3 13 6 6-9 16-6M46 4q6-1 10 5 5-6 12-5M39 33q7-3 11 5 5-7 13-5"/>
@@ -69,7 +99,7 @@ export function mapView({tiers,selected,done,status,number,list,world}){
     const phase=locked?0:count===ps.length?4:count>=ps.length-1?3:count||ps.some(p=>p.m.lessons.some(done))?2:1
     const id=tiers[i].path.id
     return `<section data-growth="${phase}" aria-label="${tiers[i].level} quests" class="district ${i===current?'active':'offstage'} ${locked?'fog':''}" style="left:${i*100}%">
-      <div class="islet">${route(ps)}${scenery(id,i,i===current,ps,phase,world.get('weather','auto'))}
+      <div class="islet">${route(ps)}${scenery(id,i,ps,phase,world.get('weather','auto'))}
         ${cloudBank(id,i,ps,phase)}${i===current?guide(ps,selected,world):''}
         ${ps.map(p=>pin(p,selected,false)+stops(p,selected,done)).join('')}
       </div>
@@ -89,23 +119,26 @@ export function wireMap(root,id,focus=false){
   sizing=visible=null
   const view=root.querySelector('.map-window')
   if(!view)return
-  animateWorld(view)
-  arrive(view,id,focus)
   const plane=view.querySelector('.canvas')
   const zoomOut=view.querySelector('[data-zoom=out]'),zoomIn=view.querySelector('[data-zoom=in]')
   const index=Number(view.dataset.region),overview=view.querySelector('.minimap i')
   const count=plane.children.length
+  let step,follow,terrain
+  function layout(){
+    step=parseFloat(getComputedStyle(plane.querySelector('.islet')).width)*spacing/100
+    for(const [i,district] of [...plane.children].entries())district.style.left=i*step+'px'
+  }
+  layout()
   visible=new IntersectionObserver(entries=>{
     for(const {target,isIntersecting} of entries){
       target.classList.toggle('offstage',!isIntersecting)
       for(const prop of target.querySelectorAll('[data-prop]'))prop.tabIndex=isIntersecting?0:-1
-      const image=target.querySelector('img[data-src]')
-      if(isIntersecting&&image){image.src=image.dataset.src;image.removeAttribute('data-src')}
     }
-  },{root:view,rootMargin:'0px -1px'})
+    refresh(view)
+  },{root:view,rootMargin:'0px 16%'})
   for(const district of plane.children)visible.observe(district)
   const nodes=[...plane.querySelectorAll('.node,.satellite')]
-  const focusTier=()=>-index*plane.clientWidth
+  const focusTier=()=>-index*step
   const target=nodes.find(n=>n.classList.contains('node')&&n.getAttribute('aria-pressed')==='true')
   let drag,frame,skipClick=false
   const fingers=new Map()
@@ -115,16 +148,19 @@ export function wireMap(root,id,focus=false){
     const w=plane.clientWidth,h=plane.clientHeight
     const dx=w*(z*.5-.12),dy=small.matches?h*Math.max(0,z-1)*.5:h*(z*.5-.14)
     view.classList.toggle('magnified',z>1)
-    camera.x=clamp(camera.x,-dx-w*z*(count-1),dx)
+    camera.x=clamp(camera.x,-dx-step*z*(count-1),dx)
     camera.y=clamp(camera.y,-dy,dy)
     plane.classList.toggle('glide',animate&&!reduced())
     plane.style.transform=`translate3d(${camera.x}px,${camera.y}px,0) scale(${z})`
     overview.classList.toggle('glide',animate&&!reduced())
-    overview.style.transform=`translate3d(${(-camera.x/(w*z))*100}%,${-camera.y/(h*z)*100}%,0) scale(${1/z})`
+    overview.style.transform=`translate3d(${(-camera.x/(step*z))*100}%,${-camera.y/(h*z)*100}%,0) scale(${1/z})`
+    followOcean(camera,animate)
+    terrain?.measure(follow?Math.max(follow.z,1):z)
+    refresh(view)
     zoomIn.disabled=z>=2
     zoomOut.disabled=z<=.7
   }
-  function reset(glide=true){camera={x:focusTier(),y:0,z:1};paint(glide)}
+  function reset(glide=true){follow=null;camera={x:focusTier(),y:0,z:1};paint(glide)}
   function center(node){
     const w=plane.clientWidth,h=plane.clientHeight
     const z=Math.max(small.matches?1.04:1.1,camera.z)
@@ -132,18 +168,35 @@ export function wireMap(root,id,focus=false){
     const cluster=node.closest('.stops')||node
     const x=land.offsetLeft+island.offsetLeft+cluster.offsetLeft
     const y=island.offsetTop+cluster.offsetTop
+    follow=null
     const home=small.matches&&z<=1.04
     const extent=h*(z>1.12 ? .42:.13)
-    camera={x:home?-land.offsetLeft:(w/2-x)*z,
+    camera={x:home?-land.offsetLeft*z:(w/2-x)*z,
       y:home?0:clamp((h/2-y)*z,-extent,extent),z}
     paint(true)
   }
-  if(key!==id||(!focus&&prior!==index)){key=id;reset(false)}
+  const travel=key===id&&prior!==index&&!reduced()&&view.querySelector('.path-guide')
+  if(key!==id||(!focus&&prior!==index&&!travel)){key=id;reset(false)}
   else{paint();if(focus)plane.getBoundingClientRect()}
   // Commit the previous transform before starting a camera move on a fresh DOM.
-  if(focus==='tier')reset()
+  if(travel){
+    follow={...camera}
+    for(const district of [plane.children[prior],plane.children[index]])district.classList.remove('offstage')
+  }else if(focus==='tier')reset()
   else if(focus&&target)center(target)
+  terrain=arrive(view,id,focus,camera.z,(x,progress)=>{
+    if(!follow)return
+    const start=clamp(progress*6,0,1),end=clamp((progress-.8)*5,0,1)
+    const blend=start*start*(3-2*start)
+    const z=follow.z+(1-follow.z)*blend
+    const track=(50-x)*step/spacing*z
+    camera={z,x:follow.x*(1-blend)+blend*(track+(focusTier()-track)*end*end*(3-2*end)),y:follow.y*(1-blend)}
+    if(progress>=1)follow=null
+    paint()
+  })
+  animateWorld(view)
   function zoom(delta,x=0,y=0){
+    follow=null
     const z=clamp(Math.round((camera.z+delta)*100)/100,.7,2)
     const ratio=z/camera.z
     camera={z,x:x-(x-camera.x)*ratio,y:y-(y-camera.y)*ratio}
@@ -185,6 +238,7 @@ export function wireMap(root,id,focus=false){
     if(!skipClick&&Math.hypot(x,y)<5)return
     if(!skipClick)view.setPointerCapture(e.pointerId)
     skipClick=true
+    follow=null
     camera.x=drag.x+x;camera.y=drag.y+y
     if(!frame)frame=requestAnimationFrame(()=>{frame=0;if(view.isConnected)paint()})
   }
@@ -209,7 +263,9 @@ export function wireMap(root,id,focus=false){
   let width=plane.clientWidth,height=plane.clientHeight
   sizing=new ResizeObserver(()=>{
     if(!width||!height)return reset(false)
-    camera.x*=plane.clientWidth/width;camera.y*=plane.clientHeight/height
+    const old=step
+    layout()
+    camera.x*=step/old;camera.y*=plane.clientHeight/height
     width=plane.clientWidth;height=plane.clientHeight
     if(view.dataset.size)paint(false)
     view.dataset.size=width+'x'+height

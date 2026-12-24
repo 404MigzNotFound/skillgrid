@@ -6,7 +6,7 @@ import {cases,defaults,cleared,tracks} from '../site/cases.js'
 import {journal4,validate,combine,mastery,study,admitted,project} from '../site/journey.js'
 import {encodeWorld,decodeWorld,encodeCode} from '../site/progress.js'
 import {restore,progress,dayNumber} from '../site/core.js'
-import {streets,walkTo} from '../site/walkways.js'
+import {streets,walkTo,spacing,bend,east,west,distance,project as groundPoint,plots} from '../site/walkways.js'
 import {answers} from './answers.js'
 const data=prepare(JSON.parse(readFileSync('site/data/roadmap.json','utf8')))
 const local=()=>{
@@ -121,5 +121,44 @@ test('all island stops and mid-stride turns follow connected streets',()=>{
     }
    }
   }
+ }
+})
+
+test('travel visits each bridge in sequence and can reverse mid-span',()=>{
+ const roads=streets('game',3,4)
+ const from=roads.points[roads.entries[0][0]],to=roads.points[roads.entries[3][3]]
+ const path=walkTo(roads,...from.slice(0,2),...to.slice(0,2))
+ assert.deepEqual(roads.stops,roads.entries[3])
+ let cursor=0
+ for(let i=0;i<3;i++){
+  const exit=[east[0]+spacing*i,east[1]]
+  const joint=[bend[0]+spacing*i,bend[1]]
+  const entry=[west[0]+spacing*(i+1),west[1]]
+  for(const p of [exit,joint,entry]){
+   const found=path.findIndex((v,j)=>j>=cursor&&distance(v,p)<1e-5)
+   assert(found>=cursor,'missing bridge waypoint '+p)
+   cursor=found+1
+  }
+  const middle=exit.map((v,j)=>(v+joint[j])/2)
+  const back=walkTo(roads,...middle,...from.slice(0,2))
+  assert(distance(back[0],exit)<1e-6)
+  assert(distance(back.at(-1),from)<1e-6)
+ }
+ assert(distance(path.at(-1),to)<1e-6)
+})
+test('paving paths avoid the fountain and all four solid building beds',()=>{
+ const roads=streets('game',0)
+ for(const [a,b] of roads.edges){
+  const [ax,ay]=roads.points[a],[bx,by]=roads.points[b]
+  for(let i=0;i<=40;i++){
+   const x=ax+(bx-ax)*i/40,y=ay+(by-ay)*i/40
+   const u=((x-50)/2.3+(y-50.5)/1.625)/2,v=u-(x-50)/2.3
+   assert(Math.hypot(u,v)>1.11,'fountain collision')
+   for(const [p,q] of plots)assert(Math.max(Math.abs(p-u),Math.abs(q-v))>3.04,'path enters a bed')
+  }
+ }
+ for(const [u,v] of plots){
+  const target=walkTo(roads,45,51,...groundPoint(u,v)).at(-1)
+  assert(distance(target,groundPoint(u,v))>8)
  }
 })

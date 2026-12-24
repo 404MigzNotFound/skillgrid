@@ -334,3 +334,53 @@ body{isolation:isolate}
   .lab-choice,.quest-link button,.deck button,.osi-scene .switches button{min-height:44px}
   .stage:not(.expanded) .dial input{min-height:44px}
 }
+
+/* The renderer extends half a bridge past either seawall. The scene and
+   quest controls share its projection, including during pinch zoom. */
+.map-window .islet canvas.island{width:120%;height:100%;left:-10%;top:0;filter:none;clip-path:none}
+.map-window .islet .scene{inset:0}
+.map-window .district{pointer-events:none}
+.map-window :is(.node,.satellite,.landmark,.skiff){pointer-events:auto}
+.map-window .islet>.rails{z-index:1}
+/* Source canvases are composited into the depth pass below foliage. */
+.map-window .path-guide,.map-window .walk-ring{opacity:0}
+.map-window .walk-ring{animation:none;border:0;box-shadow:none;background:none}
+.map-window .islet .climate{background:none}
+.map-window .mist{clip-path:polygon(0 0,26% 0,0 26%,0 76%,25% 100%,75% 100%,100% 76%,100% 25%,75% 0,100% 0,100% 100%,0 100%);opacity:.38}
+.map-window .skiff{background:none;left:4%;top:70%;width:14%}
+.map-window .skiff:before{content:none}
+.map-window .skiff svg{width:100%;display:block}
+.map-window .scene .pendulum{left:73%;top:32.4%;height:13%;width:.48%;background:#5b4436}
+.map-window .scene .pendulum:after{width:840%;left:-370%}
+.map-window .scene .forge-light{left:42%;top:27%;width:8%}
+.map-window .scene .sling{left:19%;top:28%}
+.map-window .scene .rotor{left:73%;top:31.8%;width:16%}
+.map-window .scene .data-glow{left:68%;top:35%}
+.map-window .scene .bridge-cars{inset:37% 62% 45% 16%;transform:scaleX(-1)}
+.map-window .scene .bridge-cars i{width:8%;height:9%}
+.map-window .scene .conveyor{inset:26% 58% 38% 17%}
+.map-window .scene .shipping{inset:47% 36% 26% 33%}
+
+.seascape{position:absolute;inset:0;display:none;pointer-events:none}
+body:has(.map-window) .seascape{display:block}
+.seascape.glide{transition:background-position .55s cubic-bezier(.22,.84,.27,1.065),background-size .55s cubic-bezier(.22,.84,.27,1.065)}
+body:has(.map-window) .sea>i:not(.ripple){display:none}
+
+.map-window .jetty{position:absolute;pointer-events:auto;left:20%;top:66.5%;width:6%;aspect-ratio:1;overflow:visible;padding:0}
+.jetty svg{width:100%;animation:peck 6s ease-in-out infinite;transform-origin:55% 78%}
+.jetty.awake svg{animation:take-flight .83s ease-out}
+.jetty .wing,.gulls path{transform-box:fill-box;transform-origin:center 80%}
+.jetty.awake .wing,.gulls path{animation:flap .48s ease-in-out alternate infinite}
+.jetty.awake .wing{animation-duration:.1s}
+@keyframes peck{0%,61%,78%,100%{rotate:0deg}67%,74%{rotate:14deg}}
+@keyframes take-flight{45%{translate:-44% -142%;rotate:-12deg}80%{translate:-15% -54%}}
+@keyframes flap{to{transform:scaleY(.48)}}
+.waterline{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;fill:none;stroke:#fffde1;stroke-width:2;stroke-linecap:round}
+.waterline path{stroke-dasharray:32 16 4 12 6 31;animation:tidal-flow 9s linear infinite;opacity:.53}
+.waterline path:nth-child(2){animation-duration:14s;animation-direction:reverse;opacity:.31;stroke-width:1.5}
+.waterline path:last-child{animation-duration:5s}
+@keyframes tidal-flow{to{stroke-dashoffset:-202}}
+.skiff .reflection{animation:reflect 2.1s ease-in-out infinite alternate;transform-origin:center 87%}
+@keyframes reflect{to{transform:skewX(-19deg) scaleY(.64);opacity:.18}}
+.skiff.awake svg{animation:rock .79s ease-out;transform-origin:50% 83%}
+@keyframes rock{24%{rotate:-9deg}62%{rotate:5deg}}
