@@ -15,7 +15,9 @@ export function journal(data, storage, uuid=()=>crypto.randomUUID()) {
     if(!available)return state
     try{
       epoch=get(RESET)||'original'
-      const base=epoch==='original'?restore(data,get(STORE)):restore(data,null)
+      const saved=epoch==='original'?restore(data,get(STORE)):restore(data,null)
+      const earned=nodes.filter(n=>get(prefix()+'done.'+n.id)).map(n=>n.id)
+      const base=restore(data,JSON.stringify({...saved,done:[...saved.done,...earned]}))
       base.checkpoints={}
       const days=new Set(base.days), today=dayNumber(), scope=prefix()
       for(let i=0;i<storage.length;i++){
@@ -27,11 +29,7 @@ export function journal(data, storage, uuid=()=>crypto.randomUUID()) {
       }
       for(const n of nodes){
         if(!accessible(n,base.done)||base.done.includes(n.id))continue
-        if(get(scope+'done.'+n.id))base.done.push(n.id)
-        else{
-          const cp=Number(get(scope+'quiz.'+n.id))
-          if(Number.isInteger(cp)&&cp>=1&&cp<=n.quizzes.length)base.checkpoints[n.id]=cp
-        }
+        if(get(scope+'quiz.'+n.id)==='1')base.checkpoints[n.id]=1
       }
       base.days=[...days]
       state=base

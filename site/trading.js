@@ -20,7 +20,7 @@ const trading={
     let held=0, cash=500
     function draw(msg){
       ui.html(`<div class="quotes"><b>Bid $99</b><b>Ask $101</b></div>`+choices(['Buy 2 at ask','Sell 2 at bid'])+
-        output(`${held} units · ${money(cash)} cash<br>${msg}`)+button('reset','Reset account'))
+        output(`${held} units · ${money(cash)} cash<br>Cash + holdings at bid · ${money(cash+held*99)}<br>Spread paid on completed sales · ${money(500-cash-held*101)}<br>${msg}`)+button('reset','Reset account'))
     }
     ui.act=k=>{
       if(k==='reset'){held=0;cash=500;draw('New account · $500 cash');return}
@@ -82,18 +82,26 @@ const trading={
     draw()
   },
   orders(ui){
-    const asks=[101,103,100,99,98,97]
+    const tapes=[[101,103,100,99,98,97],[102,104,105,101,100,99]]
+    let asks=tapes[0],unfilled=false
     let order=0, i=0, price=null
     function draw(){
       const filled=order===0 || (order===1?asks[i]<=98:asks[i]>=103)
       if(price===null && filled)price=asks[i]
-      ui.html(choices(['Market buy','Buy limit $98','Buy stop $103'],order)+`<div class="trail">${asks.slice(0,i+1).map(p=>'$'+p).join(' → ')}</div>`+
-        (i===asks.length-1?'<button class="chip" data-act="next" disabled>Next quote</button>':button('next','Next quote'))+button('reset',i===asks.length-1?'Replay':'Restart')+output(price===null?'Waiting for trigger or limit.':`Filled at $${price}. Choose another order to replay.`))
-      if(order===1 && price===98)ui.pass()
+      if(i===asks.length-1&&price===null&&order===1)unfilled=true
+      ui.html(choices(['Market buy','Buy limit $98','Buy stop $103'],order)+button('tape',asks===tapes[0]?'Try high tape':'Try falling tape')+`<div class="trail">${asks.slice(0,i+1).map(p=>'$'+p).join(' → ')}</div>`+
+        (i===asks.length-1?'<button class="chip" data-act="next" disabled>Next quote</button>':button('next','Next quote'))+button('reset',i===asks.length-1?'Replay':'Restart')+output(price===null?(i===asks.length-1?'Unfilled at end of tape. Try the falling tape.':'Waiting for trigger or limit.'):`Filled at $${price}. Choose another order to replay.`))
+      if(order===1 && price===98&&unfilled)ui.pass()
+      else if(order===1 && price===98)ui.show('Filled at $98. Also run the other tape through its final quote, then return here.')
     }
     ui.act=k=>{
       if(k==='next'){i=Math.min(asks.length-1,i+1)}
-      else{if(k!=='reset')order=+k;i=0;price=null}
+      else{
+        if(k==='tape')asks=asks===tapes[0]?tapes[1]:tapes[0]
+        else if(k==='reset')unfilled=false
+        else order=+k
+        i=0;price=null
+      }
       draw()
     }
     draw()

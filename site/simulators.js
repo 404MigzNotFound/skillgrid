@@ -29,22 +29,101 @@ function matrix(threshold,security){
   return [visual,`Precision ${precision===null?'undefined':pct(precision)} · Recall ${pct(recall)}`,security?precision>=.75 && recall>=.8:precision===1 && recall>=.6]
 }
 // Each lab defines slider bounds, starting values and a pure state → view calculation.
+export function portfolioScores(weight){
+  const a=[4,-3,6,-1,4,-2],b=[-1,2,-2,3,2,-1]
+  const returns=a.map((v,i)=>v*weight+(1-weight)*b[i])
+  const avg=returns.reduce((x,y)=>x+y,0)/returns.length
+  const rms=fn=>Math.sqrt(returns.reduce((v,r)=>v+fn(r)**2,0)/returns.length)
+  return [rms(r=>r-avg),rms(r=>Math.min(0,r))].map(d=>d?avg/d:null)
+}
 const simulations={
+  loss:[[['Events / yr',0,.5,.4,.1],['Control $',0,6000,1000,500]],(rate,cost)=>{
+    const after=rate*20000, benefit=10000-after-cost
+    return [bars([['Original annual loss',1,'$10,000'],['Residual annual loss',after/10000,money(after)],['Control',cost/10000,money(cost)]]),
+      `Net annual benefit ${money(benefit)} · report residual risk to the owner.`,near(rate,.1)&&cost===3000]
+  }],
+  dynamic:[[['Keep /24',0,1,1],['Keep /16',0,1,1]],(specific,aggregate)=>{
+    const table=[[24,specific,'Edge'],[16,aggregate,'Core'],[0,1,'Default']]
+    const best=table.filter(([,up])=>up).sort((a,b)=>b[0]-a[0])[0]
+    return [bars(table.map(([p,up,name])=>[name+' /'+p,up,up?'Installed':'Withdrawn'])),`10.4.8.7 → ${best[2]} /${best[0]} · 0 withdraws, 1 installs.`,best[0]===16]
+  }],
+  acl:[[['State rule',1,3,3],['HTTPS rule',1,3,2],['Deny all',1,3,1]],(a,b,c)=>{
+    const rules=[[a,'Allow replies',p=>p.reply],[b,'Allow TCP 443',p=>p.port===443],[c,'Deny',()=>true]].sort((x,y)=>x[0]-y[0])
+    const tests=[{reply:true,port:5000},{reply:false,port:443},{reply:false,port:80}]
+    const matches=tests.map(p=>rules.find(r=>r[2](p)))
+    const distinct=new Set([a,b,c]).size===3
+    return [bars(matches.map(([i,name],j)=>[['Reply','HTTPS','HTTP'][j],name==='Deny'?0:1,distinct?'#'+i+' '+name:'Duplicate rank'])),
+      distinct?'First match wins · 1 runs first.':'Give each rule a different rank from 1 to 3.',distinct&&matches[0][0]===a&&matches[1][0]===b&&matches[2][0]===c]
+  }],
+  bgp:[[['Private pref',50,250,80,10],['VPN pref',50,250,120,10],['VPN up',0,1,0]],(a,b,up)=>{
+    const winner=!up||a>b?'Private':a===b?'Tie · inspect more attributes':'VPN'
+    return [bars([['Private link',a/250,a],['VPN',up*b/250,up?b:'Down']]),`Active → ${winner} · After private outage → ${up?'VPN':'No route'}`,up===1&&a>b]
+  }],
+  overlay:[[['Broadband ms',20,150,130,5],['Fiber ms',20,150,110,5],['Use fiber',0,1,1]],(a,b,f)=>{
+    const candidates=[['Broadband',a,2],['Fiber',b,5]]
+    const best=candidates.find(([,ms])=>ms<80)
+    return [bars(candidates.map(([name,ms,cost])=>[name+' · $'+cost,ms/150,ms+' ms'])),`Selected ${candidates[f][0]} · Preferred ${best?.[0]||'none'} · 0 broadband, 1 fiber.`,best===candidates[f]]
+  }],
+  regions:[[['West req/s',20,120,50,10],['East req/s',20,120,60,10]],(a,b)=>{
+    const caps=[a,b], deficit=Math.max(0,80-Math.min(a,b))
+    return [bars(caps.map((v,i)=>[i?'West down':'East down',v/80,v+' / 80 req/s'])),`Peak failover deficit · ${deficit} requests per second.`,deficit===0]
+  }],
+  volume:[[['Bar',2,6,2]],i=>{
+    const prices=[20,18,21,20,23,21],lots=[110,130,80,90,170,210]
+    const average=lots.slice(0,i-1).reduce((a,b)=>a+b)/(i-1)
+    const up=prices[i-1]>prices[i-2],busy=lots[i-1]>average
+    return [plot([prices],i-1,['Close']),`Price ${up?'up':'down'} · volume ${lots[i-1]} vs prior mean ${average.toFixed(1)} · ${busy?'above':'below'}`,up&&busy]
+  }],
+  gap:[[['Fill $',90,96,96],['Units',1,20,5]],(fill,qty)=>{
+    const planned=4*qty,actual=(100-fill)*qty
+    return [bars([['Planned loss',planned/200,money(planned)],['Realized loss',actual/200,money(actual)]]),`Gap cost ${money(actual-planned)} · trigger $96, fill $${fill}`,actual===70&&qty===10]
+  }],
+  greeks:[[['Price move',-5,5,0],['Vol points',-6,6,0]],(x,v)=>{
+    const terms=[.5*x,.5*.08*x*x,.2*v]
+    return [bars(terms.map((z,i)=>[['Delta 0.50','Gamma 0.08','Vega 0.20'][i],Math.abs(z)/2.5,money(z)])),`Estimated option change ${money(terms.reduce((a,b)=>a+b))} · time fixed. Bars show magnitude.`,x===2&&v===3]
+  }],
+  markets:[[['Stocks %',0,100,90,5]],w=>{
+    const losses=[[12,-4],[-2,10]].map(([s,b])=>(w*s+(100-w)*b)/100)
+    return [bars(losses.map((z,i)=>[['Stocks −12%, bonds +4%','Stocks +2%, bonds −10%'][i],z/12,(-z).toFixed(1)+'%'])),`Worst loss ${Math.max(...losses).toFixed(1)}% · bonds ${100-w}%`,Math.max(...losses)<=5]
+  }],
+  costs:[[['Units',5,50,10,5],['Slip $',0,1,.1,.05],['Total fee $',0,5,1]],(units,slip,fee)=>{
+    const cost=units*slip+fee
+    return [bars([['Slippage',units*slip/50,money(units*slip)],['Fee',fee/5,money(fee)]]),`Quoted gain $1/unit · total costs ${money(cost)} · net ${money(units-cost)}`,units===20&&near(slip,.25)&&fee===2]
+  }],
+  ratios:[[['Weight A %',0,100,0,10],['Sortino',0,1,0]],(w,mode)=>{
+    const grid=Array.from({length:11},(_,i)=>portfolioScores(i/10))
+    const best=Math.max(...grid.map(row=>row[mode]))
+    const [sh,so]=grid[w/10]
+    return [plot([grid.map(r=>r[0]),grid.map(r=>r[1])],w/10,['Sharpe','Sortino']),
+      `0 Sharpe · 1 Sortino. Target ${mode?'Sortino':'Sharpe'} ${best.toFixed(3)} · B ${100-w}%.<br>A 4, −3, 6, −1, 4, −2%<br>B −1, 2, −2, 3, 2, −1%`,near(mode?so:sh,best)]
+  }],
+  clean:[[['Drop nulls',0,1,0],['Keep zero',0,1,0],['Index',0,3,0]],(drop,zero,i)=>{
+    const xs=[null,0,5,null,8].filter(v=>(!drop||v!==null)&&(zero||v!==0))
+    return [`<div class="trail">[None, 0, 5, None, 8] → [${xs.map(v=>v??'None').join(', ')}]</div>`,
+      `0 = no · 1 = yes. Item ${i} → ${i>=xs.length?'Out of range':xs[i]??'None'}`,drop===1&&zero===1&&i===1]
+  }],
+  transform:[[['Mean',0,20,14],['Std dev',1,10,5]],(mean,sd)=>{
+    const z=(16-mean)/sd
+    return [bars([['Training mean',.5,10],['Training deviation',.1,2],['Validation value',.8,16]]),`z = (16 − ${mean}) ÷ ${sd} = ${z.toFixed(2)}`,mean===10&&sd===2]
+  }],
+
   backup:[[['Snapshot min',10,120,60,5],['Restore min',15,90,65,5]],(a,b)=>[
     bars([['Snapshot gap',a/120,a+' min'],['Downtime',b/90,b+' min']]),
     `RPO ${a<=30?'met':'missed'} · RTO ${b<=45?'met':'missed'}. Assume successful snapshots and no extra delays.`,a<=30&&b<=45]],
   signals:[[['Cutoff',0,100,40,5]],x=>matrix(x,true)],
   metrics:[[['Cutoff',0,100,50,5]],x=>matrix(x,false)],
-  vlsm:[[['Team A /',24,29,26],['Team B /',24,29,27],['Team C /',24,29,28]],(...prefixes)=>{
+  vlsm:[[['Team A /',24,29,26],['Team B /',24,29,27],['Team C /',24,29,28],['B start .',0,192,64,32]],(a,b,c,offset)=>{
+    const prefixes=[a,b,c]
     const sizes=prefixes.map(p=>2**(32-p)),needs=[100,50,20]
-    let start=0
+    let start=0,overlap=false,aligned=true
     const records=sizes.map((size,i)=>{
-      start=Math.ceil(start/size)*size
+      if(i===1){overlap=offset<start;aligned=offset%size===0;start=offset}
+      else start=Math.ceil(start/size)*size
       const end=start+size-1,range=end>255?'Outside /24':`.${start} – .${end}`
       start=end+1
       return [String.fromCharCode(65+i)+' · '+range,(size-2)/needs[i],`${size-2} usable / ${needs[i]} needed`]
     })
-    return [bars(records),start>256?'Allocation extends beyond the /24.':`Last address 10.0.0.${start-1} · ${256-start} addresses after the last block.`,sizes.join()==='128,64,32']
+    return [bars(records),overlap?'B overlaps A. Move the second start.':!aligned?'B must start on a block boundary.':start>256?'Allocation extends beyond the /24.':`Last address 10.0.0.${start-1} · ${256-start} addresses after the last block.`,!overlap&&aligned&&start<=256&&sizes.join()==='128,64,32']
   }],
   latency:[[['Rate Mb/s',10,120,40,10],['RTT ms',0,300,200,10]],(rate,ms)=>{
     const seconds=80/rate+ms/1000
@@ -69,8 +148,8 @@ const simulations={
   }],
   volatility:[[['Swing $',2,15,4]],v=>[plot([[100,101,100,99,100],[100,100+v,100,100-v,100]],1,['A','B']),
     `Both end at $100. A’s largest step is $1 and B’s is $${v}.`,v===8]],
-  size:[[['Distance $',1,10,5],['Units',1,50,15]],(gap,qty)=>[
-    bars([['Budget used',qty*gap/50,pct(qty*gap/50)]]),`${qty} × $${gap} = $${qty*gap} planned · $${Math.abs(50-qty*gap)} ${qty*gap>50?'over':'left'}`,gap===3&&qty===16]],
+  size:[[['Distance $',1,10,5],['Units',1,50,15],['Equity $',1000,9000,3000,500]],(gap,qty,equity)=>{const budget=equity*.01;return [
+    bars([['Budget used',qty*gap/budget,pct(qty*gap/budget)]]),`${qty} × $${gap} = $${qty*gap} planned · $${Math.abs(budget-qty*gap)} ${qty*gap>budget?'over':'left'}`,equity===5000&&gap===3&&qty===Math.floor(budget/gap)]}],
   drawdown:[[['Drop %',5,50,30,5],['Recovery %',0,100,10]],(drop,gain)=>{
     const low=1000*(1-drop/100),end=low*(1+gain/100)
     return [plot([[1000,low,end],[1000,1000,1000]],2,['Balance','Peak']),`$1,000 → ${money(low)} → ${money(end)} · Net ${money(end-1000)}`,drop===20&&near(end,1000)]

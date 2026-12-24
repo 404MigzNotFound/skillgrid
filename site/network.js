@@ -1,4 +1,4 @@
-import { button,choices,slider,field,output,explorer,sequence } from './widgets.js'
+import { button,choices,slider,field,output,sequence } from './widgets.js'
 import { subnet } from './core.js'
 const network={
   osi(ui){
@@ -60,13 +60,38 @@ const network={
     draw()
   },
   webflow(ui){
-    explorer(ui,['DNS','TCP','TLS','GET','200'],[
+    let mode='normal'
+    const failures={dns:[0,'DNS · no address. No TCP connection.'],tls:[2,'TLS · certificate rejected. No request sent.'],http:[4,'HTTP 404 · connected, page missing.']}
+    const seen=new Set()
+    const labels=['DNS','TCP','TLS','GET','200']
+    const notes=[
       'A resolver returns a demo address for learn.example, 192.0.2.7.',
       'A TCP handshake opens a connection to port 443.',
       'TLS authenticates the server and establishes encryption.',
       'The browser sends GET /lesson over the protected connection.',
       'HTTP 200 OK returns the resource. The browser can render it.'
-    ],true)
+    ]
+    let index=0,msg='Choose DNS to begin.'
+    function draw(){
+      const options=[['normal','Normal'],['dns','Bad name'],['tls','Bad certificate'],['http','Missing page']]
+      const fault=failures[mode]
+      const stages=labels.map((v,i)=>fault&&i===fault[0]?(mode==='http'?'404':v+' ×'):v)
+      ui.html('<div class="choices">'+options.map(([k,v])=>button(k,v,mode===k)).join('')+'</div>'+
+        '<div class="trail">'+stages.map((v,i)=>button(i,v,i<index)).join('')+'</div>'+output(msg+'<br>'+seen.size+' / 4 traces completed.'))
+    }
+    ui.act=k=>{
+      if(['normal','dns','tls','http'].includes(k)){mode=k;index=0;msg='Start at DNS.'}
+      else if(+k===index){
+        const fault=failures[mode]
+        msg=notes[index]
+        const stop=fault?fault[0]:4
+        if(index===stop){seen.add(mode);msg=fault?fault[1]:msg;index=5}
+        else index++
+      }else if(index<5)msg='Try '+labels[index]+' first.'
+      draw()
+      if(seen.size===4)ui.pass()
+    }
+    draw()
   }
 }
 export { network }

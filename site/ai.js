@@ -1,4 +1,4 @@
-import { button,choices,slider,field,output,sequence,escapeText } from './widgets.js'
+import { button,choices,slider,field,output,escapeText } from './widgets.js'
 import { neuron,tokenize,attention } from './core.js'
 const ai={
   dot(ui){
@@ -26,7 +26,7 @@ const ai={
   },
   fit(ui){
     const model={w:1,b:0}
-    ui.html('<div class="board"></div>'+slider('w','Slope w',0,3,1)+slider('b','Bias b',-1,3,0)+button('test','Test on hidden point')+output())
+    ui.html('<div class="board"></div>'+slider('w','Slope w',0,3,1)+slider('b','Bias b',-1,3,0)+button('test','Evaluate holdout')+output())
     function draw(test=false){
       const {w,b}=model, predict=x=>w*x+b
       const rows=[[1,3],[2,5],[3,7]]
@@ -45,17 +45,19 @@ const ai={
     draw()
   },
   neural(ui){
-    const model={w1:0,w2:0,bias:0}
-    ui.html('<div class="board"></div>'+slider('w1','Weight 1',-4,4,0,.1)+slider('w2','Weight 2',-4,4,0,.1)+slider('bias','Bias',-3,3,0,.1)+output())
+    const model={w1:0,w2:0,bias:0,input:1}
+    let clipped=false
+    ui.html('<div class="board"></div>'+slider('input','Input 1',-2,2,1,.5)+slider('w1','Weight 1',-4,4,0,.1)+slider('w2','Weight 2',-4,4,0,.1)+slider('bias','Bias',-3,3,0,.1)+output())
     function draw(){
-      const {w1,w2,bias}=model,out=neuron(w1,w2,bias)
+      const {w1,w2,bias,input}=model,hidden=Math.max(0,input),out=neuron(w1*hidden,w2,bias)
+      if(input<0)clipped=true
       const node=(x,y,v,color)=>`<circle cx="${x}" cy="${y}" r="23" fill="#19192a" stroke="${color}" stroke-width="2"/><text x="${x}" y="${y+4}" text-anchor="middle" fill="white">${v}</text>`
       ui.find('.board').innerHTML=`<svg viewBox="0 0 356 150" role="img" aria-label="Two ReLU units feed one sigmoid neuron">
         ${[w1,w2].map((w,i)=>`<path d="M33 ${35+80*i}H134" stroke="#7d849c"/><path d="M134 ${35+80*i}L298 75" stroke="${w<0?'#ff8294':'#56dbb1'}" stroke-width="${1+Math.abs(w)*1.5}"/>
-        ${node(33,35+80*i,i?.5:1,'#85829a')}${node(134,35+80*i,i?.5:1,'var(--accent)')}<text x="214" y="${i?118:39}" fill="white">${w}</text>`).join('')}
+        ${node(33,35+80*i,i?.5:input,'#85829a')}${node(134,35+80*i,i?.5:hidden,'var(--accent)')}<text x="214" y="${i?118:39}" fill="white">${w}</text>`).join('')}
         ${node(298,75,out.toFixed(3),'var(--accent)')}<g fill="#adaac6" text-anchor="middle"><text x="83" y="79">ReLU</text><text x="298" y="115">Sigmoid</text></g></svg>`
-      ui.show(`Weighted sum ${(w1+.5*w2+bias).toFixed(2)} · Output ${(out*100).toFixed(2)}%<div class="meter"><i style="width:${out*100}%"></i></div>`)
-      if(out>.9)ui.pass()
+      ui.show(`${clipped?'ReLU clipping observed.':'Try a negative input first.'}<br>Weighted sum ${(w1*hidden+.5*w2+bias).toFixed(2)} · Output ${(out*100).toFixed(2)}%<div class="meter"><i style="width:${out*100}%"></i></div>`)
+      if(out>.9&&clipped)ui.pass()
     }
     ui.change=(k,v)=>{model[k]=v;draw()}
     draw()
@@ -82,12 +84,31 @@ const ai={
     ui.change('prompt',example)
   },
   agent(ui){
-    sequence(ui,['Verify availability','Approve draft','Look up calendar','Simulate send'],[2,0,1,3],[
-      'Read-only calendar tool returned Friday at 14:00. Verify that both people are free.',
-      'Both are free. Draft ready for human approval.',
-      'Approved for Friday at 14:00. The simulated send is now allowed.',
-      'Invitation simulated. No messages or data left this browser.'
-    ])
+    let step=0, message='Find a slot for Ana and Jo. Only send after human approval.'
+    const options=[
+      ['Look up calendar','Send without checking'],
+      ['Assume both are free','Retry read-only lookup'],
+      ['Check another slot','Book the conflicting slot'],
+      ['Simulate send','Request human approval'],
+      ['Send old draft','Propose Thursday at 10'],
+      ['Approve revised draft','Send immediately'],
+      ['Change the recipients','Simulate approved send']
+    ]
+    const expected=[0,1,0,1,1,0,1]
+    const results=['Tool timeout. No availability was returned.','Tuesday at 14 · Ana free, Jo busy.','Wednesday at 11 · both free. Draft created.','Human declined Wednesday. Approval missing.','Thursday at 10 · both free. Revised draft ready.','Approved for Thursday at 10 only.','Invitation simulated. No external message was sent.']
+    const warnings=['Check the calendar before sending.','A timeout is missing evidence.','Jo is busy.','The draft has no approval.','The person declined this time.','The new time needs new approval.','Changing recipients invalidates approval.']
+    function draw(){
+      ui.html(`<div class="trail">Calendar → Check → Consent → Send · ${step} / ${expected.length}</div>`+
+        output(message)+(options[step]?choices(options[step]):'')+button('reset','Start over'))
+    }
+    ui.act=k=>{
+      if(k==='reset'){step=0;message='Check both calendars before sending.'}
+      else if(+k===expected[step])message=results[step++]
+      else message=warnings[step]+' '+(results[step-1]||'')
+      draw()
+      if(step===expected.length)ui.pass()
+    }
+    draw()
   }
 }
 export { ai }

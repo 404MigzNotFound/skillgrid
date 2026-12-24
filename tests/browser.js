@@ -49,6 +49,24 @@ try{
     }
     console.log('All maps fit',width)
   }
+  const path0=data.paths[0]
+  const module0=path0.modules.find(m=>m.lessons.length>1)
+  const part=module0.lessons[1]
+  await click('[data-path="'+path0.id+'"]')
+  await click('[data-node="'+module0.id+'"]')
+  await click('[data-part="'+part.id+'"]')
+  await click('[data-open="'+part.id+'"]')
+  assert.equal(new URL(page.url()).hash,'#/'+path0.id+'/'+part.id)
+  await page.reload()
+  await page.waitForSelector('[data-predict]')
+  assert.equal(await page.locator('#dialog-title').innerText(),part.title)
+  assert.deepEqual(await page.locator('dialog .certs span').allTextContents(),module0.certifications)
+  await action('close')
+  await page.goto(base+'#/'+path0.id+'/'+module0.id)
+  await page.waitForSelector('[data-predict]')
+  assert.equal(await page.locator('#dialog-title').innerText(),module0.lessons[0].title)
+  await action('close')
+  console.log('PASS module selection, lesson deep links and certification tags')
   await click('[data-view=list]')
   await go('cyber-1')
   await page.reload()

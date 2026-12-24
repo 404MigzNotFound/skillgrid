@@ -103,8 +103,8 @@ test('Preserve original XP, never auto-complete intervening lessons or bypass th
 })
 test('Quiz checkpoints survive reload, reject locked progress and clear on completion',()=>{
   const first=data.paths[0].nodes[0]
-  const p=restore(data,JSON.stringify({checkpoints:{'cyber-1':2,'cyber-2':2}}))
-  assert.deepEqual(p.checkpoints,{'cyber-1':2})
+  const p=restore(data,JSON.stringify({checkpoints:{[first.id]:2,[data.paths[0].nodes[1].id]:2}}))
+  assert.deepEqual(p.checkpoints,{[first.id]:2})
   finish(p,first)
   assert.deepEqual(p.checkpoints,{})
 })
@@ -175,4 +175,82 @@ test('Quote boundaries, negative balance, real holdout errors and variable marke
   assert.match(output,/Test MSE 1.00/)
   assert.match(output,/residual -1/)
   assert.notEqual(backtest(3,0,[1,2,3,4,5]).pnl,backtest(3,0,[5,4,3,2,1]).pnl)
+})
+
+test('All tiers have tagged modules and short teaching cards',()=>{
+  assert.deepEqual(data.levels,['Beginner','Intermediate','Advanced','Mastery'])
+  for(const s of data.paths){
+    assert.ok(s.modules.length>=12&&s.modules.length<=16)
+    assert.equal(new Set(s.modules.map(m=>m.id)).size,s.modules.length)
+    for(const m of s.modules){
+      assert.ok(m.lessons.length&&m.certifications.length&&data.levels.includes(m.level))
+      for(const n of m.lessons){
+        assert.deepEqual(n.certifications,m.certifications)
+        for(const text of [n.summary,n.task,...n.points,n.example]){
+          assert.ok(text.split(/\s+/).length<=27,n.id+' long copy')
+          assert.ok((text.match(/[.?!](?: |$)/g)||[]).length<=2,n.id+' long card')
+        }
+      }
+    }
+  }
+})
+test('Every previous course prefix survives reordering without free new credits',()=>{
+  for(const s of data.paths)for(let i=0;i<=s.previous.length;i++){
+    const ids=s.previous.slice(0,i)
+    const raw=JSON.stringify({done:ids,days:[100,101]})
+    const p=restore(data,raw)
+    assert.deepEqual([...p.done].sort(),ids.slice().sort())
+    assert.equal(progress(data,p,101).streak,2)
+    assert.equal(progress(data,p,101).xp,total(s.nodes.filter(n=>ids.includes(n.id))))
+    assert.equal(s.nodes.filter(n=>!p.done.includes(n.id)&&accessible(n,p.done)).length,1)
+    const keys=new Map(ids.map(id=>['skillgrid.progress.v3.original.done.'+id,'1']))
+    const j=journal(data,{get length(){return keys.size},key:i=>[...keys.keys()][i],getItem:k=>keys.get(k)??null})
+    assert.deepEqual(j.read().done,p.done)
+  }
+})
+test('Ordered ACL, overlap prevention, failover and portfolio arithmetic',()=>{
+  const result=(k,...args)=>simulations[k][1](...args)
+  assert.equal(result('vlsm',25,26,27,64)[2],false)
+  assert.match(result('vlsm',25,26,27,64)[1],/overlap/)
+  assert.equal(result('vlsm',25,26,27,128)[2],true)
+  assert.equal(result('acl',1,3,2)[2],false)
+  assert.equal(result('acl',2,1,3)[2],true)
+  assert.equal(result('regions',150,70)[2],false)
+  assert.equal(result('regions',80,80)[2],true)
+  assert.equal(result('bgp',200,100,0)[2],false)
+  assert.match(result('loss',.1,3000)[1],/5000.00/)
+  assert.match(result('greeks',2,3)[1],/1.76/)
+  assert.match(result('costs',20,.25,2)[1],/13.00/)
+  for(const mode of [0,1])assert.deepEqual(Array.from({length:11},(_,i)=>i*10).filter(w=>result('ratios',w,mode)[2]),[40])
+})
+test('Agent cannot proceed on a timeout, a conflict or a declined draft',()=>{
+  let passed=false,html=''
+  const ui={html:s=>html=s,pass:()=>passed=true}
+  ai.agent(ui)
+  for(const [step,pattern] of [[0,/timeout/],[0,/missing evidence/],[1,/busy/],[1,/Jo is busy/],[0,/both free/],[0,/no approval/],[1,/declined/],[0,/declined/]]){
+    ui.act(String(step));assert.match(html,pattern);assert.equal(passed,false)
+  }
+  for(const k of [1,0,1])ui.act(String(k))
+  assert.equal(passed,true)
+})
+test('Holdout answers are distinct at every supported moving average and fee',()=>{
+  const test=nodes.find(n=>n.lab==='backtest')
+  for(let period=2;period<=10;period++)for(let fee=0;fee<=2;fee+=.25)for(let i=0;i<=1;i++){
+    const q=assessment(test,i,false,{period,fee})
+    assert.notEqual(q.choices[0],q.choices[1])
+  }
+})
+test('Prompt grading checks missing evidence and reacts to the note',()=>{
+  let html='',passed=false
+  const ui={html:s=>html=s,pass:()=>passed=true}
+  exercise(nodes.find(n=>n.lab==='prompts'))(ui)
+  for(const k of ['0','1','2','run'])ui.act(k)
+  assert.match(html,/without guessing/)
+  assert.ok(!passed)
+  for(const k of ['3','note','run'])ui.act(k)
+  assert.match(html,/Tuesday.*09:30.*Now try/)
+  assert.ok(!passed)
+  ui.act('note');ui.act('run')
+  assert.match(html,/weekday.*unknown.*14:15/)
+  assert.ok(passed)
 })

@@ -7,11 +7,20 @@ function restore(data, raw) {
   let p
   try { p = JSON.parse(raw) } catch {}
   const done = [], checkpoints = {}
-  // A valid v1 prefix remains reviewable when new lessons are inserted between its IDs.
+  // Validate both earlier course orders independently. Regrouping never grants
+  // credit for intervening new labs, even when an old completion is retained.
+  const saved=new Set(Array.isArray(p?.done)?p.done:[])
   for (const path of data.paths) {
+    const inherited=new Set()
+    const original=path.nodes.filter(n=>n.legacy).sort((a,b)=>a.legacy-b.legacy).map(n=>n.id)
+    for(const order of [original,path.previous||[]]){
+      for(const id of order){
+        if(!saved.has(id))break
+        inherited.add(id)
+      }
+    }
     for (const n of path.nodes) {
-      const legacy = n.legacy && (n.legacy===1 || done.includes(path.id+'-'+(n.legacy-1)))
-      if (Array.isArray(p?.done) && p.done.includes(n.id) && (legacy || accessible(n,done))) done.push(n.id)
+      if (saved.has(n.id) && (inherited.has(n.id)||accessible(n,done))) done.push(n.id)
       else if (accessible(n,done) && [1,2].includes(p?.checkpoints?.[n.id])) checkpoints[n.id]=p.checkpoints[n.id]
     }
   }
