@@ -1,3 +1,5 @@
+import {plots,project} from './walkways.js'
+import {industrialSpots} from './island-art.js'
 import {boatHorn,reduced} from './game.js'
 
 // Coordinates are percentages of the same 5:4 projection as the island renders.
@@ -18,29 +20,23 @@ function landmarks(id,tier){
     ['greenhouse','observatory','pier','castle'][order],tier===2?'greenhouse':'house']
 }
 export function decorations(id,tier){
-  const music=id==='music'
-  const coords=music?[[22,35],[52,29],[82,34],[54,65]]:[[26.3,35],[50,27],[74,37],[50,62]]
-  const spots=landmarks(id,tier).map((item,i)=>{
-    const [x,y]=coords[i]
-    const label=places[i]+' '+(item==='tower'?'radio tower':item)
-    const origin=item==='tower'?[1.5,1.5,14][i]:item==='lighthouse'?25:43
+  const industry=industrialSpots(id,tier)
+  const spots=(industry?.map(([name])=>name)||landmarks(id,tier)).map((item,i)=>{
+    const [x,y]=project(...plots[i],[74,71,77,52][i])
+    const label=(industry?'':places[i]+' ')+(item==='tower'?'radio tower':item)
+    const origin=item==='tower'?-18:item==='lighthouse'?-1:43
     return `<button type="button" data-prop="${item}" class="landmark" style="left:${x}%;top:${y}%;--origin:${origin}%" aria-label="Explore ${label}" title="${label}">
         <span aria-hidden="true"><i></i><i></i></span></button>`
   }).join('')
-  // A feathered crop of each crown moves around its trunk, with the base
-  // art behind it. Share the decoded image and defer offscreen art.
-  const trees=music?[[32,23,6,17],[71,23,7,17],[91,45,7,16]]:[[16,42,11,15],[88,43,10,16],[60,65,8,12]]
-  const foliage=trees.map(([x,y,w,h],i)=>`<i aria-hidden="true" class="crown-leaves" style="left:${x-w/2}%;top:${y-h/2}%;width:${w}%;height:${h}%;background-size:${10000/w}% ${10000/h}%;background-position:${100*(x-w/2)/(100-w)}% ${100*(y-h/2)/(100-h)}%;animation-delay:-${1.7*i}s"></i>`).join('')
-  return foliage+spots
+  const cargo=Array.from({length:2+tier},(_,i)=>`<i style="animation-delay:-${i*4.5/(2+tier)}s"></i>`).join('')
+  const motion=id==='software'?`<div class="bridge-cars">${cargo}</div><i class="data-glow"></i>`:
+    id==='game'?'<i class="sling"></i><i class="forge-light"></i><i class="pendulum"></i>':
+    id==='cloud'?`<div class="${tier===3?'shipping':'conveyor'}">${cargo}</div><i class="rotor"></i>`:''
+  return (motion?`<div class="moving-town" style="--pace:${4.5-.4*tier}s">${motion}</div>`:'')+spots
 }
 export function animateWorld(view){
-  for(const scene of view.querySelectorAll('.scene')){
-    const image=scene.querySelector('img')
-    const load=()=>scene.style.setProperty('--art',`url("${image.src}")`)
-    if(image.complete&&image.naturalWidth)load()
-    else image.addEventListener('load',load,{once:true})
-  }
   view.addEventListener('click',e=>{
+    if(e.defaultPrevented)return
     const prop=e.target.closest('[data-prop]')
     if(!prop)return
     const kind=prop.dataset.prop
@@ -49,7 +45,7 @@ export function animateWorld(view){
     clearTimeout(prop.cooldown)
     prop.cooldown=setTimeout(()=>prop.classList.remove('awake'),850)
     if(kind==='boat')boatHorn()
-    if(reduced())return
+    if(reduced()||kind==='gull')return
     const boat=kind==='boat',wave=kind==='tower'||kind==='bell tower'
     const count=wave?2:9
     for(let i=0;i<count;i++){

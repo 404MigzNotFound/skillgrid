@@ -1,10 +1,9 @@
-import {streets,walkTo} from './walkways.js'
-import {industrialSpots} from './island-art.js'
+import {archipelago} from './archipelago.js'
+import {streets,walkTo,spacing,distance,plots,project} from './walkways.js'
 import {reduced} from './game.js'
 import {miniature} from './miniature.js'
 import {animate,refresh} from './world.js'
-const anchors=(id,tier)=>industrialSpots(id,tier)?.map(([,x,y])=>[6+.88*x,6+.87*y])||
- (id==='music'?[[25,36],[52,30],[79,35],[54,63]]:[[26,35],[50,27],[74,37],[50,62]])
+const anchors=()=>plots.map(([u,v])=>project(u,v,66))
 // Each puff has an explicit finite radius and a transparent margin on all four sides.
 // The untransformed mask stays over the open streets as banks travel past them.
 export function cloudBank(id,tier,ps,phase){
@@ -36,7 +35,7 @@ const decor={
 }
 export function settlement(id,tier,ps,phase){
  if(phase<2)return ''
- const spots=industrialSpots(id,tier)?.map(([,x,y])=>[x,y])||(id==='music'?[[22,35],[52,29],[82,34],[54,65]]:[[26,35],[50,27],[74,37],[50,62]])
+ const spots=anchors()
  const here=spots.filter((_,i)=>ps[i]?.state==='done'||phase===4)
  const line=here.length>1?`<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M${here.map(([x,y])=>x+','+y).join(' L')+ (phase===4?' Z':'')}" /></svg>`:''
  return `<div aria-hidden="true" class="town-life ${id}">${line}${here.map(([x,y],i)=>`<i style="left:${x}%;top:${y}%;animation-delay:-${i}s"><b>${decor[id][spots.findIndex(p=>p[0]===x&&p[1]===y)]}</b></i>`).join('')}
@@ -76,95 +75,141 @@ new MutationObserver(mountPortraits).observe(document.querySelector('dialog'),{c
 export function guide(ps,n,j){
  if(j.get('sprig','always')!=='always')return ''
  const index=Math.max(0,ps.findIndex(p=>p.m.id===n.module))
- return `<div class="path-guide" aria-hidden="true" data-post="${index}">${sprig()}</div><i class="walk-ring" aria-hidden="true" hidden></i>`
+ return `<div class="path-guide" aria-hidden="true" data-post="${index}">${sprig()}</div><canvas class="walk-ring" width="264" height="156" aria-hidden="true" hidden></canvas>`
 }
 let last,actor
 const limit=(v,lo,hi)=>Math.min(hi,Math.max(lo,v))
 const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a))
-const tilt=Math.sin(.46)
-function traveler(el,key,earned,roads){
- const canvas=el.querySelector('canvas'),ground=el.parentElement,ring=ground.querySelector('.walk-ring')
- const paint=miniature(canvas),post=Number(el.dataset.post),stop=roads.stops[post],[x,y]=roads.points[stop]
+function traveler(view,el,key,earned,focus,follow,islands){
+ const canvas=el.querySelector('canvas'),ring=view.querySelector('.walk-ring')
+ const tier=Number(view.dataset.region),offset=tier*spacing,post=Number(el.dataset.post)
+ const roads=streets(key,tier,view.querySelectorAll('.district').length)
+ const [x,y]=roads.points[roads.stops[post]]
  const fresh=actor?.key!==key
- if(fresh)actor={key,post,x,y,tx:x,ty:y,route:[],heading:x>50?-.49:.49,phase:0,walk:0,time:0,rest:0,manual:false}
+ if(fresh)actor={key,tier,post,x,y,tx:x,ty:y,route:[],heading:.49,phase:0,walk:0,time:0,rest:0,manual:false,dust:[]}
  const a=actor
- let lastPaint=-1
- function moveTo(tx,ty,manual=false){
+ a.canvas=canvas
+ a.ring=ring
+ islands.interactions(a)
+ let paint,lastPaint=-1,total=0,remaining=0
+ function measure(z){
+  const width=el.parentElement.clientWidth
+  if(!width)return
+  a.width=limit(100000/width,85,117)
+  const pixels=Math.min(600,Math.ceil(a.width*width/1000*z*Math.max(2,Math.min(3,devicePixelRatio||1))/6)*6)
+  if(!paint||canvas.width!==pixels){
+   canvas.width=pixels;canvas.height=pixels*7/6
+   paint=miniature(canvas);lastPaint=-1
+  }
+ }
+ function moveTo(tx,ty,manual=false,travel=false){
   a.route=walkTo(roads,a.x,a.y,tx,ty)
-  ;[tx,ty]=a.route.at(-1)
-  a.tx=tx;a.ty=ty;a.rest=0;a.manual=manual
-  ring.style.left=tx+'%';ring.style.top=ty+'%'
+  ;[a.tx,a.ty]=a.route.at(-1)
+  total=remaining=a.route.reduce((s,p,i)=>s+distance(p,a.route[i-1]||[a.x,a.y]),0)
+  a.crossing=travel
+  a.multiplier=travel?limit(total/63,1.8,6):1
+  a.rest=0;a.manual=manual
+  ring.style.left=(a.tx-offset)+'%';ring.style.top=a.ty+'%'
   ring.hidden=reduced()||!manual
-  refresh(canvas)
+  refresh(view)
  }
- if(post!==a.post){a.post=post;moveTo(x,y)}
- else if(!fresh&&a.manual&&a.walk)moveTo(a.tx,a.ty,true)
+ if(tier!==a.tier||post!==a.post||focus===true){
+  moveTo(x,y,true,tier!==a.tier)
+  a.tier=tier;a.post=post
+ }else if(!fresh&&a.route.length)moveTo(a.tx,a.ty,a.manual,a.crossing)
  if(earned)a.celebrate=a.time+1.65
- // Measure movement on the ground plane, accounting for foreshortening and zoom.
- let sx,sz
- const measure=()=>{
-  const m=canvas.offsetWidth/2.14
-  sx=ground.clientWidth/(100*m)||1;sz=ground.clientHeight/(100*m*tilt)||1
- }
- measure()
- const resize=new ResizeObserver(measure)
- resize.observe(ground)
+ if(focus===true&&!reduced())a.arrival=post
+ else delete a.arrival
  function frame(t,dt){
+  if(!paint)return
   const still=reduced()
-  if(still){a.x=a.tx;a.y=a.ty;a.walk=0;a.route=[];ring.hidden=true}
   a.time+=dt
-  while(a.route.length&&Math.hypot(a.route[0][0]-a.x,a.route[0][1]-a.y)<.04)a.route.shift()
-  const [tx,ty]=a.route[0]||[a.tx,a.ty]
-  const dx=(tx-a.x)*sx,dz=(ty-a.y)*sz,len=Math.hypot(dx,dz)
-  const moving=len>.005&&!still
+  a.dust=a.dust.filter(f=>f.age<.37)
+  for(const f of a.dust)f.age+=dt
+  if(still){a.x=a.tx;a.y=a.ty;a.walk=0;a.route=[];a.dust=[]}
+  while(a.route.length&&distance([a.x,a.y],a.route[0])<.01)a.route.shift()
+  const moving=a.route.length>0
   if(moving){
-   const turn=angleDelta(a.heading,Math.atan2(dx,dz))
-   a.heading+=limit(turn,-dt*11,dt*11)
-   const speed=(a.route.length>1?1:Math.min(1,len*4))*Math.max(0,Math.cos(turn))
-   a.walk+=limit(speed-a.walk,-dt*9,dt*6.5)
-   const stride=Math.min(len,dt*2.06*a.walk)
-   a.phase=(a.phase+stride/1.264)%1
-   a.x+=stride*dx/(len*sx);a.y+=stride*dz/(len*sz)
+   const [tx,ty]=a.route[0],len=distance([a.x,a.y],[tx,ty])
+   const turn=angleDelta(a.heading,Math.atan2(tx-a.x,(ty-a.y)*.8*23/13))
+   a.heading+=limit(turn,-dt*13,dt*13)
+   const speed=Math.min(1,.22+remaining/3)*Math.max(.3,Math.cos(turn))
+   a.walk+=limit(speed-a.walk,-dt*8,dt*7)
+   const stride=Math.min(len,dt*16*a.multiplier*a.walk)
+   remaining=Math.max(0,remaining-stride)
+   const cycle=a.phase+stride/(a.width*.059*Math.sqrt(a.multiplier))
+   if(Math.floor(cycle*2)!==Math.floor(a.phase*2)){
+    const side=Math.floor(cycle*2)%2?1:-1
+    a.dust.push({x:a.x*10+side*5*Math.cos(a.heading),y:a.y*8-side*3*Math.sin(a.heading),age:0})
+   }
+   a.phase=cycle%1
+   a.x+=stride*(tx-a.x)/len;a.y+=stride*(ty-a.y)/len
    a.rest=0
   }else{
    a.x=a.tx;a.y=a.ty
    a.walk=Math.max(0,a.walk-dt*6)
    ring.hidden=true
+   if(a.arrival!==undefined){
+    islands.activate(tier,a.arrival)
+    delete a.arrival
+   }
    a.rest+=dt
-   if(a.rest>.22)a.heading+=limit(angleDelta(a.heading,a.x>52?-.53:.46),-dt*5,dt*5)
-   // A small out-and-back stroll keeps the guide near the quest until a player directs it.
+   if(a.rest>.22)a.heading+=limit(angleDelta(a.heading,a.waveUntil>a.time?0:a.x-offset>52?-.53:.46),-dt*5,dt*5)
    if(!still&&!a.manual&&a.rest>6.5){
     const home=Math.hypot(a.tx-x,a.ty-y)<.01
-    const [px,py]=roads.points[roads.points[stop][2]??1]
+    const [px,py]=roads.points[roads.points[roads.stops[post]][2]]
     moveTo(home?px:x,home?py:y)
    }
   }
-  el.style.left=a.x+'%';el.style.top=a.y+'%'
-  const cheer=a.celebrate>a.time,wave=!a.manual&&a.time<1.65
+  if(a.crossing){
+   follow(a.x,moving?Math.max(.002,1-remaining/(total||1)):1)
+   if(!moving)a.crossing=false
+  }
+  el.style.left=(a.x-offset)+'%';el.style.top=a.y+'%'
+  const cheer=a.celebrate>a.time,wave=a.waveUntil>a.time||!a.manual&&a.time<1.65
   const mood=cheer?'cheer':wave?'wave':'idle'
-  const gesture=still?0:(1-a.walk)*limit((cheer?a.celebrate-a.time:1.65-a.time)*3,0,1)
+  const gesture=still?0:(1-a.walk)*limit((cheer?a.celebrate-a.time:Math.max(a.waveUntil||0,1.65)-a.time)*3,0,1)
   const gap=moving||a.walk||cheer||wave?1/70:1/18
   if(still||t-lastPaint>=gap){
    lastPaint=t;paint({...a,mood,gesture})
   }
  }
- ground.addEventListener('click',e=>{
-  if(!e.detail||e.defaultPrevented||e.target.closest('button:not(.landmark),a,input,summary'))return
-  const box=ground.getBoundingClientRect()
-  const px=100*(e.clientX-box.left)/box.width,py=100*(e.clientY-box.top)/box.height
-  // Only accept points over the island. Roof taps land at the building entrance.
-  if(Math.abs(px-50)/49+Math.abs(py-52)/43>1.04)return
-  moveTo(px,py,true)
+ view.addEventListener('click',e=>{
+  if(e.defaultPrevented||e.target.closest('button:not(.landmark),a,input,summary'))return
+  const ground=view.querySelector('.active .islet'),box=ground.getBoundingClientRect()
+  const px=offset+100*(e.clientX-box.left)/box.width,py=100*(e.clientY-box.top)/box.height
+  const landmark=e.target.closest('.landmark')
+  if(landmark){
+   const section=landmark.closest('.district')
+   const n=[...view.querySelectorAll('.district')].indexOf(section)
+   const index=[...section.querySelectorAll('.landmark')].indexOf(landmark)
+   const [u,v]=roads.points[roads.entries[n][index]]
+   moveTo(u,v,true)
+  }else if(e.detail){
+   const target=walkTo(roads,a.x,a.y,px,py).at(-1)
+   const local=px-spacing*limit(Math.round((px-50)/spacing),0,roads.entries.length-1)
+   if(Math.abs(local-50)/46+Math.abs(py-50.5)/32.5<=1||distance(target,[px,py])<4)moveTo(px,py,true)
+  }
  })
- frame(0,0)
- animate(canvas,frame,()=>resize.disconnect())
+ return {frame,measure,a}
 }
-export function arrive(view,id,focus){
+export function arrive(view,id,focus,zoom,follow){
  const land=view.querySelector('.active'),el=land.querySelector('.path-guide'),key=id+view.dataset.region
  const count=land.querySelectorAll('.node.done').length
  const open=last?.key===key&&count>last.count
- if(el)traveler(el,key,open,streets(id,Number(view.dataset.region)))
- else actor=null
+ const islands=archipelago(view,id)
+ const walker=el?traveler(view,el,id,open,focus,follow,islands):null
+ if(!walker){actor=null;islands.interactions(null)}
+ function measure(z){
+  islands.measure(z);walker?.measure(z)
+ }
+ function frame(t,dt){
+  walker?.frame(t,dt)
+  islands.paint(walker?.a,dt)
+ }
+ measure(zoom)
+ frame(0,0)
+ animate(view,frame)
  if(open&&!reduced()){
   land.classList.add('unveiling')
   const newNode=land.querySelector('.node.ready')||land.querySelector('.boss')
@@ -172,4 +217,5 @@ export function arrive(view,id,focus){
   bits.addEventListener('animationend',()=>bits.remove(),{once:true})
  }
  last={count,key}
+ return {measure}
 }
