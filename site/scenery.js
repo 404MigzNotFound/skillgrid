@@ -10,7 +10,7 @@ const villages={
 }
 const places=['west','hilltop','east','harbor']
 function landmarks(id,tier){
-  if(id==='music')return ['piano pavilion','concert hall','bell tower',tier===1?'amphitheater':'vinyl studio']
+  if(id==='music')return ['piano pavilion','concert hall','bell tower',tier===1||tier===2?'amphitheater':'vinyl studio']
   if(!tier)return villages[id]
   const order=(Object.keys(villages).indexOf(id)+tier)%4
   return [['castle','greenhouse','lighthouse','observatory'][order],

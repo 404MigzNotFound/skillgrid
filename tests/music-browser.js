@@ -37,6 +37,8 @@ export async function checkIslands(page){
   assert.equal(await find('[data-avatar="4"]').getAttribute('aria-pressed'),'true')
   await click('[data-action=close]')
   await click('[data-path=music]')
+  assert.deepEqual(await page.locator('.district .landmark:last-child').evaluateAll(landmarks=>landmarks.map(el=>el.dataset.prop)),
+    ['vinyl studio','amphitheater','amphitheater','vinyl studio'])
   assert.equal(await page.locator('.piano button').count(),25)
   await click('.studio [data-sound]')
   assert.equal(await find('.stats [data-sound]').getAttribute('aria-pressed'),'true')
