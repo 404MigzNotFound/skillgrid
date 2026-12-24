@@ -7,8 +7,9 @@ const port=Number(process.env.PORT || 4173)
 createServer(async(req,res)=>{
   try{
     const path=decodeURIComponent(new URL(req.url,'http://localhost').pathname)
-    const file=resolve(base,'.'+(path==='/'?'/index.html':path))
-    if(!file.startsWith(base+sep))throw Error()
+    const root=path==='/supabase-sdk.js'?resolve('dist'):base
+    const file=resolve(root,'.'+(path==='/'?'/index.html':path))
+    if(!file.startsWith(root+sep))throw Error()
     const body=await readFile(file)
     res.setHeader('Content-Type',mime[extname(file)]||'text/plain')
     res.end(body)

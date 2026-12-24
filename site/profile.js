@@ -1,0 +1,216 @@
+import {progress} from './core.js'
+import {encodeCode,decodeCode,merge} from './progress.js'
+import {configStatus,connect} from './cloud.js'
+import {SUPABASE_URL as url,SUPABASE_ANON_KEY as key} from './config.js'
+
+const labels={local:'Local Only',syncing:'Syncing…',synced:'Synced to Cloud',pending:'Sync Pending'}
+const glyph={
+  cloud:'M6 19a5 5 0 0 1-1-9.9A7.5 7.5 0 0 1 19 9a5 5 0 0 1-1 10H6Z M12 16V9m-3 3 3-3 3 3',
+  copy:'M8 8h12v13H8z M15 5V3H3v12h2',
+  enter:'M5 15v5h14v-5 M12 3v12m-4-4 4 4 4-4'
+}
+const svg=id=>`<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${glyph[id]}"/></svg>`
+export function profilePanel({dialog,modal,data,read,apply,switchUser,hasStorage}){
+  const config=configStatus(url,key)
+  let state='local',user=null,cloud,mode=config==='ready'?'loading':config
+  const find=s=>dialog.querySelector(s)
+  const showing=()=>dialog.open&&!!find('.account')
+  function stats(){
+    const p=read(),{xp,streak}=progress(data,p)
+    const scores=Object.values(p.scores),total=scores.reduce((a,b)=>a+b,0)
+    const stats=[[xp.toLocaleString(),'XP'],[streak,'Day streak'],[p.done.length,p.done.length===1?'Lesson':'Lessons'],[scores.length?total+' / '+2*scores.length:'—','Quiz bests']]
+    return `<div class="sync-stats">${stats.map(([amount,name])=>`<div><b>${amount}</b><small>${name}</small></div>`).join('')}</div>
+      <details class="by-path"><summary>View progress by track</summary>
+      ${data.paths.map(s=>{
+        const finished=s.nodes.filter(n=>p.done.includes(n.id))
+        return `<div class="track-row"><b>${s.title}</b><span>${finished.length} / ${s.nodes.length}</span></div>
+          <progress value="${finished.length}" max="${s.nodes.length}" style="accent-color:${s.color}" aria-label="${s.title}"></progress>
+          ${finished.filter(n=>p.scores[n.id]!=null).map(n=>`<div class="track-row"><small>${n.title}</small><small>${p.scores[n.id]} / 2</small></div>`).join('')}`
+      }).join('')}
+      <p>Best first-try answers per completed quiz. Reviews can improve a score. Older completions have no recorded score.</p></details>`
+  }
+  function status(next=state){
+    state=next
+    const label=labels[state]
+    const nav=document.querySelector('button.profile')
+    if(nav){nav.dataset.sync=state;nav.title='Profile / Sync · '+label}
+    if(!showing())return
+    find('.sync-state').dataset.sync=state
+    find('.sync-state').textContent=label
+    find('.account-name').textContent=user?.email|| (user?'Signed in':'This device')
+    const message={
+      loading:'Checking your session…',
+      off:'Cloud sign-in is not configured. Use a code to move your progress.',
+      invalid:'Cloud settings are incomplete. Code transfers are still available.',
+      error:'Cloud sign-in is unavailable. Reload to retry or use a code.',
+      ready:user?(state==='pending'?'Cloud save failed. Retry when connected.':state==='synced'?'Up to date at last check.':'Merging progress…'):
+        'Signing in moves this device’s guest progress into your account.'
+    }[mode]
+    find('.sync-message').textContent=message
+    const refresh=find('[data-sync-action="refresh"]')
+    if(refresh)refresh.disabled=state==='syncing'
+    find('.storage-note').hidden=hasStorage()
+  }
+  function feedback(message,error=false){
+    if(!showing())return
+    const el=find('.account-feedback')
+    el.textContent=message
+    el.classList.toggle('problem',error)
+    if(message)el.scrollIntoView({block:'nearest'})
+  }
+  function accountControls(){
+    if(mode!=='ready')return ''
+    if(user)return `<div class="account-actions"><button class="chip" data-sync-action="refresh">Sync now</button>
+      <button class="chip" data-sync-action="logout">Sign out</button></div>`
+    return `<button class="github-sign" data-sync-action="github">${svg('cloud')} Continue with GitHub</button>
+      <details class="email-access"><summary>Email and password</summary>
+        <form id="account-auth" method="post">
+          <label>Email<input type="email" name="email" autocomplete="username" required maxlength="254"></label>
+          <label>Password<input type="password" name="password" autocomplete="current-password" required minlength="6" maxlength="256"></label>
+          <div class="account-actions"><button class="primary" type="submit" value="login">Sign in</button>
+          <button class="chip" type="submit" value="signup">Create account</button></div>
+        </form>
+      </details>`
+  }
+  function show(confirm=false){
+    if(confirm&&!user){
+      modal('Reset local progress?',`<div class="modal-body"><p>This erases this device’s guest lessons, XP, streak and quiz scores. Save a progress code first if you want a backup.</p>
+        <button class="chip danger" data-action="erase">Erase local progress</button><button class="chip" data-action="profile">Cancel</button></div>`)
+      return
+    }
+    modal('Profile / Sync',`<section class="modal-body account">
+      <div class="account-progress">${stats()}</div>
+      <div class="account-box">
+        <div class="account-line"><span class="account-name"></span><span class="sync-state" role="status"></span></div>
+        <p class="sync-message"></p>
+        ${accountControls()}
+      </div>
+      <div class="account-box">
+        <h3>Progress code</h3>
+        <p>Transfer a private copy without an account. Imports keep your existing progress.</p>
+        <div class="account-actions">
+          <button class="chip" data-sync-action="copy">${svg('copy')} Copy Progress Code</button>
+          <button class="chip" data-sync-action="import">${svg('enter')} Import Code</button>
+        </div>
+        <div class="code-area" hidden>
+          <label><span class="code-label">Paste a Skillgrid code</span>
+            <textarea maxlength="96000" spellcheck="false" autocomplete="off" autocapitalize="off" rows="3" placeholder="SG1…"></textarea></label>
+          <button class="primary" data-sync-action="merge">Merge progress</button>
+        </div>
+      </div>
+      <p class="storage-note" hidden>Device storage unavailable. Copy a code before closing this tab.</p>
+      <p class="account-feedback" role="status"></p>
+      ${user?'':'<button class="text-link reset-link" data-action="reset">Reset local progress</button>'}
+    </section>`)
+    status()
+    const scope=find('.account')
+    const form=find('#account-auth')
+    form?.addEventListener('submit',e=>{
+      e.preventDefault()
+      const type=e.submitter?.value||'login'
+      run(type,scope,form.elements.email.value.trim(),form.elements.password.value)
+      form.elements.password.value=''
+    })
+    scope.addEventListener('click',e=>{
+      const action=e.target.closest('[data-sync-action]')?.dataset.syncAction
+      if(action)run(action,scope)
+    })
+  }
+  function update(){
+    if(showing()){
+      const open=find('.by-path').open
+      find('.account-progress').innerHTML=stats()
+      find('.by-path').open=open
+    }
+    status()
+  }
+  async function run(action,scope,email,password){
+    if(scope.dataset.busy)return
+    const current=()=>showing()&&find('.account')===scope
+    const field=find('textarea')
+    function reveal(output){
+      find('.code-area').hidden=false
+      field.value=output||''
+      field.readOnly=!!output
+      find('[data-sync-action="merge"]').hidden=!!output
+      find('.code-label').textContent=output?'Select and copy your progress code':'Paste a Skillgrid code'
+      field.focus()
+      if(output)field.select()
+    }
+    feedback('')
+    scope.dataset.busy='true'
+    try{
+      if(action==='import'){reveal();return}
+      if(action==='copy'){
+        const code=await encodeCode(data,read())
+        if(!current())return
+        try{
+          await navigator.clipboard.writeText(code)
+          if(current()){find('.code-area').hidden=true;feedback('Progress code copied. Keep it private.')}
+        }catch{if(current()){reveal(code);feedback('Clipboard unavailable. Copy the selected code manually.')}}
+        return
+      }
+      if(action==='merge'){
+        const imported=await decodeCode(data,field.value)
+        if(!current())return
+        const next=merge(data,read(),imported)
+        const added=next.done.length-read().done.length
+        if(!read().done.length)next.last=imported.last
+        apply(next,true)
+        field.value=''
+        find('.code-area').hidden=true
+        feedback('Merged successfully. '+added+' new lesson'+(added===1?'':'s')+' completed.')
+        return
+      }
+      if(action==='refresh'){await cloud.refresh();return}
+      feedback(action==='logout'?'Signing out…':'Connecting…')
+      if(action==='logout'&&state!=='synced'){
+        await cloud.refresh()
+        if(!hasStorage()&&state!=='synced'){
+          feedback('Progress is still in memory. Copy a code and sync before signing out.',true)
+          return
+        }
+      }
+      if(action==='github'&&!hasStorage()){
+        feedback('GitHub sign-in needs device storage for the return link. Copy a code before changing browser settings.',true)
+        return
+      }
+      if(!current())return
+      const result=await cloud[action](email,password)
+      if(!current())return
+      if(action==='signup'&&!result?.session)feedback('Check your email on this device for a confirmation link if one was sent.')
+      else if(action==='logout')cloud.account(null)
+      else if(result?.session)cloud.account(result.session.user)
+    }catch(error){
+      if(!current())return
+      const messages={merge:'Invalid or incompatible progress code. Your progress is unchanged.',
+        copy:'Could not create a backup. Please try again in an up-to-date browser.',
+        login:'Sign-in failed. Check your email, password and confirmation status.',
+        github:'GitHub sign-in could not start. Please try again.',
+        logout:'Could not sign out. Reconnect and try again.',
+        signup:'Could not create the account. Check your email and password or try again later.'}
+      feedback(error?.status===429?'Too many attempts. Please wait before retrying.':messages[action]||'Please try again.',true)
+    }finally{delete scope.dataset.busy}
+  }
+  async function start(){
+    if(config!=='ready')return
+    try{
+      cloud=await connect(url,key,{data,read,apply,notify:status,change:next=>{
+        const visible=showing()
+        user=next
+        switchUser(next?.id)
+        if(visible)show()
+      }})
+      mode='ready'
+      if(showing())show()
+      if(cloud.callbackError){
+        show()
+        feedback('Sign-in link failed or expired. Start again in the same browser.',true)
+      }
+    }catch{
+      mode='error'
+      status()
+    }
+  }
+  return {show,update,start,status,signedIn:()=>!!user,pending:()=>cloud?.pending()}
+}

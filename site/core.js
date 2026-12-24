@@ -6,7 +6,7 @@ function dayNumber(d = new Date()) {
 function restore(data, raw) {
   let p
   try { p = JSON.parse(raw) } catch {}
-  const done = [], checkpoints = {}
+  const done = [], checkpoints = {}, scores = {}, misses = {}
   // Validate both earlier course orders independently. Regrouping never grants
   // credit for intervening new labs, even when an old completion is retained.
   const saved=new Set(Array.isArray(p?.done)?p.done:[])
@@ -24,8 +24,18 @@ function restore(data, raw) {
       else if (accessible(n,done) && [1,2].includes(p?.checkpoints?.[n.id])) checkpoints[n.id]=p.checkpoints[n.id]
     }
   }
-  const days = Array.isArray(p?.days) ? [...new Set(p.days.filter(x=>Number.isInteger(x) && x<=dayNumber() && x>0))] : []
-  return {done, days, checkpoints, last: data.paths.find(s=>s.id===p?.last)?.id || data.paths[0].id}
+  // Older releases recorded completions but did not record quiz accuracy.
+  for(const id of done){
+    const score=p?.scores?.[id]
+    if([0,1,2].includes(score))scores[id]=score
+  }
+  for(const id of Object.keys(checkpoints)){
+    const mask=p?.misses?.[id]
+    if([1,2,3].includes(mask))misses[id]=mask
+  }
+  // A second device just across midnight can be one calendar day ahead.
+  const days = Array.isArray(p?.days) ? [...new Set(p.days.filter(x=>Number.isInteger(x) && x<=dayNumber()+1 && x>0))].sort((a,b)=>a-b) : []
+  return {done, days, checkpoints, scores, misses, last: data.paths.find(s=>s.id===p?.last)?.id || data.paths[0].id}
 }
 function accessible(n, done) { return done.includes(n.id) || n.requires.every(id=>done.includes(id)) }
 function finish(p,n,today=dayNumber()) {
@@ -33,6 +43,7 @@ function finish(p,n,today=dayNumber()) {
   if (!p.days.includes(today)) p.days.push(today)
   if (p.done.includes(n.id)) return 0
   delete p.checkpoints[n.id]
+  delete p.misses[n.id]
   p.done.push(n.id)
   return n.xp
 }

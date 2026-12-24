@@ -1,6 +1,8 @@
 import { exercise } from './exercises.js'
 import { accessible,progress } from './core.js'
-import {journal,ROOT,RESET,TRACK} from './storage.js'
+import {profilePanel} from './profile.js'
+import {SUPABASE_URL} from './config.js'
+import {journal,moveGuest,ROOT,RESET,TRACK} from './storage.js'
 import {prepare,layout,total} from './course.js'
 import {assessment} from './assessment.js'
 import {escapeText} from './widgets.js'
@@ -12,6 +14,7 @@ import { trading } from './trading.js'
 import { ai } from './ai.js'
 const labs={...security,...network,...trading,...ai}
 const header=document.querySelector('#header'),app=document.querySelector('#app'),dialog=document.querySelector('dialog')
+let panel,storage,activeUser=null,misses=0
 let data,p,path,node,screen='map',list=false,store,attempt,stage='',labPassed=false,casePassed=false,trial,practiceOnly=false
 const all=()=>data.paths.flatMap(s=>s.nodes)
 const done=n=>p.done.includes(n.id)
@@ -29,7 +32,7 @@ const meter=(a,b)=>`<div class="meter" role="progressbar" aria-label="Progress" 
 const level=n=>`<span class="pill ${n.level}">${n.level}</span>`
 const meta=n=>`<div class="meta flex items-center gap-4"><span>${icon('clock',16)} ${n.minutes} min</span><span class="xp">${icon('bolt',16,true)} +${n.xp} XP</span></div>`
 function select(s,n=current(s)){
-  path=s;node=n
+  path=s;node=n;p.last=s.id
   try{localStorage.setItem(TRACK,s.id)}catch{}
   document.documentElement.style.cssText=theme(s)
 }
@@ -41,7 +44,8 @@ function render(){
     <nav aria-label="Main">${tabs.map(([id,t])=>`<button data-page="${id}" ${screen===id?'aria-current="page"':''}>${icon(id,19)}${t}</button>`).join('')}</nav>
     <div class="stats flex items-center gap-4"><span title="Complete a challenge each day to keep your streak">${icon('flame',20,true)}${streak} <em>day${streak===1?'':'s'}</em></span>
     <span class="xp">${icon('bolt',18,true)}${xp} XP</span>
-    <button data-action="profile" class="profile" aria-label="Progress and settings">${avatar()}${icon('down',16)}</button></div></div>`
+    <button data-action="profile" class="profile" aria-label="Profile / Sync">${avatar()}${icon('down',16)}</button></div></div>`
+  panel.status()
   const [title,sub]={
     map:['Learning paths','Choose a path and complete challenges to unlock new skills.'],
     flask:['Practice labs','Try any lab. Complete the prerequisites to earn XP.'],
@@ -120,12 +124,26 @@ function modal(title,inner){
   dialog.scrollTop=0
   dialog.querySelector('[data-action="close"]').focus()
 }
-function profile(confirm=false){
-  const {xp,streak}=progress(data,p)
-  modal('Your progress',`<div class="modal-body"><p>${p.done.length} / ${all().length} lessons · ${xp} / ${total(all())} XP · ${streak} day streak</p>
-    ${data.paths.map(s=>`<div class="summary" style="${theme(s)}">${s.title} · ${s.nodes.filter(done).length}/${s.nodes.length}${meter(s.nodes.filter(done).length,s.nodes.length)}</div>`).join('')}
-    <p>Progress stays in this browser when storage is available. Finish a lesson or review each day to keep your streak.</p>
-    ${confirm?'<p>This will erase all your local XP, badges and progress.</p><button class="chip danger" data-action="erase">Erase progress</button> <button class="chip" data-action="profile">Cancel</button>':'<button class="chip" data-action="reset">Reset progress</button>'}</div>`)
+function apply(next,fromImport=false){
+  const fresh=!p.done.length
+  p=store.adopt(next)
+  if(fromImport&&fresh)select(data.paths.find(s=>s.id===next.last)||path)
+  else if(!stage&&done(node))node=current(path)
+  p.last=path.id
+  render();panel.update()
+  if(!stage)route()
+  if(fromImport)panel.pending()
+}
+function switchUser(id){
+  const previous=store,guest=!activeUser
+  activeUser=id||null
+  store=journal(data,storage,undefined,id?SUPABASE_URL+'.'+id:'')
+  p=guest&&id?moveGuest(previous,store):store.read()
+  if(dialog.open)dialog.close()
+  stage='';labPassed=casePassed=false
+  // Preserve direct lesson links on session restoration, but recheck access.
+  if(location.hash.split('/').length===3)loadRoute()
+  else{select(path);render();route()}
 }
 function phase(active){
   return `<div class="phase">${['Predict','Practice','Apply'].map((l,i)=>`<span class="${active===i?'here':i<active?'past':''}">${active>i?icon('check',15):i+1} ${l}</span>`).join('')}</div>`
@@ -159,19 +177,24 @@ function leave(home=false){
 function sync(){
   const previous=store.epoch
   p=store.read()
+  p.last=path.id
   if(previous!==store.epoch){leave(true);return}
   if(!dialog.open && done(node))node=current(path)
-  render()
+  render();panel.update()
 }
 function restart(){
+  misses=0
   labPassed=casePassed=false
   if(!practiceOnly&&!locked(node)&&!store.save(node,0,attempt)){sync();return}
+  p=store.read()
+  p.last=path.id
   const next=dialog.querySelector('#continue')
   if(next)next.innerHTML='<button class="primary" disabled>Complete the lab to continue</button>'
 }
 function start(n,push=true,restoreStage){
   node=n
   attempt=store.epoch
+  misses=p.misses[n.id]||0
   practiceOnly=locked(n)
   labPassed=casePassed=false
   stage='predict'
@@ -243,6 +266,12 @@ function respond(el,key){
   const q=applied?trial:node.quizzes[prediction?0:1]
   const i=+el.dataset[key],status=dialog.querySelector('[role=status]')
   if(i!==q.answer){
+    if(prediction)misses|=1
+    if(key==='answer'){
+      misses|=2
+      if(!store.save(node,1,attempt,misses)){sync();return}
+      p=store.read();p.last=path.id;panel.pending()
+    }
     el.disabled=true
     status.textContent=applied?q.hint:q.hints[i]
     dialog.querySelector('.answers button:enabled')?.focus()
@@ -250,7 +279,8 @@ function respond(el,key){
   }
   if(prediction||applied){
     if(applied){
-      if(!store.save(node,1,attempt)){sync();return}
+      if(!store.save(node,1,attempt,misses)){sync();return}
+      p=store.read();p.last=path.id;panel.pending()
       casePassed=true
     }
     dialog.querySelectorAll('.answers button').forEach(b=>b.disabled=true)
@@ -261,12 +291,13 @@ function respond(el,key){
     return
   }
   const review=done(node)
-  if(!store.save(node,'finish',attempt)){sync();return}
-  p=store.read()
+  if(!store.save(node,'finish',attempt,misses)){sync();return}
+  p=store.read();p.last=path.id;panel.pending()
   const last=path.nodes.every(done)
   stage='';labPassed=casePassed=false;route();render()
   modal(review?'Review complete':'Lesson complete',`<div class="modal-body result">${badge(path.id)}
     <h2>${review?'Correct!':'+'+node.xp+' XP'}</h2><p>${q.explanation}</p>
+    <small>Best quiz score · ${p.scores[node.id]} / 2</small>
     <p>${last?path.title+' path complete!':'Up next · '+current(path).title}</p>
     ${last?'':'<button class="primary" data-action="resume">Next lesson →</button>'}
     <button class="chip" data-action="home">Back to roadmap</button></div>`)
@@ -294,9 +325,9 @@ document.addEventListener('click',e=>{
   if(d.open)start(path.nodes.find(n=>n.id===d.open))
   for(const key of ['predict','case','answer'])if(d[key]!==undefined)respond(el,key)
   switch(d.action){
-    case 'profile':profile();break
-    case 'reset':profile(true);break
-    case 'erase':p=store.reset();select(data.paths[0]);leave(true);break
+    case 'profile':panel.show();break
+    case 'reset':panel.show(true);break
+    case 'erase':if(panel.signedIn())break;p=store.reset();select(data.paths[0]);leave(true);break
     case 'close':leave();break
     case 'home':leave(true);break
     case 'practice':practice();break
@@ -312,10 +343,11 @@ async function boot(){
   const response=await fetch('./data/roadmap.json')
   if(!response.ok)throw new Error('Missing roadmap')
   data=prepare(await response.json())
-  let storage
   try{storage=localStorage}catch{}
   store=journal(data,storage)
   p=store.read()
+  panel=profilePanel({dialog,modal,data,read:()=>p,apply,switchUser,hasStorage:()=>store.available})
+  panel.start()
   loadRoute()
   window.addEventListener('hashchange',loadRoute)
   window.addEventListener('storage',e=>{if(e.key===null||e.key===RESET||e.key?.startsWith(ROOT))sync()})

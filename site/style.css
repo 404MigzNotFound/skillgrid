@@ -312,3 +312,53 @@ dd{text-align:right}
 
 .matrix.rubric>div{background:#2a293c;color:#c7c6da}
 .matrix.rubric>div.met{background:#15332e;color:var(--mint)}
+
+/* Profile and local transfers */
+.profile{position:relative}
+.profile:after,.sync-state:before{content:"";display:block;width:8px;height:8px;border-radius:50%;background:var(--signal,#babaca);flex:none}
+.profile:after{position:absolute;bottom:1px;left:44px;box-shadow:0 0 0 2px #111119}
+[data-sync=synced]{--signal:#54e3b2}
+[data-sync=pending]{--signal:#ffb45e}
+[data-sync=syncing]{--signal:#ba9aff}
+dialog:has(.account){max-width:min(94vw,510px)}
+.account{gap:14px;padding:20px 24px 16px}
+.account [hidden],.account-feedback:empty{display:none}
+.account p,.account label,.account summary,.account small{font-size:13px;line-height:1.45}
+.account summary{cursor:pointer;color:#c6b0ff;font-weight:550}
+.account summary:focus-visible,.account textarea:focus-visible{outline:2px solid var(--violet)}
+.sync-stats,.account-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.sync-stats>div{display:grid;justify-items:center;gap:3px;border-right:1px solid #333341}
+.sync-stats>div:last-child{border:0}
+.sync-stats small{font-size:12px}
+.sync-stats b{font-size:17px;letter-spacing:-.04em}
+.by-path{margin-top:15px;text-align:center}
+.by-path p{margin:10px 0;text-align:left}
+.by-path progress{display:block;width:100%;height:7px;margin:5px 0}
+.track-row,.account-line,.sync-state,.github-sign{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.track-row{font-size:13px}
+.track-row:has(b){margin-top:13px}
+.account-box{padding:15px;border:1px solid #343444;border-radius:14px;background:#12121c;display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.account-box h3,.account-name{font-weight:650;font-size:15px}
+.account-name{overflow-wrap:anywhere;min-width:0}
+.sync-state{font-size:12px;color:var(--signal,#cecedd);white-space:nowrap;font-weight:600}
+.account-actions{grid-template-columns:1.25fr 1fr}
+.account-actions .chip,.account .primary,.github-sign{padding:10px 7px;min-height:40px;font-size:13px;font-weight:600;border-radius:10px;text-align:center}
+.account-actions .chip svg,.github-sign svg{flex:none}
+.github-sign{background:#eeedf6;color:#151421;justify-content:center}
+.github-sign:hover{background:white}
+.email-access summary{text-align:center;padding:3px}
+.account form,.account label,.code-area{display:grid;gap:7px;min-width:0}
+.account form{margin-top:9px}
+.account input,.account textarea{border:1px solid #444456;background:#0e0e16;border-radius:9px;padding:10px;color:inherit;width:100%;min-width:0;font-size:16px}
+.account textarea{resize:vertical;font-size:13px;overflow-wrap:anywhere}
+.account-feedback,.storage-note{text-align:center;color:var(--mint);overflow-wrap:anywhere}
+.account-feedback.problem,.storage-note{color:#ffbb85}
+.reset-link{color:var(--muted);font-size:12px}
+@media(max-width:930px){.profile:after{left:35px}}
+@media(max-width:600px){.profile:after{left:31px}.account{padding:14px}.account-box{padding:12px}}
+@media(max-width:440px){
+ .sync-stats b{font-size:14px}.sync-stats small{font-size:10px}
+ .account-actions .chip svg{display:none}.account-actions .chip{font-size:12px}
+ .account-line{flex-wrap:wrap}.account .account-name{font-size:14px}
+ .account p,.account label,.account summary{font-size:12px}
+}

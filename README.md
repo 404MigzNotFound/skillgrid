@@ -8,6 +8,12 @@
 2. **Practice** — Change the controls and inspect the result. Start over clears the attempt while preserving earned XP.
 3. **Apply** — Solve a different case, then pass the final knowledge check. Locked labs stop before the assessment.
 
+## Save and sync
+
+The avatar opens **Profile / Sync**. Copy or import a private progress code without an account. Sign in with GitHub or email and password to merge guest progress with your saved lessons, quiz bests and streak. Use **Sync now** to refresh after changing devices.
+
+See the [Supabase setup guide](SUPABASE.md), [database schema and policies](supabase/user_progress.sql) and [public client settings](site/config.js). Only the public project URL and publishable key belong in the client.
+
 ## Curriculum
 
 Each module has one or more lessons. Complete all its lessons to fill the node. Exam tags indicate related study topics and do not confer credentials or claim full exam coverage.
@@ -30,7 +36,7 @@ The requested legacy exam labels remain marked as retired. See [Microsoft AI-900
 
 ## Run locally
 
-Use Node.js 22 or 24. No packages are needed for the source preview or unit tests.
+Use Node.js 22 or 24. The source preview and unit tests run without packages. For a local preview with sign-in, use the production build below and configure an allowed local redirect in a development project.
 
 ```powershell
 git clone https://github.com/404MigzNotFound/skillgrid.git
@@ -59,6 +65,10 @@ site/
   data/roadmap.json             Paths, nodes, prerequisites and quizzes
   app.js                        Views, dialogs, challenge and quiz gates
   storage.js                    Reset epochs and per-lesson completion records
+  progress.js                   Portable codes, validation and merge rules
+  profile.js                    Account status, auth controls and backup UI
+  cloud.js                      Session management and revision-checked writes
+  config.js                     Public Supabase URL and publishable key
   course.js                     Module grouping and grid positions
   assessment.js                 Alternating assessment cases
   core.js                       Progress, subnet, trading and AI math
@@ -72,7 +82,13 @@ site/
   ai.js                         Original AI labs
   style.css                     Components and responsive styles
   tailwind.css                  Source-preview utilities
+sdk/package.json                Pinned SDK and bundler for production
+supabase/user_progress.sql      Table, grants and owner policies
+SUPABASE.md                     Setup and troubleshooting
 tests/
+  sync.test.js                  Merge, offline, storage and code tests
+  rls.sql                       Disposable PostgreSQL policy checks for CI
+  mock-client.js                Isolated auth and sync fixture for Chrome
   core.test.js                  Logic, migration and lab regression tests
   browser.js                    Chrome end-to-end checks
   scenarios.js                  Sample actions for every challenge
@@ -91,7 +107,7 @@ The app reads earlier completions and local streak dates from `skillgrid.progres
 
 Use `#/cyber/cyber-1` to reopen a specific lesson or `#/cyber/cyber-cia-module` for a module. The Labs and Achievements views use `#/cyber/labs` and `#/cyber/badges`. Reloading practice restarts that exercise. Completing the unseen case saves a quiz checkpoint. A correct review adds a practice date without duplicate XP.
 
-Data stays in the current browser profile and origin. Clearing site storage removes it. Progress and quizzes are client-side learning aids, unsuitable for certified assessments.
+Guest learning data stays in the current browser until exported or merged on sign-in. Authenticated accounts have separate caches and a private row in Supabase. Clearing browser storage removes unsynced local data. In a shared environment, use separate browser profiles. Progress and quizzes are client-side learning aids, unsuitable for certified assessments.
 
 ### Simulation limits
 
@@ -103,6 +119,7 @@ Data stays in the current browser profile and origin. Clearing site storage remo
 
 ```powershell
 npm.cmd ci --ignore-scripts
+npm.cmd run install:sdk
 npm.cmd run build
 npm.cmd run test:browser
 node serve.js --dist
@@ -114,7 +131,7 @@ After editing files in the cloned repository, review your changes and push them.
 
 ```powershell
 git status --short
-git add -- site tests .github/workflows/deploy.yml README.md package-lock.json package.json utilities.css serve.js build.js .gitignore
+git add -- site tests sdk/package.json supabase/user_progress.sql SUPABASE.md .github/workflows/deploy.yml README.md package-lock.json package.json utilities.css serve.js build.js .gitignore
 git diff --cached --stat
 git commit -m "Update Skillgrid lessons"
 git push origin main
