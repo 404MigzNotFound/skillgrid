@@ -1,5 +1,9 @@
 import { exercise } from './exercises.js'
-import { STORE,restore,accessible,finish,progress } from './core.js'
+import { accessible,progress } from './core.js'
+import {journal,ROOT,RESET,TRACK} from './storage.js'
+import {prepare,layout,total} from './course.js'
+import {assessment} from './assessment.js'
+import {escapeText} from './widgets.js'
 import { icon,badge,avatar,skyline } from './art.js'
 import { mount } from './widgets.js'
 import { security } from './security.js'
@@ -8,22 +12,25 @@ import { trading } from './trading.js'
 import { ai } from './ai.js'
 const labs={...security,...network,...trading,...ai}
 const header=document.querySelector('#header'),app=document.querySelector('#app'),dialog=document.querySelector('dialog')
-let data,p,path,node,screen='map',list=false,local=true,origin
+let data,p,path,node,screen='map',list=false,store,attempt,stage='',labPassed=false,casePassed=false,trial,practiceOnly=false
 const all=()=>data.paths.flatMap(s=>s.nodes)
 const done=n=>p.done.includes(n.id)
 const current=s=>s.nodes.find(n=>!done(n))||s.nodes.at(-1)
 const locked=n=>!accessible(n,p.done)
+const group=n=>path.modules.find(m=>m.id===n.module)
+const members=m=>path.nodes.filter(n=>n.module===m.id)
+const complete=m=>m.lessons.every(done)
+const tags=n=>n.certifications?.length?`<div class="certs" aria-label="Certification topics">${n.certifications.map(x=>`<span>${x}${data.retired?.includes(x)?' · retired':''}</span>`).join('')}</div>`:''
+const levels=()=>data.levels.filter(l=>path.modules.some(m=>m.level===l))
+const pick=ns=>ns.find(n=>!done(n))||ns[0]
 const number=n=>String(n).padStart(2,'0')
 const theme=s=>`--accent:${s.color};--ink:${s.ink}`
 const meter=(a,b)=>`<div class="meter" role="progressbar" aria-label="Progress" aria-valuenow="${a}" aria-valuemin="0" aria-valuemax="${b}"><i style="width:${100*a/b}%"></i></div>`
 const level=n=>`<span class="pill ${n.level}">${n.level}</span>`
 const meta=n=>`<div class="meta flex items-center gap-4"><span>${icon('clock',16)} ${n.minutes} min</span><span class="xp">${icon('bolt',16,true)} +${n.xp} XP</span></div>`
-function persist(){
-  try {localStorage.setItem(STORE,JSON.stringify(p));local=true} catch {local=false}
-}
 function select(s,n=current(s)){
-  path=s;node=n;p.last=s.id
-  persist()
+  path=s;node=n
+  try{localStorage.setItem(TRACK,s.id)}catch{}
   document.documentElement.style.cssText=theme(s)
 }
 function render(){
@@ -44,52 +51,57 @@ function render(){
   app.innerHTML=`<div class="intro flex items-center justify-between"><div><h1>${title}</h1><p>${sub}</p></div>
     <button class="level" data-action="profile"><span class="hex">${l}</span>
     <span class="lv-track"><span>Level ${l}<small>${remaining} / ${data.xpPerLevel} XP</small></span>${meter(remaining,data.xpPerLevel)}</span></button></div>
-    ${local?'':'<p role="status">Storage unavailable. Progress lasts until this tab reloads.</p>'}
+    ${store.available?'':'<p role="status">Storage unavailable. Progress lasts until this tab reloads.</p>'}
     ${screen==='trophy'?awards():cards()+stages()+(screen==='map'?roadmap():directory())}`
 }
 function cards(){
   return `<section class="paths" aria-label="Learning paths">${data.paths.map(s=>{
-    const count=s.nodes.filter(done).length
+    const count=s.modules.filter(complete).length
     return `<button style="${theme(s)}" class="path" data-path="${s.id}" aria-pressed="${s===path}">
-      <strong>${s.title}</strong><small>${count} / ${s.nodes.length} lessons</small>${meter(count,s.nodes.length)}${badge(s.id)}</button>`
+      <strong>${s.title}</strong><small>${count} / ${s.modules.length} modules</small>${meter(count,s.modules.length)}${badge(s.id)}</button>`
   }).join('')}</section>`
 }
-function treeNode(n,i){
-  const state=done(n)?'done':locked(n)?'locked':'ready'
-  return `<button class="node ${state}" data-node="${n.id}" style="--col:${i<3?i+1:6-i};--row:${i<3?1:2}" aria-pressed="${n===node}" aria-label="${n.title}, ${state}">
-    ${!list && state==='ready'?`<span class="start">${n!==path.nodes[0]?'Up next':'Start here'}</span>`:''}
-    <span class="orb">${icon(n.icon,list?21:30)}${state==='ready'?'':`<i>${icon(done(n)?'check':'lock',13)}</i>`}</span>
-    <span class="node-name">${n.title}</span>${list?level(n)+icon('arrow',17):''}</button>`
+function treeNode(m,pos){
+  const n=pick(members(m)),state=complete(m)?'done':locked(n)?'locked':'ready'
+  return `<button class="node ${state}" data-node="${m.id}" style="--col:${pos.col};--row:${pos.row}" aria-pressed="${m.id===node.module}" aria-label="${m.title}, ${state}">
+    ${!list && state==='ready'?`<span class="start">${m!==path.modules[0]?'Up next':'Start here'}</span>`:''}
+    <span class="orb">${icon(m.icon,list?21:30)}${state==='ready'?'':`<i>${icon(state==='done'?'check':'lock',13)}</i>`}</span>
+    <span class="node-name">${m.title}</span>${list?level(m)+icon('arrow',17):''}</button>`
 }
-const chapter=(s,level)=>s.nodes.filter(n=>n.level===level)
 function stages(){
-  return `<section class="stages" aria-label="Lesson levels">${data.levels.map((l,i)=>{
-    const ns=chapter(path,l),count=ns.filter(done).length
+  return `<section class="stages" style="--tiers:${levels().length}" aria-label="Lesson levels">${levels().map((l,i)=>{
+    const ns=path.modules.filter(m=>m.level===l),count=ns.filter(complete).length
     return `<button data-tier="${i}" aria-pressed="${node.level===l}"><span>${count===ns.length?icon('check',17):number(i+1)}</span>
       <strong>${l}</strong><small>${count} / ${ns.length}</small></button>`
   }).join('')}</section>`
 }
 function roadmap(){
-  const active=chapter(path,node.level)
+  const active=path.modules.filter(m=>m.level===node.level)
+  const {rows,cols,positions}=layout(active.length)
   return `<div class="workspace"><section class="panel tree">
     <div class="tree-head flex items-center justify-between"><h2>${icon('network',22)} Skill tree</h2>
     <div class="switch" aria-label="View">${[['map','Map'],['list','List']].map(([id,l],i)=>`<button data-view="${id}" aria-pressed="${list===!!i}">${icon(id,16)} ${l}</button>`).join('')}</div></div>
-    <div class="${list?'listing':'canvas'}">
+    <div class="${list?'listing':'canvas'}" style="--rows:${rows};--cols:${cols}">
     ${list?'':`<svg viewBox="0 0 600 320" preserveAspectRatio="none" aria-hidden="true" class="route">
-      ${['M100 80H300','M300 80H500','M500 80H546Q575 80 575 110V210Q575 240 546 240H500','M500 240H300','M300 240H100'].map((d,i)=>`<path d="${d}" class="${active.slice(0,i+1).every(done)?'passed':''}" vector-effect="non-scaling-stroke"/>`).join('')}</svg>`}
-    ${active.map(treeNode).join('')}</div>
+      ${positions.slice(1).map(({x,y},i)=>{
+        const a=positions[i]
+        const d=a.y===y?`M${a.x} ${a.y}H${x}`:`M${a.x} ${a.y}H${x>300?596:4}V${y}H${x}`
+        return `<path d="${d}" class="${complete(active[i])?'passed':''}" vector-effect="non-scaling-stroke"/>`
+      }).join('')}</svg>`}
+    ${active.map((m,i)=>treeNode(m,positions[i])).join('')}</div>
     <div class="legend">${[['ready','Available'],['done','Completed'],['locked','Locked']].map(([c,t])=>`<span><i class="${c}"></i>${t}</span>`).join('')}</div></section>
     <aside class="panel detail" aria-live="polite">${detail()}</aside></div>`
 }
 function detail(){
-  const i=path.nodes.indexOf(node)
-  return `${skyline(path.id)}<div class="details"><div class="eyeline"><span>Lesson ${number(i+1)} / ${path.nodes.length}</span>${level(node)}</div>
-    <h2>${node.title}</h2><p>${node.summary}</p>${meta(node)}
+  const m=group(node),ns=members(m),i=path.modules.indexOf(m)
+  return `${skyline(path.id)}<div class="details"><div class="eyeline"><span>Module ${number(i+1)} / ${path.modules.length}</span>${level(node)}</div>
+    <h2>${m.title}</h2>${tags(node)}
+    ${ns.length>1?`<div class="parts">${ns.map(n=>`<button data-part="${n.id}" aria-pressed="${node===n}">${icon(done(n)?'check':locked(n)?'lock':'right',14)} ${n.title}</button>`).join('')}</div>`:''}<p>${node.summary}</p>${meta(node)}
     ${locked(node)?`<small class="prereq">${icon('lock',14)} Next required lesson · ${current(path).title}</small>`:''}
     <button class="primary" data-open="${node.id}">${done(node)?'Review lesson':locked(node)?'Practice only':p.checkpoints[node.id]?'Resume quiz':'Start lesson'} ${icon('right',19)}</button></div>`
 }
 function directory(){
-  return `<section class="directory" aria-label="${path.title} labs">${chapter(path,node.level).map(n=>`<button class="panel labcard" data-open="${n.id}">
+  return `<section class="directory" aria-label="${path.title} labs">${path.nodes.filter(n=>n.level===node.level).map(n=>`<button class="panel labcard" data-open="${n.id}">
     <span class="eyeline">${icon(n.icon,25)}${level(n)}</span><strong>${n.title}</strong><p>${n.task}</p>
     <span class="go">${locked(n)?'Practice only':done(n)?'Review lab':'Open lab'} ${icon('right',17)}</span></button>`).join('')}</section>`
 }
@@ -98,8 +110,8 @@ function awards(){
     ['First steps','Complete your first lesson.',p.done.length>0,'bolt'],
     ['On a roll','Practice on three consecutive days.',p.days.some(d=>p.days.includes(d-1)&&p.days.includes(d-2)),'flame'],
     ['Explorer','Finish a lesson in every path.',data.paths.every(s=>s.nodes.some(done)),'map'],
-    ...data.paths.map(s=>[s.title,'Complete all 18 lessons.',s.nodes.every(done),s.icon]),
-    ['Grid master','Complete all 72 lessons.',all().every(done),'trophy']]
+    ...data.paths.map(s=>[s.title,`Complete all ${s.modules.length} modules · ${total(s.nodes)} XP.`,s.nodes.every(done),s.icon]),
+    ['Grid master',`Finish all ${all().length} lessons · ${total(all())} XP.`,all().every(done),'trophy']]
   return `<section class="directory" aria-label="Badges">${rows.map(([title,sub,yes,id])=>`<article class="panel award ${yes?'earned':''}">${icon(id,30)}<h2>${title}</h2><p>${sub}</p><small>${icon(yes?'check':'lock',14)} ${yes?'Earned':'Locked'}</small></article>`).join('')}</section>`
 }
 function modal(title,inner){
@@ -110,143 +122,203 @@ function modal(title,inner){
 }
 function profile(confirm=false){
   const {xp,streak}=progress(data,p)
-  modal('Your progress',`<div class="modal-body"><p>${p.done.length} / ${all().length} lessons · ${xp} XP · ${streak} day streak</p>
+  modal('Your progress',`<div class="modal-body"><p>${p.done.length} / ${all().length} lessons · ${xp} / ${total(all())} XP · ${streak} day streak</p>
     ${data.paths.map(s=>`<div class="summary" style="${theme(s)}">${s.title} · ${s.nodes.filter(done).length}/${s.nodes.length}${meter(s.nodes.filter(done).length,s.nodes.length)}</div>`).join('')}
     <p>Progress is saved in this browser when storage is available. Complete a lab and its quiz on consecutive local dates to keep your streak. Reviews count toward streaks.</p>
     ${confirm?'<p>This will erase all your local XP, badges and progress.</p><button class="chip danger" data-action="erase">Erase progress</button> <button class="chip" data-action="profile">Cancel</button>':'<button class="chip" data-action="reset">Reset progress</button>'}</div>`)
 }
-let questionIndex=0,labPassed=false
 function phase(active){
-  return `<div class="phase">${['Learn','Practice','Quiz'].map((l,i)=>`<span class="${active===i?'here':i<active?'past':''}">${active>i?icon('check',15):i+1} ${l}</span>`).join('')}</div>`
+  return `<div class="phase">${['Predict','Practice','Apply'].map((l,i)=>`<span class="${active===i?'here':i<active?'past':''}">${active>i?icon('check',15):i+1} ${l}</span>`).join('')}</div>`
 }
-function start(n,shortcut=false){
-  node=n;labPassed=false;questionIndex=0
-  if(!shortcut && p.checkpoints[n.id]){
-    labPassed=true
-    questionIndex=p.checkpoints[n.id]-1
+const url=()=>`#/${path.id}${stage?'/'+node.id:screen==='flask'?'/labs':screen==='trophy'?'/badges':''}`
+function route(push=false){
+  window.history[push?'pushState':'replaceState']({stage,screen,list,selected:node.id},'',url())
+}
+function loadRoute(){
+  if(dialog.open)dialog.close()
+  const [,id,part,extra]=window.location.hash.split('/')
+  let last
+  try{last=localStorage.getItem(TRACK)}catch{}
+  const s=data.paths.find(x=>x.id===(id||last))||data.paths[0]
+  const found=!extra&&s.id===id&&s.nodes.find(x=>x.id===part||x.module===part)
+  const history=window.history.state||{}
+  const selected=s.nodes.find(x=>x.id===history.selected)
+  select(s,found||selected||current(s))
+  screen=part==='labs'||(found&&history.screen==='flask')?'flask':part==='badges'?'trophy':'map'
+  list=!!history.list;stage=''
+  render()
+  if(found)start(found,false,history.stage)
+  else route()
+}
+function leave(home=false){
+  if(home){screen='map';node=current(path)}
+  stage='';labPassed=casePassed=false
+  dialog.close();render();route()
+  ;(app.querySelector(`[data-open="${node.id}"]`)||app.querySelector(`[data-node="${node.module}"]`))?.focus({preventScroll:true})
+}
+function sync(){
+  const previous=store.epoch
+  p=store.read()
+  if(previous!==store.epoch){leave(true);return}
+  if(!dialog.open && done(node))node=current(path)
+  render()
+}
+function restart(){
+  labPassed=casePassed=false
+  if(!practiceOnly&&!locked(node)&&!store.save(node,0,attempt)){sync();return}
+  const next=dialog.querySelector('#continue')
+  if(next)next.innerHTML='<button class="primary" disabled>Complete the lab to continue</button>'
+}
+function start(n,push=true,restoreStage){
+  node=n
+  attempt=store.epoch
+  practiceOnly=locked(n)
+  labPassed=casePassed=false
+  stage='predict'
+  route(push)
+  if(!practiceOnly&&p.checkpoints[n.id]){
+    labPassed=casePassed=true
     quiz()
-  }else if(shortcut)practice()
-  else guide(0)
+  }else if(['practice','case','quiz'].includes(restoreStage))practice()
+  else predict()
 }
-function guide(i){
-  const n=node,stepText=[...n.points,n.example]
-  const glyphs=[n.icon,path.icon,'book']
+function options(q,key){
+  return `<div class="stack answers">${q.choices.map((choice,i)=>`<button class="chip" data-${key}="${i}">${String.fromCharCode(65+i)} · ${escapeText(choice)}</button>`).join('')}</div><p role="status"></p>`
+}
+function predict(){
+  const n=node,q=n.quizzes[0]
+  stage='predict';route()
   modal(n.title,`<div class="modal-body">${phase(0)}
-    <div class="eyeline">${level(n)}${meta(n)}</div>
-    <div class="walk">
-      <svg viewBox="0 0 300 10" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M50 5H250" stroke="#515269" stroke-width="2" stroke-dasharray="4 4"/>
-        <path d="M50 5H${50+i*100}" stroke="var(--accent)" stroke-width="2"/>
-      </svg>
-      ${n.route.map((label,k)=>`<button data-step="${k}" aria-pressed="${i===k}"><span>${icon(glyphs[k],23)}</span>${label}</button>`).join('')}
+    <div class="walk"><svg viewBox="0 0 300 10" preserveAspectRatio="none" aria-hidden="true"><path d="M50 5H250" stroke="var(--accent)" stroke-width="2" stroke-dasharray="4 4"/></svg>
+      ${n.route.map((label,i)=>`<button data-step="${i}" aria-pressed="false"><span>${icon([n.icon,path.icon,'book'][i],23)}</span>${label}</button>`).join('')}
     </div>
-    <div class="explain" aria-live="polite"><small>${['01 · Concept','02 · How it works','03 · Worked example'][i]}</small><p>${stepText[i]}</p></div>
-    <div class="next-step">${i?`<button class="chip" data-step="${i-1}" aria-label="Previous step">${icon('back')}</button>`:''}
-      ${i===2?`<button class="primary" data-action="practice">Start exercise ${icon('flask')}</button>`:`<button class="primary" data-step="${i+1}">${i?'See example':'Next step'} ${icon('right')}</button>`}
-    </div>
-    ${i<2?'<button class="text-link" data-action="practice">Jump to exercise</button>':''}
-  </div>`)
+    <p class="note" aria-live="polite">Explore the three stops or predict now.</p>
+    <h3>${q.question}</h3>${options(q,'predict')}
+    <div id="continue"></div>${tags(n)}</div>`)
 }
 function practice(){
   const n=node
+  stage='practice';route()
+  labPassed=casePassed=false
   modal(n.title,`<div class="modal-body">${phase(1)}
-    <section class="task"><h3>${icon('flask',18)} ${n.drill?.kind==='case'?'Final scenario':'Lab challenge'}</h3><p>${n.task}</p>
-    ${path.id==='trade'?'<small>Fictional prices for practice. No real orders.</small>':''}
-    <details class="hint"><summary>Review the example</summary><p>${n.example}</p></details>
+    <section class="task"><h3>${icon('flask',18)} ${practiceOnly?'Practice only':'Lab challenge'}</h3><p>${n.task}</p>
+    ${path.id==='trade'?'<small>Simulated prices. No real orders.</small>':''}
+    <details class="hint"><summary>Worked example</summary><p>${n.example}</p></details>
     <div id="lab"></div></section>
-    <div id="continue" aria-live="polite"><button class="primary" disabled>Complete the lab to continue ${icon('lock',17)}</button></div></div>`)
+    <div id="continue" aria-live="polite"><button class="primary" disabled>Complete the lab to continue</button></div>
+    <button class="text-link" data-action="restart">Restart exercise</button></div>`)
   const next=dialog.querySelector('#continue')
   mount(dialog.querySelector('#lab'),n.drill?exercise(n):labs[n.lab],()=>{
-    if(next.dataset.passed)return
-    next.dataset.passed='yes';labPassed=true
-    if(!locked(n)&&!done(n)){p.checkpoints[n.id]=Math.max(1,p.checkpoints[n.id]||0);persist()}
-    next.innerHTML=locked(n)?`<p>Practice complete. Start with ${current(path).title} to earn XP in order.</p><button class="primary" data-action="resume">Next required lesson ${icon('right')}</button>
-      <button class="text-link" data-action="quiz">Try the quiz without XP</button>`:
-      `<button class="primary" data-action="quiz">${icon('check')} Lab complete · Take quiz ${icon('right')}</button>`
-  })
+    if(labPassed)return
+    labPassed=true
+    next.innerHTML=practiceOnly||locked(n)?`<p>Practice complete. Finish ${current(path).title} to earn XP in order.</p><button class="primary" data-action="resume">Next required lesson</button>`:
+      '<button class="primary" data-action="case">Try an unseen case →</button>'
+  },restart)
+}
+function challenge(){
+  if(!labPassed||practiceOnly||locked(node)||stage!=='practice')return
+  const settings=Object.fromEntries([...dialog.querySelectorAll('input[type=range]')].map(el=>[el.dataset.field,+el.value]))
+  let variant=Math.floor(Math.random()*node.transfer.cases.length)
+  try{
+    const key='skillgrid.variant.'+node.id,old=sessionStorage.getItem(key)
+    if(old!==null)variant=(Number(old)+1)%node.transfer.cases.length
+    sessionStorage.setItem(key,String(variant))
+  }catch{}
+  trial=assessment(node,variant,Math.random()<.5,settings)
+  stage='case';route()
+  modal(node.title,`<div class="modal-body">${phase(2)}<small>New case</small><div class="scenario">${escapeText(trial.prompt)}</div><h3>${trial.task}</h3>${options(trial,'case')}<div id="continue"></div><button class="text-link" data-action="retry">Start over</button></div>`)
 }
 function quiz(){
-  const q=node.quizzes[questionIndex]
-  modal(node.title,`<div class="modal-body">${phase(2)}
-    <div class="eyeline"><span>Question ${questionIndex+1} / ${node.quizzes.length}</span><small>${locked(node)?'Practice only':done(node)?'Review':'Knowledge check'}</small></div>
-    <h3>${q.question}</h3><div class="stack answers">${q.choices.map((s,i)=>`<button class="chip" data-answer="${i}">${String.fromCharCode(65+i)} · ${s}</button>`).join('')}</div>
-    <p role="status">Choose one answer.</p>
+  if(!casePassed||!labPassed||practiceOnly||locked(node))return
+  const q=node.quizzes[1]
+  stage='quiz';route()
+  modal(node.title,`<div class="modal-body">${phase(2)}<small>Knowledge check</small><h3>${q.question}</h3>${options(q,'answer')}
     <details class="hint"><summary>Lesson notes</summary><ul>${node.points.map(t=>`<li>${t}</li>`).join('')}</ul></details>
-    <div class="quiz-next"></div><button class="text-link" data-action="retry">Review from the beginning</button></div>`)
+    <button class="text-link" data-action="retry">Start over</button></div>`)
 }
-function answer(el){
-  const q=node.quizzes[questionIndex]
-  const status=dialog.querySelector('[role=status]')
-  if(+el.dataset.answer!==q.answer){
+function respond(el,key){
+  const prediction=key==='predict',applied=key==='case'
+  if((prediction?'predict':applied?'case':'quiz')!==stage)return
+  if(!prediction&&(!labPassed||practiceOnly||locked(node)||(!applied&&!casePassed)))return
+  const q=applied?trial:node.quizzes[prediction?0:1]
+  const i=+el.dataset[key],status=dialog.querySelector('[role=status]')
+  if(i!==q.answer){
     el.disabled=true
-    status.textContent='Try again. '+q.explanation
+    status.textContent=applied?q.hint:q.hints[i]
+    dialog.querySelector('.answers button:enabled')?.focus()
     return
   }
-  if(questionIndex+1<node.quizzes.length){
-    dialog.querySelectorAll('[data-answer]').forEach(b=>b.disabled=true)
+  if(prediction||applied){
+    if(applied){
+      if(!store.save(node,1,attempt)){sync();return}
+      casePassed=true
+    }
+    dialog.querySelectorAll('.answers button').forEach(b=>b.disabled=true)
     el.classList.add('correct')
-    status.textContent='Correct. '+q.explanation
-    questionIndex++
-    if(!locked(node)&&!done(node)){p.checkpoints[node.id]=questionIndex+1;persist()}
-    dialog.querySelector('.quiz-next').innerHTML=`<button class="primary" data-action="next-question">Next question ${icon('right')}</button>`
-    dialog.querySelector('[data-action="next-question"]').focus()
+    status.textContent=applied?q.why:q.explanation
+    dialog.querySelector('#continue').innerHTML=prediction?'<button class="primary" data-action="practice">Start exercise →</button>':'<button class="primary" data-action="quiz">Take quiz →</button>'
+    dialog.querySelector('#continue button').focus()
     return
   }
-  const unscored=locked(node)
-  const reward=unscored?0:finish(p,node),last=path.nodes.every(done)
-  labPassed=false
-  persist()
-  render()
-  modal(unscored?'Practice complete':reward?'Lesson complete':'Review complete',`<div class="modal-body result">${badge(path.id)}
-    <h2>${reward?'+'+reward+' XP':'Correct!'}</h2><p>${q.explanation}</p>
-    <p>${last?path.title+' path complete!':(unscored?'To earn XP, continue with ':'Up next · ')+current(path).title}</p>
-    ${last?'':'<button class="primary" data-action="resume">Next lesson '+icon('right')+'</button>'}
+  const review=done(node)
+  if(!store.save(node,'finish',attempt)){sync();return}
+  p=store.read()
+  const last=path.nodes.every(done)
+  stage='';labPassed=casePassed=false;route();render()
+  modal(review?'Review complete':'Lesson complete',`<div class="modal-body result">${badge(path.id)}
+    <h2>${review?'Correct!':'+'+node.xp+' XP'}</h2><p>${q.explanation}</p>
+    <p>${last?path.title+' path complete!':'Up next · '+current(path).title}</p>
+    ${last?'':'<button class="primary" data-action="resume">Next lesson →</button>'}
     <button class="chip" data-action="home">Back to roadmap</button></div>`)
-}
-function focusNode(){
-  app.querySelector(`[data-node="${node.id}"]`)?.focus({preventScroll:true})
 }
 document.addEventListener('click',e=>{
   const el=e.target.closest('button')
-  if(!el || !data)return
+  if(!el||!data||el.disabled||!el.isConnected)return
   const d=el.dataset
-  if(d.page){screen=d.page;render();window.scrollTo(0,0)}
-  if(d.path){select(data.paths.find(s=>s.id===d.path));render();app.querySelector('[data-path="'+d.path+'"]').focus({preventScroll:true})}
-  if(d.view){list=d.view==='list';render();app.querySelector('[data-view="'+d.view+'"]').focus({preventScroll:true})}
-  if(d.tier!==undefined){
-    const ns=chapter(path,data.levels[+d.tier])
-    node=ns.find(n=>!done(n))||ns[0]
-    render();app.querySelector('[data-tier="'+d.tier+'"]').focus({preventScroll:true})
+  if(d.page){screen=d.page;render();route(true);window.scrollTo(0,0)}
+  for(const k of ['path','view','tier','node','part']){
+    if(d[k]===undefined)continue
+    if(k==='path')select(data.paths.find(s=>s.id===d.path))
+    if(k==='view')list=d.view==='list'
+    if(k==='tier')node=pick(path.nodes.filter(n=>n.level===levels()[+d.tier]))
+    if(k==='node')node=pick(path.nodes.filter(n=>n.module===d.node))
+    if(k==='part')node=path.nodes.find(n=>n.id===d.part)
+    render();route(k==='path')
+    app.querySelector(`[data-${k}="${d[k]}"]`)?.focus({preventScroll:true})
+    if(k==='node'&&matchMedia('(max-width: 850px)').matches)app.querySelector('aside').scrollIntoView({block:'nearest'})
   }
-  if(d.step!==undefined)guide(+d.step)
-  if(d.node){
-    node=path.nodes.find(n=>n.id===d.node)
-    render();focusNode()
-    if(matchMedia('(max-width: 850px)').matches)app.querySelector('aside').scrollIntoView({block:'nearest'})
+  if(d.step!==undefined){
+    dialog.querySelectorAll('[data-step]').forEach(b=>b.setAttribute('aria-pressed',String(el===b)))
+    dialog.querySelector('.note').textContent=[...node.points,node.example][+d.step]
   }
-  if(d.open){origin=d.open;start(path.nodes.find(n=>n.id===d.open),screen==='flask')}
-  if(d.answer!==undefined)answer(el)
+  if(d.open)start(path.nodes.find(n=>n.id===d.open))
+  for(const key of ['predict','case','answer'])if(d[key]!==undefined)respond(el,key)
   switch(d.action){
-    case 'profile': profile();break
-    case 'reset': profile(true);break
-    case 'erase': p=restore(data,null);select(data.paths[0]);screen='map';dialog.close();render();break
-    case 'close': dialog.close();if(origin){render();(app.querySelector(`[data-open="${node.id}"]`)||app.querySelector(`[data-node="${node.id}"]`))?.focus({preventScroll:true});origin=null}break
-    case 'home': screen='map';node=current(path);dialog.close();origin=null;render();focusNode();break
-    case 'practice': practice();break
-    case 'quiz': case 'next-question': if(labPassed)quiz();break
-    case 'retry': questionIndex=0;labPassed=false;guide(0);break
-    case 'resume': screen='map';start(current(path));break
+    case 'profile':profile();break
+    case 'reset':profile(true);break
+    case 'erase':p=store.reset();select(data.paths[0]);leave(true);break
+    case 'close':leave();break
+    case 'home':leave(true);break
+    case 'practice':practice();break
+    case 'case':challenge();break
+    case 'quiz':quiz();break
+    case 'retry':restart();if(stage)predict();break
+    case 'restart':restart();if(stage)practice();break
+    case 'resume':screen='map';start(current(path));break
   }
 })
-dialog.addEventListener('cancel',e=>{e.preventDefault();dialog.querySelector('[data-action="close"]')?.click()})
+dialog.addEventListener('cancel',e=>{e.preventDefault();leave()})
 async function boot(){
   const response=await fetch('./data/roadmap.json')
   if(!response.ok)throw new Error('Missing roadmap')
-  data=await response.json()
-  let raw
-  try{raw=localStorage.getItem(STORE)}catch{local=false}
-  p=restore(data,raw)
-  select(data.paths.find(s=>s.id===p.last))
-  render()
+  data=prepare(await response.json())
+  let storage
+  try{storage=localStorage}catch{}
+  store=journal(data,storage)
+  p=store.read()
+  loadRoute()
+  window.addEventListener('hashchange',loadRoute)
+  window.addEventListener('storage',e=>{if(e.key===null||e.key===RESET||e.key?.startsWith(ROOT))sync()})
+  window.addEventListener('pageshow',e=>{if(e.persisted)sync()})
 }
 boot().catch(err=>{console.error(err);app.innerHTML='<h1>Could not load learning paths</h1><p>Serve the site over HTTP and check that data/roadmap.json is available.</p>'})

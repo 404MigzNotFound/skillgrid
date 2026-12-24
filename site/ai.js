@@ -31,10 +31,13 @@ const ai={
       const {w,b}=model, predict=x=>w*x+b
       const rows=[[1,3],[2,5],[3,7]]
       const mse=rows.reduce((s,[x,y])=>s+(y-predict(x))**2,0)/rows.length
-      if(test && mse===0)rows.push([4,9])
+      const held=[[4,10],[5,10],[6,14]]
+      const errors=held.map(([x,y])=>y-predict(x))
+      const testLoss=errors.reduce((sum,e)=>sum+e*e,0)/held.length
+      if(test)rows.push(held[0])
       ui.find('.board').innerHTML=`<svg viewBox="0 0 330 160" role="img" aria-label="Training points with model line"><path d="M25 5V140H320" fill="none" stroke="#77778e"/><path d="M25 ${140-b*8}L285 ${140-predict(4)*8}" stroke="var(--accent)" stroke-width="2.5"/>
         ${rows.map(([x,y])=>`<circle cx="${25+x*65}" cy="${140-y*8}" r="5" fill="#80f7ce"/><text x="${25+x*65}" y="${127-y*8}" text-anchor="middle" fill="white">(${x}, ${y})</text>`).join('')}</svg>`
-      ui.show(`y = ${w}x + (${b}) · MSE ${mse.toFixed(2)}<br>`+(mse?'Fit all three green dots first.':test?'Test x = 4 → predicted 9, actual 9.':'Ready for the held-out example.'))
+      ui.show(`y = ${w}x + (${b}) · MSE ${mse.toFixed(2)}<br>`+(test?`Test MSE ${testLoss.toFixed(2)}<br>${held.map(([x,y],i)=>`x = ${x} · predicted ${predict(x)}, actual ${y} · residual ${errors[i]}`).join('<br>')}`:mse?'Fit the three training points.':'Ready for new examples.'))
       if(test && mse===0)ui.pass()
     }
     ui.change=(k,v)=>{model[k]=v;draw()}

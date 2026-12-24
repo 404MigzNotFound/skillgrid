@@ -1,3 +1,6 @@
+import { prepare,layout,total } from '../site/course.js'
+import {journal,TRACK,RESET} from '../site/storage.js'
+import {assessment} from '../site/assessment.js'
 import { exercise } from '../site/exercises.js'
 import { simulations } from '../site/simulators.js'
 import { solve } from './scenarios.js'
@@ -10,14 +13,15 @@ import { network } from '../site/network.js'
 import { trading } from '../site/trading.js'
 import { ai } from '../site/ai.js'
 import { escapeText } from '../site/widgets.js'
-const data=JSON.parse(readFileSync('site/data/roadmap.json','utf8'))
+const data=prepare(JSON.parse(readFileSync('site/data/roadmap.json','utf8')))
+const nodes=data.paths.flatMap(s=>s.nodes)
 const labs={...security,...network,...trading,...ai}
 test('Roadmap is fully reachable and awards each module exactly once',()=>{
   assert.equal(data.paths.length,4)
   const p=restore(data,'broken JSON')
   for(const s of data.paths){
-    assert.equal(s.nodes.length,18)
-    for(const l of data.levels)assert.equal(s.nodes.filter(n=>n.level===l).length,6)
+    assert.ok(s.nodes.length)
+    for(const l of data.levels)assert.ok(s.nodes.some(n=>n.level===l))
     assert.equal(finish(p,s.nodes[1],100),0)
     for(const n of s.nodes){
       assert.equal(n.route.length,3)
@@ -33,8 +37,8 @@ test('Roadmap is fully reachable and awards each module exactly once',()=>{
       assert.equal(finish(p,n,100),0)
     }
   }
-  assert.equal(restore(data,JSON.stringify(p)).done.length,72)
-  assert.equal(progress(data,p,100).xp,10800)
+  assert.equal(restore(data,JSON.stringify(p)).done.length,nodes.length)
+  assert.equal(progress(data,p,100).xp,total(nodes))
   assert.equal(progress(data,p,101).streak,1)
   finish(p,data.paths[0].nodes[0],101)
   assert.equal(progress(data,p,101).streak,2)
@@ -93,7 +97,7 @@ test('Preserve original XP, never auto-complete intervening lessons or bypass th
       assert.equal(s.nodes.filter(n=>!ids.includes(n.id)&&accessible(n,p.done)).length,1)
       assert.equal(finish(p,old.at(-1),200),0)
       for(const n of s.nodes)finish(p,n,200)
-      assert.equal(p.done.length,18)
+      assert.equal(p.done.length,s.nodes.length)
     }
   }
 })
@@ -112,4 +116,63 @@ test('Each simulator starts unsolved and produces finite results at its bounds',
       assert.doesNotMatch(view.join(' '),/NaN|Infinity/,name)
     }
   }
+})
+
+test('Distinct feedback, new case variants and variable grid sizes',()=>{
+  assert.equal(new Set(nodes.map(n=>n.id)).size,nodes.length)
+  for(const n of nodes){
+    for(const q of n.quizzes){
+      assert.equal(q.hints[q.answer],null)
+      assert.equal(new Set(q.hints.filter(Boolean)).size,q.choices.length-1,n.id)
+    }
+    const a=assessment(n,0,false),b=assessment(n,1,true)
+    assert.notEqual(a.prompt,b.prompt,n.id)
+    for(const q of [a,b]){
+      assert.ok(q.choices[q.answer]&&q.hint&&q.why)
+      assert.notEqual(q.choices[0],q.choices[1])
+    }
+  }
+  for(let k=1;k<19;k++)assert.equal(new Set(layout(k).positions.map(p=>p.x+'/'+p.y)).size,k)
+})
+test('Independent writes, stale reset, durable reviews and checkpoints',()=>{
+  const map=new Map()
+  const storage={get length(){return map.size},key:i=>[...map.keys()][i],getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)}
+  const a=journal(data,storage,()=> 'epoch2'),b=journal(data,storage)
+  const x=data.paths[0].nodes[0],y=data.paths[1].nodes[0]
+  const stale=b.epoch
+  a.save(x,'finish',a.epoch)
+  storage.setItem(TRACK,'net')
+  assert.ok(b.save(y,'finish',stale))
+  assert.deepEqual(a.read().done,[x.id,y.id])
+  assert.equal(progress(data,b.read()).xp,x.xp+y.xp)
+  a.reset()
+  assert.equal(map.get(RESET),'epoch2')
+  assert.equal(b.save(x,'finish',stale),false)
+  assert.deepEqual(b.read().done,[])
+  assert.equal(b.save(y,1,stale),false)
+  assert.ok(b.save(y,1,b.epoch))
+  assert.equal(a.read().checkpoints[y.id],1)
+  b.save(y,0,b.epoch)
+  assert.deepEqual(a.read().checkpoints,{})
+})
+test('Quote boundaries, negative balance, real holdout errors and variable market series',()=>{
+  let markup='',output=''
+  const ui={html:s=>markup=s,show:s=>output=s,find:()=>({}),pass:()=>{}}
+  trading.orders(ui)
+  for(let i=0;i<6;i++)ui.act('next')
+  assert.match(markup,/data-act="next" disabled/)
+  assert.match(markup,/Replay/)
+  trading.book(ui)
+  for(let i=0;i<76;i++){ui.act('0');ui.act('1')}
+  ui.act('0')
+  assert.match(markup,/Insufficient cash/)
+  assert.match(markup,/200.00/)
+  ai.fit(ui)
+  ui.act('test')
+  const before=output
+  ui.change('w',2);ui.change('b',1);ui.act('test')
+  assert.notEqual(output,before)
+  assert.match(output,/Test MSE 1.00/)
+  assert.match(output,/residual -1/)
+  assert.notEqual(backtest(3,0,[1,2,3,4,5]).pnl,backtest(3,0,[5,4,3,2,1]).pnl)
 })

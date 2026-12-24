@@ -33,7 +33,12 @@
                 "The private message"
               ],
               "answer": 1,
-              "explanation": "The destination IP directs the packet while TLS protects the message."
+              "explanation": "The destination IP directs the packet while TLS protects the message.",
+              "hints": [
+                "Passwords authenticate users at the endpoint.",
+                null,
+                "The encrypted body stays private at each hop."
+              ]
             },
             {
               "question": "What does HTTPS protect in transit?",
@@ -43,7 +48,12 @@
                 "The server’s uptime"
               ],
               "answer": 1,
-              "explanation": "TLS protects application data between its endpoints."
+              "explanation": "TLS protects application data between its endpoints.",
+              "hints": [
+                "Delivery still needs visible IP headers.",
+                null,
+                "Encryption cannot keep an offline server running."
+              ]
             }
           ],
           "legacy": 1,
@@ -52,7 +62,22 @@
             "Routers",
             "Server"
           ],
-          "example": "A café router can forward a request to your bank without seeing the balance inside the encrypted response."
+          "example": "A café router can forward a request to your bank without seeing the balance inside the encrypted response.",
+          "transfer": {
+            "task": "Who needs this field?",
+            "cases": [
+              [
+                "Outbound destination for the next hop",
+                "A router",
+                "A router needs a routable address."
+              ],
+              [
+                "Plaintext submitted on a TLS form",
+                "The receiving web endpoint",
+                "Only a TLS endpoint can open the form body."
+              ]
+            ]
+          }
         },
         {
           "id": "cyber-2",
@@ -80,7 +105,12 @@
                 "ls"
               ],
               "answer": 0,
-              "explanation": "pwd prints the working directory."
+              "explanation": "pwd prints the working directory.",
+              "hints": [
+                null,
+                "cat prints the contents of a file.",
+                "ls lists entries inside the directory."
+              ]
             },
             {
               "question": "How would you find a file name before reading it?",
@@ -90,7 +120,12 @@
                 "Run ls"
               ],
               "answer": 2,
-              "explanation": "ls lists the directory entries."
+              "explanation": "ls lists the directory entries.",
+              "hints": [
+                "Repeating pwd still only gives the path.",
+                "Clearing the display hides previous output.",
+                null
+              ]
             }
           ],
           "legacy": 2,
@@ -99,7 +134,22 @@
             "List",
             "Read"
           ],
-          "example": "If pwd prints /home/student and ls shows notes.txt, cat notes.txt reads the file in that directory."
+          "example": "If pwd prints /home/student and ls shows notes.txt, cat notes.txt reads the file in that directory.",
+          "transfer": {
+            "task": "Choose the command.",
+            "cases": [
+              [
+                "You see the prompt but forgot your folder",
+                "pwd",
+                "Print the current path first."
+              ],
+              [
+                "You are in reports and need available filenames",
+                "ls",
+                "Listing reveals names in the current folder."
+              ]
+            ]
+          }
         },
         {
           "id": "cyber-cia",
@@ -152,7 +202,12 @@
                 "Confidentiality"
               ],
               "answer": 0,
-              "explanation": "A standby server can take over when the primary service fails."
+              "explanation": "A standby server can take over when the primary service fails.",
+              "hints": [
+                null,
+                "Integrity keeps records accurate.",
+                "Confidentiality restricts who can read data."
+              ]
             },
             {
               "question": "Which incident changes a record without permission?",
@@ -162,7 +217,12 @@
                 "An altered invoice"
               ],
               "answer": 2,
-              "explanation": "Changing a value compromises integrity."
+              "explanation": "Changing a value compromises integrity.",
+              "hints": [
+                "A delay affects availability.",
+                "Disclosure affects confidentiality.",
+                null
+              ]
             }
           ],
           "route": [
@@ -176,7 +236,22 @@
           "requires": [
             "cyber-1",
             "cyber-2"
-          ]
+          ],
+          "transfer": {
+            "task": "Which goal failed?",
+            "cases": [
+              [
+                "A clinic record now shows the wrong dose",
+                "Integrity",
+                "The stored value changed."
+              ],
+              [
+                "A clinic portal is offline for an hour",
+                "Availability",
+                "The service cannot be reached."
+              ]
+            ]
+          }
         },
         {
           "id": "cyber-identity",
@@ -229,7 +304,12 @@
                 "Two passphrases"
               ],
               "answer": 1,
-              "explanation": "A key proves possession while a password tests knowledge."
+              "explanation": "A key proves possession while a password tests knowledge.",
+              "hints": [
+                "Both are secrets you know.",
+                null,
+                "A second phrase is still a knowledge factor."
+              ]
             },
             {
               "question": "A signed-in user cannot edit grades. What controls that decision?",
@@ -239,7 +319,12 @@
                 "Availability"
               ],
               "answer": 0,
-              "explanation": "Permission checks govern allowed actions."
+              "explanation": "Permission checks govern allowed actions.",
+              "hints": [
+                null,
+                "Authentication already succeeded at sign-in.",
+                "Availability concerns whether the service works."
+              ]
             }
           ],
           "route": [
@@ -254,7 +339,22 @@
             "cyber-1",
             "cyber-2",
             "cyber-cia"
-          ]
+          ],
+          "transfer": {
+            "task": "Which check failed?",
+            "cases": [
+              [
+                "A valid employee account lacks payroll rights",
+                "Authorization",
+                "The identity is known but permission is missing."
+              ],
+              [
+                "An unknown visitor cannot verify a login factor",
+                "Authentication",
+                "The identity is still unverified."
+              ]
+            ]
+          }
         },
         {
           "id": "cyber-phish",
@@ -293,7 +393,12 @@
                 "A number in its signature"
               ],
               "answer": 1,
-              "explanation": "An independent channel avoids relying on the suspicious request."
+              "explanation": "An independent channel avoids relying on the suspicious request.",
+              "hints": [
+                "The sender controls the link destination.",
+                null,
+                "The sender can supply a false number."
+              ]
             },
             {
               "question": "What should an urgent deadline change?",
@@ -303,7 +408,12 @@
                 "Prove the sender is genuine"
               ],
               "answer": 0,
-              "explanation": "Urgency can be a pressure tactic."
+              "explanation": "Urgency can be a pressure tactic.",
+              "hints": [
+                null,
+                "A deadline increases the need for a pause.",
+                "Time pressure is easy to fabricate."
+              ]
             }
           ],
           "route": [
@@ -319,7 +429,22 @@
             "cyber-2",
             "cyber-cia",
             "cyber-identity"
-          ]
+          ],
+          "transfer": {
+            "task": "What is the safest next step?",
+            "cases": [
+              [
+                "A new invoice asks you to call its printed number",
+                "Use the vendor directory",
+                "The message itself supplied the number."
+              ],
+              [
+                "The verified fraud team requests the original message",
+                "Forward via the approved reporting tool",
+                "The trusted team needs the original evidence."
+              ]
+            ]
+          }
         },
         {
           "id": "cyber-access",
@@ -358,7 +483,12 @@
                 "Deny by default"
               ],
               "answer": 2,
-              "explanation": "Explicit grants make access boundaries easier to review."
+              "explanation": "Explicit grants make access boundaries easier to review.",
+              "hints": [
+                "Even a short grant needs authorization.",
+                "Administrator rights exceed an unspecified need.",
+                null
+              ]
             },
             {
               "question": "The review ends early. What should happen to temporary access?",
@@ -368,7 +498,12 @@
                 "Transfer it to another account"
               ],
               "answer": 0,
-              "explanation": "Remove access when the justification ends."
+              "explanation": "Remove access when the justification ends.",
+              "hints": [
+                null,
+                "The business need has ended.",
+                "Permissions belong to an approved identity."
+              ]
             }
           ],
           "route": [
@@ -385,7 +520,22 @@
             "cyber-cia",
             "cyber-identity",
             "cyber-phish"
-          ]
+          ],
+          "transfer": {
+            "task": "Choose the narrow grant.",
+            "cases": [
+              [
+                "A contractor reads one folder through Friday",
+                "Temporary viewer",
+                "The task requires no edits."
+              ],
+              [
+                "A staff member updates one team calendar",
+                "Calendar editor for that team",
+                "Only the named calendar needs write permission."
+              ]
+            ]
+          }
         },
         {
           "id": "cyber-3",
@@ -418,7 +568,12 @@
                 "Equal passwords get different stored hashes"
               ],
               "answer": 2,
-              "explanation": "The salt changes the input to the hashing function for each account."
+              "explanation": "The salt changes the input to the hashing function for each account.",
+              "hints": [
+                "A salt separates inputs without speeding verification.",
+                "Salts do not reverse stored hashes.",
+                null
+              ]
             },
             {
               "question": "What is suitable for password verification?",
@@ -428,7 +583,12 @@
                 "A dedicated slow password hash"
               ],
               "answer": 2,
-              "explanation": "Password hashing enables verification without storing a recoverable password."
+              "explanation": "Password hashing enables verification without storing a recoverable password.",
+              "hints": [
+                "A readable secret exposes the original password.",
+                "Reversibility is unnecessary for comparison.",
+                null
+              ]
             }
           ],
           "legacy": 3,
@@ -437,7 +597,22 @@
             "Salt",
             "Stored hash"
           ],
-          "example": "Two people can choose identical passwords. Separate random salts make their stored hashes different."
+          "example": "Two people can choose identical passwords. Separate random salts make their stored hashes different.",
+          "transfer": {
+            "task": "Which property needs fixing?",
+            "cases": [
+              [
+                "Two identical passwords share one global salt",
+                "Individual salts",
+                "Each account needs an independent salt."
+              ],
+              [
+                "Salts differ but passwords are stored as readable notes",
+                "Dedicated password hashing",
+                "Readable storage still exposes the secrets."
+              ]
+            ]
+          }
         },
         {
           "id": "cyber-data",
@@ -491,7 +666,12 @@
                 "Keep expired exports"
               ],
               "answer": 1,
-              "explanation": "Unused personal data adds risk without serving the task."
+              "explanation": "Unused personal data adds risk without serving the task.",
+              "hints": [
+                "Each copy adds another location to manage.",
+                null,
+                "Expired exports still contain sensitive data."
+              ]
             },
             {
               "question": "Who can read a decrypted report?",
@@ -501,7 +681,12 @@
                 "Only users allowed by policy"
               ],
               "answer": 2,
-              "explanation": "Encryption and authorization solve separate problems."
+              "explanation": "Encryption and authorization solve separate problems.",
+              "hints": [
+                "Knowing a title conveys no read permission.",
+                "Report access needs a specific role.",
+                null
+              ]
             }
           ],
           "route": [
@@ -520,7 +705,22 @@
             "cyber-phish",
             "cyber-access",
             "cyber-3"
-          ]
+          ],
+          "transfer": {
+            "task": "Which protection fits?",
+            "cases": [
+              [
+                "An archive has passed its approved retention period with no hold",
+                "Approved disposal",
+                "The retention period has ended."
+              ],
+              [
+                "A required archive moves to a managed backup device",
+                "Encrypt the retained copy",
+                "The record still has a retention requirement."
+              ]
+            ]
+          }
         },
         {
           "id": "cyber-4",
@@ -555,7 +755,12 @@
                 "A hidden search button"
               ],
               "answer": 0,
-              "explanation": "The database treats a bound value as data."
+              "explanation": "The database treats a bound value as data.",
+              "hints": [
+                null,
+                "Field length limits size only.",
+                "Visibility has no effect on query structure."
+              ]
             },
             {
               "question": "How should a sort column chosen by a user be handled?",
@@ -565,7 +770,12 @@
                 "Trust any hidden form value"
               ],
               "answer": 0,
-              "explanation": "Use an allowlist for SQL identifiers, which differ from data values."
+              "explanation": "Use an allowlist for SQL identifiers, which differ from data values.",
+              "hints": [
+                null,
+                "A column name changes the query structure.",
+                "Hidden inputs still come from the client."
+              ]
             }
           ],
           "legacy": 4,
@@ -574,7 +784,22 @@
             "Bind",
             "Lookup"
           ],
-          "example": "A name such as O’Neil belongs in a value slot. The search structure stays fixed regardless of punctuation."
+          "example": "A name such as O’Neil belongs in a value slot. The search structure stays fixed regardless of punctuation.",
+          "transfer": {
+            "task": "Choose the control.",
+            "cases": [
+              [
+                "A contact filter accepts a last name",
+                "Bind a value",
+                "The input is a value in a fixed query."
+              ],
+              [
+                "A valid user requests another team’s private row",
+                "Check row ownership",
+                "Binding alone cannot enforce authorization."
+              ]
+            ]
+          }
         },
         {
           "id": "cyber-sessions",
@@ -613,7 +838,12 @@
                 "HttpOnly"
               ],
               "answer": 2,
-              "explanation": "HttpOnly keeps the cookie out of normal script cookie APIs."
+              "explanation": "HttpOnly keeps the cookie out of normal script cookie APIs.",
+              "hints": [
+                "Secure restricts transport to HTTPS.",
+                "Path scopes when a cookie is sent.",
+                null
+              ]
             },
             {
               "question": "Why invalidate the session at logout?",
@@ -623,7 +853,12 @@
                 "To remove the user account"
               ],
               "answer": 1,
-              "explanation": "Invalidation ends the session without deleting the account."
+              "explanation": "Invalidation ends the session without deleting the account.",
+              "hints": [
+                "Logout concerns credentials, not network throughput.",
+                null,
+                "A session can end while the account remains."
+              ]
             }
           ],
           "route": [
@@ -644,7 +879,22 @@
             "cyber-3",
             "cyber-data",
             "cyber-4"
-          ]
+          ],
+          "transfer": {
+            "task": "Which control is missing?",
+            "cases": [
+              [
+                "A session still works after signing out",
+                "Server-side revocation",
+                "The server must retire the session."
+              ],
+              [
+                "A cookie travels over a plain HTTP link",
+                "Secure flag",
+                "Restrict transmission to HTTPS."
+              ]
+            ]
+          }
         },
         {
           "id": "cyber-backup",
@@ -670,7 +920,12 @@
                 "CPU load"
               ],
               "answer": 0,
-              "explanation": "The recovery point describes how far back restored data may go."
+              "explanation": "The recovery point describes how far back restored data may go.",
+              "hints": [
+                null,
+                "RTO limits the length of an outage.",
+                "Processor use says nothing about backup age."
+              ]
             },
             {
               "question": "A restore takes 50 minutes against a 45-minute RTO. What happened?",
@@ -680,7 +935,12 @@
                 "The RPO increased by 50 minutes"
               ],
               "answer": 1,
-              "explanation": "Compare restore duration with the downtime target."
+              "explanation": "Compare restore duration with the downtime target.",
+              "hints": [
+                "The recovery ran five minutes late.",
+                null,
+                "Recovery duration and data age are separate."
+              ]
             }
           ],
           "route": [
@@ -702,7 +962,22 @@
             "cyber-data",
             "cyber-4",
             "cyber-sessions"
-          ]
+          ],
+          "transfer": {
+            "task": "Which target failed?",
+            "cases": [
+              [
+                "RTO 60 min, restore 70 min, no data lost",
+                "RTO",
+                "Restoration took ten minutes too long."
+              ],
+              [
+                "RPO 10 min, data 20 min old, restore on time",
+                "RPO",
+                "The last usable copy is too old."
+              ]
+            ]
+          }
         },
         {
           "id": "cyber-patch",
@@ -750,7 +1025,12 @@
                 "A complete asset list"
               ],
               "answer": 0,
-              "explanation": "A failed essential function needs investigation before expansion."
+              "explanation": "A failed essential function needs investigation before expansion.",
+              "hints": [
+                null,
+                "Successful recovery supports readiness.",
+                "An inventory helps define rollout coverage."
+              ]
             },
             {
               "question": "Which evidence closes the rollout?",
@@ -760,7 +1040,12 @@
                 "Installed version and service checks"
               ],
               "answer": 2,
-              "explanation": "Verify the actual deployed state."
+              "explanation": "Verify the actual deployed state.",
+              "hints": [
+                "A download gives no proof of installation.",
+                "A plan records intent before verification.",
+                null
+              ]
             }
           ],
           "route": [
@@ -783,7 +1068,22 @@
             "cyber-4",
             "cyber-sessions",
             "cyber-backup"
-          ]
+          ],
+          "transfer": {
+            "task": "Choose the rollout decision.",
+            "cases": [
+              [
+                "Pilot error rate triples above the rollback threshold",
+                "Pause and roll back",
+                "A defined safety limit was crossed."
+              ],
+              [
+                "Pilot checks pass and recovery is verified",
+                "Expand one controlled batch",
+                "Use staged deployment after healthy checks."
+              ]
+            ]
+          }
         },
         {
           "id": "cyber-5",
@@ -822,7 +1122,12 @@
                 "Test it after hours"
               ],
               "answer": 1,
-              "explanation": "Confirm authorization for the new scope before doing any work."
+              "explanation": "Confirm authorization for the new scope before doing any work.",
+              "hints": [
+                "An asset needs explicit coverage.",
+                null,
+                "Changing the hour cannot expand permission."
+              ]
             },
             {
               "question": "A written test window ends at noon. What happens at noon?",
@@ -832,7 +1137,12 @@
                 "Ignore the window"
               ],
               "answer": 0,
-              "explanation": "The time window is part of the authorization."
+              "explanation": "The time window is part of the authorization.",
+              "hints": [
+                null,
+                "Nearby systems need their own authorization.",
+                "The agreed end time is binding."
+              ]
             }
           ],
           "legacy": 5,
@@ -841,7 +1151,22 @@
             "Boundary",
             "Report"
           ],
-          "example": "A signed agreement covers a training app until noon. Stop at noon even if the assessment is incomplete."
+          "example": "A signed agreement covers a training app until noon. Stop at noon even if the assessment is incomplete.",
+          "transfer": {
+            "task": "What does the agreement permit?",
+            "cases": [
+              [
+                "A new supplier asset is absent from a signed inventory",
+                "Request amended scope first",
+                "Supplier ownership needs explicit coverage."
+              ],
+              [
+                "A named training report is approved for read-only review now",
+                "Review the named report",
+                "Both the time and task are covered."
+              ]
+            ]
+          }
         },
         {
           "id": "cyber-model",
@@ -894,7 +1219,12 @@
                 "At the service boundary"
               ],
               "answer": 2,
-              "explanation": "The API receives input from outside its trust zone."
+              "explanation": "The API receives input from outside its trust zone.",
+              "hints": [
+                "Consider the boundary crossed by every request.",
+                "Brightness is a local display setting.",
+                null
+              ]
             },
             {
               "question": "What protects a private file request?",
@@ -904,7 +1234,12 @@
                 "Hiding a menu entry"
               ],
               "answer": 1,
-              "explanation": "The service must validate the requested action and object."
+              "explanation": "The service must validate the requested action and object.",
+              "hints": [
+                "File names may be shared or guessed.",
+                null,
+                "A hidden menu changes visibility only."
+              ]
             }
           ],
           "route": [
@@ -929,7 +1264,22 @@
             "cyber-backup",
             "cyber-patch",
             "cyber-5"
-          ]
+          ],
+          "transfer": {
+            "task": "Which control belongs here?",
+            "cases": [
+              [
+                "Private download IDs are visible to signed-in users",
+                "Check resource ownership",
+                "A user may request an unrelated object."
+              ],
+              [
+                "A backup disk may leave the secure building",
+                "Encrypt stored data",
+                "The risk follows the physical copy."
+              ]
+            ]
+          }
         },
         {
           "id": "cyber-signals",
@@ -955,7 +1305,12 @@
                 "More false alerts"
               ],
               "answer": 2,
-              "explanation": "False alerts increase the denominator used for precision."
+              "explanation": "False alerts increase the denominator used for precision.",
+              "hints": [
+                "Fewer false alarms improve precision.",
+                "True negatives stay out of the precision fraction.",
+                null
+              ]
             },
             {
               "question": "Which metric accounts for missed incidents?",
@@ -965,7 +1320,12 @@
                 "Precision alone"
               ],
               "answer": 0,
-              "explanation": "Recall divides detected incidents by all actual incidents."
+              "explanation": "Recall divides detected incidents by all actual incidents.",
+              "hints": [
+                null,
+                "Timing cannot count missed positives.",
+                "Precision looks only at flagged examples."
+              ]
             }
           ],
           "route": [
@@ -991,7 +1351,22 @@
             "cyber-patch",
             "cyber-5",
             "cyber-model"
-          ]
+          ],
+          "transfer": {
+            "task": "Which measure gets worse?",
+            "cases": [
+              [
+                "True positives unchanged, ten extra false alarms",
+                "Precision",
+                "More incorrect flags dilute true flags."
+              ],
+              [
+                "Same flagged set, five additional missed incidents",
+                "Recall",
+                "More real incidents were missed."
+              ]
+            ]
+          }
         },
         {
           "id": "cyber-6",
@@ -1033,7 +1408,12 @@
                 "The timeline, account and original log references"
               ],
               "answer": 2,
-              "explanation": "A traceable timeline helps the next analyst verify the evidence."
+              "explanation": "A traceable timeline helps the next analyst verify the evidence.",
+              "hints": [
+                "One alert loses the surrounding sequence.",
+                "Attribution needs evidence beyond a guess.",
+                null
+              ]
             },
             {
               "question": "What best connects events in one login session?",
@@ -1043,7 +1423,12 @@
                 "The same session identifier"
               ],
               "answer": 2,
-              "explanation": "The session ID links activity within that session."
+              "explanation": "The session ID links activity within that session.",
+              "hints": [
+                "Many devices share the same resolution.",
+                "A weekday contains many unrelated sessions.",
+                null
+              ]
             }
           ],
           "legacy": 6,
@@ -1052,7 +1437,22 @@
             "Correlate",
             "Escalate"
           ],
-          "example": "Two events share a username but have different session IDs. Keep both as context and identify the relevant session before escalating."
+          "example": "Two events share a username but have different session IDs. Keep both as context and identify the relevant session before escalating.",
+          "transfer": {
+            "task": "Link the record to the active case.",
+            "cases": [
+              [
+                "Rae on session K4 at 11:20",
+                "Rae · K4 · 11:21",
+                "Match account and session, then time."
+              ],
+              [
+                "Rae on session K9 at 11:20",
+                "Rae · K9 · 11:21",
+                "The other record is a concurrent session."
+              ]
+            ]
+          }
         },
         {
           "id": "cyber-response",
@@ -1106,7 +1506,12 @@
                 "Ignoring the alert"
               ],
               "answer": 1,
-              "explanation": "Containment reduces ongoing harm."
+              "explanation": "Containment reduces ongoing harm.",
+              "hints": [
+                "Public claims do not contain the event.",
+                null,
+                "Ignoring the signal leaves the exposure unresolved."
+              ]
             },
             {
               "question": "When should service return?",
@@ -1116,7 +1521,12 @@
                 "As soon as logs are cleared"
               ],
               "answer": 0,
-              "explanation": "Verify a trustworthy state and monitor the return."
+              "explanation": "Verify a trustworthy state and monitor the return.",
+              "hints": [
+                null,
+                "Checks establish whether restoration is safe.",
+                "Clearing logs destroys context for verification."
+              ]
             }
           ],
           "route": [
@@ -1144,7 +1554,22 @@
             "cyber-model",
             "cyber-signals",
             "cyber-6"
-          ]
+          ],
+          "transfer": {
+            "task": "Choose the response phase.",
+            "cases": [
+              [
+                "An unauthorized session is still active",
+                "Contain",
+                "Limit continuing impact first."
+              ],
+              [
+                "The cause is fixed and clean restoration is verified",
+                "Recover",
+                "Restore service under monitoring."
+              ]
+            ]
+          }
         },
         {
           "id": "cyber-cyber-final",
@@ -1202,7 +1627,12 @@
                 "A public announcement"
               ],
               "answer": 0,
-              "explanation": "The team knew which session to revoke and who was authorized."
+              "explanation": "The team knew which session to revoke and who was authorized.",
+              "hints": [
+                null,
+                "Containment needs confirmed scope.",
+                "An announcement does not identify affected sessions."
+              ]
             },
             {
               "question": "What should a post-incident review produce?",
@@ -1212,7 +1642,12 @@
                 "Specific improvements with owners"
               ],
               "answer": 2,
-              "explanation": "Turn lessons into assigned, trackable changes."
+              "explanation": "Turn lessons into assigned, trackable changes.",
+              "hints": [
+                "Preserved evidence supports follow-up.",
+                "Indiscriminate suspension ignores actual scope.",
+                null
+              ]
             }
           ],
           "route": [
@@ -1241,7 +1676,22 @@
             "cyber-signals",
             "cyber-6",
             "cyber-response"
-          ]
+          ],
+          "transfer": {
+            "task": "Which handoff is defensible?",
+            "cases": [
+              [
+                "Case D7 has only a device alert and no confirmed misuse",
+                "Escalate as unconfirmed with original alert",
+                "A single alert cannot establish impact."
+              ],
+              [
+                "Case D8 has a confirmed unauthorized session and approved containment",
+                "Record revocation and attach the session timeline",
+                "Document both evidence and action."
+              ]
+            ]
+          }
         }
       ]
     },
@@ -1276,7 +1726,12 @@
                 "Physical"
               ],
               "answer": 0,
-              "explanation": "The network layer is Layer 3. It moves packets between networks."
+              "explanation": "The network layer is Layer 3. It moves packets between networks.",
+              "hints": [
+                null,
+                "Session manages conversations.",
+                "Physical carries raw signals."
+              ]
             },
             {
               "question": "Which layer delivers a local Ethernet frame?",
@@ -1286,7 +1741,12 @@
                 "Session"
               ],
               "answer": 1,
-              "explanation": "Layer 2 handles frame delivery on a link."
+              "explanation": "Layer 2 handles frame delivery on a link.",
+              "hints": [
+                "Transport handles end-to-end data.",
+                null,
+                "Session coordinates an exchange above transport."
+              ]
             }
           ],
           "legacy": 1,
@@ -1295,7 +1755,22 @@
             "Network",
             "Physical"
           ],
-          "example": "An HTTP request uses application rules. IP handles addressing, and a physical link carries bits."
+          "example": "An HTTP request uses application rules. IP handles addressing, and a physical link carries bits.",
+          "transfer": {
+            "task": "Pick the address described on a routed hop without NAT.",
+            "cases": [
+              [
+                "The local destination on the outgoing Ethernet link",
+                "Destination MAC",
+                "The next local receiver changes."
+              ],
+              [
+                "The final endpoint across three routed networks",
+                "Destination IP stays fixed",
+                "The packet retains its final destination."
+              ]
+            ]
+          }
         },
         {
           "id": "net-2",
@@ -1323,7 +1798,12 @@
                 "SYN-ACK"
               ],
               "answer": 2,
-              "explanation": "The server acknowledges the client and sends its own SYN."
+              "explanation": "The server acknowledges the client and sends its own SYN.",
+              "hints": [
+                "FIN requests connection closure.",
+                "A bare ACK omits the server’s initial synchronization.",
+                null
+              ]
             },
             {
               "question": "What does TCP add over IP?",
@@ -1333,7 +1813,12 @@
                 "An ordered byte stream"
               ],
               "answer": 2,
-              "explanation": "TCP sequences bytes and handles retransmission."
+              "explanation": "TCP sequences bytes and handles retransmission.",
+              "hints": [
+                "Domain registration belongs to naming infrastructure.",
+                "TCP operates above the physical medium.",
+                null
+              ]
             }
           ],
           "legacy": 2,
@@ -1342,7 +1827,22 @@
             "SYN-ACK",
             "ACK"
           ],
-          "example": "The client requests a connection, the server acknowledges it and offers its own sequence number, then the client confirms."
+          "example": "The client requests a connection, the server acknowledges it and offers its own sequence number, then the client confirms.",
+          "transfer": {
+            "task": "Which message comes next?",
+            "cases": [
+              [
+                "Client SYN received and accepted",
+                "Server SYN-ACK",
+                "The server also synchronizes."
+              ],
+              [
+                "Client receives the server’s SYN-ACK",
+                "Client ACK",
+                "Confirm the server’s initial sequence."
+              ]
+            ]
+          }
         },
         {
           "id": "net-devices",
@@ -1395,7 +1895,12 @@
                 "A subnet mask"
               ],
               "answer": 0,
-              "explanation": "An access point provides the wireless link."
+              "explanation": "An access point provides the wireless link.",
+              "hints": [
+                null,
+                "A DNS record supplies naming information.",
+                "A mask describes a prefix boundary."
+              ]
             },
             {
               "question": "Which table associates MAC addresses with ports?",
@@ -1405,7 +1910,12 @@
                 "A switch forwarding table"
               ],
               "answer": 2,
-              "explanation": "A switch learns local MAC locations."
+              "explanation": "A switch learns local MAC locations.",
+              "hints": [
+                "DNS caches name records.",
+                "URLs identify resources rather than local ports.",
+                null
+              ]
             }
           ],
           "route": [
@@ -1419,7 +1929,22 @@
           "requires": [
             "net-1",
             "net-2"
-          ]
+          ],
+          "transfer": {
+            "task": "Pick the device.",
+            "cases": [
+              [
+                "A phone needs a wireless bridge to the office LAN",
+                "Access point",
+                "This connects the radio link to the LAN."
+              ],
+              [
+                "Two IP subnets require Layer 3 forwarding",
+                "Router",
+                "Traffic crosses a network boundary."
+              ]
+            ]
+          }
         },
         {
           "id": "net-addresses",
@@ -1472,7 +1997,12 @@
                 "TCP port alone"
               ],
               "answer": 1,
-              "explanation": "Ethernet uses link-layer addresses."
+              "explanation": "Ethernet uses link-layer addresses.",
+              "hints": [
+                "HTTP status describes an application result.",
+                null,
+                "Ports identify transport endpoints."
+              ]
             },
             {
               "question": "Which field helps identify the receiving service?",
@@ -1482,7 +2012,12 @@
                 "Screen name"
               ],
               "answer": 0,
-              "explanation": "Transport ports distinguish service endpoints."
+              "explanation": "Transport ports distinguish service endpoints.",
+              "hints": [
+                null,
+                "Cable length affects the physical path.",
+                "A display name is not a transport field."
+              ]
             }
           ],
           "route": [
@@ -1497,7 +2032,22 @@
             "net-1",
             "net-2",
             "net-devices"
-          ]
+          ],
+          "transfer": {
+            "task": "Pick the field to inspect.",
+            "cases": [
+              [
+                "The next local Ethernet recipient is wrong",
+                "MAC address",
+                "A local frame identifies its receiver."
+              ],
+              [
+                "A host is correct but traffic reaches a different listener",
+                "Destination port",
+                "The receiving service is selected by port."
+              ]
+            ]
+          }
         },
         {
           "id": "net-udp",
@@ -1549,7 +2099,12 @@
                 "Neither"
               ],
               "answer": 1,
-              "explanation": "Each UDP datagram is a discrete message."
+              "explanation": "Each UDP datagram is a discrete message.",
+              "hints": [
+                "TCP presents an ordered stream of bytes.",
+                null,
+                "One transport keeps each message separate."
+              ]
             },
             {
               "question": "Why might a voice app skip a lost sample?",
@@ -1559,7 +2114,12 @@
                 "TCP cannot carry sound"
               ],
               "answer": 0,
-              "explanation": "Timing can matter more than retransmission."
+              "explanation": "Timing can matter more than retransmission.",
+              "hints": [
+                null,
+                "UDP provides no delivery guarantee.",
+                "TCP can carry audio but a late sample may be useless."
+              ]
             }
           ],
           "route": [
@@ -1575,7 +2135,22 @@
             "net-2",
             "net-devices",
             "net-addresses"
-          ]
+          ],
+          "transfer": {
+            "task": "Choose the transport for these requirements.",
+            "cases": [
+              [
+                "An archive requires a complete ordered stream",
+                "TCP",
+                "Missing bytes need retransmission."
+              ],
+              [
+                "Each game update expires when a newer datagram arrives",
+                "UDP",
+                "Independent datagrams suit this timing policy."
+              ]
+            ]
+          }
         },
         {
           "id": "net-dhcp",
@@ -1619,7 +2194,12 @@
                 "The new client"
               ],
               "answer": 2,
-              "explanation": "The client needs configuration."
+              "explanation": "The client needs configuration.",
+              "hints": [
+                "Web service begins after addressing.",
+                "An HTTP proxy handles application requests.",
+                null
+              ]
             },
             {
               "question": "What must eventually be renewed?",
@@ -1629,7 +2209,12 @@
                 "The MAC table of every router"
               ],
               "answer": 0,
-              "explanation": "A lease is time limited."
+              "explanation": "A lease is time limited.",
+              "hints": [
+                null,
+                "The Ethernet standard is not a temporary allocation.",
+                "Switch learning and lease timers are independent."
+              ]
             }
           ],
           "route": [
@@ -1646,7 +2231,22 @@
             "net-devices",
             "net-addresses",
             "net-udp"
-          ]
+          ],
+          "transfer": {
+            "task": "Which event fits?",
+            "cases": [
+              [
+                "New client has no lease and seeks an offer",
+                "Discover",
+                "The client is finding available servers."
+              ],
+              [
+                "Lease is nearing expiry and the server is known",
+                "Request renewal",
+                "The existing address needs extension."
+              ]
+            ]
+          }
         },
         {
           "id": "net-3",
@@ -1679,7 +2279,12 @@
                 "62"
               ],
               "answer": 1,
-              "explanation": "Six host bits give 64 addresses, including network and broadcast."
+              "explanation": "Six host bits give 64 addresses, including network and broadcast.",
+              "hints": [
+                "26 counts prefix bits.",
+                null,
+                "62 excludes two reserved addresses."
+              ]
             },
             {
               "question": "Which address is the broadcast for 192.168.10.64/26?",
@@ -1689,7 +2294,12 @@
                 "192.168.10.127"
               ],
               "answer": 2,
-              "explanation": "A block of 64 occupies addresses 64 through 127."
+              "explanation": "A block of 64 occupies addresses 64 through 127.",
+              "hints": [
+                "That is the first address in the block.",
+                "That starts the next 64-address block.",
+                null
+              ]
             }
           ],
           "legacy": 3,
@@ -1698,7 +2308,22 @@
             "Block",
             "Hosts"
           ],
-          "example": "For 192.168.10.74/26 the block starts at .64 and ends at .127. A normal LAN uses .65 through .126."
+          "example": "For 192.168.10.74/26 the block starts at .64 and ends at .127. A normal LAN uses .65 through .126.",
+          "transfer": {
+            "task": "Smallest normal LAN?",
+            "cases": [
+              [
+                "48 hosts in an office",
+                "/26",
+                "Six host bits provide 62 usable addresses."
+              ],
+              [
+                "26 hosts in a warehouse",
+                "/27",
+                "Five host bits provide 30 usable addresses."
+              ]
+            ]
+          }
         },
         {
           "id": "net-vlsm",
@@ -1724,7 +2349,12 @@
                 "/26"
               ],
               "answer": 1,
-              "explanation": "A /27 provides 30 usable addresses. A /28 provides 14."
+              "explanation": "A /27 provides 30 usable addresses. A /28 provides 14.",
+              "hints": [
+                "A /28 has only 14 normal usable addresses.",
+                null,
+                "A /26 works but leaves a smaller valid size."
+              ]
             },
             {
               "question": "Which /26 follows 10.0.0.0/25 immediately?",
@@ -1734,7 +2364,12 @@
                 "10.0.0.128/26"
               ],
               "answer": 2,
-              "explanation": "The original block ends at .127."
+              "explanation": "The original block ends at .127.",
+              "hints": [
+                "The first /25 already includes .64.",
+                ".127 ends the first block and is not aligned.",
+                null
+              ]
             }
           ],
           "route": [
@@ -1753,7 +2388,22 @@
             "net-udp",
             "net-dhcp",
             "net-3"
-          ]
+          ],
+          "transfer": {
+            "task": "First block is 10.1.0.0/25. Pick the verdict.",
+            "cases": [
+              [
+                "Proposed 10.1.0.64/26",
+                "Overlap",
+                "The allocation starts inside .0 to .127."
+              ],
+              [
+                "Proposed 10.1.0.128/26",
+                "Separate",
+                "The allocation starts just after .127."
+              ]
+            ]
+          }
         },
         {
           "id": "net-4",
@@ -1788,7 +2438,12 @@
                 "Repeater"
               ],
               "answer": 0,
-              "explanation": "The router reads the destination IP and selects a next hop."
+              "explanation": "The router reads the destination IP and selects a next hop.",
+              "hints": [
+                null,
+                "An ordinary Layer 2 switch forwards local frames.",
+                "Repeaters regenerate signals."
+              ]
             },
             {
               "question": "When does a default route win?",
@@ -1798,7 +2453,12 @@
                 "Whenever a /24 matches"
               ],
               "answer": 0,
-              "explanation": "The default prefix is the least specific route."
+              "explanation": "The default prefix is the least specific route.",
+              "hints": [
+                null,
+                "Local switching can stay within the LAN.",
+                "A matching /24 is more specific than /0."
+              ]
             }
           ],
           "legacy": 4,
@@ -1807,7 +2467,22 @@
             "Route table",
             "Next hop"
           ],
-          "example": "For 10.2.4.8, both 10.0.0.0/8 and 10.2.4.0/24 match. The /24 is more specific."
+          "example": "For 10.2.4.8, both 10.0.0.0/8 and 10.2.4.0/24 match. The /24 is more specific.",
+          "transfer": {
+            "task": "Routes are A 10.4.0.0/16 and B 10.4.8.0/24. Forward where?",
+            "cases": [
+              [
+                "Destination 10.4.8.42",
+                "B",
+                "Both match, so take the longer prefix."
+              ],
+              [
+                "Destination 10.4.18.42",
+                "A",
+                "The third octet differs from the /24."
+              ]
+            ]
+          }
         },
         {
           "id": "net-vlan",
@@ -1861,7 +2536,12 @@
                 "The VLAN"
               ],
               "answer": 2,
-              "explanation": "Switches keep ordinary broadcasts within their VLAN."
+              "explanation": "Switches keep ordinary broadcasts within their VLAN.",
+              "hints": [
+                "Routers normally bound local broadcasts.",
+                "DNS suffixes group names.",
+                null
+              ]
             },
             {
               "question": "What connects two different IP subnets?",
@@ -1871,7 +2551,12 @@
                 "A longer cable"
               ],
               "answer": 1,
-              "explanation": "Layer 3 routes between subnets."
+              "explanation": "Layer 3 routes between subnets.",
+              "hints": [
+                "An access port attaches a host to a VLAN.",
+                null,
+                "Cable length cannot enable Layer 3 forwarding."
+              ]
             }
           ],
           "route": [
@@ -1892,7 +2577,22 @@
             "net-3",
             "net-vlsm",
             "net-4"
-          ]
+          ],
+          "transfer": {
+            "task": "Port 1 is VLAN 8. Which path is needed?",
+            "cases": [
+              [
+                "Destination is on port 3 of VLAN 8",
+                "Switch locally",
+                "Both endpoints share the broadcast domain."
+              ],
+              [
+                "Destination uses another subnet in VLAN 11",
+                "Route between VLANs",
+                "This crosses Layer 2 domains."
+              ]
+            ]
+          }
         },
         {
           "id": "net-nat",
@@ -1946,7 +2646,12 @@
                 "Cable type"
               ],
               "answer": 0,
-              "explanation": "Each connection uses a distinct port mapping."
+              "explanation": "Each connection uses a distinct port mapping.",
+              "hints": [
+                null,
+                "Display properties are absent from translation tables.",
+                "The physical medium does not identify flows."
+              ]
             },
             {
               "question": "Does translation alone define an access policy?",
@@ -1956,7 +2661,12 @@
                 "Yes, it encrypts every reply"
               ],
               "answer": 1,
-              "explanation": "Address translation and access control serve different purposes."
+              "explanation": "Address translation and access control serve different purposes.",
+              "hints": [
+                "Translation maps addresses and ports independently of policy.",
+                null,
+                "Translation provides no encryption."
+              ]
             }
           ],
           "route": [
@@ -1978,7 +2688,22 @@
             "net-vlsm",
             "net-4",
             "net-vlan"
-          ]
+          ],
+          "transfer": {
+            "task": "Select the original client. Public ports 5001 and 5002 map to A and B.",
+            "cases": [
+              [
+                "Reply to public port 5001",
+                "Client A",
+                "Look up the first translation."
+              ],
+              [
+                "Reply to public port 5002",
+                "Client B",
+                "The second port identifies the second binding."
+              ]
+            ]
+          }
         },
         {
           "id": "net-latency",
@@ -2004,7 +2729,12 @@
                 "0.625"
               ],
               "answer": 0,
-              "explanation": "Each byte contains eight bits."
+              "explanation": "Each byte contains eight bits.",
+              "hints": [
+                null,
+                "Each byte contains eight bits.",
+                "Conversion to bits requires multiplication."
+              ]
             },
             {
               "question": "Which delay remains when transfer time approaches zero in this model?",
@@ -2014,7 +2744,12 @@
                 "One RTT"
               ],
               "answer": 2,
-              "explanation": "The request and first response still need time to travel."
+              "explanation": "The request and first response still need time to travel.",
+              "hints": [
+                "File size affects the transfer term.",
+                "Address masks do not represent time.",
+                null
+              ]
             }
           ],
           "route": [
@@ -2037,7 +2772,22 @@
             "net-4",
             "net-vlan",
             "net-nat"
-          ]
+          ],
+          "transfer": {
+            "task": "What dominates the total time?",
+            "cases": [
+              [
+                "8 Mb at 80 Mb/s plus 350 ms RTT",
+                "Round trip",
+                "100 ms of transfer is shorter than 350 ms."
+              ],
+              [
+                "80 Mb at 40 Mb/s plus 40 ms RTT",
+                "Transfer",
+                "Two seconds of transfer dominates."
+              ]
+            ]
+          }
         },
         {
           "id": "net-5",
@@ -2076,7 +2826,12 @@
                 "It is blocked"
               ],
               "answer": 2,
-              "explanation": "The fallback action applies when there is no matching allow rule."
+              "explanation": "The fallback action applies when there is no matching allow rule.",
+              "hints": [
+                "Priority is separate from the fallback decision.",
+                "Pass-through would be default allow.",
+                null
+              ]
             },
             {
               "question": "Does a TCP rule automatically match the same UDP port?",
@@ -2086,7 +2841,12 @@
                 "Only for port 443"
               ],
               "answer": 0,
-              "explanation": "The protocol is part of the rule."
+              "explanation": "The protocol is part of the rule.",
+              "hints": [
+                null,
+                "Protocol is part of the match.",
+                "443 can be used with either transport."
+              ]
             }
           ],
           "legacy": 5,
@@ -2095,7 +2855,22 @@
             "Match",
             "Decision"
           ],
-          "example": "An allow rule for inbound TCP 443 permits a web request in this model. It does not match an inbound UDP datagram."
+          "example": "An allow rule for inbound TCP 443 permits a web request in this model. It does not match an inbound UDP datagram.",
+          "transfer": {
+            "task": "First matching rule wins. Allow established replies, then deny inbound.",
+            "cases": [
+              [
+                "Reply matching an existing flow",
+                "Allow",
+                "Connection state matches the first rule."
+              ],
+              [
+                "Unsolicited new connection",
+                "Deny",
+                "No state matches, so use the fallback."
+              ]
+            ]
+          }
         },
         {
           "id": "net-6",
@@ -2135,7 +2910,12 @@
                 "The TLS handshake has begun"
               ],
               "answer": 1,
-              "explanation": "An HTTP response came back. The requested resource was missing."
+              "explanation": "An HTTP response came back. The requested resource was missing.",
+              "hints": [
+                "An HTTP reply means a service was reached.",
+                null,
+                "HTTP arrives after the secure connection in this example."
+              ]
             },
             {
               "question": "Which step translates a name into an address?",
@@ -2145,7 +2925,12 @@
                 "DNS resolution"
               ],
               "answer": 2,
-              "explanation": "A resolver looks up address records for the host."
+              "explanation": "A resolver looks up address records for the host.",
+              "hints": [
+                "The body arrives after connecting.",
+                "Page rendering follows a successful fetch.",
+                null
+              ]
             }
           ],
           "legacy": 6,
@@ -2154,7 +2939,22 @@
             "Connect",
             "Request"
           ],
-          "example": "If DNS succeeds and a server replies 404, reaching that server worked. Review the requested path and server routing."
+          "example": "If DNS succeeds and a server replies 404, reaching that server worked. Review the requested path and server routing.",
+          "transfer": {
+            "task": "The local link is up. Locate the failure.",
+            "cases": [
+              [
+                "Resolver gives NXDOMAIN before any connection",
+                "DNS",
+                "There is no usable address."
+              ],
+              [
+                "TCP connects but the certificate name differs",
+                "TLS",
+                "The identity check fails after connection."
+              ]
+            ]
+          }
         },
         {
           "id": "net-cache",
@@ -2180,7 +2980,12 @@
                 "195 seconds"
               ],
               "answer": 1,
-              "explanation": "Subtract elapsed time from the original TTL."
+              "explanation": "Subtract elapsed time from the original TTL.",
+              "hints": [
+                "75 is the elapsed age.",
+                null,
+                "Adding the age extends the original lifetime."
+              ]
             },
             {
               "question": "Why can two resolvers briefly disagree?",
@@ -2190,7 +2995,12 @@
                 "Their cache ages differ"
               ],
               "answer": 2,
-              "explanation": "Resolvers may have fetched the record at different times."
+              "explanation": "Resolvers may have fetched the record at different times.",
+              "hints": [
+                "Resolvers cache records at different moments.",
+                "HTTP status is issued by an HTTP service.",
+                null
+              ]
             }
           ],
           "route": [
@@ -2216,7 +3026,22 @@
             "net-latency",
             "net-5",
             "net-6"
-          ]
+          ],
+          "transfer": {
+            "task": "Entry TTL 90 s. Choose the next step.",
+            "cases": [
+              [
+                "Age 89 s",
+                "Use cache",
+                "One second remains."
+              ],
+              [
+                "Age 91 s",
+                "Refresh",
+                "The lifetime has elapsed."
+              ]
+            ]
+          }
         },
         {
           "id": "net-ipv6",
@@ -2270,7 +3095,12 @@
                 "64"
               ],
               "answer": 0,
-              "explanation": "Eight groups of 16 bits give 128."
+              "explanation": "Eight groups of 16 bits give 128.",
+              "hints": [
+                null,
+                "32 bits describes IPv4.",
+                "64 bits is a common IPv6 network prefix length."
+              ]
             },
             {
               "question": "How many double-colon runs are allowed in one address?",
@@ -2280,7 +3110,12 @@
                 "At most one"
               ],
               "answer": 2,
-              "explanation": "A single run can be expanded unambiguously."
+              "explanation": "A single run can be expanded unambiguously.",
+              "hints": [
+                "A second gap makes expansion ambiguous.",
+                "Eight refers to the full number of groups.",
+                null
+              ]
             }
           ],
           "route": [
@@ -2307,7 +3142,22 @@
             "net-5",
             "net-6",
             "net-cache"
-          ]
+          ],
+          "transfer": {
+            "task": "Identify the address scope.",
+            "cases": [
+              [
+                "fe80::42",
+                "Link local",
+                "The fe80 prefix indicates a local link."
+              ],
+              [
+                "::1",
+                "Loopback",
+                "This exact address refers to the host itself."
+              ]
+            ]
+          }
         },
         {
           "id": "net-status",
@@ -2366,7 +3216,12 @@
                 "301"
               ],
               "answer": 1,
-              "explanation": "503 indicates that the server is currently unable to handle the request."
+              "explanation": "503 indicates that the server is currently unable to handle the request.",
+              "hints": [
+                "200 signals success.",
+                null,
+                "301 indicates a permanent move."
+              ]
             },
             {
               "question": "Which status indicates a permanent redirect?",
@@ -2376,7 +3231,12 @@
                 "403"
               ],
               "answer": 0,
-              "explanation": "301 names a permanent move to a new URL."
+              "explanation": "301 names a permanent move to a new URL.",
+              "hints": [
+                null,
+                "404 reports a missing resource.",
+                "403 reports refusal."
+              ]
             }
           ],
           "route": [
@@ -2404,7 +3264,22 @@
             "net-6",
             "net-cache",
             "net-ipv6"
-          ]
+          ],
+          "transfer": {
+            "task": "Choose the response.",
+            "cases": [
+              [
+                "A page permanently moved and supplies a new URL",
+                "301",
+                "A permanent redirect supplies a destination."
+              ],
+              [
+                "A page is temporarily unavailable during maintenance",
+                "503",
+                "The service expects to return."
+              ]
+            ]
+          }
         },
         {
           "id": "net-network-final",
@@ -2462,7 +3337,12 @@
                 "A list of random changes"
               ],
               "answer": 0,
-              "explanation": "Evidence helps another operator reproduce the issue."
+              "explanation": "Evidence helps another operator reproduce the issue.",
+              "hints": [
+                null,
+                "A hypothesis needs test results.",
+                "Untracked changes obscure the first failure."
+              ]
             },
             {
               "question": "Which result confirms an HTTP response arrived?",
@@ -2472,7 +3352,12 @@
                 "A 503 response"
               ],
               "answer": 2,
-              "explanation": "Even an error status is an HTTP response."
+              "explanation": "Even an error status is an HTTP response.",
+              "hints": [
+                "A cable fault gives no HTTP status.",
+                "Lease failure precedes the web request.",
+                null
+              ]
             }
           ],
           "route": [
@@ -2501,7 +3386,22 @@
             "net-cache",
             "net-ipv6",
             "net-status"
-          ]
+          ],
+          "transfer": {
+            "task": "Laptop → gateway → resolver → service. First failed stage?",
+            "cases": [
+              [
+                "Gateway reachable, resolver times out, service works by IP",
+                "Resolver",
+                "The IP test bypassed name lookup."
+              ],
+              [
+                "DNS resolves, TLS completes, service returns 503",
+                "Service",
+                "A response proves the earlier steps succeeded."
+              ]
+            ]
+          }
         }
       ]
     },
@@ -2536,7 +3436,12 @@
                 "$100"
               ],
               "answer": 1,
-              "explanation": "Subtract the bid from the ask. Each unit costs $2 to round-trip at these quotes."
+              "explanation": "Subtract the bid from the ask. Each unit costs $2 to round-trip at these quotes.",
+              "hints": [
+                "Subtract the bid from the ask, including both dollars.",
+                null,
+                "100 is the midpoint of the quotes."
+              ]
             },
             {
               "question": "Where does an immediate market sale usually start?",
@@ -2546,7 +3451,12 @@
                 "Exactly at yesterday’s close"
               ],
               "answer": 1,
-              "explanation": "A seller trades against available buyers."
+              "explanation": "A seller trades against available buyers.",
+              "hints": [
+                "A historical price is not a standing buyer.",
+                null,
+                "The close may differ from current bids."
+              ]
             }
           ],
           "legacy": 1,
@@ -2555,7 +3465,22 @@
             "Spread",
             "Ask"
           ],
-          "example": "If the bid is $49.90 and the ask is $50.10, an immediate one-unit round trip at those quotes costs $0.20 before fees."
+          "example": "If the bid is $49.90 and the ask is $50.10, an immediate one-unit round trip at those quotes costs $0.20 before fees.",
+          "transfer": {
+            "task": "Two units round-trip. What spread cost?",
+            "cases": [
+              [
+                "Bid 50, ask 53",
+                "$6",
+                "Cross three dollars twice."
+              ],
+              [
+                "Bid 51, ask 53",
+                "$4",
+                "Cross two dollars twice."
+              ]
+            ]
+          }
         },
         {
           "id": "trade-2",
@@ -2583,7 +3508,12 @@
                 "It depends on the high"
               ],
               "answer": 0,
-              "explanation": "The close is $3 below the open."
+              "explanation": "The close is $3 below the open.",
+              "hints": [
+                null,
+                "A green body requires a higher close.",
+                "The wick does not determine body color."
+              ]
             },
             {
               "question": "How do you measure a candle’s full range?",
@@ -2593,7 +3523,12 @@
                 "High minus low"
               ],
               "answer": 2,
-              "explanation": "The range spans both wicks."
+              "explanation": "The range spans both wicks.",
+              "hints": [
+                "This measures the signed body change.",
+                "Adding prices cannot measure a distance.",
+                null
+              ]
             }
           ],
           "legacy": 2,
@@ -2602,7 +3537,22 @@
             "Range",
             "Close"
           ],
-          "example": "A $98 open, $102 high, $97 low and $101 close make a $3 rising body with a $5 total range."
+          "example": "A $98 open, $102 high, $97 low and $101 close make a $3 rising body with a $5 total range.",
+          "transfer": {
+            "task": "Classify this candle.",
+            "cases": [
+              [
+                "Open 18, high 24, low 17, close 20",
+                "Green",
+                "The close exceeds the open."
+              ],
+              [
+                "Open 20, high 24, low 17, close 18",
+                "Red",
+                "The close is below the open."
+              ]
+            ]
+          }
         },
         {
           "id": "trade-returns",
@@ -2628,7 +3578,12 @@
                 "A smaller spread at the same midprice"
               ],
               "answer": 0,
-              "explanation": "Transaction costs come out of the trade result."
+              "explanation": "Transaction costs come out of the trade result.",
+              "hints": [
+                null,
+                "A higher exit increases gross proceeds.",
+                "A narrower spread reduces crossing cost."
+              ]
             },
             {
               "question": "A $20 net gain on $400 is what return?",
@@ -2638,7 +3593,12 @@
                 "5%"
               ],
               "answer": 2,
-              "explanation": "Divide 20 by 400 and multiply by 100."
+              "explanation": "Divide 20 by 400 and multiply by 100.",
+              "hints": [
+                "20 is the gain in dollars.",
+                "Divide 20 by the full 400 before converting to percent.",
+                null
+              ]
             }
           ],
           "route": [
@@ -2652,7 +3612,22 @@
           "requires": [
             "trade-1",
             "trade-2"
-          ]
+          ],
+          "transfer": {
+            "task": "Entry $100, exit $110. Net return?",
+            "cases": [
+              [
+                "Total fees $3",
+                "7%",
+                "Subtract three from the ten-dollar gain."
+              ],
+              [
+                "Total fees $1",
+                "9%",
+                "Subtract one before dividing by cost."
+              ]
+            ]
+          }
         },
         {
           "id": "trade-depth",
@@ -2678,7 +3653,12 @@
                 "Lowest bid"
               ],
               "answer": 1,
-              "explanation": "The lowest available ask is the best selling price."
+              "explanation": "The lowest available ask is the best selling price.",
+              "hints": [
+                "Cheaper offers stand ahead of expensive ones.",
+                null,
+                "Bids represent buyers."
+              ]
             },
             {
               "question": "Two units fill at $5 and two at $7. What is the average?",
@@ -2688,7 +3668,12 @@
                 "$12"
               ],
               "answer": 0,
-              "explanation": "The four units cost $24 total."
+              "explanation": "The four units cost $24 total.",
+              "hints": [
+                null,
+                "7 ignores the cheaper half of the fills.",
+                "12 adds the prices without averaging."
+              ]
             }
           ],
           "route": [
@@ -2703,7 +3688,22 @@
             "trade-1",
             "trade-2",
             "trade-returns"
-          ]
+          ],
+          "transfer": {
+            "task": "Three units at $8, then four at $10. Last fill price?",
+            "cases": [
+              [
+                "Buy two units",
+                "$8",
+                "The first level is deep enough."
+              ],
+              [
+                "Buy five units",
+                "$10",
+                "The last two come from the second level."
+              ]
+            ]
+          }
         },
         {
           "id": "trade-structure",
@@ -2756,7 +3756,12 @@
                 "Mixed"
               ],
               "answer": 1,
-              "explanation": "Both swing comparisons point lower."
+              "explanation": "Both swing comparisons point lower.",
+              "hints": [
+                "Rising requires higher swing points.",
+                null,
+                "Both series move in the same direction."
+              ]
             },
             {
               "question": "Does rising structure guarantee the next candle rises?",
@@ -2766,7 +3771,12 @@
                 "Only with a short timeframe"
               ],
               "answer": 0,
-              "explanation": "A historical description is not a forecast."
+              "explanation": "A historical description is not a forecast.",
+              "hints": [
+                null,
+                "Past highs describe the observed sample only.",
+                "Shorter bars still contain uncertainty."
+              ]
             }
           ],
           "route": [
@@ -2782,7 +3792,22 @@
             "trade-2",
             "trade-returns",
             "trade-depth"
-          ]
+          ],
+          "transfer": {
+            "task": "Name the swing pattern.",
+            "cases": [
+              [
+                "Highs 31 → 34 and lows 21 → 24",
+                "Rising",
+                "Both swing series rise."
+              ],
+              [
+                "Highs 34 → 31 and lows 24 → 21",
+                "Falling",
+                "Both series decline."
+              ]
+            ]
+          }
         },
         {
           "id": "trade-volatility",
@@ -2808,7 +3833,12 @@
                 "100 → 115 → 100"
               ],
               "answer": 2,
-              "explanation": "The largest dollar step is 15."
+              "explanation": "The largest dollar step is 15.",
+              "hints": [
+                "This path moves only one unit per step.",
+                "An unchanged path has zero movement.",
+                null
+              ]
             },
             {
               "question": "What does a flat total return conceal?",
@@ -2818,7 +3848,12 @@
                 "Guaranteed stability"
               ],
               "answer": 0,
-              "explanation": "Endpoints alone overlook the path between them."
+              "explanation": "Endpoints alone overlook the path between them.",
+              "hints": [
+                null,
+                "Return alone gives a ratio between endpoints.",
+                "Equal endpoints can hide large swings."
+              ]
             }
           ],
           "route": [
@@ -2835,7 +3870,22 @@
             "trade-returns",
             "trade-depth",
             "trade-structure"
-          ]
+          ],
+          "transfer": {
+            "task": "Which path has larger absolute changes?",
+            "cases": [
+              [
+                "A 20 → 27 → 20, B 20 → 22 → 20",
+                "A",
+                "Seven exceeds two."
+              ],
+              [
+                "A 20 → 19 → 20, B 20 → 16 → 20",
+                "B",
+                "Four exceeds one."
+              ]
+            ]
+          }
         },
         {
           "id": "trade-3",
@@ -2868,7 +3918,12 @@
                 "The oldest"
               ],
               "answer": 2,
-              "explanation": "A moving window replaces its oldest observation with the latest close."
+              "explanation": "A moving window replaces its oldest observation with the latest close.",
+              "hints": [
+                "Removal depends on age, not rank.",
+                "The newest close enters the window.",
+                null
+              ]
             },
             {
               "question": "Which input belongs in a five-close SMA?",
@@ -2878,7 +3933,12 @@
                 "The latest five completed closes"
               ],
               "answer": 2,
-              "explanation": "A simple moving average weights each observation equally."
+              "explanation": "A simple moving average weights each observation equally.",
+              "hints": [
+                "Tomorrow is unavailable at this close.",
+                "An average includes every observation in the window.",
+                null
+              ]
             }
           ],
           "legacy": 3,
@@ -2887,7 +3947,22 @@
             "Window",
             "Average"
           ],
-          "example": "The last three closes are 10, 12 and 14. Their mean is 12. A new close of 16 drops 10 and raises the mean to 14."
+          "example": "The last three closes are 10, 12 and 14. Their mean is 12. A new close of 16 drops 10 and raises the mean to 14.",
+          "transfer": {
+            "task": "Three-close SMA after the new bar?",
+            "cases": [
+              [
+                "12, 12, 12 then 18",
+                "14",
+                "Drop the oldest 12 before adding 18."
+              ],
+              [
+                "12, 12, 12 then 9",
+                "11",
+                "The new sum is 33."
+              ]
+            ]
+          }
         },
         {
           "id": "trade-size",
@@ -2913,7 +3988,12 @@
                 "5"
               ],
               "answer": 1,
-              "explanation": "Two units risk $10 and three risk $15."
+              "explanation": "Two units risk $10 and three risk $15.",
+              "hints": [
+                "Three units risk $15, exceeding the budget.",
+                null,
+                "Five units would risk $25."
+              ]
             },
             {
               "question": "What can make actual loss exceed planned loss?",
@@ -2923,7 +4003,12 @@
                 "A gap through the stop"
               ],
               "answer": 2,
-              "explanation": "A stop trigger cannot guarantee the execution price."
+              "explanation": "A stop trigger cannot guarantee the execution price.",
+              "hints": [
+                "Fewer units lower exposure for a given fill.",
+                "Lower costs reduce the total loss.",
+                null
+              ]
             }
           ],
           "route": [
@@ -2942,7 +4027,22 @@
             "trade-structure",
             "trade-volatility",
             "trade-3"
-          ]
+          ],
+          "transfer": {
+            "task": "Whole units under a 1% equity budget?",
+            "cases": [
+              [
+                "$6,000 equity, $4 per unit at risk",
+                "15",
+                "Divide the $60 budget by four."
+              ],
+              [
+                "$4,000 equity, $4 per unit at risk",
+                "10",
+                "The budget is $40."
+              ]
+            ]
+          }
         },
         {
           "id": "trade-4",
@@ -2977,7 +4077,12 @@
                 "3 to 1"
               ],
               "answer": 1,
-              "explanation": "The planned loss is $2 per unit and the planned gain is $6."
+              "explanation": "The planned loss is $2 per unit and the planned gain is $6.",
+              "hints": [
+                "Divide the $6 gain by the $2 risk.",
+                null,
+                "The question puts risk first."
+              ]
             },
             {
               "question": "If quantity doubles at fixed prices, what happens to the planned ratio?",
@@ -2987,7 +4092,12 @@
                 "It halves"
               ],
               "answer": 0,
-              "explanation": "Risk and reward both scale with quantity."
+              "explanation": "Risk and reward both scale with quantity.",
+              "hints": [
+                null,
+                "Both sides double together.",
+                "The numerator scales with quantity too."
+              ]
             }
           ],
           "legacy": 4,
@@ -2996,7 +4106,22 @@
             "Stop",
             "Target"
           ],
-          "example": "With five units, a $100 entry, $96 stop and $108 target give $20 planned loss and $40 potential gain."
+          "example": "With five units, a $100 entry, $96 stop and $108 target give $20 planned loss and $40 potential gain.",
+          "transfer": {
+            "task": "Long entry $50, stop $48, five units. Actual loss before fees?",
+            "cases": [
+              [
+                "Stop fills at $47 after a gap",
+                "$15",
+                "The fill is three dollars below entry."
+              ],
+              [
+                "Stop fills exactly at $48",
+                "$10",
+                "The fill is two dollars below entry."
+              ]
+            ]
+          }
         },
         {
           "id": "trade-drawdown",
@@ -3022,7 +4147,12 @@
                 "100%"
               ],
               "answer": 2,
-              "explanation": "Doubling the remaining balance requires a 100% gain."
+              "explanation": "Doubling the remaining balance requires a 100% gain.",
+              "hints": [
+                "Half of the reduced balance leaves a shortfall.",
+                "A quarter of the trough is too small.",
+                null
+              ]
             },
             {
               "question": "Which reference point defines drawdown?",
@@ -3032,7 +4162,12 @@
                 "The average fee"
               ],
               "answer": 1,
-              "explanation": "Drawdown measures decline from a previous high."
+              "explanation": "Drawdown measures decline from a previous high.",
+              "hints": [
+                "The next result is still unknown.",
+                null,
+                "Fees affect equity but do not set its high."
+              ]
             }
           ],
           "route": [
@@ -3053,7 +4188,22 @@
             "trade-3",
             "trade-size",
             "trade-4"
-          ]
+          ],
+          "transfer": {
+            "task": "How deep is the drawdown?",
+            "cases": [
+              [
+                "Peak 800, current 600",
+                "25%",
+                "Divide the 200 decline by 800."
+              ],
+              [
+                "Peak 800, current 640",
+                "20%",
+                "A 160 decline is one fifth of 800."
+              ]
+            ]
+          }
         },
         {
           "id": "trade-leverage",
@@ -3079,7 +4229,12 @@
                 "5%"
               ],
               "answer": 0,
-              "explanation": "Exposure is twice the starting equity."
+              "explanation": "Exposure is twice the starting equity.",
+              "hints": [
+                null,
+                "Doubling exposure multiplies the price move.",
+                "5% describes the underlying asset alone."
+              ]
             },
             {
               "question": "Does a loss automatically cancel borrowed principal?",
@@ -3089,7 +4244,12 @@
                 "Only on a market order"
               ],
               "answer": 1,
-              "explanation": "Debt obligations can remain after a loss."
+              "explanation": "Debt obligations can remain after a loss.",
+              "hints": [
+                "Debt remains after a decline.",
+                null,
+                "Order type does not erase a loan."
+              ]
             }
           ],
           "route": [
@@ -3111,7 +4271,22 @@
             "trade-size",
             "trade-4",
             "trade-drawdown"
-          ]
+          ],
+          "transfer": {
+            "task": "Equity loss before costs?",
+            "cases": [
+              [
+                "2× exposure, market down 4%",
+                "8%",
+                "Double the underlying move."
+              ],
+              [
+                "3× exposure, market down 4%",
+                "12%",
+                "Triple the underlying move."
+              ]
+            ]
+          }
         },
         {
           "id": "trade-portfolio",
@@ -3137,7 +4312,12 @@
                 "100%"
               ],
               "answer": 0,
-              "explanation": "A weighted average of equal returns is the same return."
+              "explanation": "A weighted average of equal returns is the same return.",
+              "hints": [
+                null,
+                "Both holdings fall in the same direction.",
+                "Weighting a 10% loss still leaves most equity."
+              ]
             },
             {
               "question": "What can spreading exposure across different assets reduce?",
@@ -3147,7 +4327,12 @@
                 "Concentration risk"
               ],
               "answer": 2,
-              "explanation": "Diversification limits dependence on one holding."
+              "explanation": "Diversification limits dependence on one holding.",
+              "hints": [
+                "Shared market shocks can affect every asset.",
+                "Diversification can require more transactions.",
+                null
+              ]
             }
           ],
           "route": [
@@ -3170,7 +4355,22 @@
             "trade-4",
             "trade-drawdown",
             "trade-leverage"
-          ]
+          ],
+          "transfer": {
+            "task": "Half the capital in each asset. Combined return?",
+            "cases": [
+              [
+                "A +8%, B -4%",
+                "+2%",
+                "Average the two signed returns."
+              ],
+              [
+                "A -8%, B +4%",
+                "-2%",
+                "The larger loss dominates."
+              ]
+            ]
+          }
         },
         {
           "id": "trade-5",
@@ -3209,7 +4409,12 @@
                 "Buy stop-market"
               ],
               "answer": 0,
-              "explanation": "A buy limit can execute at its limit or lower, or remain unfilled."
+              "explanation": "A buy limit can execute at its limit or lower, or remain unfilled.",
+              "hints": [
+                null,
+                "A market order accepts available prices.",
+                "A stop activates a market instruction."
+              ]
             },
             {
               "question": "A stop-market order reaches its trigger. What happens next?",
@@ -3219,7 +4424,12 @@
                 "It automatically earns a profit"
               ],
               "answer": 0,
-              "explanation": "Execution can occur away from the trigger price."
+              "explanation": "Execution can occur away from the trigger price.",
+              "hints": [
+                null,
+                "The market can move through the trigger.",
+                "A trigger says nothing about profitability."
+              ]
             }
           ],
           "legacy": 5,
@@ -3228,7 +4438,22 @@
             "Trigger",
             "Fill"
           ],
-          "example": "A buy limit of $98 may remain open if every seller asks $99 or more. A market order has no such price ceiling."
+          "example": "A buy limit of $98 may remain open if every seller asks $99 or more. A market order has no such price ceiling.",
+          "transfer": {
+            "task": "Buy limit $45. What happens?",
+            "cases": [
+              [
+                "Asks 48 → 47 → 46",
+                "Unfilled",
+                "All offers exceed the ceiling."
+              ],
+              [
+                "Asks 48 → 47 → 44",
+                "Delayed fill at $44",
+                "The third ask is within the limit."
+              ]
+            ]
+          }
         },
         {
           "id": "trade-expectancy",
@@ -3254,7 +4479,12 @@
                 "Net expectancy falls by $1"
               ],
               "answer": 2,
-              "explanation": "A per-trade cost directly reduces the mean."
+              "explanation": "A per-trade cost directly reduces the mean.",
+              "hints": [
+                "Fixed outcomes leave win frequency unchanged.",
+                "Costs can deepen a loss.",
+                null
+              ]
             },
             {
               "question": "Does a positive historical mean guarantee the next outcome?",
@@ -3264,7 +4494,12 @@
                 "Only on Mondays"
               ],
               "answer": 1,
-              "explanation": "An average summarizes a sample, not the next trade."
+              "explanation": "An average summarizes a sample, not the next trade.",
+              "hints": [
+                "A mean combines both wins and losses.",
+                null,
+                "Calendar labels do not guarantee outcomes."
+              ]
             }
           ],
           "route": [
@@ -3289,7 +4524,22 @@
             "trade-leverage",
             "trade-portfolio",
             "trade-5"
-          ]
+          ],
+          "transfer": {
+            "task": "Wins +$8, losses -$4, each equally likely. Net expectancy?",
+            "cases": [
+              [
+                "Cost $1 per trade",
+                "+$1",
+                "Gross average is two dollars."
+              ],
+              [
+                "Cost $3 per trade",
+                "-$1",
+                "Costs exceed the gross average."
+              ]
+            ]
+          }
         },
         {
           "id": "trade-6",
@@ -3330,7 +4580,12 @@
                 "Act at the next open after a closing signal"
               ],
               "answer": 2,
-              "explanation": "The closing signal is known before the next open."
+              "explanation": "The closing signal is known before the next open.",
+              "hints": [
+                "Yesterday cannot be traded after today’s close.",
+                "Selecting winners uses outcome information.",
+                null
+              ]
             },
             {
               "question": "Why include transaction costs?",
@@ -3340,7 +4595,12 @@
                 "They reduce realized results"
               ],
               "answer": 2,
-              "explanation": "Repeated fees can materially change the backtest."
+              "explanation": "Repeated fees can materially change the backtest.",
+              "hints": [
+                "Costs also apply to losing positions.",
+                "Charges affect net results, not forecasts.",
+                null
+              ]
             }
           ],
           "legacy": 6,
@@ -3349,7 +4609,22 @@
             "Next open",
             "Net result"
           ],
-          "example": "If a close above the average triggers a signal on Tuesday, this exercise enters at Wednesday’s open and charges one round-trip cost."
+          "example": "If a close above the average triggers a signal on Tuesday, this exercise enters at Wednesday’s open and charges one round-trip cost.",
+          "transfer": {
+            "task": "Three trades earn $6 gross. Net result?",
+            "cases": [
+              [
+                "Fees $1 each",
+                "+$3",
+                "Subtract three charges."
+              ],
+              [
+                "Fees $2 each",
+                "$0",
+                "All gross gains went to fees."
+              ]
+            ]
+          }
         },
         {
           "id": "trade-leakage",
@@ -3403,7 +4678,12 @@
                 "Remove every delisting"
               ],
               "answer": 0,
-              "explanation": "Include the assets available at the historical decision time."
+              "explanation": "Include the assets available at the historical decision time.",
+              "hints": [
+                null,
+                "Winners exclude unsuccessful historical candidates.",
+                "Delistings are part of the original population."
+              ]
             },
             {
               "question": "What belongs in the final evaluation?",
@@ -3413,7 +4693,12 @@
                 "A previously untouched period"
               ],
               "answer": 2,
-              "explanation": "Independent data helps estimate performance on unseen periods."
+              "explanation": "Independent data helps estimate performance on unseen periods.",
+              "hints": [
+                "Selecting the best period biases results.",
+                "That period already informed tuning.",
+                null
+              ]
             }
           ],
           "route": [
@@ -3440,7 +4725,22 @@
             "trade-5",
             "trade-expectancy",
             "trade-6"
-          ]
+          ],
+          "transfer": {
+            "task": "Can this dataset support an unbiased time split?",
+            "cases": [
+              [
+                "The input uses a revised number published the next month",
+                "Reject",
+                "The revision was unknown at decision time."
+              ],
+              [
+                "The input is archived as released before each decision",
+                "Use the timestamped inputs",
+                "Only available observations enter the rule."
+              ]
+            ]
+          }
         },
         {
           "id": "trade-journal",
@@ -3488,7 +4788,12 @@
                 "The actual closing fee"
               ],
               "answer": 1,
-              "explanation": "Choose the risk constraint before observing the outcome."
+              "explanation": "Choose the risk constraint before observing the outcome.",
+              "hints": [
+                "The realized exit is known later.",
+                null,
+                "The final fee follows execution."
+              ]
             },
             {
               "question": "A profitable trade broke a size limit. How should it be logged?",
@@ -3498,7 +4803,12 @@
                 "Delete it from the sample"
               ],
               "answer": 0,
-              "explanation": "Result and process are separate dimensions."
+              "explanation": "Result and process are separate dimensions.",
+              "hints": [
+                null,
+                "A positive outcome does not erase a breach.",
+                "Deleting a breach biases the review."
+              ]
             }
           ],
           "route": [
@@ -3526,7 +4836,22 @@
             "trade-expectancy",
             "trade-6",
             "trade-leakage"
-          ]
+          ],
+          "transfer": {
+            "task": "Which field needs recording next?",
+            "cases": [
+              [
+                "Before entry with no risk limit yet",
+                "Planned loss limit",
+                "Write the limit before committing."
+              ],
+              [
+                "After execution at a price different from the quote",
+                "Realized slippage",
+                "The actual fill is now known."
+              ]
+            ]
+          }
         },
         {
           "id": "trade-trade-final",
@@ -3584,7 +4909,12 @@
                 "The stop refunds the difference"
               ],
               "answer": 0,
-              "explanation": "Stops can slip beyond the expected price."
+              "explanation": "Stops can slip beyond the expected price.",
+              "hints": [
+                null,
+                "A worse fill changes the per-unit loss.",
+                "The trigger provides no reimbursement."
+              ]
             },
             {
               "question": "What makes this report more credible?",
@@ -3594,7 +4924,12 @@
                 "Disclosing costs and sample limits"
               ],
               "answer": 2,
-              "explanation": "A transparent report explains assumptions and uncertainty."
+              "explanation": "A transparent report explains assumptions and uncertainty.",
+              "hints": [
+                "Missing losing days inflate results.",
+                "A promise cannot replace evidence.",
+                null
+              ]
             }
           ],
           "route": [
@@ -3623,7 +4958,22 @@
             "trade-6",
             "trade-leakage",
             "trade-journal"
-          ]
+          ],
+          "transfer": {
+            "task": "Which strategy has the larger net result?",
+            "cases": [
+              [
+                "A gross 26 cost 18, B gross 18 cost 4",
+                "B",
+                "Compare eight with fourteen."
+              ],
+              [
+                "A gross 26 cost 6, B gross 18 cost 4",
+                "A",
+                "Compare twenty with fourteen."
+              ]
+            ]
+          }
         }
       ]
     },
@@ -3658,7 +5008,12 @@
                 "24"
               ],
               "answer": 1,
-              "explanation": "Multiply in pairs and add. 2 × 3 + 1 × 4 = 10."
+              "explanation": "Multiply in pairs and add. 2 × 3 + 1 × 4 = 10.",
+              "hints": [
+                "Multiply matching positions before adding.",
+                null,
+                "Multiplying all four entries loses the pair structure."
+              ]
             },
             {
               "question": "What does a zero weight contribute to a dot product?",
@@ -3668,7 +5023,12 @@
                 "A guaranteed negative value"
               ],
               "answer": 1,
-              "explanation": "Any finite value multiplied by zero contributes zero."
+              "explanation": "Any finite value multiplied by zero contributes zero.",
+              "hints": [
+                "An unchanged contribution requires weight one.",
+                null,
+                "Zero times a negative value is still zero."
+              ]
             }
           ],
           "legacy": 1,
@@ -3677,7 +5037,22 @@
             "Multiply",
             "Sum"
           ],
-          "example": "With features [2, 3] and weights [1, 2], multiply to get [2, 6] and add to get 8."
+          "example": "With features [2, 3] and weights [1, 2], multiply to get [2, 6] and add to get 8.",
+          "transfer": {
+            "task": "Dot product with [3, 2]?",
+            "cases": [
+              [
+                "Weights [2, -1]",
+                "4",
+                "Subtract two from six."
+              ],
+              [
+                "Weights [2, 1]",
+                "8",
+                "Add two to six."
+              ]
+            ]
+          }
         },
         {
           "id": "ai-2",
@@ -3691,7 +5066,7 @@
           "xp": 100,
           "summary": "Transform a list of training examples with a Python expression.",
           "points": [
-            "A list holds examples in order. A comprehension like [x * 2 for x in data] transforms each one.",
+            "A list starts at index 0. Skip missing values before indexing the cleaned list.",
             "Scaling values to a similar range can make training easier. This simulator runs only the expressions shown."
           ],
           "lab": "python",
@@ -3705,7 +5080,12 @@
                 "data[0]"
               ],
               "answer": 2,
-              "explanation": "Python lists start at index 0. The index −1 points to the last element."
+              "explanation": "Python lists start at index 0. The index −1 points to the last element.",
+              "hints": [
+                "Index 1 selects the second item.",
+                "Negative one counts backward from the end.",
+                null
+              ]
             },
             {
               "question": "What does [x * 2 for x in [1, 3]] produce?",
@@ -3715,7 +5095,12 @@
                 "[2, 6]"
               ],
               "answer": 2,
-              "explanation": "The expression acts once on each item."
+              "explanation": "The expression acts once on each item.",
+              "hints": [
+                "The expression doubles each element separately.",
+                "Adding two differs from multiplying by two.",
+                null
+              ]
             }
           ],
           "legacy": 2,
@@ -3724,7 +5109,22 @@
             "Transform",
             "Result"
           ],
-          "example": "For data = [2, 4, 8], the expression [x / 2 for x in data] produces [1, 2, 4]."
+          "example": "For data = [2, 4, 8], the expression [x / 2 for x in data] produces [1, 2, 4].",
+          "transfer": {
+            "task": "Drop missing values, then return item 1 using zero-based indexing.",
+            "cases": [
+              [
+                "[None, 6, 9]",
+                "9",
+                "After cleaning the second value is nine."
+              ],
+              [
+                "[9, None, 6]",
+                "6",
+                "The cleaned list starts with nine."
+              ]
+            ]
+          }
         },
         {
           "id": "ai-features",
@@ -3778,7 +5178,12 @@
                 "The model name"
               ],
               "answer": 0,
-              "explanation": "The label is the value we want the model to predict."
+              "explanation": "The label is the value we want the model to predict.",
+              "hints": [
+                null,
+                "Row identifiers do not measure delivery time.",
+                "The model name identifies a method."
+              ]
             },
             {
               "question": "When must a usable input be available?",
@@ -3788,7 +5193,12 @@
                 "At prediction time"
               ],
               "answer": 2,
-              "explanation": "Training inputs must also be usable when making predictions."
+              "explanation": "Training inputs must also be usable when making predictions.",
+              "hints": [
+                "Outcome-only data leaks the label.",
+                "Inputs must exist when a prediction is made.",
+                null
+              ]
             }
           ],
           "route": [
@@ -3802,7 +5212,22 @@
           "requires": [
             "ai-1",
             "ai-2"
-          ]
+          ],
+          "transfer": {
+            "task": "Predict tomorrow’s demand at midnight. Which role?",
+            "cases": [
+              [
+                "Yesterday’s sales total",
+                "Feature",
+                "This is known at midnight."
+              ],
+              [
+                "Tomorrow’s actual units sold",
+                "Label",
+                "This is the outcome to predict."
+              ]
+            ]
+          }
         },
         {
           "id": "ai-stats",
@@ -3828,7 +5253,12 @@
                 "90"
               ],
               "answer": 1,
-              "explanation": "The middle ordered observation is 4."
+              "explanation": "The middle ordered observation is 4.",
+              "hints": [
+                "32 is the arithmetic mean.",
+                null,
+                "90 is the maximum."
+              ]
             },
             {
               "question": "Which statistic reacts more to changing 90 to 900 in this set?",
@@ -3838,7 +5268,12 @@
                 "Neither"
               ],
               "answer": 0,
-              "explanation": "The sum changes while the middle observation stays fixed."
+              "explanation": "The sum changes while the middle observation stays fixed.",
+              "hints": [
+                null,
+                "The middle entry is still four.",
+                "The total rises even though the middle stays fixed."
+              ]
             }
           ],
           "route": [
@@ -3853,7 +5288,22 @@
             "ai-1",
             "ai-2",
             "ai-features"
-          ]
+          ],
+          "transfer": {
+            "task": "Median after sorting?",
+            "cases": [
+              [
+                "[7, 80, 3]",
+                "7",
+                "Seven lies between three and eighty."
+              ],
+              [
+                "[1, 7, 3]",
+                "3",
+                "Three is the middle value."
+              ]
+            ]
+          }
         },
         {
           "id": "ai-probability",
@@ -3879,7 +5329,12 @@
                 "75%"
               ],
               "answer": 1,
-              "explanation": "Divide the three positives by twelve selected examples."
+              "explanation": "Divide the three positives by twelve selected examples.",
+              "hints": [
+                "Three is a count out of twelve.",
+                null,
+                "75% describes the remaining nine."
+              ]
             },
             {
               "question": "Does a rate from a tiny sample guarantee a future rate?",
@@ -3889,7 +5344,12 @@
                 "Only if it is 50%"
               ],
               "answer": 0,
-              "explanation": "Sampling variability can be large in a small dataset."
+              "explanation": "Sampling variability can be large in a small dataset.",
+              "hints": [
+                null,
+                "A few observations have high sampling uncertainty.",
+                "An even split in one sample may change."
+              ]
             }
           ],
           "route": [
@@ -3905,7 +5365,22 @@
             "ai-2",
             "ai-features",
             "ai-stats"
-          ]
+          ],
+          "transfer": {
+            "task": "Observed positive rate?",
+            "cases": [
+              [
+                "Six positives and two negatives",
+                "75%",
+                "Six of eight are positive."
+              ],
+              [
+                "Two positives and six negatives",
+                "25%",
+                "Two of eight are positive."
+              ]
+            ]
+          }
         },
         {
           "id": "ai-split",
@@ -3959,7 +5434,12 @@
                 "Validation"
               ],
               "answer": 2,
-              "explanation": "Validation compares candidate settings."
+              "explanation": "Validation compares candidate settings.",
+              "hints": [
+                "Tuning on the final test contaminates evaluation.",
+                "Future labels are unavailable during selection.",
+                null
+              ]
             },
             {
               "question": "Where should normalization parameters be learned?",
@@ -3969,7 +5449,12 @@
                 "The last test row"
               ],
               "answer": 0,
-              "explanation": "Apply the training transform unchanged to later splits."
+              "explanation": "Apply the training transform unchanged to later splits.",
+              "hints": [
+                null,
+                "Using test statistics leaks information.",
+                "A single test point cannot define the training scale."
+              ]
             }
           ],
           "route": [
@@ -3986,7 +5471,22 @@
             "ai-features",
             "ai-stats",
             "ai-probability"
-          ]
+          ],
+          "transfer": {
+            "task": "Choose the split.",
+            "cases": [
+              [
+                "Compare three learning rates",
+                "Validation",
+                "Selection requires a development sample."
+              ],
+              [
+                "Report a frozen model once on untouched data",
+                "Test",
+                "Only the final evaluation uses this set."
+              ]
+            ]
+          }
         },
         {
           "id": "ai-3",
@@ -4009,7 +5509,7 @@
             "Mean squared error (MSE) averages squared differences. Check the final fit on a held-out example."
           ],
           "lab": "fit",
-          "task": "Reach zero training error, then test your line on the hidden example.",
+          "task": "Fit all three training points, then measure residuals on separate examples.",
           "quizzes": [
             {
               "question": "Why reserve a test set?",
@@ -4019,7 +5519,12 @@
                 "To supply extra labels while fitting"
               ],
               "answer": 0,
-              "explanation": "A held-out set estimates performance on examples unseen during fitting."
+              "explanation": "A held-out set estimates performance on examples unseen during fitting.",
+              "hints": [
+                null,
+                "Training loss can be measured directly.",
+                "Fitting on test labels defeats separation."
+              ]
             },
             {
               "question": "What is MSE when every prediction exactly matches its label?",
@@ -4029,7 +5534,12 @@
                 "0"
               ],
               "answer": 2,
-              "explanation": "Every squared difference is zero."
+              "explanation": "Every squared difference is zero.",
+              "hints": [
+                "Every squared difference is zero.",
+                "Squares cannot produce a negative mean.",
+                null
+              ]
             }
           ],
           "legacy": 3,
@@ -4038,7 +5548,22 @@
             "Error",
             "Evaluate"
           ],
-          "example": "If two prediction errors are +2 and −2, their average is zero but their mean squared error is 4."
+          "example": "If two prediction errors are +2 and −2, their average is zero but their mean squared error is 4.",
+          "transfer": {
+            "task": "Model y = 2x + 1. Residual = actual minus prediction.",
+            "cases": [
+              [
+                "x = 8, actual 19",
+                "+2",
+                "Subtract 17 from 19."
+              ],
+              [
+                "x = 8, actual 15",
+                "-2",
+                "Subtract 17 from 15."
+              ]
+            ]
+          }
         },
         {
           "id": "ai-gradient",
@@ -4064,7 +5589,12 @@
                 "6"
               ],
               "answer": 1,
-              "explanation": "Substitute w = 3 into 2(w − 3)."
+              "explanation": "Substitute w = 3 into 2(w − 3).",
+              "hints": [
+                "3 is the weight at the minimum.",
+                null,
+                "6 ignores the shift in the squared loss."
+              ]
             },
             {
               "question": "What can an excessively large step do?",
@@ -4074,7 +5604,12 @@
                 "Overshoot the minimum"
               ],
               "answer": 2,
-              "explanation": "A large update can jump past the minimum."
+              "explanation": "A large update can jump past the minimum.",
+              "hints": [
+                "Overshooting can increase loss.",
+                "Step size changes parameters, not observations.",
+                null
+              ]
             }
           ],
           "route": [
@@ -4093,7 +5628,22 @@
             "ai-probability",
             "ai-split",
             "ai-3"
-          ]
+          ],
+          "transfer": {
+            "task": "w = 4, rate = 0.5. Next weight?",
+            "cases": [
+              [
+                "Gradient +2",
+                "3",
+                "Subtract the positive update."
+              ],
+              [
+                "Gradient -2",
+                "5",
+                "Subtracting a negative increases the weight."
+              ]
+            ]
+          }
         },
         {
           "id": "ai-classification",
@@ -4147,7 +5697,12 @@
                 "True negative"
               ],
               "answer": 0,
-              "explanation": "A positive label received a negative prediction."
+              "explanation": "A positive label received a negative prediction.",
+              "hints": [
+                null,
+                "A false positive is a false alarm.",
+                "A true negative correctly rejects an absent condition."
+              ]
             },
             {
               "question": "Which pair represents correct predictions?",
@@ -4157,7 +5712,12 @@
                 "True positives and true negatives"
               ],
               "answer": 2,
-              "explanation": "Correct predictions agree with the labels."
+              "explanation": "Correct predictions agree with the labels.",
+              "hints": [
+                "False outcomes are errors.",
+                "Some positive predictions may be wrong.",
+                null
+              ]
             }
           ],
           "route": [
@@ -4177,7 +5737,22 @@
             "ai-split",
             "ai-3",
             "ai-gradient"
-          ]
+          ],
+          "transfer": {
+            "task": "Name the error.",
+            "cases": [
+              [
+                "Real positive, predicted negative",
+                "False negative",
+                "The detector missed a real event."
+              ],
+              [
+                "Real negative, predicted positive",
+                "False positive",
+                "This flag was a false alarm."
+              ]
+            ]
+          }
         },
         {
           "id": "ai-metrics",
@@ -4203,7 +5778,12 @@
                 "100%"
               ],
               "answer": 1,
-              "explanation": "Four of the five positive predictions are correct."
+              "explanation": "Four of the five positive predictions are correct.",
+              "hints": [
+                "20% is the false share of flags.",
+                null,
+                "One of the five flags was wrong."
+              ]
             },
             {
               "question": "At a fixed set of scores, lowering the cutoff can do what?",
@@ -4213,7 +5793,12 @@
                 "Change the true labels"
               ],
               "answer": 0,
-              "explanation": "Lowering the cutoff admits more scores."
+              "explanation": "Lowering the cutoff admits more scores.",
+              "hints": [
+                null,
+                "High scores stay above the lowered cutoff.",
+                "Thresholds affect predictions only."
+              ]
             }
           ],
           "route": [
@@ -4234,7 +5819,22 @@
             "ai-3",
             "ai-gradient",
             "ai-classification"
-          ]
+          ],
+          "transfer": {
+            "task": "TP 6, FP 2, FN 4. Choose the value.",
+            "cases": [
+              [
+                "Precision",
+                "75%",
+                "Six correct flags out of eight flags."
+              ],
+              [
+                "Recall",
+                "60%",
+                "Six detected out of ten real positives."
+              ]
+            ]
+          }
         },
         {
           "id": "ai-4",
@@ -4271,7 +5871,12 @@
                 "The batch size"
               ],
               "answer": 1,
-              "explanation": "The bias adds a value independent of the inputs."
+              "explanation": "The bias adds a value independent of the inputs.",
+              "hints": [
+                "Zero inputs contribute nothing regardless of dimension.",
+                null,
+                "Batch size changes how examples are grouped."
+              ]
             },
             {
               "question": "What does ReLU do to a negative input?",
@@ -4281,7 +5886,12 @@
                 "Always returns one"
               ],
               "answer": 1,
-              "explanation": "ReLU returns the larger of zero and its input."
+              "explanation": "ReLU returns the larger of zero and its input.",
+              "hints": [
+                "Sign reversal describes absolute value.",
+                null,
+                "A fixed one would ignore input magnitude."
+              ]
             }
           ],
           "legacy": 4,
@@ -4290,7 +5900,22 @@
             "ReLU",
             "Sigmoid"
           ],
-          "example": "With hidden outputs 1 and 0.5, weights 2 and 1, and zero bias, the sum is 2.5. Its sigmoid is about 0.924."
+          "example": "With hidden outputs 1 and 0.5, weights 2 and 1, and zero bias, the sum is 2.5. Its sigmoid is about 0.924.",
+          "transfer": {
+            "task": "Output after ReLU?",
+            "cases": [
+              [
+                "Weighted sum -3",
+                "0",
+                "Negative values are clipped."
+              ],
+              [
+                "Weighted sum +3",
+                "3",
+                "Positive values pass unchanged."
+              ]
+            ]
+          }
         },
         {
           "id": "ai-overfit",
@@ -4316,7 +5941,12 @@
                 "Only the dataset size changes"
               ],
               "answer": 0,
-              "explanation": "The model improves on training data while generalizing worse."
+              "explanation": "The model improves on training data while generalizing worse.",
+              "hints": [
+                null,
+                "Both falling suggests validation still benefits.",
+                "Size alone gives no loss trend."
+              ]
             },
             {
               "question": "Which split should remain unused for checkpoint selection?",
@@ -4326,7 +5956,12 @@
                 "Test"
               ],
               "answer": 2,
-              "explanation": "Saving the test set protects the final estimate."
+              "explanation": "Saving the test set protects the final estimate.",
+              "hints": [
+                "Validation supports checkpoint comparisons.",
+                "Training is already used to fit the weights.",
+                null
+              ]
             }
           ],
           "route": [
@@ -4349,7 +5984,22 @@
             "ai-classification",
             "ai-metrics",
             "ai-4"
-          ]
+          ],
+          "transfer": {
+            "task": "Pick the checkpoint by validation loss.",
+            "cases": [
+              [
+                "Epochs 3 and 6 score 0.18 and 0.36",
+                "Epoch 3",
+                "The earlier loss is lower."
+              ],
+              [
+                "Epochs 3 and 6 score 0.42 and 0.27",
+                "Epoch 6",
+                "The later loss is lower."
+              ]
+            ]
+          }
         },
         {
           "id": "ai-embeddings",
@@ -4375,7 +6025,12 @@
                 "−1"
               ],
               "answer": 0,
-              "explanation": "The angle between them is zero."
+              "explanation": "The angle between them is zero.",
+              "hints": [
+                null,
+                "Zero indicates orthogonal directions.",
+                "Negative one means opposite directions."
+              ]
             },
             {
               "question": "Which operation changes direction rather than just length?",
@@ -4385,7 +6040,12 @@
                 "Rotate a nonzero vector 90°"
               ],
               "answer": 2,
-              "explanation": "Positive scaling leaves the direction unchanged."
+              "explanation": "Positive scaling leaves the direction unchanged.",
+              "hints": [
+                "Positive scaling preserves the angle.",
+                "Scaling every component equally preserves orientation.",
+                null
+              ]
             }
           ],
           "route": [
@@ -4409,7 +6069,22 @@
             "ai-metrics",
             "ai-4",
             "ai-overfit"
-          ]
+          ],
+          "transfer": {
+            "task": "Candidates A at 0°, B at 90°. Closest direction?",
+            "cases": [
+              [
+                "Query at 15°",
+                "A",
+                "The smaller angle is fifteen degrees."
+              ],
+              [
+                "Query at 80°",
+                "B",
+                "The second direction differs by ten degrees."
+              ]
+            ]
+          }
         },
         {
           "id": "ai-5",
@@ -4449,7 +6124,12 @@
                 "To guide the output structure"
               ],
               "answer": 2,
-              "explanation": "A format steers the shape of the answer. You still need to check its claims."
+              "explanation": "A format steers the shape of the answer. You still need to check its claims.",
+              "hints": [
+                "A prompt changes input for this response.",
+                "A tidy answer may still contain errors.",
+                null
+              ]
             },
             {
               "question": "Why are future positions masked in this example?",
@@ -4459,7 +6139,12 @@
                 "To verify facts"
               ],
               "answer": 1,
-              "explanation": "A causal head can use only current and earlier positions."
+              "explanation": "A causal head can use only current and earlier positions.",
+              "hints": [
+                "Masking changes which positions contribute.",
+                null,
+                "Causal order does not verify evidence."
+              ]
             }
           ],
           "legacy": 5,
@@ -4468,7 +6153,22 @@
             "Tokens",
             "Attention"
           ],
-          "example": "For the prompt “Compare red and red”, choose the later red token. The earlier match gets extra weight, while later positions remain masked."
+          "example": "For the prompt “Compare red and red”, choose the later red token. The earlier match gets extra weight, while later positions remain masked.",
+          "transfer": {
+            "task": "Which earlier matching token can influence the selected word?",
+            "cases": [
+              [
+                "“blue sky blue” selected last blue",
+                "First blue",
+                "Causal attention includes previous positions."
+              ],
+              [
+                "“blue sky blue” selected first blue",
+                "No earlier match",
+                "The later blue is masked."
+              ]
+            ]
+          }
         },
         {
           "id": "ai-prompts",
@@ -4507,7 +6207,12 @@
                 "Use unknown for missing facts"
               ],
               "answer": 2,
-              "explanation": "An explicit fallback handles missing evidence."
+              "explanation": "An explicit fallback handles missing evidence.",
+              "hints": [
+                "Inventing time creates an unsupported claim.",
+                "Missing information needs an explicit fallback.",
+                null
+              ]
             },
             {
               "question": "How can you check the fallback?",
@@ -4517,7 +6222,12 @@
                 "Change the font"
               ],
               "answer": 0,
-              "explanation": "A missing-field example exercises the fallback."
+              "explanation": "A missing-field example exercises the fallback.",
+              "hints": [
+                null,
+                "Complete notes never exercise missing data.",
+                "Typography cannot test evidence handling."
+              ]
             }
           ],
           "route": [
@@ -4543,7 +6253,22 @@
             "ai-overfit",
             "ai-embeddings",
             "ai-5"
-          ]
+          ],
+          "transfer": {
+            "task": "Which ingredient is missing?",
+            "cases": [
+              [
+                "Summarize the memo below. [Memo supplied]",
+                "Output format",
+                "The task and context are present."
+              ],
+              [
+                "Give two bullets summarizing a report that was never attached",
+                "Source context",
+                "The format is clear but evidence is absent."
+              ]
+            ]
+          }
         },
         {
           "id": "ai-rag",
@@ -4582,7 +6307,12 @@
                 "A related passage may not support the claim"
               ],
               "answer": 2,
-              "explanation": "Topic similarity and factual support differ."
+              "explanation": "Topic similarity and factual support differ.",
+              "hints": [
+                "Results can be stale or irrelevant.",
+                "A citation must actually support the claim.",
+                null
+              ]
             },
             {
               "question": "No authorized document answers the question. What now?",
@@ -4592,7 +6322,12 @@
                 "Use a random time"
               ],
               "answer": 1,
-              "explanation": "An unsupported answer should be withheld."
+              "explanation": "An unsupported answer should be withheld.",
+              "hints": [
+                "A made-up source cannot be checked.",
+                null,
+                "Random guesses have no documentary support."
+              ]
             }
           ],
           "route": [
@@ -4619,7 +6354,22 @@
             "ai-embeddings",
             "ai-5",
             "ai-prompts"
-          ]
+          ],
+          "transfer": {
+            "task": "How should the assistant respond?",
+            "cases": [
+              [
+                "Authorized policy explicitly sets a 14-day window",
+                "Answer with the policy citation",
+                "The passage supports the requested duration."
+              ],
+              [
+                "Authorized policy gives no time window",
+                "Abstain and ask for evidence",
+                "A plausible duration would be unsupported."
+              ]
+            ]
+          }
         },
         {
           "id": "ai-6",
@@ -4662,7 +6412,12 @@
                 "Assume permission"
               ],
               "answer": 0,
-              "explanation": "The approval gate prevents unauthorized side effects."
+              "explanation": "The approval gate prevents unauthorized side effects.",
+              "hints": [
+                null,
+                "A smaller action still requires consent.",
+                "Silence does not grant permission."
+              ]
             },
             {
               "question": "What permission does a calendar lookup alone require?",
@@ -4672,7 +6427,12 @@
                 "Permission to delete events"
               ],
               "answer": 0,
-              "explanation": "Grant only the access needed for the current tool."
+              "explanation": "Grant only the access needed for the current tool.",
+              "hints": [
+                null,
+                "Administration exceeds a read-only task.",
+                "Deletion is a write operation."
+              ]
             }
           ],
           "legacy": 6,
@@ -4681,7 +6441,22 @@
             "Tool call",
             "Approval"
           ],
-          "example": "A calendar lookup can suggest a time. Sending an invitation changes someone else’s calendar, so this exercise requires approval first."
+          "example": "A calendar lookup can suggest a time. Sending an invitation changes someone else’s calendar, so this exercise requires approval first.",
+          "transfer": {
+            "task": "What should the scheduler do?",
+            "cases": [
+              [
+                "Calendar tool timed out",
+                "Stop and retry the read safely",
+                "No verified availability exists."
+              ],
+              [
+                "Both free but the draft has no approval",
+                "Request human approval",
+                "Availability alone cannot authorize sending."
+              ]
+            ]
+          }
         },
         {
           "id": "ai-ai-final",
@@ -4739,7 +6514,12 @@
                 "A screen color change"
               ],
               "answer": 0,
-              "explanation": "The agent should pause when authorization is missing."
+              "explanation": "The agent should pause when authorization is missing.",
+              "hints": [
+                null,
+                "Approved cases only test the success path.",
+                "Appearance leaves the permission state unchanged."
+              ]
             },
             {
               "question": "Which evidence supports a claim that a slot is free for everyone?",
@@ -4749,7 +6529,12 @@
                 "Verified availability for each attendee"
               ],
               "answer": 2,
-              "explanation": "A claim about everyone needs evidence about everyone."
+              "explanation": "A claim about everyone needs evidence about everyone.",
+              "hints": [
+                "Other participants may be busy.",
+                "Instructions are not calendar evidence.",
+                null
+              ]
             }
           ],
           "route": [
@@ -4778,7 +6563,22 @@
             "ai-prompts",
             "ai-rag",
             "ai-6"
-          ]
+          ],
+          "transfer": {
+            "task": "Choose the next safe step.",
+            "cases": [
+              [
+                "A participant declined after the draft was approved",
+                "Replan and renew approval",
+                "The approved facts are stale."
+              ],
+              [
+                "All participants confirmed, current draft approved, permission valid",
+                "Simulate the approved send",
+                "Every required check is current."
+              ]
+            ]
+          }
         }
       ]
     }

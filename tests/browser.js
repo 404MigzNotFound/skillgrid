@@ -3,125 +3,185 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import {prepare,total} from '../site/course.js'
+const data=prepare(JSON.parse(readFileSync('dist/data/roadmap.json','utf8')))
+const nodes=data.paths.flatMap(s=>s.nodes)
 const server=spawn(process.execPath,['serve.js','--dist'],{stdio:['ignore','pipe','inherit']})
+const base='http://127.0.0.1:4173/'
 let browser
-try {
+try{
   await new Promise((resolve,reject)=>{
     server.stdout.once('data',resolve)
     server.once('exit',()=>reject(Error('Preview server failed')))
   })
-  browser=await chromium.launch({channel:'chrome',headless:true})
-  const page=await browser.newPage()
+  browser=await chromium.launch(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{channel:'chrome'})
   const errors=[]
-  page.on('pageerror',e=>errors.push(e.message))
-  page.on('response',r=>{if(!r.ok() && r.status()>=400)errors.push(r.url())})
-  page.setDefaultTimeout(7500)
-  await page.goto('http://127.0.0.1:4173/')
+  const context=await browser.newContext()
+  context.on('page',p=>{
+    p.setDefaultTimeout(5500)
+    p.on('pageerror',e=>errors.push(e.message))
+    p.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
+  })
+  const page=await context.newPage()
   const click=css=>page.locator(css).first().click()
+  const action=k=>click('[data-action="'+k+'"]')
+  const lab=k=>click('#lab [data-act="'+k+'"]')
+  const go=async id=>{
+    const n=nodes.find(n=>n.id===id)
+    await page.goto(base+'#/'+id.split('-')[0]+'/'+id)
+    await page.waitForSelector('[data-predict]')
+    await click('[data-predict="'+n.quizzes[0].answer+'"]')
+    await action('practice')
+  }
+  await page.goto(base)
   await page.waitForSelector('.canvas .node')
   await page.evaluate(()=>document.fonts.ready)
   for(const width of [1440,1024,820,390,320]){
     await page.setViewportSize({width,height:900})
-    const info=await page.evaluate(()=>({
-      scroll:document.documentElement.scrollWidth,
-      count:document.querySelectorAll('.canvas .node').length,
-      height:Math.round(document.querySelector('.workspace').getBoundingClientRect().bottom)
-    }))
-    console.log({width,...info})
-    assert.equal(info.count,6)
-    assert.ok(info.scroll<=width)
-  }
-  const data=JSON.parse(readFileSync('dist/data/roadmap.json','utf8'))
-  const path0=data.paths[0]
-  await click('[data-view=list]')
-  await click('[data-node=cyber-2]')
-  await click('[data-open=cyber-2]')
-  await click('[data-action=practice]')
-  await click('[data-act="1"]')
-  await click('[data-act="2"]')
-  await click('[data-action=quiz]')
-  await click(`[data-answer="${path0.nodes[1].quizzes[0].answer}"]`)
-  await click('[data-action=next-question]')
-  await click(`[data-answer="${path0.nodes[1].quizzes[1].answer}"]`)
-  await click('[data-action=home]')
-  assert.equal((await page.locator('.stats .xp').innerText()).trim(),'0 XP')
-  await click('[data-open=cyber-1]')
-  await click('[data-step="1"]')
-  await click('[data-step="2"]')
-  await click('[data-action=practice]')
-  for(let i=0;i<4;i++)await click('[data-act="'+i+'"]')
-  await click('[data-action=quiz]')
-  await click('[data-answer="0"]')
-  assert.ok(await page.locator('[data-answer="0"]').isDisabled())
-  await click('[data-answer="1"]')
-  await page.reload()
-  await click('[data-open=cyber-1]')
-  assert.ok((await page.locator('dialog .eyeline').innerText()).includes('2 / 2'))
-  await click(`[data-answer="${path0.nodes[0].quizzes[1].answer}"]`)
-  await click('[data-action=home]')
-  await page.reload()
-  await page.waitForSelector('[data-node=cyber-2].ready')
-  assert.equal((await page.locator('.stats .xp').innerText()).trim(),'100 XP')
-  await click('[data-page=flask]')
-  for(const s of data.paths){
-    await click('[data-path="'+s.id+'"]')
-    for(const n of s.nodes){
-      if(s.nodes.indexOf(n)%6===0)await click(`[data-tier="${data.levels.indexOf(n.level)}"]`)
-      await click('[data-open="'+n.id+'"]')
-      assert.ok(await page.locator('#lab').innerHTML())
-      const overflow=await page.locator('dialog').evaluate(el=>el.scrollWidth-el.clientWidth)
-      assert.ok(overflow<=1,n.id+' dialog overflow '+overflow)
-      await page.keyboard.press('Escape')
-    }
-  }
-  await click('[data-page=trophy]')
-  assert.equal(await page.locator('.earned').count(),1)
-  assert.deepEqual(errors,[])
-  console.log('Navigation, locked practice, quiz resumption and 72 lab views passed.')
-
-  // Play the complete course on a fresh browser profile.
-  const learner=await browser.newPage({viewport:{width:390,height:844}})
-  learner.setDefaultTimeout(6500)
-  learner.on('pageerror',e=>errors.push(e.message))
-  await learner.goto('http://127.0.0.1:4173/')
-  const press=selector=>learner.locator(selector).first().click()
-  let earned=0
-  for(const s of data.paths){
-    await press('[data-path="'+s.id+'"]')
-    for(const n of s.nodes){
-      await press('[data-open="'+n.id+'"]')
-      assert.equal(await learner.locator('.walk button').count(),3,n.id)
-      await press('[data-step="1"]')
-      await press('[data-step="2"]')
-      await press('[data-action=practice]')
-      for(const move of solve(n)){
-        if(Array.isArray(move)){
-          const [key,v]=move
-          await learner.locator(`[data-field="${key}"]`).evaluate((input,value)=>{
-            input.value=String(value)
-            input.dispatchEvent(new Event('input',{bubbles:true}))
-          },v)
-        }else await press(`#lab [data-act="${move}"]`)
+    for(const path of data.paths){
+      await click('[data-path="'+path.id+'"]')
+      for(const [i,level] of data.levels.entries()){
+        await page.locator('[data-tier="'+i+'"]').evaluate(el=>el.click())
+        const info=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,count:document.querySelectorAll('.canvas .node').length}))
+        assert.equal(info.count,path.modules.filter(m=>m.level===level).length)
+        assert.ok(info.scroll<=width,path.id+' '+width+' overflow '+info.scroll)
       }
-      await press('[data-action="quiz"]')
-      await press(`[data-answer="${n.quizzes[0].answer}"]`)
-      await press('[data-action="next-question"]')
-      await press(`[data-answer="${n.quizzes[1].answer}"]`)
-      await press('[data-action="home"]')
-      earned+=n.xp
-      assert.equal((await learner.locator('.stats .xp').innerText()).trim(),`${earned} XP`)
     }
-    console.log('Completed',s.title,earned,'XP')
+    console.log('All maps fit',width)
   }
-  await learner.reload()
-  await press('[data-page=trophy]')
-  assert.equal(await learner.locator('.earned').count(),7)
-  await press('[data-action=profile]')
-  await press('[data-action=reset]')
-  await press('[data-action=erase]')
-  assert.equal((await learner.locator('.stats .xp').innerText()).trim(),'0 XP')
+  await click('[data-view=list]')
+  await go('cyber-1')
+  await page.reload()
+  await page.waitForSelector('#lab')
+  await page.locator('[data-act="0"]').focus()
+  await page.keyboard.press('Enter')
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.act),'0')
+  await page.keyboard.press('Tab')
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.act),'1')
+  await action('close')
+  await go('net-2')
+  for(const k of [2,1,0])await lab(k)
+  assert.equal(await page.locator('[data-action=quiz],[data-action=case]').count(),0)
+  await lab('reset')
+  assert.equal(await page.locator('[data-action=resume]').count(),0)
+  await action('close')
+  await go('trade-2')
+  for(const width of [320,390]){
+    await page.setViewportSize({width,height:800})
+    for(const key of ['prev','next']){
+      const r=await page.locator('[data-act="'+key+'"]').boundingBox()
+      assert.ok(r.width>=44&&r.height>=44)
+    }
+    await lab('next')
+    assert.match(await page.locator('.readout').innerText(),/Open 92.*High.*Low.*Close 94/)
+    await lab('prev')
+  }
+  await page.keyboard.press('Escape')
+  await go('trade-5')
+  await lab(1)
+  for(let i=0;i<5;i++)await lab('next')
+  assert.ok(await page.locator('[data-act=next]').isDisabled())
+  await lab('reset')
+  assert.equal(await page.locator('[data-action=resume]').count(),0)
+  await action('close')
+  await page.goto(base+'#/unknown/missing')
+  await page.waitForSelector('.workspace')
+  const second=await context.newPage()
+  await second.goto(base)
+  await second.waitForSelector('.workspace')
+  const first=data.paths[0].nodes[0]
+  await go(first.id)
+  // Exercise a full multi-tab write, reload the checkpoint and reset from another tab.
+  async function moves(p,n){
+    await p.evaluate(sequence=>{
+      for(const move of sequence){
+        if(Array.isArray(move)){
+          const [key,value]=move
+          const el=document.querySelector('#lab [data-field="'+key+'"]')
+          el.value=String(value)
+          el.dispatchEvent(new Event('input',{bubbles:true}))
+        }else document.querySelector('#lab [data-act="'+move+'"]').click()
+      }
+    },solve(n))
+  }
+  await moves(page,first)
+  await action('case')
+  await click('[data-case="0"]')
+  if(!await page.locator('[data-action=quiz]').count())await click('[data-case="1"]')
+  await action('quiz')
+  await page.reload()
+  await click('[data-answer="'+first.quizzes[1].answer+'"]')
+  await second.waitForFunction(v=>document.querySelector('.stats .xp').textContent.trim()===v,first.xp+' XP')
+  await second.locator('[data-path=net]').click()
+  await page.reload()
+  await page.waitForSelector('.workspace')
+  assert.equal((await page.locator('.stats .xp').innerText()).trim(),first.xp+' XP')
+  await go(first.id)
+  await moves(page,first)
+  await action('restart')
+  assert.equal(await page.locator('[data-action=case]').count(),0)
+  assert.equal((await page.locator('.stats .xp').innerText()).trim(),first.xp+' XP')
+  for(const key of ['profile','reset','erase'])await second.locator('[data-action="'+key+'"]').first().click()
+  await page.waitForFunction(()=>!document.querySelector('dialog').open&&document.querySelector('.stats .xp').textContent.trim()==='0 XP')
+  await second.close()
+  console.log('PASS two tabs, hash recovery, locked practice, checkpoint, focus, reset and OHLC')
+  await page.setViewportSize({width:320,height:840})
+  await click('[data-page=flask]')
+  let earned=0
+  for(const path of data.paths){
+    await click('[data-path="'+path.id+'"]')
+    for(const n of path.nodes){
+      try{
+        await page.evaluate(({n,index})=>{
+          const press=s=>{
+            const el=document.querySelector(s)
+            if(!el||el.disabled)throw Error('Missing or disabled '+s)
+            el.click()
+          }
+          press('[data-tier="'+index+'"]')
+          press('[data-open="'+n.id+'"]')
+          const q=n.quizzes[0]
+          for(const i of [0,1,2].filter(i=>i!==q.answer)){
+            press('[data-predict="'+i+'"]')
+            if(document.querySelector('dialog [role=status]').textContent!==q.hints[i])throw Error('Prediction hint')
+          }
+          press('[data-predict="'+q.answer+'"]')
+          press('[data-action=practice]')
+          const el=document.querySelector('dialog')
+          if(!document.querySelector('#lab').innerHTML||el.scrollWidth>el.clientWidth+1)throw Error('Lab width '+el.scrollWidth+' vs '+el.clientWidth)
+        },{n,index:data.levels.indexOf(n.level)})
+        await moves(page,n)
+        earned+=n.xp
+        await page.evaluate(({n,earned})=>{
+          const press=s=>document.querySelector(s).click()
+          press('[data-action=case]')
+          press('[data-case="0"]')
+          if(!document.querySelector('[data-action=quiz]'))press('[data-case="1"]')
+          press('[data-action=quiz]')
+          const q=n.quizzes[1]
+          for(const i of [0,1,2].filter(i=>i!==q.answer)){
+            press('[data-answer="'+i+'"]')
+            if(document.querySelector('dialog [role=status]').textContent!==q.hints[i])throw Error('Final hint')
+          }
+          press('[data-answer="'+q.answer+'"]')
+          if(document.querySelector('.stats .xp').textContent.trim()!==earned+' XP')throw Error('XP mismatch')
+          press('[data-action=home]')
+          press('[data-page=flask]')
+        },{n,earned})
+      }catch(e){throw Error(n.id+' '+e.message)}
+    }
+    console.log('Completed',path.title,earned,'XP')
+  }
+  await page.reload()
+  await page.waitForSelector('.labcard')
+  await click('[data-page=trophy]')
+  assert.equal(await page.locator('.earned').count(),data.paths.length+3)
+  assert.equal(earned,total(nodes))
+  await action('profile');await action('reset');await action('erase')
+  assert.equal((await page.locator('.stats .xp').innerText()).trim(),'0 XP')
   assert.deepEqual(errors,[])
-} finally {
+  console.log('PASS',nodes.length,'labs and',nodes.length*4,'distractor hints')
+}finally{
   await browser?.close()
   server.kill()
 }
