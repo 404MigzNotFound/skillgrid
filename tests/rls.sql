@@ -14,8 +14,19 @@ insert into auth.users values
 
 \ir ../supabase/user_progress.sql
 
+\ir ../supabase/living_world.sql
+\ir ../supabase/living_world.sql
 set role authenticated;
 set request.jwt.claim.sub = '11111111-1111-4111-8111-111111111111';
+do $$
+declare t text;
+begin
+ foreach t in array array['user_world','user_mastery','user_challenges'] loop
+  execute format('insert into public.%I(user_id,progress) values(auth.uid(),''{"v":4,"entries":{}}'')',t);
+  execute format('update public.%I set revision=2 where revision=1',t);
+  if has_table_privilege('anon','public.'||t,'select') or has_table_privilege('authenticated','public.'||t,'delete') then raise exception 'bad permissions'; end if;
+ end loop;
+end $$;
 insert into public.user_progress(user_id,progress)
   values (auth.uid(),'{"v":1,"done":[],"days":[],"scores":{},"misses":{},"checkpoints":{}}')
   returning revision;
@@ -41,6 +52,13 @@ end $$;
 set request.jwt.claim.sub = '22222222-2222-4222-8222-222222222222';
 do $$
 begin
+  if exists(select 1 from public.user_world union all select 1 from public.user_mastery union all select 1 from public.user_challenges) then raise exception 'private rows leaked'; end if;
+  update public.user_world set revision=9;
+  if found then raise exception 'cross-account world update'; end if;
+  begin
+    insert into public.user_mastery(user_id,progress) values('11111111-1111-4111-8111-111111111111','{"v":4,"entries":{}}');
+    raise exception 'cross-account mastery insert';
+  exception when insufficient_privilege then null; end;
   if exists(select 1 from public.user_progress) then raise exception 'cross-account read allowed'; end if;
   update public.user_progress set revision=3;
   if found then raise exception 'cross-account update allowed'; end if;

@@ -6,12 +6,14 @@ For a new project, follow the steps below. Skip table creation on the existing S
 
 Guest progress, export and import work with both settings empty. While signed out, the app loads no Supabase SDK and makes no Supabase requests when unconfigured. You can leave it this way indefinitely.
 
-## 1. Create the table
+## 1. Create the progress tables
 
 1. Choose a **Free** Supabase organization and create a project. Skip upgrades and paid add-ons. Keep the database password private.
 2. Open **SQL Editor → New query**. Paste the entire contents of [user_progress.sql](supabase/user_progress.sql), from `begin;` through `commit;`, and select **Run** once.
 3. Verify that **Table Editor → public → user_progress** shows RLS enabled. If the table already exists, stop and inspect its schema. This script deliberately avoids replacing existing data.
 4. Keep the Supabase Data API enabled with `public` exposed. The script grants authenticated users their own row only. Guests have no database access. No client can reassign or delete a row.
+
+4. Run [living_world.sql](supabase/living_world.sql) after the original schema. For a version 3 upgrade, keep the existing progress table and apply only this additional script. It leaves earlier progress in place. Check that **user_world**, **user_mastery** and **user_challenges** each have RLS enabled and three owner policies. Each has a per-account JSON limit of 1 MiB. A pending sync warning means you should keep the local copy until the issue is resolved.
 
 Run only the linked production SQL in Supabase. The test fixture in `tests/rls.sql` creates mock roles in an empty disposable Postgres instance.
 
@@ -90,7 +92,7 @@ Guest progress moves into an account-specific browser cache on sign-in. Sign-out
 
 Changes save locally first. Sync runs after login and edits, on reconnect, on returning to the tab, or with **Sync now**. The revision check retries concurrent saves. **Sync Pending** means the latest work has no confirmed cloud save yet. Retry before switching devices. A local reset affects only guests.
 
-Progress codes use versioned base64url data with a copy-error check and optional gzip compression. Codes include learning data only. They are portable and editable, so keep them private. A loaded page can transfer codes without a backend. The initial page load still needs the static site.
+Progress codes use versioned base64url data with a copy-error check and optional gzip compression. Codes can include learning history, display name, preferences and your island. They exclude credentials and IndexedDB experiment files. They are portable and editable, so keep them private. A loaded page can transfer codes without a backend. The initial page load still needs the static site.
 
 ## Cost and reference links
 

@@ -57,14 +57,14 @@ function checksum(bytes){
   return (b*65536+a).toString(36)
 }
 const limit=65536
-async function transform(bytes,stream){
+async function transform(bytes,stream,cap=limit){
   const reader=new Blob([bytes]).stream().pipeThrough(stream).getReader()
-  const buffer=new Uint8Array(limit)
+  const buffer=new Uint8Array(cap)
   let count=0
   while(true){
     const {value,done}=await reader.read()
     if(done)return buffer.slice(0,count)
-    if(count+value.length>limit){await reader.cancel();invalid()}
+    if(count+value.length>cap){await reader.cancel();invalid()}
     buffer.set(value,count);count+=value.length
   }
 }
@@ -72,6 +72,26 @@ function b64(bytes){
   let raw=''
   for(let i=0;i<bytes.length;i+=4096)raw+=String.fromCharCode(...bytes.subarray(i,i+4096))
   return btoa(raw).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
+}
+export async function encodeWorld(data,p,entries){
+  const base=await encodeCode(data,p)
+  if(!Object.keys(entries).length)return base
+  let bytes=new TextEncoder().encode(JSON.stringify([base,entries])),prefix='SG4'
+  if(bytes.length>3145728)invalid()
+  if(typeof CompressionStream==='function'){bytes=await transform(bytes,new CompressionStream('gzip'),3145728);prefix+='Z'}
+  return [prefix,b64(bytes),checksum(bytes)].join('.')
+}
+export async function decodeWorld(data,code){
+  const raw=code.replace(/\s/g,'')
+  if(!raw.startsWith('SG4'))return [await decodeCode(data,raw),{}]
+  if(raw.length>4200000||!/^SG4Z?\.[\w-]+\.[a-z0-9]{1,7}$/.test(raw))invalid()
+  const [prefix,encoded,sum]=raw.split('.')
+  let bytes=Uint8Array.from(atob(encoded.replaceAll('-','+').replaceAll('_','/')),ch=>ch.charCodeAt(0))
+  if(b64(bytes)!==encoded||checksum(bytes)!==sum)invalid()
+  if(prefix==='SG4Z')bytes=await transform(bytes,new DecompressionStream('gzip'),3145728)
+  const parts=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
+  if(!Array.isArray(parts)||parts.length!==2||!plain(parts[1]))invalid()
+  return [await decodeCode(data,parts[0]),parts[1]]
 }
 export async function encodeCode(data,p){
   const {v,done,days,checkpoints,scores,misses,...extras}=snapshot(data,p)
