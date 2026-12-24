@@ -171,9 +171,13 @@ function traveler(view,el,key,earned,focus,follow,islands){
   const pause=a.rest%15.8,look=!still&&!moving&&!cheer&&!wave&&pause>3.2&&pause<5.7
   const mood=cheer?'cheer':wave?'wave':look?'think':'idle'
   const gesture=still?0:look?.84*Math.sin(Math.PI*(pause-3.2)/2.5)**2:(1-a.walk)*limit((cheer?a.celebrate-a.time:Math.max(a.waveUntil||0,1.65)-a.time)*3,0,1)
-  const gap=moving||a.walk||cheer||wave?1/70:1/18
-  if(still||t-lastPaint>=gap){
-   lastPaint=t;paint({...a,mood,gesture})
+  // Keep breathing, blinking and the landscape on one cadence while at
+  // rest. Gestures and walking can paint at the full animation rate.
+  const active=moving||a.walk||cheer||wave
+  if(still||lastPaint<0||(active?t-lastPaint>=1/70:Math.floor(t*20)!==Math.floor(lastPaint*20))){
+   lastPaint=t
+   a.pose=(a.pose||0)+1
+   paint({...a,mood,gesture})
   }
  }
  function walk(e,landmark){
@@ -200,8 +204,8 @@ export function arrive(view,id,focus,zoom,follow){
  const islands=archipelago(view,id)
  const walker=el?traveler(view,el,id,open,focus,follow,islands):null
  if(!walker){actor=null;islands.interactions(null)}
- function measure(z){
-  islands.measure(z);walker?.measure(z)
+ function measure(z,pan,viewport){
+  islands.measure(z,pan,viewport);walker?.measure(z)
  }
  function frame(t,dt){
   walker?.frame(t,dt)
