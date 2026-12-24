@@ -167,3 +167,35 @@ document.addEventListener('pointermove',e=>{
   move=e
   if(!raf)raf=requestAnimationFrame(point)
 },{passive:true})
+
+// Visual feedback only. The lab retains pointer capture, answer checking and
+// tap support. Keep the prompt just above the finger and inside its sandbox.
+document.addEventListener('pointerdown',e=>{
+  const card=e.target.closest('.decisions .drag-card')
+  if(!card||!card.hasPointerCapture(e.pointerId))return
+  const area=card.closest('.figure'),bins=card.parentElement.querySelectorAll('[data-bin]')
+  if(!area)return
+  const box=card.getBoundingClientRect(),bounds=area.getBoundingClientRect()
+  const listeners=new AbortController(),options={signal:listeners.signal,passive:true}
+  card.classList.add('lifted')
+  card.addEventListener('pointermove',m=>{
+    if(m.pointerId!==e.pointerId)return
+    const x=m.clientX-e.clientX,y=m.clientY-e.clientY
+    const lift=Math.min(1,Math.max(0,y/95))*(box.bottom-e.clientY+23)
+    const dx=Math.max(bounds.left+9-box.left,Math.min(bounds.right-9-box.right,x))
+    const dy=Math.max(bounds.top+6-box.top,Math.min(bounds.bottom-8-box.bottom,y-lift))
+    card.style.translate=dx+'px '+dy+'px'
+    for(const b of bins){
+      const r=b.getBoundingClientRect()
+      b.classList.toggle('drop-target',m.clientX>=r.left&&m.clientX<=r.right&&m.clientY>=r.top&&m.clientY<=r.bottom)
+    }
+  },options)
+  function release(m){
+    if(m.pointerId!==e.pointerId)return
+    listeners.abort()
+    card.classList.remove('lifted')
+    card.style.translate=''
+    bins.forEach(b=>b.classList.remove('drop-target'))
+  }
+  for(const name of ['lostpointercapture','pointerup','pointercancel'])card.addEventListener(name,release,options)
+},{passive:true})
