@@ -1,3 +1,4 @@
+import { solutions } from './scenarios.js'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright-core'
 import { spawn } from 'node:child_process'
@@ -61,6 +62,43 @@ try {
   assert.equal(await page.locator('.earned').count(),1)
   assert.deepEqual(errors,[])
   console.log('Navigation, quiz, persistence and 24 lab views passed.')
+
+  // Play the complete course on a fresh browser profile.
+  const learner=await browser.newPage({viewport:{width:390,height:844}})
+  learner.setDefaultTimeout(6500)
+  learner.on('pageerror',e=>errors.push(e.message))
+  await learner.goto('http://127.0.0.1:4173/')
+  const press=selector=>learner.locator(selector).first().click()
+  let earned=0
+  for(const s of data.paths){
+    await press('[data-path="'+s.id+'"]')
+    for(const n of s.nodes){
+      await press('[data-open="'+n.id+'"]')
+      for(const move of solutions[n.lab]){
+        if(Array.isArray(move)){
+          const [key,v]=move
+          await learner.locator(`[data-field="${key}"]`).evaluate((input,value)=>{
+            input.value=String(value)
+            input.dispatchEvent(new Event('input',{bubbles:true}))
+          },v)
+        }else await press(`#lab [data-act="${move}"]`)
+      }
+      await press('[data-action="quiz"]')
+      await press(`[data-answer="${n.quiz.answer}"]`)
+      await press('[data-action="home"]')
+      earned+=n.xp
+      assert.equal((await learner.locator('.stats .xp').innerText()).trim(),`${earned} XP`)
+    }
+    console.log('Completed',s.title,earned,'XP')
+  }
+  await learner.reload()
+  await press('[data-page=trophy]')
+  assert.equal(await learner.locator('.earned').count(),7)
+  await press('[data-action=profile]')
+  await press('[data-action=reset]')
+  await press('[data-action=erase]')
+  assert.equal((await learner.locator('.stats .xp').innerText()).trim(),'0 XP')
+  assert.deepEqual(errors,[])
 } finally {
   await browser?.close()
   server.kill()
