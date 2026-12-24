@@ -1,5 +1,5 @@
 import {atmosphere} from './world.js'
-import {board,previews,records,budget,seconds,stopwatch} from './arcade.js'
+import {board,records,budget,seconds,stopwatch} from './arcade.js'
 import {trophies,vault,inspect} from './vault.js'
 import { exercise } from './exercises.js'
 import { accessible,progress } from './core.js'
@@ -63,7 +63,7 @@ function soundAndStats(){
 }
 function render(focus=false){
   app.querySelector('.expanded [data-expand]')?.click()
-  const tabs=[['map','tree','Skill tree'],['flask','flask','Labs'],['trophy','trophy','Achievements']]
+  const tabs=[['map','map','Map'],['flask','flask','Labs'],['trophy','trophy','Vault']]
   const oldBar=header.querySelector('.xp-bar i')?.style.width
   header.innerHTML=`<div class="top">
     <button aria-label="Skillgrid home" class="brand" data-page="map"><img src="./mark.svg" alt="" width="32" height="34">Skillgrid</button>
@@ -76,21 +76,19 @@ function render(focus=false){
   }
   panel.status()
   document.title=tabs.find(t=>t[0]===screen)[2]+' · Skillgrid'
+  app.dataset.view=screen
   app.innerHTML=`${store.available?'':'<p role="status">Storage unavailable. Progress lasts until this tab reloads.</p>'}
-    ${screen==='trophy'?awards():paths()+(screen==='map'?roadmap():directory())}`
-  if(screen==='flask')previews(app,path)
-  if(screen==='map'){
-    wireMap(app,path.id,focus)
-    mountFigure(app.querySelector('.stage'),node)
-  }
+    ${screen==='trophy'?awards():screen==='map'?roadmap():paths()+directory()}`
+  wireMap(app,path.id,focus)
+  if(screen==='flask'&&compactLabs.matches)app.querySelector('.lab-book').open=false
+  if(screen!=='trophy')mountFigure(app.querySelector('.stage'),node)
 }
 function paths(){
-  const count=path.nodes.filter(done).length
   return `<div class="disciplines"><section class="paths" aria-label="Disciplines">${data.paths.map(s=>
     `<button style="${theme(s)}" class="path" data-path="${s.id}" aria-pressed="${s===path}">
       ${icon(s.id==='ai'?'cpu':s.id==='trade'?'candles':s.icon,19)}<span>${s.id==='ai'?'AI':s.title}</span></button>`
   ).join('')}</section>
-  <span class="path-progress">${ring(count,path.nodes.length)}<b>${count} / ${path.nodes.length}</b> lessons</span></div>`
+  </div>`
 }
 const bosses=()=>milestones(data,done).filter(b=>b.path===path)
 function tiers(){
@@ -103,26 +101,26 @@ function roadmap(){
   const map=mapView({tiers:bosses(),selected:node,done,
     number:m=>number(path.modules.indexOf(m)+1),status:m=>complete(m)?'done':locked(pick(members(m)))?'locked':'ready',
     list})
-  return `<div class="workspace"><section class="tree" aria-label="Quest map">
-    <div class="tree-head">${tiers()}
+  return `<div class="workspace"><section class="tree" aria-label="Quest map">${paths()}
+    <div class="tree-head">${tiers()}<span class="path-progress">${ring(path.nodes.filter(done).length,path.nodes.length)}${path.nodes.filter(done).length}/${path.nodes.length}</span>
     <div class="switch" aria-label="View">${[['map','Map'],['list','List']].map(([id,l],i)=>`<button data-view="${id}" title="${l}" aria-label="${l}" aria-pressed="${list===!!i}">${icon(id,17)}</button>`).join('')}</div></div>
     ${map}</section><aside class="detail">${detail()}</aside></div>`
 }
 function figure(){
-  return `<div class="stage" data-tilt>
-    <div class="stage-tools"><span><i></i>Interactive sandbox</span><div>
+  return `<div class="stage">
+    <div class="stage-tools"><span>${icon('move',16)} Sandbox</span><div>
       <button class="tool" data-reset-figure aria-label="Reset sandbox" title="Reset sandbox">${icon('restart',17)}</button>
       <button class="tool" data-expand aria-label="Expand sandbox" title="Expand sandbox">${icon('fullscreen',17)}</button>
     </div></div>
     <div class="figure"></div><div class="caption" aria-live="polite">${icon('cursor',17)}<span></span></div>
   </div>`
 }
-const watch=()=>`<button class="watch" data-brief aria-expanded="false">${icon('watch',20)}<span>Watch Visual Briefing</span></button>`
+const watch=()=>`<button class="watch" data-brief aria-expanded="false">${icon('watch',19)}<span>Watch Visual Briefing</span></button>`
 function detail(){
   const m=group(node),ns=members(m),i=path.modules.indexOf(m)
   const boss=bosses().find(b=>b.boss===m)
   return `<div class="quest">
-    <div class="eyeline"><span>${icon(boss?'crown':'swords',17)}${boss?'Boss':'Quest'} ${number(i+1)}<span class="slash">/</span>${number(path.modules.length)}</span>
+    <div class="eyeline"><span>${icon(boss?'crown':'flag',17)}${boss?'Boss':'Quest'} ${number(i+1)} <span class="slash">/</span> ${number(path.modules.length)}</span>
     ${meta(node)}</div>
     <h1>${esc(m.topic||m.title)}</h1>
     <p class="summary">${esc(node.summary)}</p>
@@ -130,13 +128,13 @@ function detail(){
       `<div class="single">${icon(boss?'medal':'book',16)}${esc(node.title)}${boss?' · '+boss.name+' milestone':''}</div>`}
     ${figure()}
     ${locked(node)?`<small class="prereq">${icon('lock',14)} Complete ${esc(current(path).title)} next to earn XP.</small>`:''}
-    <div class="actions">${watch()}
-      <button class="primary" data-open="${node.id}">${done(node)?'Review quest':locked(node)?'Practice only':p.checkpoints[node.id]?'Resume quiz':'Start quest'} ${icon('right',20)}</button>
+    <div class="actions">
+      <button class="primary" data-open="${node.id}">${done(node)?'Review quest':locked(node)?'Practice only':p.checkpoints[node.id]?'Resume quiz':'Start quest'} ${icon('right',20)}</button>${watch()}
     </div>
   </div>`
 }
 function directory(){
-  return board(path,node.level,tiers(),levels(),p,times(),locked)
+  return board(path,node,tiers(),levels(),p,times(),locked,figure())
 }
 function awards(){
   return vault(data,p,collection())
@@ -406,6 +404,15 @@ document.addEventListener('click',e=>{
     dialog.close();dialog.replaceChildren();screen='map'
     select(next,tier);render('tier');route(true);window.scrollTo(0,0);return
   }
+  if(d.lab){
+    node=path.nodes.find(n=>n.id===d.lab)
+    render();route()
+    const book=app.querySelector('.lab-book')
+    const focus=book.open?app.querySelector('.lab-choice[aria-pressed=true]'):book.querySelector('summary')
+    focus.focus({preventScroll:true})
+    if(!book.open)book.scrollIntoView({block:'nearest'})
+    return
+  }
   if(d.quick||d.timed){
     training(path.nodes.find(n=>n.id===(d.quick||d.timed)),d.timed?'timed':'quick',!dialog.open)
     return
@@ -424,7 +431,7 @@ document.addEventListener('click',e=>{
     render(['path','tier','fly'].includes(k)?'tier':k==='node'||k==='side');route(k==='path')
     const nextControl=k==='tier'?'.tier summary':`[data-${k}="${d[k]}"]`
     app.querySelector(nextControl)?.focus({preventScroll:true})
-    if(k==='node'&&list&&matchMedia('(max-width: 760px)').matches)app.querySelector('aside').scrollIntoView({block:'start'})
+    if(k==='node'&&list&&matchMedia('(max-width: 860px)').matches)app.querySelector('aside').scrollIntoView({block:'start'})
   }
   if('brief' in d)briefing(el)
   if('expand' in d){
@@ -507,12 +514,12 @@ document.addEventListener('keydown',e=>{
     const active=buttons.indexOf(e.target)
     const backward=['up','left'].includes(direction)
     let next=buttons[active<0?0:(active+(backward?-1:1)+buttons.length)%buttons.length]
-    const item=e.target.closest('.labcard,.collectible')
+    const item=e.target.closest('.lab-choice,.collectible')
     if(item&&['up','down'].includes(direction)){
       const siblings=[...item.parentNode.children]
       const columns=getComputedStyle(item.parentNode).gridTemplateColumns.split(' ').length
       const other=siblings[siblings.indexOf(item)+(backward?-columns:columns)]
-      if(other)next=other.querySelector('button')
+      if(other)next=other.matches('button')?other:other.querySelector('button')
     }
     next.focus();return
   }
@@ -532,6 +539,12 @@ document.addEventListener('keydown',e=>{
   node=pick(members(next));render(true);route()
   app.querySelector('.node[aria-pressed=true]')?.focus({preventScroll:true})
 })
+const compactLabs=matchMedia('(max-width: 760px)')
+compactLabs.addEventListener('change',e=>{
+  const book=app.querySelector('.lab-book')
+  if(book)book.open=!e.matches
+})
+
 async function boot(){
   const response=await fetch('./data/roadmap.json')
   if(!response.ok)throw new Error('Missing roadmap')

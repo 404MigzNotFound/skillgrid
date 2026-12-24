@@ -9,8 +9,8 @@ function flow(labels,index,visited) {
   const spacing=100/labels.length
   const dot=spacing*(index+.5)
   return `<div class="flow"><svg viewBox="0 0 100 9" aria-hidden="true">
-    <path stroke="#544e70" stroke-dasharray="1.1 1" stroke-width=".5" d="M${spacing/2} 4.5H${100-spacing/2}"/>
-    ${labels.map((v,i)=>`<circle cx="${(i+.5)*spacing}" cy="4.5" r="1.7" stroke="currentColor" stroke-width=".45" fill="${visited.has(i)?'currentColor':'#151525'}"/>`).join('')}
+    <path stroke="#a48f70" stroke-dasharray="1.1 1" stroke-width=".5" d="M${spacing/2} 4.5H${100-spacing/2}"/>
+    ${labels.map((v,i)=>`<circle cx="${(i+.5)*spacing}" cy="4.5" r="1.7" stroke="currentColor" stroke-width=".45" fill="${visited.has(i)?'currentColor':'#fff9ed'}"/>`).join('')}
     ${index<0?'':`<circle cx="${dot}" cy="4.5" r="3.1" fill="none" stroke="currentColor" stroke-width=".55"/>`}</svg>
     <div style="grid-template-columns:repeat(${labels.length},1fr)">${labels.map((v,i)=>button(i,v,index===i)).join('')}</div></div>`
 }

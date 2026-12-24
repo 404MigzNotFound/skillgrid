@@ -4,16 +4,16 @@ const money=n=>(n<0?'−':'')+'$'+Math.abs(n).toFixed(2)
 function chart({period,selected,lines=[],series=closes,interactive=false}={}){
   const bars=candles(series)
   const x=i=>14+(i+.5)*450/bars.length,y=n=>12+8*(112-n)
-  const grid=[90,95,100,105,110].map(n=>`<path stroke="#303041" d="M8 ${y(n)}H475"/><text x="485" y="${y(n)+4}">$${n}</text>`).join('')
+  const grid=[90,95,100,105,110].map(n=>`<path stroke="#d8c9b1" d="M8 ${y(n)}H475"/><text x="485" y="${y(n)+4}">$${n}</text>`).join('')
   const body=bars.map(({o,c,h,l},i)=>{
-    const color=c>=o?'#45e8ad':'#ff738d'
+    const color=c>=o?'#13634d':'#c3452b'
     return `<g stroke="${color}" fill="${color}"><path d="M${x(i)} ${y(h)}V${y(l)}" stroke-width="1.7"/><rect x="${x(i)-5}" y="${y(Math.max(c,o))}" width="10" height="${Math.max(1,Math.abs(o-c)*8)}"/></g>`
   }).join('')
   const avg=period?sma(series,period).map((v,i)=>v===null?'':x(i)+','+y(v)).join(' '):''
-  const targets=lines.map(([v,c,t])=>`<path stroke="${c}" stroke-width="1.8" stroke-dasharray="5 3" d="M8 ${y(v)}H475"/><rect x="8" y="${y(v)-8}" width="88" height="16" fill="#111324"/><text x="12" y="${y(v)+4}" fill="${c}">${t} $${v}</text>`).join('')
+  const targets=lines.map(([v,c,t])=>`<path stroke="${c}" stroke-width="1.8" stroke-dasharray="5 3" d="M8 ${y(v)}H475"/><rect x="8" y="${y(v)-8}" width="88" height="16" fill="#fffaef"/><text x="12" y="${y(v)+4}" fill="${c}">${t} $${v}</text>`).join('')
   const hits=interactive?`<div class="hits">${bars.map((b,i)=>`<button aria-label="Candle ${i+1}, open ${b.o}, high ${b.h}, low ${b.l}, close ${b.c}" data-act="${i}" class="${i===selected?'selected':''}"></button>`).join('')}</div>`:''
-  return `<div class="chart"><svg viewBox="0 0 530 212" fill="#bcbed4" aria-label="Fictional price chart in dollars" role="img">${grid}${body}
-    ${avg?`<polyline points="${avg}" fill="none" stroke="#ffd069" stroke-width="2.3"/>`:''}${targets}</svg>${hits}</div>`
+  return `<div class="chart"><svg viewBox="0 0 530 212" fill="#5d5344" aria-label="Fictional price chart in dollars" role="img">${grid}${body}
+    ${avg?`<polyline points="${avg}" fill="none" stroke="#89521a" stroke-width="2.3"/>`:''}${targets}</svg>${hits}</div>`
 }
 const trading={
   book(ui){
@@ -69,7 +69,7 @@ const trading={
       const quotes=[99,98,101,104,103,107,102,97,94,99,105]
       const r=replay(stop,target,units,quotes)
       const trail=r.hit<0?quotes:[...quotes.slice(0,r.hit),r.exit]
-      ui.find('.board').innerHTML=chart({series:play?[...closes,...trail]:closes,lines:[[stop,'#ff8096','Stop'],[100,'#d0d4ec','Entry'],[target,'#45e8ad','Target']]})
+      ui.find('.board').innerHTML=chart({series:play?[...closes,...trail]:closes,lines:[[stop,'#a53620','Stop'],[100,'#554c40','Entry'],[target,'#13634d','Target']]})
       const ok=loss<=20 && ratio>=2
       ui.show(`Risk ${money(loss)} · Reward ${money(gain)} · 1 : ${Number(ratio.toFixed(2))}<br>`+
         (play?`${r.reason} at $${r.exit} · P/L ${money(r.pnl)}<br>`:'')+

@@ -1,6 +1,6 @@
-// One clock for the sky, sandbox instruments and visible arcade screens.
+// One clock for visible sandbox instruments on the map and in the lab book.
 // A paused or detached surface never accumulates a backlog of simulation steps.
-import {colors,reduced} from './game.js'
+import {reduced} from './game.js'
 
 const jobs=new Map(),visibility=new IntersectionObserver(entries=>{
   for(const {target,isIntersecting} of entries){
@@ -21,7 +21,7 @@ function tick(now){
   let repeat=false
   for(const [el,job] of jobs){
     if(!el.isConnected){stop(el);continue}
-    if(!job.visible||dialog.open&&!job.modal)continue
+    if(!job.visible||job.paused||dialog.open&&!job.modal)continue
     if(reduced()&&!job.manual){
       if(job.dirty)job.draw(job.elapsed,0)
       job.dirty=false
@@ -56,25 +56,6 @@ new MutationObserver(records=>{
   if(records.some(r=>r.removedNodes.length))for(const el of jobs.keys())if(!el.isConnected)stop(el)
 }).observe(document.body,{subtree:true,childList:true})
 
-const tau=Math.PI*2
-const pointer={x:-300,y:-300}
-let hover
-document.addEventListener('pointermove',e=>{
-  pointer.x=e.clientX;pointer.y=e.clientY
-  if(e.pointerType!=='mouse'||reduced())return
-  const tile=e.target.closest('[data-tilt]')
-  if(hover!==tile&&hover){
-    for(const k of ['--rx','--ry','--gx','--gy'])hover.style.removeProperty(k)
-  }
-  hover=tile
-  if(!tile)return
-  const r=tile.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height
-  const gain=tile.closest('.vault')?18:5
-  tile.style.setProperty('--rx',(0.5-y)*gain+'deg')
-  tile.style.setProperty('--ry',(x-0.5)*gain+'deg')
-  tile.style.setProperty('--gx',x*100+'%')
-  tile.style.setProperty('--gy',y*100+'%')
-},{passive:true})
 export function surface(canvas,draw,cap=1.5){
   const c=canvas.getContext('2d')
   if(!c)return
@@ -94,92 +75,83 @@ export function surface(canvas,draw,cap=1.5){
     c.restore()
   },()=>resize.disconnect())
 }
-function circle(c,x,y,r){
-  c.beginPath();c.arc(x,y,r,0,tau);c.fill()
-}
-function line(c,x,y,a,b){
-  c.beginPath();c.moveTo(x,y);c.lineTo(a,b);c.stroke()
-}
-// Cache small moving glyphs in an atlas instead of laying out 130 strings per frame.
-const glyphs=document.createElement('canvas')
-glyphs.width=36;glyphs.height=130*16
+// A single high-resolution sea chart under the moving boats, whitecaps and birds.
+// Repaint only on resize. Glints and the pointer wake run on the compositor.
 const sky=document.querySelector('#sky')
-let region='cyber'
 export function atmosphere(id){
-  region=id
   document.body.dataset.region=id
-  refresh(sky)
 }
-const stars=Array.from({length:130},(_,i)=>({
-  x:(i*.61803399)%1,y:((i+1)**2*.14159)%1,phase:i*3.15,v:6+i%13,
-  code:((i*373+345)%65535).toString(16).toUpperCase().padStart(4,'0')
-}))
-function paintAtlas(){
-  const c=glyphs.getContext('2d')
-  if(!c)return
-  c.clearRect(0,0,36,glyphs.height)
-  c.font='11px "JetBrains Mono", monospace'
-  c.fillStyle=colors.cyber
-  stars.forEach((s,i)=>c.fillText(s.code,0,i*16+12))
-  refresh(sky)
-}
-paintAtlas()
-document.fonts.ready.then(paintAtlas)
-surface(sky,(c,w,h,t)=>{
-  const ink=colors[region],x=pointer.x,y=pointer.y
-  c.strokeStyle=c.fillStyle=ink;c.lineWidth=1
-  const halo=c.createRadialGradient(x,y,0,x,y,225)
-  halo.addColorStop(0,ink+'21');halo.addColorStop(1,ink+'00')
-  c.fillStyle=halo;c.fillRect(x-225,y-225,450,450)
-  c.fillStyle=ink
-  c.font='11px "JetBrains Mono", monospace'
-  if(region==='cyber'){
-    const a=w*.82+Math.min(40,x*.026),b=h*.34+y*.03,r=Math.min(w*.27,310)
-    c.globalAlpha=.14
-    for(let i=1;i<=5;i++){c.beginPath();c.arc(a,b,r*i/5,0,tau);c.stroke()}
-    for(let i=0;i<48;i++){
-      const dx=Math.sin(tau*i/48),dy=Math.cos(tau*i/48)
-      line(c,a+r*dx,b+r*dy,a+(r-6)*dx,b+(r-6)*dy)
+// Reuse a small grain tile when the mobile address bar or viewport changes size.
+let grain,grainScale
+function tides(){
+  const ctx=sky.getContext('2d')
+  if(!ctx)return
+  const w=sky.clientWidth,h=sky.clientHeight
+  const scale=Math.min(devicePixelRatio,1.5)
+  sky.width=w*scale;sky.height=h*scale
+  ctx.scale(scale,scale)
+  let seed=37
+  function rand(){seed=seed*16807%2147483647;return seed/2147483647}
+  // Speckles, sparse flecks of foam, and a few seams of deeper water.
+  if(!grain||grainScale!==scale){
+    const tile=document.createElement('canvas')
+    tile.width=tile.height=Math.round(256*scale)
+    const brush=tile.getContext('2d')
+    brush.scale(scale,scale)
+    for(let k=0;k<10922;k++){
+      brush.fillStyle=k%2?'#eaffef28':'#134b481d'
+      brush.fillRect(rand()*256,rand()*256,.95,.95)
     }
-    c.translate(a,b);c.rotate(t*.48)
-    for(let i=0;i<20;i++){
-      c.globalAlpha=.085*(1-i/20);c.beginPath();c.moveTo(0,0);c.arc(0,0,r,-i*.027-.027,-i*.027);c.fill()
-    }
-    c.globalAlpha=.32;line(c,0,0,r,0)
-    c.rotate(-t*.48);c.translate(-a,-b)
-    for(const [i,s] of stars.entries()){
-      const u=s.x*w,v=(s.y*h+t*s.v)%(h+80)-40
-      const d=Math.hypot(x-u,y-v)
-      c.globalAlpha=(d<135 ? .43:.105)*(.7+.3*Math.sin(t+s.phase))
-      c.drawImage(glyphs,0,i*16,36,16,Math.round(u+(d<135?(u-x)*.12:0)),Math.round(v)-12,36,16)
-    }
-  }else if(region==='trade'){
-    for(let j=0;j<12;j++){
-      c.globalAlpha=.11
-      c.beginPath()
-      for(let i=0;i<=w+8;i+=8)c.lineTo(i,h*.55+Math.sin(i*.007+t+j*.1)*80+Math.sin(i*.018-t)*19+j*12+Math.max(0,130-Math.abs(x-i))*.17)
-      c.stroke()
-    }
-    c.globalAlpha=.24
-    for(let i=0;i<42;i++)c.fillText((96+Math.sin(i*8.2)*3).toFixed(2),w-((i*176+t*17)%(w+60)),(i*83.4)%h)
-  }else{
-    const ai=region==='ai',points=stars.slice(0,ai?50:35).map(s=>{
-      const u=w*s.x+Math.cos(t*.24+s.phase)*20,v=h*s.y+Math.sin(t*.28+s.v)*27
-      const force=Math.max(0,1-Math.hypot(x-u,y-v)/180)*.32
-      return [u+(x-u)*force,v+(y-v)*force]
-    })
-    for(const [i,[u,v]] of points.entries()){
-      for(let j=0;j<i;j++){
-        const [a,b]=points[j],d=Math.hypot(a-u,b-v)
-        if(d>Math.min(255,w*.25))continue
-        const p=(i*.27+j*.3+t*(ai ? .36:.24))%1
-        c.globalAlpha=.1
-        line(c,u,v,a,b)
-        c.globalAlpha=ai ? .4*Math.pow(Math.sin(Math.PI*p),6):.5
-        if(ai)circle(c,u+(a-u)*p,v+(b-v)*p,2)
-        else c.fillRect(u+(a-u)*p,v+(b-v)*p,6,3)
-      }
-      c.globalAlpha=.45;circle(c,u,v,1.6+Math.sin(t*2+i))
-    }
+    grain=ctx.createPattern(tile,'repeat')
+    grainScale=scale
   }
-},1)
+  ctx.save()
+  ctx.resetTransform()
+  ctx.fillStyle=grain
+  ctx.fillRect(0,0,sky.width,sky.height)
+  ctx.restore()
+  seed=47
+  ctx.fillStyle='#fcf7de8a'
+  for(let i=0;i<w*h/6100;i++){
+    const x=rand()*w,y=rand()*h,len=4+rand()**3*33
+    ctx.beginPath()
+    ctx.moveTo(x,y)
+    ctx.quadraticCurveTo(x+len*.6,y-1.7,x+len,y)
+    ctx.strokeStyle=i%4?'#fff9df75':'#23645c32'
+    ctx.lineWidth=rand()*1.2+.45
+    ctx.stroke()
+    if(!(i%4))ctx.fillRect(x-3,y+4,len*.54,1)
+  }
+}
+new ResizeObserver(tides).observe(sky)
+const ripple=document.createElement('i')
+ripple.className='ripple'
+sky.parentElement.append(ripple)
+let last=0,hover,move,raf
+const clear=el=>{
+  if(!el)return
+  for(const key of ['--rx','--ry','--gx','--gy'])el.style.removeProperty(key)
+}
+function point(){
+  raf=0
+  const {clientX:x,clientY:y,target,pointerType}=move
+  if(!target.isConnected||reduced())return
+  const tile=target.closest('[data-tilt]')
+  if(tile!==hover){clear(hover);hover=tile}
+  if(tile&&pointerType==='mouse'){
+    const r=tile.getBoundingClientRect(),u=(x-r.left)/r.width,v=(y-r.top)/r.height
+    const gain=tile.closest('.vault')?18:5
+    tile.style.setProperty('--rx',(0.5-v)*gain+'deg')
+    tile.style.setProperty('--ry',(u-0.5)*gain+'deg')
+    tile.style.setProperty('--gx',u*100+'%')
+    tile.style.setProperty('--gy',v*100+'%')
+  }else if(target.closest('.map-window')&&performance.now()-last>420&&!move.buttons){
+    last=performance.now()
+    ripple.animate([{transform:`translate3d(${x}px,${y}px,0) scale(.2)`,opacity:.8},
+      {transform:`translate3d(${x}px,${y}px,0) scale(1.4)`,opacity:0}],{duration:950,easing:'ease-out'})
+  }
+}
+document.addEventListener('pointermove',e=>{
+  move=e
+  if(!raf)raf=requestAnimationFrame(point)
+},{passive:true})
