@@ -24,6 +24,7 @@ function explorer(ui,labels,notes,sequential=false) {
     if(sequential && next>seen.size) hint=`Try ${labels[seen.size]} first.`
     else { i=next; seen.add(i); hint='' }
     render()
+    if(hint)ui.retry?.(k)
     if(seen.size===labels.length) ui.pass()
     else if(seen.size>before)ui.reward?.('.readout',before)
   }
@@ -43,6 +44,7 @@ function sequence(ui,steps,order,results){
     render()
     if(path.length===order.length) ui.pass()
     else if(path.length>before)ui.reward?.('.trail',before)
+    else if(k!=='reset')ui.retry?.(k)
   }
   render()
 }
@@ -55,18 +57,20 @@ function checklist(ui,intro,items,correct,submit,success){
     if(k==='submit'){
       const ok=correct.length===selected.size && correct.every(i=>selected.has(i))
       msg=ok?success:'Check each selection against the brief and try again.'
-      if(ok) ui.pass()
-    }else{
-      if(selected.has(+k))selected.delete(+k)
-      else selected.add(+k)
-      msg=`${selected.size} selected`
+      render()
+      if(ok)ui.pass()
+      else ui.retry?.(k)
+      return
     }
+    if(selected.has(+k))selected.delete(+k)
+    else selected.add(+k)
+    msg=`${selected.size} selected`
     render()
   }
   render()
 }
 // Each lab owns one root and its event handlers. All user input stays in this view.
-function mount(root,setup,pass,reset=()=>{},reward=()=>{}) {
+function mount(root,setup,pass,reset=()=>{},{correct,retry}={}) {
   const ui={
     html:markup=>{
       const active=root.ownerDocument.activeElement
@@ -79,7 +83,9 @@ function mount(root,setup,pass,reset=()=>{},reward=()=>{}) {
         ;(next||first||target||root.querySelector('[data-act="reset"]'))?.focus({preventScroll:true})
       }
     },
-    reward:(selector,step)=>reward(root.querySelector(selector),step),
+    reward:(selector,step)=>correct?.(root.querySelector(selector),step),
+    // Some drills replace their controls before giving feedback.
+    retry:key=>retry?.(root.querySelector(key==null?'form button':`[data-act="${key}"]`)),
     find:s=>root.querySelector(s),
     show:html=>{root.querySelector('.readout').innerHTML=html},
     pass

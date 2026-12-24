@@ -13,6 +13,7 @@ const network={
       if(+k<=count) {msg=notes[k]; if(+k===count)count++}
       else msg='Visit '+names[count]+' next.'
       draw()
+      if(+k>before)ui.retry?.(k)
       if(count===7)ui.pass()
       else if(count>before)ui.reward?.('.readout',before)
     }
@@ -45,6 +46,7 @@ const network={
     ui.act=k=>{
       ui.show(['A matches only the first octet. Can you match three?','B matches all 24 prefix bits. Packet forwarded.','C names a different third octet.','D is the fallback. Look for a more specific match.'][k])
       if(k==='1')ui.pass()
+      else ui.retry?.(k)
     }
   },
   firewall(ui){
@@ -58,6 +60,7 @@ const network={
       const checks=['TCP 443','UDP 443','TCP 80'].map(s=>s+' → '+(s===rule.slice(0,2).join(' ')?'Allow':rule[2]))
       draw(checks.join('<br>')+'<br>'+(ok?'Policy passed.':'Only the first packet should pass.'))
       if(ok)ui.pass()
+      else ui.retry?.(k)
     }
     draw()
   },
@@ -90,7 +93,12 @@ const network={
         const stop=fault?fault[0]:4
         if(index===stop){seen.add(mode);msg=fault?fault[1]:msg;index=5}
         else index++
-      }else if(index<5)msg='Try '+labels[index]+' first.'
+      }else if(index<5){
+        msg='Try '+labels[index]+' first.'
+        draw()
+        ui.retry?.(k)
+        return
+      }
       draw()
       if(seen.size===4)ui.pass()
       else if(seen.size>before)ui.reward?.('.readout',before)

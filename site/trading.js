@@ -27,7 +27,10 @@ const trading={
       if(+k===0 && !held && cash<202){draw('Insufficient cash for two units. Reset the account to try again.');return}
       if(+k===0 && !held){held=2;cash-=202;draw('You paid $202 for two units. Now sell them.')}
       else if(+k===1 && held){held=0;cash+=198;draw('You received $198. The spread cost $4 on two units.');ui.pass()}
-      else draw(held?'Sell the two units before buying again.':'Buy before selling in this exercise.')
+      else{
+        draw(held?'Sell the two units before buying again.':'Buy before selling in this exercise.')
+        ui.retry?.(k)
+      }
     }
     draw('Starting cash $500 · Two-unit trades')
   },
@@ -35,8 +38,7 @@ const trading={
     const bars=candles()
     let i=0
     ui.html(chart({interactive:true})+'<div class="stepper">'+button('prev','Previous')+button('next','Next')+'</div>'+output())
-    ui.act=k=>{
-      i=Math.max(0,Math.min(bars.length-1,k==='prev'?i-1:k==='next'?i+1:+k))
+    function draw(k){
       const b=bars[i]
       ui.find('[data-act="prev"]').disabled=i===0
       ui.find('[data-act="next"]').disabled=i===bars.length-1
@@ -45,8 +47,13 @@ const trading={
       const good=b.c>b.o && b.h>=100
       ui.show(`Bar ${i+1} of ${bars.length}<br>Open ${b.o} · High ${b.h} · Low ${b.l} · Close ${b.c}<br>${good?'Green body and a high of at least $100.':'Find a rising candle whose wick reaches $100.'}`)
       if(good) ui.pass()
+      else if(k!=null&&k!=='prev'&&k!=='next')ui.retry?.(k)
     }
-    ui.act('0')
+    ui.act=k=>{
+      i=Math.max(0,Math.min(bars.length-1,k==='prev'?i-1:k==='next'?i+1:+k))
+      draw(k)
+    }
+    draw()
   },
   average(ui){
     const seen=new Set()
@@ -76,6 +83,7 @@ const trading={
         (ok?'Plan meets both conditions.':loss>20?'Reduce size or narrow your stop.':'Raise the target or reduce risk per unit.')+
         '<br>Replay uses each new close in order. Wicks are illustrative.')
       if(play && ok)ui.pass()
+      else if(play)ui.retry?.('place')
     }
     ui.change=(k,v)=>{state[k]=v;draw()}
     ui.act=k=>draw(k==='place')

@@ -11,7 +11,7 @@ import {prepare} from './course.js'
 import {assessment} from './assessment.js'
 import {escapeText as esc,mount} from './widgets.js'
 import {icon} from './art.js'
-import {colors,milestones,soundButton,rank,crest,ring,celebrate,correct,reduced} from './game.js'
+import {colors,milestones,soundButton,rank,crest,ring,celebrate,correct,retry,reduced} from './game.js'
 import {mapView,wireMap} from './map.js'
 import {mountFigure} from './figures.js'
 import { security } from './security.js'
@@ -320,7 +320,7 @@ function practice(){
       '<button class="primary" data-action="case">Try an unseen case →</button>'
     const card=dialog.querySelector('#lab .correct')
     correct(card||next.querySelector('button'),card?dialog.querySelectorAll('.rounds .passed').length-1:2)
-  },()=>{if(!solo)restart()},correct)
+  },()=>{if(!solo)restart()},{correct,retry})
 }
 function challenge(){
   if(!labPassed||practiceOnly||locked(node)||stage!=='practice')return
@@ -357,6 +357,7 @@ function respond(el,key){
       p=store.read();p.last=path.id;panel.pending()
     }
     el.disabled=true
+    retry(el)
     status.textContent=applied?q.hint:q.hints[i]
     dialog.querySelector('.answers button:enabled')?.focus()
     return

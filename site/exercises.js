@@ -23,6 +23,7 @@ function rounds(ui,d){
     const stage=items[i]
     if(+k!==stage.answer){
       ui.show('Try again. '+(stage.explanation||stage.why))
+      ui.retry?.(k)
       return
     }
     solved=true;show()
@@ -55,6 +56,7 @@ function promptLab(ui){
       '<div class="matrix rubric">'+pieces.map(([label],i)=>'<div class="'+(chosen.has(i)?'met':'')+'">'+label+'<b>'+(chosen.has(i)?1:0)+'/1</b></div>').join('')+'</div>'+
       button('run','Test prompt')+output(feedback))
     if(test&&!missing&&gap)ui.pass()
+    else if(test&&missing)ui.retry?.('run')
   }
   ui.act=k=>{
     if(k==='note')index=(index+1)%notes.length

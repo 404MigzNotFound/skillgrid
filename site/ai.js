@@ -20,6 +20,7 @@ const ai={
       ui.html(`<pre>data = [0, 5, 10]\ny = [${forms[index]} for x in data]</pre>`+
         choices(forms,index)+button('run','Run example')+output(run?`y = [${data.map(fn).join(', ')}]`:'Choose an expression. Keep the first item at zero.'))
       if(run && index===1)ui.pass()
+      else if(run)ui.retry?.(index)
     }
     ui.act=k=>{if(k!=='run')index=+k;draw(k==='run')}
     draw()
@@ -39,6 +40,7 @@ const ai={
         ${rows.map(([x,y])=>`<circle cx="${25+x*65}" cy="${140-y*8}" r="5" fill="#24785c"/><text x="${25+x*65}" y="${127-y*8}" text-anchor="middle" fill="var(--text)">(${x}, ${y})</text>`).join('')}</svg>`
       ui.show(`y = ${w}x + (${b}) · MSE ${mse.toFixed(2)}<br>`+(test?`Test MSE ${testLoss.toFixed(2)}<br>${held.map(([x,y],i)=>`x = ${x} · predicted ${predict(x)}, actual ${y} · residual ${errors[i]}`).join('<br>')}`:mse?'Fit the three training points.':'Ready for new examples.'))
       if(test && mse===0)ui.pass()
+      else if(test)ui.retry?.('test')
     }
     ui.change=(k,v)=>{model[k]=v;draw()}
     ui.act=()=>draw(true)
@@ -80,6 +82,7 @@ const ai={
       selected=+k;draw()
       const word=tokens[selected].toLowerCase()
       if(tokens.length>=5 && /\p{L}/u.test(word) && tokens.slice(0,selected).some(t=>t.toLowerCase()===word)) ui.pass()
+      else ui.retry?.(k)
     }
     ui.change('prompt',example)
   },
@@ -109,6 +112,7 @@ const ai={
       draw()
       if(step===expected.length)ui.pass()
       else if(step>before)ui.reward?.('.trail',before)
+      else if(k!=='reset')ui.retry?.(k)
     }
     draw()
   }
