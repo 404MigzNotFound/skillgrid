@@ -102,11 +102,13 @@ const ai={
         output(message)+(options[step]?choices(options[step]):'')+button('reset','Start over'))
     }
     ui.act=k=>{
+      const before=step
       if(k==='reset'){step=0;message='Check both calendars before sending.'}
       else if(+k===expected[step])message=results[step++]
       else message=warnings[step]+' '+(results[step-1]||'')
       draw()
       if(step===expected.length)ui.pass()
+      else if(step>before)ui.reward?.('.trail',before)
     }
     draw()
   }

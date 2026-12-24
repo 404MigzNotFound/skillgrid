@@ -79,6 +79,18 @@ export function surface(canvas,draw,cap=1.5){
 // Repaint only on resize. Glints and the pointer wake run on the compositor.
 const sky=document.querySelector('#sky')
 export function atmosphere(id){
+  const previous=document.body.dataset.region
+  if(previous===id)return
+  const sea=sky.parentElement
+  sea.querySelector('.last-tide')?.remove()
+  if(previous&&!reduced()&&sea.animate){
+    const tide=document.createElement('div')
+    tide.className='last-tide'
+    tide.style.backgroundImage=getComputedStyle(sea).backgroundImage
+    sea.prepend(tide)
+    const fade=tide.animate({opacity:[1,0]},{duration:370,easing:'ease-out',fill:'both'})
+    fade.onfinish=fade.oncancel=()=>tide.remove()
+  }
   document.body.dataset.region=id
 }
 // Reuse a small grain tile when the mobile address bar or viewport changes size.

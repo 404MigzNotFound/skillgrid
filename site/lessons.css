@@ -204,3 +204,44 @@ dialog:has(.expanded){overflow:visible;animation:none}
 .chip,.tokens button,form button{box-shadow:0 2px #d2c6b4;font-weight:650}
 .chip:active,.tokens button:active,form button:active{box-shadow:none}
 .modal-head{border-radius:18px 18px 0 0}
+
+/* Correct answers get a stamped check where the learner tapped. */
+.rewarded{position:relative;z-index:1;animation:answer-pop .43s var(--spring)}
+.chip.correct:disabled{opacity:1;color:#164d38;border-color:#408663;background:#d8efda;box-shadow:0 3px #98bf9e}
+.check-stamp{position:absolute;right:-7px;top:-10px;width:25px;height:25px;display:grid;place-items:center;pointer-events:none;
+  color:#fffaf0;background:#1c734e;border:2px solid var(--paper);border-radius:50%;box-shadow:0 2px 0 #184d38;
+  animation:stamp .44s .04s var(--spring) both}
+.check-stamp svg{stroke-width:3.2;stroke-dasharray:24;animation:check-ink .29s .11s ease-out both}
+@media(prefers-reduced-motion:reduce){.sparks{display:none}}
+.sparks,.sparks i{position:absolute;top:50%;left:50%;pointer-events:none}
+.sparks i{width:5px;height:10px;border-radius:4px;background:var(--accent);animation:spark .62s ease-out both}
+.sparks i:nth-child(odd){background:#efa927}
+.sparks i:nth-child(3n){background:#269069;width:7px;height:7px;border-radius:50%}
+.rounds .scored{position:relative;overflow:hidden}
+.rounds .scored:after{transform:scaleX(0);content:'';position:absolute;inset:0;background:var(--accent);transform-origin:right;animation:fill-step .43s ease-out both}
+.rounds.answered~.readout{background:#e2eedc;color:#21573e;animation:answer-note .32s ease-out}
+.rounds.answered~.readout b{color:#125237}
+.rounds.answered~[data-act=next],#continue .primary:enabled{animation:answer-note .32s .08s var(--spring) backwards}
+.rounds.answered~[data-act=next]{color:var(--bright)}
+.rounds.dealt~.scenario,.rounds.dealt~.choices,.rounds.dealt~.stack{animation:deal .32s var(--spring)}
+.result:not(.victory) .prize{animation:stamp .5s var(--spring)}
+@keyframes stamp{
+  0%{opacity:0;transform:scale(.35) rotate(-30deg)}
+  57%{opacity:1;transform:scale(1.17) rotate(7deg)}
+  100%{transform:scale(1) rotate(0)}
+}
+@keyframes answer-pop{
+  0%{transform:scale(.95)}
+  42%{transform:scale(1.025) translateY(-3px)}
+  78%{transform:scale(.995)}
+}
+@keyframes check-ink{from{stroke-dashoffset:24}to{stroke-dashoffset:0}}
+@keyframes spark{
+  0%,12%{transform:translate(-50%,-50%) rotate(var(--angle)) translateY(-8px) scale(0);opacity:0}
+  35%{opacity:1}
+  55%{transform:translate(-50%,-50%) rotate(var(--angle)) translateY(-29px) scale(1)}
+  100%{transform:translate(-50%,-50%) rotate(var(--angle)) translateY(calc(-1 * var(--reach))) scale(.25);opacity:0}
+}
+@keyframes fill-step{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@keyframes answer-note{from{opacity:.2;transform:translateY(6px)}}
+@keyframes deal{from{opacity:0;transform:translateX(10px) rotate(1deg)}}
