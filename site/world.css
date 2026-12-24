@@ -1,6 +1,8 @@
 /* The night sky sits behind pigment, engraved routes and raised controls. */
 body{isolation:isolate;background:var(--ground)}
-#sky{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
+#sky{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1;transform:translateZ(0);isolation:isolate;contain:strict}
+.tree,.quest{will-change:opacity}
+.quest:has(.expanded){will-change:auto}
 #header{background:#101418;box-shadow:inset 0 -1px #0006,0 2px 10px #0003}
 .disciplines{background:#101419f5;box-shadow:0 4px 0 #0002}
 .streak svg{transform-origin:50% 94%;animation:flicker 2.3s ease-in-out infinite}
@@ -73,9 +75,10 @@ body{isolation:isolate;background:var(--ground)}
 .watch,.chip{box-shadow:inset 0 1px #ffffff0a,0 3px 0 #090c10}
 .chip:enabled:active{box-shadow:0 1px #06080b}
 .plates canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-.osi-scene .plates .run-toggle{position:absolute;top:0;right:7%;min-height:42px;font:500 12px var(--mono);color:var(--bright);padding:6px;background:#101922bd;border-radius:6px}
+.osi-scene .plates .run-toggle{position:absolute;z-index:1;top:0;right:12%;min-height:44px;font:500 12px var(--mono);color:var(--bright);padding:6px;background:#101922;border-radius:6px}
 .osi-scene .plate.off{opacity:.89;filter:saturate(.8) brightness(.55)}
 .osi-scene button b{margin-right:8px}
+.osi-scene .lead{width:clamp(12px,3cqw,48px)}
 .deck{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:6px}
 .deck b{margin-left:auto;color:var(--bright);font:600 14px var(--mono)}
 .deck button,.modes button{background:#242931;border:1px solid #ffffff24;border-radius:8px;box-shadow:inset 0 1px #ffffff10,0 3px #070b0e;font-weight:600}
@@ -201,7 +204,7 @@ body{isolation:isolate;background:var(--ground)}
 }
 @media(max-width:640px){
   .cartridges{grid-template-columns:100%;gap:24px}
-  .run-toggle{font-size:11px;min-height:40px}
+  .osi-scene .plates .run-toggle{font-size:11px;right:3%}
   .deck button{padding:5px 8px;font-size:12px}
   .deck b{flex-basis:100%;text-align:right}
 }
