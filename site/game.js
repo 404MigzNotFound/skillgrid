@@ -1,8 +1,11 @@
 // The HUD and milestones are projections of the journal, never another save file.
 import {icon} from './art.js'
 
-export const colors={music:'#20704f',cyber:'#C44928',net:'#24688D',trade:'#975813',ai:'#735289'}
+export const colors={software:'#24688D',game:'#C44928',cloud:'#20704f',music:'#20704f',cyber:'#C44928',net:'#24688D',trade:'#975813',ai:'#735289'}
 const featured={
+  software:['API Plaza','Repository Row','Data District','Architecture Summit'],
+  game:['Launch Meadow','Collision Yard','Behavior Forge','Replay Arena'],
+  cloud:['Build Bay','Service Port','Elastic Isles','Release Harbor'],
   music:['Melody Harbor','Harmony Gardens','Symphony Heights','Maestro Summit'],
   cyber:['Security+','CySA+','OSCP+','CISSP'],
   net:['Network+','CCNA','CCNP','CCIE'],

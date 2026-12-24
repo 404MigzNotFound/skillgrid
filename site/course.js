@@ -1,8 +1,10 @@
+import {expansion} from './expansion.js'
 import {musicCourse} from './music-course.js'
 // Keep lesson IDs stable across regrouping. Modules own tier, order and exam tags.
 export function prepare(data) {
   // Keep the published four-track JSON usable by earlier clients.
   if(data.paths.length===4&&!data.paths.some(s=>s.id==='music'))data.paths.push(musicCourse())
+  if(data.paths.some(p=>p.id==='music'))for(const p of expansion())if(!data.paths.some(s=>s.id===p.id))data.paths.push(p)
   for (const s of data.paths) {
     s.modules = s.nodes.map(n=>n.lessons?n:{
       id:n.id, title:n.title, level:n.level, icon:n.icon, lessons:[n]

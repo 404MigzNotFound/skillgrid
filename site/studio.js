@@ -1,10 +1,11 @@
+import {musicianship} from './musicianship.js'
 import {pads,pitch,tuning,white,signature} from './music.js'
 import {soundButton,soundEnabled,instrument,correct,retry} from './game.js'
 
 const shortcuts='zsxdcvgbhnjmq2w3er5t6y7ui'
 const lengths=[1,.5,2,4]
 const durations=['Quarter','Eighth','Half','Whole']
-const modes={staff:'Staff',keys:'Piano',guitar:'Guitar',uke:'Ukulele',pads:'Drums'}
+const modes={staff:'Staff',keys:'Piano',guitar:'Guitar',uke:'Ukulele',pads:'Drums',fifths:'Fifths',rhythm:'Rhythm',ear:'Intervals'}
 const scales={Major:[0,2,4,5,7,9,11],Minor:[0,2,3,5,7,8,10],'Major triad':[0,4,7],'Minor triad':[0,3,7],'Fifth':[0,7]}
 const clefs=`<g fill="currentColor">
   <path fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" d="M39 57c-8-12 11-19 15-6 6 20-28 25-28 5 0-15 23-26 20-43-1-8-9 1-9 9l11 52c2 13-14 14-14 5"/>
@@ -83,6 +84,15 @@ export function mountStudio(root,tell,n){
       ${onStaff?'<div class="score"></div>':''}
       ${strings?fretboard(mode):mode==='pads'?drumPads():piano()}
       <div class="heard"></div></section>`
+    if(musicianship[mode]){
+      const section=root.querySelector('.studio')
+      section.replaceChildren(section.querySelector('.sources'))
+      const body=document.createElement('div')
+      body.className='musicianship'
+      section.append(body)
+      musicianship[mode](body,tell)
+      return
+    }
     frets=strings?.map(()=>0)||[]
     held=[];beat=[];strokes=[];taps=[];rhythm=false
     if(!onStaff&&!strings&&mode!=='pads')root.querySelector('[data-picker="Guide"]')?.querySelector('option:nth-child(2)')?.setAttribute('selected','')
@@ -90,6 +100,7 @@ export function mountStudio(root,tell,n){
     tell(hint()+(guided?'Use the instrument for the challenge.':strings?'Choose frets, then strum your chord.':mode==='pads'?'Tap pads or use 1–4. The strip shows your last eight hits.':onStaff?'Play a key or tap the note to hear it.':'Select a guide or play with your keyboard.'))
   }
   function refresh(){
+    if(musicianship[mode])return
     if(mode==='staff'){
       const shown=guided&&d.instrument==='staff'?target:note
       root.querySelector('.score').innerHTML=drawStaff(shown,acc,value,guided)+
@@ -171,6 +182,7 @@ export function mountStudio(root,tell,n){
   root.onclick=e=>{
     const b=e.target.closest('button,[data-hear]')
     if(!b)return
+    if(b.closest('.musicianship')||!root.contains(b))return
     const k=b.dataset
     if('source' in k){mode=k.source;note=60;shape='Major';tonic=acc=0;value=1;draw();return}
     if('play' in k){if(!e.detail)play(k.play);return}

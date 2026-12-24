@@ -2,7 +2,7 @@
 
 [Open Skillgrid](https://404migznotfound.github.io/skillgrid/) · [Roadmap JSON](site/data/roadmap.json) · [Deployments](https://github.com/404MigzNotFound/skillgrid/actions)
 
-Five tracks span 66 modules, 124 guided labs and 248 quiz questions across four tiers. The original 99 lessons retain their XP and prerequisites. Music adds 25 lessons for a total of 20,600 base XP.
+Eight tracks span 114 modules, 196 guided labs and 392 quiz questions across four tiers for 33,200 base XP. The earlier 124 lessons retain their IDs, prerequisites and XP.
 
 1. **Predict** — Explore the diagram and predict an outcome. Each wrong choice gets a specific hint.
 2. **Practice** — Change the controls and inspect the result. Start over clears the attempt while preserving earned XP.
@@ -16,9 +16,21 @@ Try the live preview before starting. For example, switch off a security layer, 
 
 Click the boat, lighthouse, radio tower and buildings to discover their reactions. Select one of ten portraits in **Profile / Sync**. Your chosen portrait and speed rewards travel with Save Codes and cloud progress. Earlier six-field codes still import.
 
+## Engineering workshops
+
+- [Software Engineering & System Design](https://404migznotfound.github.io/skillgrid/#/software) — compare routing policies under load, replay a Git branch and inspect SQL joins with or without an index.
+- [Game Dev & Physics](https://404migznotfound.github.io/skillgrid/#/game) — launch projectiles, step through jump timing and connect enemy states. Tap a source and destination to wire each transition.
+- [Cloud & DevOps](https://404migznotfound.github.io/skillgrid/#/cloud) — build release pipelines, repair container port mappings and change a replica pool under load.
+
+Each track has 24 lessons. Use the same sandbox in previews, lessons and timed practice. **Check result** evaluates the actions and settings you tried. In recovery exercises, reproduce the failure before applying a fix. Resetting the sandbox clears the local experiment.
+
+The simulations run entirely in the browser with small teaching datasets. They never execute Git commands, run external queries, access containers or deploy infrastructure. The traffic model caps each node at six connections. SQL row counts exclude index construction. The replica model fits a target load within minimum and maximum limits. Certification tags identify related topics. Unreal Engine fundamentals is a study topic.
+
 ## Music studio
 
 Open [Music](https://404migznotfound.github.io/skillgrid/#/music) and enable the speaker to hear the instruments. Tap a piano key to focus the instrument, then use the printed shortcuts for C3–C5. Try the scale and chord guides, select pitches and play them together. The staff shows clefs, key signatures and note lengths. Select **Read rhythm** to identify a duration in 4/4. Choose frets and strum up or down, or tap the drum pads with keys 1–4 to check your tempo. Switch tracks or click away from the instrument to use map shortcuts.
+
+**Fifths** shows the key signature and relative minor. **Rhythm** lets you tap your own percussion hits into a blank 2/4, 3/4, 4/4 or 6/8 bar. **Intervals** plays an isolated pair of notes to identify by ear.
 
 The four tiers group selected theory and practical skills from introductory reading through Grade 8 topics. ABRSM and Trinity tags are approximate study references. These independent exercises do not replace either board's syllabus, repertoire or examinations.
 
@@ -47,6 +59,9 @@ Each module has one or more lessons. Complete all its lessons to fill the node. 
 | Trading | 3 | 3 | 3 | 3 | 24 | 3,950 |
 | Artificial Intelligence | 3 | 3 | 3 | 3 | 22 | 3,500 |
 | Music | 4 | 4 | 4 | 4 | 25 | 4,450 |
+| Software Engineering & System Design | 4 | 4 | 4 | 4 | 24 | 4,200 |
+| Game Dev & Physics | 4 | 4 | 4 | 4 | 24 | 4,200 |
+| Cloud & DevOps | 4 | 4 | 4 | 4 | 24 | 4,200 |
 
 ### Study areas
 
@@ -102,6 +117,13 @@ site/
   map.js                        Island routes, mini-map, camera and input
   arcade.js                     Illustrated lab index, timer and local records
   music-course.js               Music modules added when loading the base roadmap
+  expansion.js                  Three additional static course definitions
+  engineering.js, physics.js,
+  operations.js                 Workshop lessons, targets and diagnostic questions
+  lab-model.js                  State transitions, calculations and objective evaluation
+  workshops.js, workshop-task.js Workshop UI and graded practice
+  explorers.js, musicianship.js Subject-specific interactive figures
+  island-art.js, bench.css      Map landmarks, moving props and shared sandbox styles
   music.js, studio.js           Instrument controller, grand staff and practice controls
   scenery.js, motion.css        Interactive landmark details, motion and lab styles
   avatars.js                    Portrait gallery and profile selection rules

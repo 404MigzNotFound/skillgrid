@@ -17,7 +17,7 @@ const data=prepare(JSON.parse(readFileSync('site/data/roadmap.json','utf8')))
 const nodes=data.paths.flatMap(s=>s.nodes)
 const labs={...security,...network,...trading,...ai}
 test('Roadmap is fully reachable and awards each module exactly once',()=>{
-  assert.deepEqual(data.paths.map(s=>s.id),['cyber','net','trade','ai','music'])
+  assert.deepEqual(data.paths.map(s=>s.id),['cyber','net','trade','ai','music','software','game','cloud'])
   const p=restore(data,'broken JSON')
   for(const s of data.paths){
     assert.ok(s.nodes.length)
@@ -255,4 +255,75 @@ test('Prompt grading checks missing evidence and reacts to the note',()=>{
   ui.act('note');ui.act('run')
   assert.match(html,/weekday.*unknown.*14:15/)
   assert.ok(passed)
+})
+
+import {model,transition,objectives,achieved,dispatch,trajectory,desired,joinRows} from '../site/lab-model.js'
+
+test('Eight paths contain 196 lessons and four playable tiers per track',()=>{
+  assert.equal(nodes.length,196)
+  assert.equal(total(nodes),33200)
+  for(const p of data.paths){
+    for(const tier of data.levels)assert.ok(p.nodes.some(n=>n.level===tier))
+    for(const n of p.nodes)assert.ok(n.points.length>0&&n.points.length<=2)
+  }
+  for(const p of data.paths.slice(5)){
+    assert.equal(p.nodes.length,24)
+    for(const level of data.levels)assert.equal(p.nodes.filter(n=>n.level===level).length,6)
+    for(const {drill} of p.nodes){
+      const goals=objectives(drill),s=model(drill.tool)
+      assert.ok(goals.length>0)
+      for(const k of drill.steps.slice(0,-1))transition(s,k)
+      assert.ok(achieved(s,goals)<goals.length,'Completing a lab needs the final step')
+      transition(s,drill.steps.at(-1))
+      assert.equal(achieved(s,goals),goals.length)
+    }
+  }
+})
+test('Balancing follows active slots, drops excess calls and bypasses drained nodes',()=>{
+  const c=model('traffic').config
+  assert.deepEqual(dispatch({...c,load:3}).routes,[0,1,2])
+  assert.deepEqual(dispatch({...c,load:2,policy:'least'}).routes,[2,1])
+  const spike=dispatch({...c,load:24,health:'off'})
+  assert.ok(!spike.routes.includes(1))
+  assert.equal(spike.drops,16)
+  assert.equal(dispatch({...c,load:24,cache:'on'}).drops,0)
+})
+test('SQL lookup cost and left, inner and full row preservation',()=>{
+  const c=model('tables').config,scan=joinRows(c),index=joinRows({...c,index:'on'})
+  assert.deepEqual(scan.rows,index.rows)
+  assert.ok(index.reads<scan.reads)
+  assert.equal(scan.rows.length,2)
+  assert.equal(joinRows({...c,join:'left'}).rows.length,4)
+  assert.equal(joinRows({...c,join:'full'}).rows.length,5)
+  assert.equal(joinRows({...c,key:'region'}).rows.length,4)
+})
+test('Git, pipeline, port and enemy states reject non-working solutions',()=>{
+  const run=(tool,commands)=>{
+    const s=model(tool)
+    for(const k of commands.split(' '))transition(s,k)
+    return s
+  }
+  assert.equal(run('history','fork commit advance merge').conflict,'merge')
+  assert.equal(run('history','fork commit advance merge resolve').head,'m')
+  assert.equal(run('history','fork commit advance rebase resolve merge').head,'f')
+  assert.equal(run('pipeline','build deploy run').stop,1)
+  assert.equal(run('pipeline','build test scan deploy fault=scan run').stop,2)
+  assert.match(run('ports','busy=on probe').report,/Bind failed/)
+  assert.match(run('ports','app=3000 probe').report,/No listener/)
+  assert.equal(run('enemy','player=85 test').state,'patrol')
+  assert.equal(run('enemy','patrol chase chase attack player=85 test').state,'attack')
+  assert.equal(run('frames','grace=3 frame=4 jump').jumped,false)
+  assert.equal(run('frames','grace=3 frame=3 jump').jumped,true)
+})
+test('Launch trajectories and replica bounds track the sliders',()=>{
+  const c=model('flight').config
+  assert.ok(trajectory({...c,power:10}).path.every(([x])=>x<15.5))
+  assert.equal(trajectory({...c,power:15}).wall,true)
+  assert.equal(trajectory({...c,power:23,gravity:9}).wall,false)
+  const high=trajectory({...c,gravity:8,power:30})
+  assert.ok(high.path.flat().every(Number.isFinite))
+  const scale=model('scale').config
+  assert.equal(desired({...scale,users:161}),5)
+  assert.equal(desired({...scale,min:3,users:0}),3)
+  assert.equal(desired({...scale,max:4,users:400}),4)
 })

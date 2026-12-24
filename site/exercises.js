@@ -65,10 +65,12 @@ function promptLab(ui){
   }
   draw()
 }
+import {practiceWorkshop} from './workshop-task.js'
 import {practiceMusic} from './music.js'
 function exercise(n){
   const d=n.drill
   switch(d.kind){
+    case 'workshop': return ui=>practiceWorkshop(ui,n)
     case 'music': return ui=>practiceMusic(ui,n)
     case 'prompt': return promptLab
     case 'sort':
