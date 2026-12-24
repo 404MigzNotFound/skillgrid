@@ -204,6 +204,8 @@ function decision(root,tell,n){
         paths[j].classList.toggle('signal',i===j)
         paths[j].style.stroke=i===j?(i===row.answer?'var(--bright)':'#a93620'):''
       })
+      if(i===row.answer)rewardChoice(b)
+      else retry(b)
       tell((i===row.answer?'Correct. ':'Try again. ')+(row.why||row.explanation))
     })
     root.querySelector('[data-next]').onclick=()=>{current=(current+1)%cases.length;draw()}
@@ -290,7 +292,7 @@ function checklist(root,tell,n){
     ${options.map((_,i)=>`<g transform="translate(${i*100+50} 30)">
       <circle r="23" stroke="currentColor" fill="var(--panel)" stroke-width="3"/>
       <text fill="currentColor" y="6" font-size="18" text-anchor="middle">${i+1}</text></g>`).join('')}</svg>
-    ${options.map((label,i)=>`<button aria-pressed="false" data-option="${i}"><b>${i+1}</b>${esc(label)}</button>`).join('')}</div>`
+    ${options.map((label,i)=>`<button data-tilt aria-pressed="false" data-option="${i}"><b>${i+1}</b>${esc(label)}</button>`).join('')}</div>`
   const picked=new Set()
   tell(`Select ${correct.length} actions to build a plan.`)
   root.querySelectorAll('[data-option]').forEach((b,i)=>{
@@ -300,6 +302,8 @@ function checklist(root,tell,n){
       b.setAttribute('aria-pressed',String(picked.has(i)))
       root.querySelectorAll('g')[i].style.color=picked.has(i)?correct.includes(i)?'var(--bright)':'#a93620':''
       const good=correct.filter(k=>picked.has(k)).length
+      if(picked.has(i)&&!correct.includes(i)){retry(b);tell('Try again. '+reason);return}
+      if(picked.has(i))rewardChoice(b)
       tell(good===correct.length&&picked.size===good?reason:`${good} of ${correct.length} actions match · ${picked.size-good} to reconsider`)
     }
   })
@@ -334,13 +338,18 @@ function route(root,tell,n){
     tell(steps[i-1][1])
   })
 }
+import {mountStudio} from './studio.js'
+import {correct as rewardChoice,retry} from './game.js'
 export function mountFigure(shell,n){
   const root=shell.querySelector('.figure'),output=shell.querySelector('.caption span')
   const tell=t=>{if(output.textContent!==t)output.textContent=t}
   root.dataset.sim=n.lab
   root.dataset.kind=n.drill?.kind||'explore'
   function reset(){
-    if(['cia','osi'].includes(n.lab))layers(root,tell,n.lab==='osi')
+    if(n.drill?.kind==='music'){
+      if(root.resetStudio)root.resetStudio()
+      else mountStudio(root,tell,n)
+    }else if(['cia','osi'].includes(n.lab))layers(root,tell,n.lab==='osi')
     else if(n.lab==='orders')orderBook(root,tell,range)
     else if(n.lab==='candles')market(root,tell)
     else if(['dot','neural'].includes(n.lab))model(root,tell,n.lab==='neural')

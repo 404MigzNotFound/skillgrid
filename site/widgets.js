@@ -72,10 +72,13 @@ function checklist(ui,intro,items,correct,submit,success){
 // Each lab owns one root and its event handlers. All user input stays in this view.
 function mount(root,setup,pass,reset=()=>{},{correct,retry}={}) {
   const ui={
+    setTarget:(type,target,selected,round)=>root.closest('dialog')?.querySelector('.figure')?.guide?.(type,target,selected,round,k=>ui.act(k)),
+    listen:notes=>root.closest('dialog')?.querySelector('.figure')?.listen?.(notes),
     html:markup=>{
       const active=root.ownerDocument.activeElement
       const id=root.contains(active)?active.dataset.act:undefined
       root.innerHTML=markup
+      for(const tile of root.querySelectorAll('.choices button,.stack button,.answers button'))tile.dataset.tilt=''
       if(id!==undefined){
         const target=Array.from(root.querySelectorAll('[data-act]')).find(b=>b.dataset.act===id&&!b.disabled)
         const next=root.querySelector('.rounds.answered ~ [data-act="next"]')
@@ -83,7 +86,7 @@ function mount(root,setup,pass,reset=()=>{},{correct,retry}={}) {
         ;(next||first||target||root.querySelector('[data-act="reset"]'))?.focus({preventScroll:true})
       }
     },
-    reward:(selector,step)=>correct?.(root.querySelector(selector),step),
+    reward:selector=>correct?.(root.querySelector(selector)),
     // Some drills replace their controls before giving feedback.
     retry:key=>retry?.(root.querySelector(key==null?'form button':`[data-act="${key}"]`)),
     find:s=>root.querySelector(s),

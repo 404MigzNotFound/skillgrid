@@ -131,8 +131,9 @@ test('read/insert races and stale writes converge across devices without write l
   await Promise.all([sync(earned(2)),sync(earned(3))])
   assert.equal(db.rows.get('one').progress.done.length,4)
   assert.equal(db.rows.get('one').revision,4)
+  await sync(earned(4))
   assert.deepEqual((await sync(a)).done,nodes.map(n=>n.id))
-  assert.equal(db.rows.get('one').revision,4)
+  assert.equal(db.rows.get('one').revision,5)
   await reconcile(data,db,'two',b)
   assert.deepEqual(db.rows.get('two').progress.done,b.done)
 })
@@ -216,4 +217,26 @@ test('only browser-safe key types enable cloud, redirects stay in the Pages subd
   assert.equal(calls[1][0],'signInWithPassword')
   assert.deepEqual(calls[2],['signInWithOAuth',{provider:'github',options:{redirectTo}}])
   assert.deepEqual(calls[3],['signOut',{scope:'local'}])
+})
+
+test('profile choices and one-time speed rewards survive codes and cloud merges',async()=>{
+  const id=nodes[4].id,older=earned(4),newer=earned(4)
+  older.avatar={id:3,at:10}
+  newer.avatar={id:9,at:11}
+  older.speed[id]=15
+  newer.speed[id]=10
+  const combined=merge(data,older,newer)
+  assert.deepEqual(combined.avatar,newer.avatar)
+  assert.deepEqual(merge(data,newer,older),combined)
+  assert.equal(progress(data,combined).xp,nodes[4].xp+15)
+  assert.deepEqual(await decodeCode(data,await encodeCode(data,combined)),combined)
+  const disk=memory()
+  journal(data,disk).adopt(older)
+  journal(data,disk).adopt(newer)
+  assert.deepEqual(journal(data,disk).read(),combined)
+  assert.equal(journal(data,disk,undefined,'other').read().avatar,null)
+  const row=snapshot(data,combined)
+  assert.throws(()=>validated(data,{...row,avatar:{id:10,at:11}}))
+  assert.throws(()=>validated(data,{...row,speed:{[id]:9999}}))
+  assert.throws(()=>validated(data,{...row,speed:{[nodes[1].id]:5}}))
 })

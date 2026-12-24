@@ -65,9 +65,11 @@ function promptLab(ui){
   }
   draw()
 }
+import {practiceMusic} from './music.js'
 function exercise(n){
   const d=n.drill
   switch(d.kind){
+    case 'music': return ui=>practiceMusic(ui,n)
     case 'prompt': return promptLab
     case 'sort':
     case 'case': return ui=>rounds(ui,d)

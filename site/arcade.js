@@ -41,12 +41,13 @@ export function stopwatch(el,n,expire){
 }
 
 const props={
+  music:['books','screen','pass','globe','bars','model','chip','mail'],
   cyber:['lock','mail','key','pass','globe','screen','server','books'],
   net:['server','screen','globe','pass','mail','model','chip','books'],
   trade:['coins','books','bars','server','screen','globe','pass','chip'],
   ai:['model','screen','server','bars','coins','books','chip','globe']
 }
-export function board(path,n,tiers,levels,progress,times,locked,figure){
+export function board(path,n,tiers,levels,progress,times,locked,figure,streak){
   const rows=path.nodes.filter(item=>item.level===n.level)
   const best=times.best(n.id),score=progress.scores[n.id],difficulty=levels.indexOf(n.level)+1
   const chapter=String(rows.indexOf(n)+1).padStart(2,'0')
@@ -57,16 +58,18 @@ export function board(path,n,tiers,levels,progress,times,locked,figure){
         <summary>Choose lab <span>${chapter} of ${rows.length}</span> ${icon('down',16)}</summary>
         <div class="lab-choices">${rows.map((item,i)=>{
           const prop=props[path.id][(i+2*(difficulty-1))%8]
-          return `<button class="lab-choice" data-lab="${item.id}" aria-pressed="${item.id===n.id}">
-            <img src="./islands/${prop}.webp" alt="" width="54" height="43">
-            <span><strong>${esc(item.title)}</strong><small>${item.minutes} min${progress.done.includes(item.id)?' · Completed':''}</small></span>
+          return `<button class="lab-choice" data-tilt data-lab="${item.id}" aria-pressed="${item.id===n.id}">
+            ${path.id==='music'?'<span class="music-mini">'+icon('music',25)+'</span>':`<img src="./islands/${prop}.webp" alt="" width="54" height="43">`}
+            <span><strong>${esc(item.title)}</strong><small>${item.minutes} min${progress.done.includes(item.id)?'<em class="mastered">Mastered</em>':''}</small></span>
             ${icon(progress.done.includes(item.id)?'check':'arrow',18)}</button>`
         }).join('')}</div>
       </details>
     </div>
     <article class="labcard">
       <div class="lab-number"><span>Lab ${chapter}</span><span class="stars" aria-label="Difficulty ${difficulty} of 4">${[1,2,3,4].map(k=>icon('star',15,k<=difficulty)).join('')}</span></div>
-      <h2>${esc(n.title)}</h2>
+      <div class="lab-banner"><div><h2>${esc(n.title)}</h2>
+      <div class="mission-flags"><small>Target · ${budget(n)}s</small>${progress.done.includes(n.id)?'<small>Mastered</small>':''}${streak>=2?'<small>Hot streak · '+streak+' days</small>':''}${best?'<small>Personal best</small>':''}</div></div>
+      <img alt="" src="./${path.id==='music'?'':'islands/'}${path.id}${difficulty>1?'-'+(difficulty-1):''}.webp"></div>
       <p>${esc(n.summary)}</p>
       ${figure}
       <div class="record"><span>${icon('trophy',16)} ${score==null?'No quiz score':score+' / 2 quiz'}</span>
@@ -74,7 +77,7 @@ export function board(path,n,tiers,levels,progress,times,locked,figure){
       </div>
       <div class="modes"><button class="primary" data-quick="${n.id}">${icon('play',15,true)} Quick play</button>
         <button class="watch" data-timed="${n.id}">${icon('timer',18)} Timed challenge</button></div>
-      <div class="quest-link"><small>Practice runs keep your XP unchanged.</small>
+      <div class="quest-link"><small>${progress.speed[n.id]?'Speed bonus earned · +'+progress.speed[n.id]+' XP':progress.done.includes(n.id)?'First timed clear · up to +15 XP':'Complete the quest to unlock speed XP.'}</small>
         <button data-open="${n.id}">${locked(n)?'Preview quest':score==null?'Start quest':'Review quest'} ${icon('right',17)}</button>
       </div>
     </article>

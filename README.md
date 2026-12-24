@@ -2,7 +2,7 @@
 
 [Open Skillgrid](https://404migznotfound.github.io/skillgrid/) · [Roadmap JSON](site/data/roadmap.json) · [Deployments](https://github.com/404MigzNotFound/skillgrid/actions)
 
-50 modules across four tiers contain 99 guided labs, 198 questions and 16,150 XP. The four-track curriculum keeps all 72 earlier lessons and adds 27 new ones.
+Five tracks span 66 modules, 124 guided labs and 248 quiz questions across four tiers. The original 99 lessons retain their XP and prerequisites. Music adds 25 lessons for a total of 20,600 base XP.
 
 1. **Predict** — Explore the diagram and predict an outcome. Each wrong choice gets a specific hint.
 2. **Practice** — Change the controls and inspect the result. Start over clears the attempt while preserving earned XP.
@@ -12,9 +12,17 @@
 
 Each discipline has four islands, one per tier. Drag to explore, pinch or use the zoom buttons to look closer, and jump between islands on the mini-map. Choose a building’s label to open a module. Small circular stops open related lessons or a practice drill. Crowns mark the end of each tier. Use WASD or the arrow keys to move between quests, Enter to start and Escape to close the active view. A list view is also available.
 
-Try the live preview before starting. For example, switch off a security layer, pause a packet in transit, drag an order line or change a model weight. **Watch Visual Briefing** loads a captioned local video and lesson notes on demand.
+Try the live preview before starting. For example, switch off a security layer, pause a packet in transit, drag an order line or change a model weight. **Watch Visual Briefing** loads a captioned local video with notes or illustrated lesson cards for Music.
 
-In **Labs**, select an exercise from the illustrated index to try its live preview. On phones, tap **Choose lab** to open the index. **Quick play** goes straight to the exercise. Timed challenges allow ten seconds per estimated lesson minute, with a 45-second minimum. Restarting creates a fresh attempt. Both modes leave XP and quiz checkpoints untouched. Personal best times are local to this browser, profile and reset period. Use the quest link to return to the graded path.
+Click the boat, lighthouse, radio tower and buildings to discover their reactions. Select one of ten portraits in **Profile / Sync**. Your chosen portrait and speed rewards travel with Save Codes and cloud progress. Earlier six-field codes still import.
+
+## Music studio
+
+Open [Music](https://404migznotfound.github.io/skillgrid/#/music) and enable the speaker to hear the instruments. Tap a piano key to focus the instrument, then use the printed shortcuts for C3–C5. Try the scale and chord guides, select pitches and play them together. The staff shows clefs, key signatures and note lengths. Select **Read rhythm** to identify a duration in 4/4. Choose frets and strum up or down, or tap the drum pads with keys 1–4 to check your tempo. Switch tracks or click away from the instrument to use map shortcuts.
+
+The four tiers group selected theory and practical skills from introductory reading through Grade 8 topics. ABRSM and Trinity tags are approximate study references. These independent exercises do not replace either board's syllabus, repertoire or examinations.
+
+In **Labs**, select an exercise from the illustrated index to try its live preview. On phones, tap **Choose lab** to open the index. **Quick play** goes straight to the exercise. Timed challenges allow ten seconds per estimated lesson minute, with a 45-second minimum. Restarting creates a fresh attempt. Quick play leaves XP unchanged. After completing a quest, the first timed clear can award 5, 10 or 15 bonus XP. The multiplier grows with consecutive correct steps and resets on a miss. Finishing within 60% of the target allows up to 3×, within 85% up to 2×, and otherwise 1×. Practice never advances quiz checkpoints. Personal best times are local to this browser, profile and reset period. Use the quest link to return to the graded path.
 
 **Vault** opens your collection of trophies and study badges. Select a medal to see its requirements and progress. Study badges link back to their corresponding tier.
 
@@ -38,6 +46,7 @@ Each module has one or more lessons. Complete all its lessons to fill the node. 
 | Networking | 3 | 3 | 3 | 3 | 26 | 4,250 |
 | Trading | 3 | 3 | 3 | 3 | 24 | 3,950 |
 | Artificial Intelligence | 3 | 3 | 3 | 3 | 22 | 3,500 |
+| Music | 4 | 4 | 4 | 4 | 25 | 4,450 |
 
 ### Study areas
 
@@ -92,6 +101,10 @@ site/
   world.css                     Map, stage, arcade and vault surfaces
   map.js                        Island routes, mini-map, camera and input
   arcade.js                     Illustrated lab index, timer and local records
+  music-course.js               Music modules added when loading the base roadmap
+  music.js, studio.js           Instrument controller, grand staff and practice controls
+  scenery.js, motion.css        Interactive landmark details, motion and lab styles
+  avatars.js                    Portrait gallery and profile selection rules
   vault.js                      Study badges, collectible medals and inspection
   live.js                       Packet effects, encapsulation and order replay
   figures.js                    Ungraded interactive lesson previews

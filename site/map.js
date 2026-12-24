@@ -1,3 +1,4 @@
+import {decorations,animateWorld} from './scenery.js'
 import {icon} from './art.js'
 import {reduced} from './game.js'
 
@@ -39,10 +40,13 @@ function route(ps,mini=false){
   </svg>`
 }
 function scenery(id,index,active){
-  const file='./islands/'+id+(index?'-'+index:'')+'.webp'
+  const file=(id==='music'?'./':'./islands/')+id+(index?'-'+index:'')+'.webp'
   return `<div class="shoal" aria-hidden="true"></div>
+    <div class="scene">
     <img class="island" ${active?'src="'+file+'" fetchpriority="high"':'data-src="'+file+'"'} width="1760" height="1408" alt="" draggable="false">
-    <span class="skiff" aria-hidden="true"></span>
+    ${decorations(id,index)}</div>
+    <button type="button" data-prop="boat" class="skiff" aria-label="Splash the sailboat"><span aria-hidden="true"><i></i><i></i></span></button>
+    <div class="breeze" aria-hidden="true"><i></i><i></i><i></i></div>
     <svg class="gulls" viewBox="0 0 80 54" aria-hidden="true">
       <path d="M7 17q9-3 13 6 6-9 16-6M46 4q6-1 10 5 5-6 12-5M39 33q7-3 11 5 5-7 13-5"/>
     </svg>`
@@ -80,6 +84,7 @@ export function wireMap(root,id,focus=false){
   sizing=visible=null
   const view=root.querySelector('.map-window')
   if(!view)return
+  animateWorld(view)
   const plane=view.querySelector('.canvas')
   const zoomOut=view.querySelector('[data-zoom=out]'),zoomIn=view.querySelector('[data-zoom=in]')
   const index=Number(view.dataset.region),overview=view.querySelector('.minimap i')
@@ -87,6 +92,7 @@ export function wireMap(root,id,focus=false){
   visible=new IntersectionObserver(entries=>{
     for(const {target,isIntersecting} of entries){
       target.classList.toggle('offstage',!isIntersecting)
+      for(const prop of target.querySelectorAll('[data-prop]'))prop.tabIndex=isIntersecting?0:-1
       const image=target.querySelector('img[data-src]')
       if(isIntersecting&&image){image.src=image.dataset.src;image.removeAttribute('data-src')}
     }
@@ -115,12 +121,12 @@ export function wireMap(root,id,focus=false){
   function reset(glide=true){camera={x:focusTier(),y:0,z:1};paint(glide)}
   function center(node){
     const w=plane.clientWidth,h=plane.clientHeight
-    const z=small.matches?Math.max(1,camera.z):Math.max(1.1,camera.z)
+    const z=Math.max(small.matches?1.04:1.1,camera.z)
     const island=node.closest('.islet'),land=node.closest('.district')
     const cluster=node.closest('.stops')||node
     const x=land.offsetLeft+island.offsetLeft+cluster.offsetLeft
     const y=island.offsetTop+cluster.offsetTop
-    const home=small.matches&&z<=1
+    const home=small.matches&&z<=1.04
     const extent=h*(z>1.12 ? .42:.13)
     camera={x:home?-land.offsetLeft:(w/2-x)*z,
       y:home?0:clamp((h/2-y)*z,-extent,extent),z}

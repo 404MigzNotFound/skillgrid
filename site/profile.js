@@ -1,3 +1,4 @@
+import {gallery,names} from './avatars.js'
 import {progress} from './core.js'
 import {encodeCode,decodeCode,merge} from './progress.js'
 import {configStatus,connect} from './cloud.js'
@@ -79,6 +80,7 @@ export function profilePanel({dialog,modal,data,read,apply,switchUser,hasStorage
       return
     }
     modal('Profile / Sync',`<section class="modal-body account">
+      ${gallery(read().avatar?.id)}
       <div class="account-progress">${stats()}</div>
       <div class="account-box">
         <div class="account-line"><span class="account-name"></span><span class="sync-state" role="status"></span></div>
@@ -112,12 +114,22 @@ export function profilePanel({dialog,modal,data,read,apply,switchUser,hasStorage
       form.elements.password.value=''
     })
     scope.addEventListener('click',e=>{
+      const face=e.target.closest('[data-avatar]')
+      if(face){
+        const p=read(),id=Number(face.dataset.avatar)
+        apply({...p,avatar:{id,at:Math.max(Date.now(),(p.avatar?.at||0)+1)}},true)
+        find('[data-avatar="'+id+'"]').focus({preventScroll:true})
+        feedback(names[id]+' selected.')
+        return
+      }
       const action=e.target.closest('[data-sync-action]')?.dataset.syncAction
       if(action)run(action,scope)
     })
   }
   function update(){
     if(showing()){
+      const box=find('.faces')
+      if(box&&Number(box.querySelector('[aria-pressed=true]').dataset.avatar)!==(read().avatar?.id??0))box.outerHTML=gallery(read().avatar?.id)
       const open=find('.by-path').open
       find('.account-progress').innerHTML=stats()
       find('.by-path').open=open

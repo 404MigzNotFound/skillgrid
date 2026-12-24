@@ -1,8 +1,9 @@
 // The HUD and milestones are projections of the journal, never another save file.
 import {icon} from './art.js'
 
-export const colors={cyber:'#C44928',net:'#24688D',trade:'#975813',ai:'#735289'}
+export const colors={music:'#20704f',cyber:'#C44928',net:'#24688D',trade:'#975813',ai:'#735289'}
 const featured={
+  music:['Melody Harbor','Harmony Gardens','Symphony Heights','Maestro Summit'],
   cyber:['Security+','CySA+','OSCP+','CISSP'],
   net:['Network+','CCNA','CCNP','CCIE'],
   trade:['SIE','CMT I & II','CMT III','FRM & CQF'],
@@ -61,9 +62,19 @@ function play(notes,volume=.035,length=.15,sweep=1,delay=0){
     })
   }catch{} // The workbench also works when audio is unavailable.
 }
+// Short two-reed harbour horn, routed through the same mute bus as all feedback.
+let lastHorn=-Infinity
+export function boatHorn(){
+  const now=performance.now()
+  if(!enabled||now-lastHorn<450)return
+  lastHorn=now
+  play([208],.069,.67,1.016)
+  play([211],.038,.59,.988)
+  play([415],.014,.5,.993)
+}
 document.addEventListener('pointerover',e=>{
   const b=e.target.closest('button:enabled')
-  if(!b||e.pointerType!=='mouse'||b.contains(e.relatedTarget)||performance.now()-lastTick<75||!audio)return
+  if(!b||b.closest('.studio,[data-prop]')||e.pointerType!=='mouse'||b.contains(e.relatedTarget)||performance.now()-lastTick<75||!audio)return
   lastTick=performance.now()
   play([1050],.012,.043)
 })
@@ -74,10 +85,13 @@ document.addEventListener('click',e=>{
     enabled=!enabled
     if(bus)bus.gain.setTargetAtTime(enabled?1:0,audio.currentTime,.008)
     try{localStorage.setItem(soundKey,enabled?'on':'off')}catch{}
-    b.setAttribute('aria-pressed',String(enabled))
-    b.title=(enabled?'Mute':'Enable')+' sound effects'
-    b.innerHTML=icon(enabled?'sound':'mute',20)
+    for(const toggle of document.querySelectorAll('[data-sound]')){
+      toggle.setAttribute('aria-pressed',String(enabled))
+      toggle.title=(enabled?'Mute':'Enable')+' sound effects'
+      toggle.innerHTML=icon(enabled?'sound':'mute',20)
+    }
   }
+  if(b.closest('.studio,[data-prop]'))return
   play([172],.063,.106,.34)
   play([826],.016,.042,.45)
 },true)
@@ -94,9 +108,14 @@ motion.addEventListener('change',stopNudge)
 export function retry(target){
   if(!target?.isConnected)return
   stopNudge()
+  clearCombo()
+  const meter=document.querySelector('.countdown .combo')
+  if(meter)meter.textContent='1× combo'
+  target.classList.add('try-again')
+  setTimeout(()=>target.classList.remove('try-again'),660)
   const now=performance.now()
   if(enabled&&now-lastRetry>200){
-    play([392,329.63],.026,.21,1,.025)
+    play([172],.063,.106,.34)
     lastRetry=now
   }
   if(reduced()||!target.animate)return
@@ -106,14 +125,12 @@ export function retry(target){
   nudge.onfinish=e=>{if(nudge===e.target)nudge=null}
 }
 
-// A short ascending interval for each solved step. The final quest keeps its
-// own longer fanfare, and only the journal can award XP.
-export function correct(target,step=0){
+// Each solved step lights up the card. Only the journal can award XP.
+export function correct(target){
   if(!target?.isConnected||target.querySelector('.check-stamp'))return
   stopNudge()
-  const scale=[523.25,587.33,659.25,783.99,880,1046.5,1174.66]
-  const note=scale[Math.max(0,Math.min(step,scale.length-1))]
-  play([note,note*1.5],.037,.26,1,.025)
+  instrument([60,64,67],'keys',.36,.023)
+  cheer(target)
   target.classList.add('rewarded')
   const mark=document.createElement('span')
   mark.className='check-stamp'
@@ -158,4 +175,77 @@ export function celebrate(result,xp,boss,award='',beam=false){
       {duration:700+Math.random()*500,easing:'ease-out',fill:'forwards'})
   }
   setTimeout(()=>burst.remove(),1500)
+}
+
+export const soundEnabled=()=>enabled
+// User-triggered, isolated notes, simultaneities and percussion only.
+// Each voice has a finite release, including on navigation or a lost keyup.
+export function instrument(pitches,mode='keys',duration=1,strum=0){
+  if(!enabled||!window.AudioContext)return
+  play([])
+  if(!audio||!bus)return
+  const t=audio.currentTime
+  const voice=(f,at,amp,len,type='sine',end=f)=>{
+    const osc=audio.createOscillator(),env=audio.createGain()
+    osc.type=type
+    osc.frequency.setValueAtTime(f,at)
+    osc.frequency.exponentialRampToValueAtTime(end,at+len*.75)
+    env.gain.setValueAtTime(.0001,at)
+    env.gain.exponentialRampToValueAtTime(amp,at+.006)
+    env.gain.exponentialRampToValueAtTime(.0001,at+len)
+    osc.connect(env).connect(bus);osc.start(at);osc.stop(at+len+.01)
+  }
+  if(!pitches.length){
+    if(mode==='kick'||mode==='tom')voice(mode==='kick'?150:245,t,.24,.45,'sine',mode==='kick'?42:110)
+    if(mode==='hat'||mode==='snare'){
+      const noise=audio.createBufferSource(),length=mode==='hat'?.105:.21
+      const buffer=audio.createBuffer(1,Math.round(audio.sampleRate*length),audio.sampleRate),wave=buffer.getChannelData(0)
+      for(let i=0;i<wave.length;i++)wave[i]=(Math.random()-.5)*.4*Math.exp(-6*i/wave.length)
+      const filter=audio.createBiquadFilter()
+      filter.type='highpass';filter.frequency.value=mode==='hat'?7400:1900
+      noise.buffer=buffer;noise.connect(filter).connect(bus);noise.start(t)
+      if(mode==='snare')voice(190,t,.13,.15,'triangle',134)
+    }
+    return
+  }
+  const gain=.134/Math.sqrt(pitches.length)
+  pitches.forEach((m,i)=>{
+    const start=t+i*strum,hz=440*2**((m-69)/12),len=duration*(mode==='uke'?.78:mode==='guitar'?1.26:1.54)
+    voice(hz,start,gain,len,mode==='keys'?'sine':'triangle')
+    voice(hz*2.001,start,gain*.38,len*.59)
+    voice(hz*3.004,start,gain*(mode==='keys'?.14:.32),len*.28)
+  })
+}
+
+let chain=0
+export function clearCombo(){chain=0}
+export function nextCombo(){
+  chain++
+  const x=Math.min(3,chain)
+  const meter=document.querySelector('.countdown .combo')
+  if(meter)meter.textContent=x===3?'3× hot streak':x+'× combo'
+  return x
+}
+function cheer(target){
+  const combo=nextCombo()
+  const section=target.closest('.modal-body,.stage')||target
+  if(reduced())return
+  section.animate([{boxShadow:'inset 0 0 0 0 transparent'},{boxShadow:'inset 0 0 26px #35976152',offset:.23},{boxShadow:'inset 0 0 0 0 transparent'}],{duration:560})
+  const wrap=target.closest('dialog')||document.body
+  wrap.querySelector('.cheer')?.remove()
+  const tag=document.createElement('div')
+  tag.className='cheer'
+  tag.setAttribute('aria-hidden','true')
+  tag.textContent=['','Spot on!','On a roll! 2×','Unstoppable! 3×'][combo]
+  const r=target.getBoundingClientRect()
+  tag.style.left=Math.max(100,Math.min(innerWidth-100,r.left+r.width*.5))+'px'
+  tag.style.top=Math.max(48,Math.min(innerHeight-50,r.top-10))+'px'
+  wrap.append(tag)
+  for(let i=0;i<15;i++){
+    const dot=document.createElement('i')
+    tag.append(dot)
+    const a=Math.PI*2*i/15,d=45+Math.random()*66
+    dot.animate([{transform:'scale(.3)'},{opacity:1,offset:.35},{transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d+18}px) rotate(320deg)`,opacity:0}],{duration:740,easing:'ease-out',fill:'forwards'})
+  }
+  setTimeout(()=>tag.remove(),1050)
 }

@@ -17,7 +17,7 @@ const data=prepare(JSON.parse(readFileSync('site/data/roadmap.json','utf8')))
 const nodes=data.paths.flatMap(s=>s.nodes)
 const labs={...security,...network,...trading,...ai}
 test('Roadmap is fully reachable and awards each module exactly once',()=>{
-  assert.equal(data.paths.length,4)
+  assert.deepEqual(data.paths.map(s=>s.id),['cyber','net','trade','ai','music'])
   const p=restore(data,'broken JSON')
   for(const s of data.paths){
     assert.ok(s.nodes.length)
@@ -88,6 +88,7 @@ for(const n of data.paths.flatMap(s=>s.nodes))test(n.lab+' needs interaction and
 
 test('Preserve original XP, never auto-complete intervening lessons or bypass them',()=>{
   for(const s of data.paths){
+    if(!s.nodes.some(n=>n.legacy))continue
     for(let count=1;count<=6;count++){
       const old=s.nodes.filter(n=>n.legacy<=count)
       const ids=old.map(n=>n.id)

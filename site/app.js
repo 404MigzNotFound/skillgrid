@@ -1,3 +1,5 @@
+import {studioShortcut} from './studio.js'
+import {portrait} from './avatars.js'
 import {atmosphere} from './world.js'
 import {prepareTabs} from './tabs.js'
 import {board,records,budget,seconds,stopwatch} from './arcade.js'
@@ -11,7 +13,7 @@ import {prepare} from './course.js'
 import {assessment} from './assessment.js'
 import {escapeText as esc,mount} from './widgets.js'
 import {icon} from './art.js'
-import {colors,milestones,soundButton,rank,crest,ring,celebrate,correct,retry,reduced} from './game.js'
+import {clearCombo,nextCombo,colors,milestones,soundButton,rank,crest,ring,celebrate,correct,retry,reduced} from './game.js'
 import {mapView,wireMap} from './map.js'
 import {mountFigure} from './figures.js'
 import { security } from './security.js'
@@ -59,7 +61,7 @@ function soundAndStats(){
     <span class="streak" title="Daily streak · ${streak} days">${icon('flame',20,true)}${streak}</span>
     <button class="medals" data-page="trophy" title="${recent?'Latest study badge · '+recent.name:'Study badges'}" aria-label="${badges.length} study badges">${icon('medal',21)}${badges.length}${recent?`<span class="latest">${recent.name}</span>`:''}</button>
     ${soundButton()}
-    <button data-action="profile" class="profile" aria-label="Profile / Sync">${icon('user',18)}</button>
+    <button data-action="profile" class="profile" aria-label="Profile / Sync">${portrait(p.avatar?.id)}</button>
   </div>`
 }
 function render(focus=false,action){
@@ -103,7 +105,7 @@ function tiers(){
 }
 function roadmap(){
   const map=mapView({tiers:bosses(),selected:node,done,
-    number:m=>number(path.modules.indexOf(m)+1),status:m=>complete(m)?'done':locked(pick(members(m)))?'locked':'ready',
+    number,status:m=>complete(m)?'done':locked(pick(members(m)))?'locked':'ready',
     list})
   return `<div class="workspace"><section class="tree" aria-label="Quest map">${paths()}
     <div class="tree-head">${tiers()}<span class="path-progress">${ring(path.nodes.filter(done).length,path.nodes.length)}${path.nodes.filter(done).length}/${path.nodes.length}</span>
@@ -138,7 +140,7 @@ function detail(){
   </div>`
 }
 function directory(){
-  return board(path,node,tiers(),levels(),p,times(),locked,figure())
+  return board(path,node,tiers(),levels(),p,times(),locked,figure(),progress(data,p).streak)
 }
 function awards(){
   return vault(data,p,collection())
@@ -234,6 +236,7 @@ function restart(){
   if(next)next.innerHTML='<button class="primary" disabled>Complete the lab to continue</button>'
 }
 function start(n,push=true,restoreStage){
+  clearCombo()
   stopRun()
   app.querySelector('.briefing')?.remove()
   node=n
@@ -250,7 +253,7 @@ function start(n,push=true,restoreStage){
   else predict()
 }
 function options(q,key){
-  return `<div class="stack answers">${q.choices.map((choice,i)=>`<button class="chip" data-${key}="${i}">${String.fromCharCode(65+i)} · ${esc(choice)}</button>`).join('')}</div><p role="status"></p>`
+  return `<div class="stack answers">${q.choices.map((choice,i)=>`<button class="chip" data-tilt data-${key}="${i}">${String.fromCharCode(65+i)} · ${esc(choice)}</button>`).join('')}</div><p role="status"></p>`
 }
 function predict(){
   const n=node,q=n.quizzes[0]
@@ -263,14 +266,15 @@ function predict(){
     <h3>${q.question}</h3>${options(q,'predict')}
     <div id="continue"></div>${tags(n)}</div>`)
 }
-// Arcade play uses only the lab controller. It never opens an assessment,
-// consumes a checkpoint, writes XP or calls the cloud save queue.
+// Practice leaves quiz checkpoints alone. Only a first qualifying timed clear
+// of a previously completed lesson can add a capped bonus.
 function training(n,mode,push=true){
   stopRun()
   node=n
   stage='practice'
   practiceOnly=true
-  solo={mode}
+  clearCombo()
+  solo={mode,epoch:store.epoch,eligible:done(n)}
   route(push)
   practice()
 }
@@ -279,6 +283,18 @@ function finishRun(expired=false){
   const {clock,mode}=solo
   const ms=expired?null:clock?.elapsed()
   if(clock&&!expired&&ms==null)return
+  const combo=expired?0:nextCombo()
+  let bonus=0
+  if(ms&&solo.eligible&&store.epoch===solo.epoch){
+    const snapshot=store.read()
+    if(store.epoch===solo.epoch&&snapshot.done.includes(node.id)&&!snapshot.speed[node.id]){
+      const fraction=ms/(1000*budget(node))
+      bonus=5*Math.min(combo,fraction<=.6?3:fraction<=.85?2:1)
+      p=store.adopt({...snapshot,speed:{...snapshot.speed,[node.id]:bonus}})
+      p.last=path.id
+      panel.pending()
+    }
+  }
   const message=expired?'Try the same mission again or practice without the clock.':
     clock?times().save(node.id,ms):'Free practice complete. Your quest progress is unchanged.'
   stopRun()
@@ -286,10 +302,11 @@ function finishRun(expired=false){
   modal(expired?'Time’s up':'Mission clear',`<div class="modal-body result">
     <div class="prize">${icon(expired?'timer':'check',38)}</div>
     <h2>${ms?seconds(ms):esc(node.title)}</h2><p>${message}</p>
+    ${ms?'<strong class="prize-text">'+combo+'× combo · '+(bonus?'+'+bonus+' XP speed bonus':p.speed[node.id]?'Bonus already earned':'Finish the quest to earn speed XP')+'</strong>':''}
     <button class="primary" data-${mode}="${node.id}">Play again</button>
     ${mode==='timed'?`<button class="chip" data-quick="${node.id}">Practice without a timer</button>`:''}
     <button class="chip" data-action="close">Back to ${screen==='map'?'skill tree':'arcade'}</button></div>`)
-  if(!expired)celebrate(dialog.querySelector('.result'),0,false,'Mission clear')
+  if(!expired)celebrate(dialog.querySelector('.result'),bonus,false,'Mission clear')
 }
 function practice(){
   const n=node
@@ -306,8 +323,9 @@ function practice(){
     <button class="text-link" data-action="restart">Restart exercise</button></div>`)
   const next=dialog.querySelector('#continue')
   if(timed){
+    clearCombo()
     dialog.querySelector('.modal-head').insertAdjacentHTML('beforeend',
-      `<div class="countdown" role="timer"><span>${icon('timer',17)} Timed challenge</span><b>${budget(n)}s</b></div>`)
+      `<div class="countdown" role="timer"><span>${icon('timer',17)} Timed challenge</span><strong class="combo">1× combo</strong><b>${budget(n)}s</b></div>`)
     solo.clock?.cancel()
     solo.clock=stopwatch(dialog.querySelector('.countdown'),n,()=>finishRun(true))
   }
@@ -319,7 +337,7 @@ function practice(){
     next.innerHTML=practiceOnly||locked(n)?`<p>Practice complete. Finish ${current(path).title} to earn XP in order.</p><button class="primary" data-action="resume">Next required lesson</button>`:
       '<button class="primary" data-action="case">Try an unseen case →</button>'
     const card=dialog.querySelector('#lab .correct')
-    correct(card||next.querySelector('button'),card?dialog.querySelectorAll('.rounds .passed').length-1:2)
+    correct(card||next.querySelector('button'))
   },()=>{if(!solo)restart()},{correct,retry})
 }
 function challenge(){
@@ -358,6 +376,7 @@ function respond(el,key){
     }
     el.disabled=true
     retry(el)
+    status.classList.add('encourage')
     status.textContent=applied?q.hint:q.hints[i]
     dialog.querySelector('.answers button:enabled')?.focus()
     return
@@ -370,7 +389,8 @@ function respond(el,key){
     }
     dialog.querySelectorAll('.answers button').forEach(b=>b.disabled=true)
     el.classList.add('correct')
-    correct(el,applied?2:0)
+    correct(el)
+    status.classList.remove('encourage')
     status.textContent=applied?q.why:q.explanation
     dialog.querySelector('#continue').innerHTML=prediction?'<button class="primary" data-action="practice">Start exercise →</button>':'<button class="primary" data-action="quiz">Take quiz →</button>'
     dialog.querySelector('#continue button').focus()
@@ -395,7 +415,7 @@ function respond(el,key){
     <p>${last?path.title+' path complete!':'Up next · '+current(path).title}</p>
     ${last?'':'<button class="primary" data-action="resume">Next lesson →</button>'}
     <button class="chip" data-action="home">Back to skill tree</button></div>`)
-  if(!review||won.length)celebrate(dialog.querySelector('.result'),review?0:node.xp,milestone,won.length?'Trophy unlocked':'',complete(group(node)))
+  celebrate(dialog.querySelector('.result'),review?0:node.xp,milestone,won.length?'Trophy unlocked':'',complete(group(node)))
 }
 document.addEventListener('click',e=>{
   const el=e.target.closest('button')
@@ -491,7 +511,9 @@ function briefing(button){
   const drawer=document.createElement('section')
   drawer.className='briefing'
   drawer.innerHTML=`<div><strong>${esc(node.title)}</strong><button class="tool" aria-label="Close briefing">${icon('x',18)}</button></div>
-    <video src="./briefings/${node.id}.webm" muted controls playsinline loop ${reduced()?'':'autoplay'} aria-label="${esc(node.title)} visual briefing"></video>
+    ${node.drill?.kind==='music'?
+      '<div class="score-guide">'+[...node.points,node.example].map((t,i)=>'<p><b>'+node.route[i]+'</b> '+esc(t)+'</p>').join('')+'</div>':
+      `<video src="./briefings/${node.id}.webm" muted controls playsinline loop ${reduced()?'':'autoplay'} aria-label="${esc(node.title)} visual briefing"></video>`}
     <details><summary>Read briefing</summary>${[...node.points,node.example].map(t=>`<p>${esc(t)}</p>`).join('')}</details>`
   drawer.querySelector('button').onclick=()=>briefing(button)
   parent.querySelector('.stage').after(drawer)
@@ -512,7 +534,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{
   if(e.altKey||e.metaKey||e.ctrlKey||e.defaultPrevented)return
   if(e.key==='Escape'&&!dialog.open){dismiss();return}
-  if(!data||e.target.matches('input,textarea,select,video,[contenteditable]')||app.querySelector('.expanded,.tier[open]'))return
+  if(!data||e.target.matches('input,textarea,select,video,[contenteditable]')||studioShortcut(e)||app.querySelector('.expanded,.tier[open]'))return
   const direction={w:'up',a:'left',s:'down',d:'right',arrowup:'up',arrowdown:'down',arrowleft:'left',arrowright:'right'}[e.key.toLowerCase()]
   if(dialog.open||screen!=='map'){
     if(!direction)return
