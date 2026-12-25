@@ -20,7 +20,7 @@ function suggested(){
 }
 function applyGraphics(next){
   slow=samples=0
-  if(quality===next)return
+  if(quality===next){tides();return}
   quality=next
   lastChange=performance.now()
   document.documentElement.dataset.quality=next
@@ -256,7 +256,9 @@ function tides(){
   const ctx=sky.getContext('2d')
   if(!ctx)return
   const w=sky.clientWidth,h=sky.clientHeight
-  const scale=pixelRatio()
+  // Keep the static desktop backdrop at native resolution in Automatic.
+  // A frame-budget change should resize moving surfaces without rebaking it.
+  const scale=preference==='auto'&&!navigator.maxTouchPoints?Math.min(window.devicePixelRatio||1,2):pixelRatio()
   if(chartScale===scale&&sky.width===Math.floor(w*scale)&&sky.height===Math.floor(h*scale))return
   charts(scale)
   sky.width=w*scale;sky.height=h*scale
