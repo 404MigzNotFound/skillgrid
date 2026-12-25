@@ -8,13 +8,13 @@ function restore(data, raw) {
   let p
   try { p = JSON.parse(raw) } catch {}
   const done = [], checkpoints = {}, scores = {}, misses = {}
-  // Validate both earlier course orders independently. Regrouping never grants
+  // Validate earlier course orders independently. Regrouping never grants
   // credit for intervening new labs, even when an old completion is retained.
   const saved=new Set(Array.isArray(p?.done)?p.done:[])
   for (const path of data.paths) {
     const inherited=new Set()
     const original=path.nodes.filter(n=>n.legacy).sort((a,b)=>a.legacy-b.legacy).map(n=>n.id)
-    for(const order of [original,path.previous||[]]){
+    for(const order of [original,path.previous||[],path.baseline||[]]){
       for(const id of order){
         if(!saved.has(id))break
         inherited.add(id)
@@ -22,7 +22,7 @@ function restore(data, raw) {
     }
     for (const n of path.nodes) {
       if (saved.has(n.id) && (inherited.has(n.id)||accessible(n,done))) done.push(n.id)
-      else if (accessible(n,done) && [1,2].includes(p?.checkpoints?.[n.id])) checkpoints[n.id]=p.checkpoints[n.id]
+      else if (!saved.has(n.id) && canRestoreQuiz(n,done) && [1,2].includes(p?.checkpoints?.[n.id])) checkpoints[n.id]=p.checkpoints[n.id]
     }
   }
   // Older releases recorded completions but did not record quiz accuracy.
@@ -39,6 +39,9 @@ function restore(data, raw) {
   const speed={}
   for(const id of done)if([5,10,15].includes(p?.speed?.[id]))speed[id]=p.speed[id]
   return {done, days, checkpoints, scores, misses, speed, avatar:newest(p?.avatar,null), last: data.paths.find(s=>s.id===p?.last)?.id || data.paths[0].id}
+}
+export function canRestoreQuiz(n,done){
+  return accessible(n,done)||n.prior?.every(id=>done.includes(id))
 }
 function accessible(n, done) { return done.includes(n.id) || n.requires.every(id=>done.includes(id)) }
 function finish(p,n,today=dayNumber()) {

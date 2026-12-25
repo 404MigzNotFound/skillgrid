@@ -183,7 +183,7 @@ export function celebrate(result,xp,boss,award='',beam=false){
 export const soundEnabled=()=>enabled
 // User-triggered, isolated notes, simultaneities and percussion only.
 // Each voice has a finite release, including on navigation or a lost keyup.
-export function instrument(pitches,mode='keys',duration=1,strum=0){
+export function instrument(pitches,mode='keys',duration=1,strum=0,volume=1){
   if(!enabled||!window.AudioContext)return
   play([])
   if(!audio||!bus)return
@@ -211,7 +211,7 @@ export function instrument(pitches,mode='keys',duration=1,strum=0){
     }
     return
   }
-  const gain=.134/Math.sqrt(pitches.length)
+  const gain=.134*volume/Math.sqrt(pitches.length)
   pitches.forEach((m,i)=>{
     const start=t+i*strum,hz=440*2**((m-69)/12),len=duration*(mode==='uke'?.78:mode==='guitar'?1.26:1.54)
     voice(hz,start,gain,len,mode==='keys'?'sine':'triangle')

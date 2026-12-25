@@ -1,5 +1,5 @@
 import {newest} from './avatars.js'
-import { STORE, dayNumber, restore, accessible, finish } from './core.js'
+import { STORE, dayNumber, restore, canRestoreQuiz, accessible, finish } from './core.js'
 
 import {merge,recordQuiz} from './progress.js'
 
@@ -44,7 +44,7 @@ export function journal(data, storage, uuid=()=>crypto.randomUUID(), account='')
           if(best!==undefined)base.scores[n.id]=Math.max(best,base.scores[n.id]??0)
           continue
         }
-        if(!accessible(n,base.done))continue
+        if(!canRestoreQuiz(n,base.done))continue
         const step=Number(get(scope+'quiz.'+n.id))
         if(step===1||step===2){
           base.checkpoints[n.id]=step

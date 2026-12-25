@@ -117,7 +117,7 @@ test('Preserve original XP, never auto-complete intervening lessons or bypass th
       assert.deepEqual(p.done,ids)
       assert.equal(progress(data,p,200).xp,old.reduce((xp,n)=>xp+n.xp,0))
       assert.equal(progress(data,p,200).streak,1)
-      assert.equal(s.nodes.filter(n=>!ids.includes(n.id)&&accessible(n,p.done)).length,1)
+      assert.ok(s.nodes.some(n=>!ids.includes(n.id)&&accessible(n,p.done)))
       assert.equal(finish(p,old.at(-1),200),0)
       for(const n of s.nodes)finish(p,n,200)
       assert.equal(p.done.length,s.nodes.length)
@@ -225,7 +225,7 @@ test('Every previous course prefix survives reordering without free new credits'
     assert.deepEqual([...p.done].sort(),ids.slice().sort())
     assert.equal(progress(data,p,101).streak,2)
     assert.equal(progress(data,p,101).xp,total(s.nodes.filter(n=>ids.includes(n.id))))
-    assert.equal(s.nodes.filter(n=>!p.done.includes(n.id)&&accessible(n,p.done)).length,1)
+    assert.ok(s.nodes.some(n=>!p.done.includes(n.id)&&accessible(n,p.done)))
     const keys=new Map(ids.map(id=>['skillgrid.progress.v3.original.done.'+id,'1']))
     const j=journal(data,{get length(){return keys.size},key:i=>[...keys.keys()][i],getItem:k=>keys.get(k)??null})
     assert.deepEqual(j.read().done,p.done)
@@ -280,17 +280,18 @@ test('Prompt grading checks missing evidence and reacts to the note',()=>{
 
 import {model,transition,objectives,achieved,dispatch,trajectory,desired,joinRows} from '../site/lab-model.js'
 
-test('Eight paths contain 196 lessons and four playable tiers per track',()=>{
-  assert.equal(nodes.length,196)
-  assert.equal(total(nodes),33200)
+test('Eight paths contain 340 lessons and four playable tiers per track',()=>{
+  assert.equal(nodes.length,340)
+  assert.equal(total(nodes.filter(n=>n.prior)),33200)
   for(const p of data.paths){
     for(const tier of data.levels)assert.ok(p.nodes.some(n=>n.level===tier))
     for(const n of p.nodes)assert.ok(n.points.length>0&&n.points.length<=2)
   }
   for(const p of data.paths.slice(5)){
-    assert.equal(p.nodes.length,24)
-    for(const level of data.levels)assert.equal(p.nodes.filter(n=>n.level===level).length,6)
-    for(const {drill} of p.nodes){
+    const workshops=p.nodes.filter(n=>n.drill?.kind==='workshop')
+    assert.equal(workshops.length,24)
+    for(const level of data.levels)assert.equal(workshops.filter(n=>n.level===level).length,6)
+    for(const {drill} of workshops){
       const goals=objectives(drill),s=model(drill.tool)
       assert.ok(goals.length>0)
       for(const k of drill.steps.slice(0,-1))transition(s,k)

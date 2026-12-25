@@ -5,6 +5,7 @@ const sources={
   net:['./network.js','network'],
   trade:['./trading.js','trading'],
   ai:['./ai.js','ai'],
+  experiment:['./bench.js'],
   drill:['./drills.js'],
   tune:['./simulators.js'],
   music:['./studio.js'],
@@ -29,7 +30,7 @@ function load(key){
 }
 export function labKey(track,n){
   const kind=n.drill?.kind
-  return !kind?track:['music','workshop','tune'].includes(kind)?kind:'drill'
+  return !kind?track:['music','workshop','tune','experiment'].includes(kind)?kind:'drill'
 }
 export function warm(key){
   load(key)?.catch(()=>{}) // Retry with visible feedback on demand.
@@ -54,6 +55,7 @@ export function usePart(key,host,run){
   })
 }
 export function setupLab(key,n,part){
+  if(key==='experiment')return ui=>part.practiceExperiment(ui,n)
   if(key==='music')return ui=>part.practiceMusic(ui,n)
   if(key==='workshop')return ui=>part.practiceWorkshop(ui,n)
   if(key==='tune')return ui=>part.simulator(ui,n.lab)

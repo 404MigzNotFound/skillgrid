@@ -347,7 +347,7 @@ function predict(){
       ${n.route.map((label,i)=>`<button data-step="${i}" aria-pressed="false"><span>${icon([n.icon,path.icon,'book'][i],23)}</span>${label}</button>`).join('')}
     </div>
     <p class="note" aria-live="polite">Explore the three stops or predict now.</p>
-    <h3>${q.question}</h3>${options(q,'predict')}
+    <h3>${esc(q.question)}</h3>${options(q,'predict')}
     <div id="continue"></div>${tags(n)}</div>`)
 }
 // Practice leaves quiz checkpoints alone. Only a first qualifying timed clear
@@ -402,7 +402,7 @@ function practice(){
   if(timed)solo.clock?.cancel()
   const banner=timed?'':solo?'<div class="free">Quick play · No XP</div>':phase(1)
   modal(n.title,`<div class="modal-body">${banner}
-    <section class="task"><h3>${icon('flask',18)} ${practiceOnly?'Practice only':'Lab challenge'}</h3><p>${n.task}</p>
+    <section class="task"><h3>${icon('flask',18)} ${practiceOnly?'Practice only':'Lab challenge'}</h3><p>${esc(n.task)}</p>
     ${path.id==='trade'?'<small>Simulated prices. No real orders.</small>':''}
     <details class="hint"><summary>Worked example</summary><p>${n.example}</p></details>
     <div id="lab"></div></section>
@@ -452,7 +452,7 @@ function quiz(){
   if(!casePassed||!labPassed||practiceOnly||locked(node))return
   const q=node.quizzes[1]
   stage='quiz';route()
-  modal(node.title,`<div class="modal-body">${phase(2)}<small>Knowledge check</small><h3>${q.question}</h3>${options(q,'answer')}
+  modal(node.title,`<div class="modal-body">${phase(2)}<small>Knowledge check</small><h3>${esc(q.question)}</h3>${options(q,'answer')}
     <details class="hint"><summary>Lesson notes</summary><ul>${node.points.map(t=>`<li>${t}</li>`).join('')}</ul></details>
     <button class="text-link" data-action="retry">Start over</button></div>`)
 }
@@ -641,7 +641,7 @@ function briefing(button){
   const drawer=document.createElement('section')
   drawer.className='briefing'
   drawer.innerHTML=`<div><strong>${esc(node.title)}</strong><button class="tool" aria-label="Close briefing">${icon('x',18)}</button></div>
-    ${['music','workshop'].includes(node.drill?.kind)?
+    ${['music','workshop','experiment'].includes(node.drill?.kind)?
       '<div class="score-guide">'+[...node.points,node.example].map((t,i)=>'<p><b>'+node.route[i]+'</b> '+esc(t)+'</p>').join('')+'</div>':
       `<video src="./briefings/${node.id}.webm" muted controls playsinline loop ${reduced()?'':'autoplay'} aria-label="${esc(node.title)} visual briefing"></video>`}
     <details><summary>Read briefing</summary>${[...node.points,node.example].map(t=>`<p>${esc(t)}</p>`).join('')}</details>`

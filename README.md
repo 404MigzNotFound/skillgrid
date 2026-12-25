@@ -2,7 +2,7 @@
 
 [Open Skillgrid](https://404migznotfound.github.io/skillgrid/) · [Roadmap JSON](site/data/roadmap.json) · [Deployments](https://github.com/404MigzNotFound/skillgrid/actions)
 
-Eight tracks span 114 modules, 196 guided labs and 392 quiz questions across four tiers for 33,200 base XP. The earlier 124 lessons retain their IDs, prerequisites and XP.
+Eight tracks span 114 modules, 340 guided labs and 680 quiz questions across four tiers for 58,150 base XP. The earlier 196 lessons retain their IDs and XP.
 
 1. **Predict** — Explore the diagram and predict an outcome. Each wrong choice gets a specific hint.
 2. **Practice** — Change the controls and inspect the result. Start over clears the attempt while preserving earned XP.
@@ -31,7 +31,7 @@ Click the boat, lighthouse, radio tower and buildings to discover their reaction
 - [Game Dev & Physics](https://404migznotfound.github.io/skillgrid/#/game) — launch projectiles, step through jump timing and connect enemy states. Tap a source and destination to wire each transition.
 - [Cloud & DevOps](https://404migznotfound.github.io/skillgrid/#/cloud) — build release pipelines, repair container port mappings and change a replica pool under load.
 
-Each track has 24 lessons. Use the same sandbox in previews, lessons and timed practice. **Check result** evaluates the actions and settings you tried. In recovery exercises, reproduce the failure before applying a fix. Resetting the sandbox clears the local experiment.
+Each of these tracks includes its original 24 workshops plus new practical exercises. Use the same sandbox in previews, lessons and timed practice. **Check result** evaluates the actions and settings you tried. In recovery exercises, reproduce the failure before applying a fix. Resetting the sandbox clears the local experiment.
 
 The simulations run entirely in the browser with small teaching datasets. They never execute Git commands, run external queries, access containers or deploy infrastructure. The traffic model caps each node at six connections. SQL row counts exclude index construction. The replica model fits a target load within minimum and maximum limits. Certification tags identify related topics. Unreal Engine fundamentals is a study topic.
 
@@ -61,16 +61,22 @@ See the [Supabase setup guide](SUPABASE.md), [database schema and policies](supa
 
 Each module has one or more lessons. Complete all its lessons to fill the node. Exam tags indicate related study topics and do not confer credentials or claim full exam coverage.
 
+The [objective map](https://404migznotfound.github.io/skillgrid/data/objectives.json) lists the practical checks, prerequisites, study topics and transfer tasks for each tier. Counts below are lessons.
+
 | Path | Beginner | Intermediate | Advanced | Mastery | Labs | XP |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Cybersecurity | 4 | 4 | 3 | 3 | 27 | 4,450 |
-| Networking | 3 | 3 | 3 | 3 | 26 | 4,250 |
-| Trading | 3 | 3 | 3 | 3 | 24 | 3,950 |
-| Artificial Intelligence | 3 | 3 | 3 | 3 | 22 | 3,500 |
-| Music | 4 | 4 | 4 | 4 | 25 | 4,450 |
-| Software Engineering & System Design | 4 | 4 | 4 | 4 | 24 | 4,200 |
-| Game Dev & Physics | 4 | 4 | 4 | 4 | 24 | 4,200 |
-| Cloud & DevOps | 4 | 4 | 4 | 4 | 24 | 4,200 |
+| Cybersecurity | 13 | 14 | 9 | 10 | 46 | 7,750 |
+| Networking | 12 | 10 | 11 | 10 | 43 | 7,300 |
+| Trading | 9 | 10 | 11 | 12 | 42 | 7,150 |
+| Artificial Intelligence | 10 | 12 | 8 | 10 | 40 | 6,700 |
+| Music | 10 | 10 | 10 | 11 | 41 | 7,250 |
+| Software Engineering & System Design | 12 | 11 | 10 | 10 | 43 | 7,350 |
+| Game Dev & Physics | 11 | 10 | 11 | 10 | 42 | 7,300 |
+| Cloud & DevOps | 12 | 11 | 10 | 10 | 43 | 7,350 |
+
+Each island starts with shared foundations. Complete the other buildings in parallel and finish all their exercises before the tier finale. Historical completion and quiz data survive the expanded prerequisites. An existing quiz can resume when its new prerequisites are satisfied. Badges reflect the expanded requirements.
+
+The 144 additional exercises use local models. Each presents two or three changing scenarios, followed by a transfer check and a quiz. Expression editors support a documented subset of arithmetic, SQL or configuration syntax. Infrastructure, market and engine tasks are simulations. Professional readiness also needs external practice with real tools, independent projects and current exam objectives.
 
 ### Study areas
 
@@ -79,7 +85,7 @@ Each module has one or more lessons. Complete all its lessons to fill the node. 
 - **Trading** — Compare fills and spreads, model equity risk, and evaluate costs, derivative sensitivities and portfolio ratios on fictional series.
 - **AI** — Clean data, inspect residuals, compare metrics, evaluate retrieval and supervise a tool workflow with missing approvals.
 
-The requested legacy exam labels remain marked as retired. See [Microsoft AI-900](https://learn.microsoft.com/credentials/certifications/resources/study-guides/ai-900), [Microsoft AI-102](https://learn.microsoft.com/credentials/certifications/resources/study-guides/ai-102) and [AWS Machine Learning Specialty](https://aws.amazon.com/certification/certified-machine-learning-specialty/).
+The source roadmap retains historical exam labels for compatibility. The active course omits retired labels. See [Microsoft AI-900](https://learn.microsoft.com/credentials/certifications/resources/study-guides/ai-900), [Microsoft AI-102](https://learn.microsoft.com/credentials/certifications/resources/study-guides/ai-102) and [AWS Machine Learning Specialty](https://aws.amazon.com/certification/certified-machine-learning-specialty/).
 
 ## Run locally
 
@@ -117,6 +123,12 @@ site/
   cloud.js                      Session management and revision-checked writes
   config.js                     Public Supabase URL and publishable key
   course.js                     Module grouping and grid positions
+  syllabus.js                   Branch prerequisites and legacy IDs
+  experiments.js                Scenario selection and assessment
+  bench.js                      Interactive exercise controls and plots
+  expressions.js                Bounded expression and query evaluation
+  *-course.js                   Authored lesson models and music targets
+  workshop-cases.js             Independent transfer checks for 72 workshops
   assessment.js                 Alternating assessment cases
   core.js                       Progress, subnet, trading and AI math
   art.js                        Stroke icons
@@ -178,7 +190,7 @@ tests/
 ### Edit a module
 
 1. In [the roadmap](site/data/roadmap.json), each path has module nodes. Each node has a tier, topic, certification tags and an ordered lessons array.
-2. Keep lesson IDs and XP stable. Preserve prior orders for migration and set each lesson’s prerequisites to the preceding lesson IDs. The course loader flattens lessons for progression.
+2. Keep lesson IDs and XP stable. Preserve prior orders for migration and use the tier and branch prerequisites in `site/syllabus.js`. The course loader flattens lessons for progression.
 3. Give each lesson three diagram labels, two short teaching points, a worked example, a practice task, two quizzes with distractor hints and two transfer cases.
 4. Implement the controller or use a drill in exercises.js. Update the test solution and run both suites. The Chrome suite plays every lab with a fresh local profile.
 
@@ -216,7 +228,7 @@ npm.cmd run test:browser
 node serve.js --dist
 ```
 
-The browser test uses Google Chrome by default. Set CHROME_BIN to use a local Chromium executable. Pages serves only the built `dist/` folder. In [Settings → Pages](https://github.com/404MigzNotFound/skillgrid/settings/pages), select **GitHub Actions** as the source. The workflow checks all 196 labs in graded, quick and timed modes, 784 wrong-answer hints, 32 cases and eight capstones in Chrome, deploys on every push to main, and checks the published commit, roadmap and core assets. You can also run it from the Actions tab.
+The browser test uses Google Chrome by default. Set CHROME_BIN to use a local Chromium executable. Pages serves only the built `dist/` folder. In [Settings → Pages](https://github.com/404MigzNotFound/skillgrid/settings/pages), select **GitHub Actions** as the source. The workflow checks all 340 labs in graded, quick and timed modes, 1,360 wrong-answer hints, 32 cases and eight capstones in Chrome, deploys on every push to main, and checks the published commit, roadmap and core assets. You can also run it from the Actions tab.
 
 To measure animation, stop the preview server and run `npm run test:frames` after building. Allow Chrome an idle machine. It samples 120 frame intervals for each resting map, repeated camera zoom and visible sandbox across all eight disciplines. The two viewports are 1280 × 800 at 1× and a touch-emulated 390 × 844 at 2×. The report gives mean animation frame rate, 95th percentile frame time in milliseconds and the count of intervals longer than 25 ms. Refresh rate, system load and hardware affect these results. Check physical phones separately when profiling a device-specific problem.
 
@@ -231,6 +243,10 @@ git push origin main
 ```
 
 ## Further reading
+
+- [CISSP exam outline](https://www.isc2.org/certifications/cissp/cissp-certification-exam-outline) and [SIE outline](https://www.finra.org/sites/default/files/SIE_Content_Outline.pdf)
+- [Azure administration](https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/az-104), [Terraform Associate](https://developer.hashicorp.com/certifications/terraform-associate) and [AWS ML Engineer](https://aws.amazon.com/certification/certified-machine-learning-engineer-associate/)
+- [Unity Associate Programmer](https://unity.com/products/unity-certifications/associate-programmer) and [ABRSM theory topics](https://www.abrsm.org/sites/default/files/2023-09/theory-syllabus-sheet-2020-g6-8.pdf)
 
 - [GitHub Pages custom workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
 - [OWASP password storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) and [parameterized queries](https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html)

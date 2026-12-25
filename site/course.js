@@ -1,3 +1,4 @@
+import {extend} from './syllabus.js'
 import {expansion} from './expansion.js'
 import {musicCourse} from './music-course.js'
 // Keep lesson IDs stable across regrouping. Modules own tier, order and exam tags.
@@ -9,6 +10,7 @@ export function prepare(data) {
     s.modules = s.nodes.map(n=>n.lessons?n:{
       id:n.id, title:n.title, level:n.level, icon:n.icon, lessons:[n]
     })
+    if(data.paths.length===8)extend(s,data)
     s.nodes=s.modules.flatMap(m=>m.lessons.map(n=>({...n,level:m.level,module:m.id,certifications:m.certifications||[]})))
   }
   return data

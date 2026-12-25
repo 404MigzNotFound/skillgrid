@@ -6,6 +6,7 @@ export const solutions={
   dot:[['a',2],['b',1]],python:[1,'run'],fit:[['w',2],['b',1],'test'],neural:[['input',-1],['input',1],['w1',3]],attention:['sample',4],agent:[0,1,0,1,1,0,1]
 }
 
+import {simulate} from '../site/experiments.js'
 const settings={
   loss:[.1,3000],dynamic:[0,1],acl:[1,2,3],bgp:[200,100,1],overlay:[45,60,0],regions:[80,80],
   volume:[5],gap:[93,10],greeks:[2,3],markets:[50],costs:[20,.25,2],ratios:[40,1],
@@ -17,8 +18,21 @@ const settings={
 function solve(n){
   const d=n.drill
   if(!d)return solutions[n.lab]
+  if(d.kind==='experiment'){
+    // Black-box search over legal controls. Do not use a stored answer script.
+    const combos=d.fields.slice(1).reduce((xs,f)=>xs.flatMap(x=>f.values.map(v=>[...x,v])),[[]])
+    return d.rounds.flatMap(r=>{
+      const answer=combos.find(x=>simulate(n.id,[r.context,...x]).value===r.value)
+      return [...answer.map((v,i)=>i===0&&d.editor?['source',v]:'set-'+(i+1)+'-'+d.fields[i+1].values.indexOf(v)),'check']
+    })
+  }
   if(d.kind==='workshop')return [...d.steps.map(k=>'do:'+k),'verify']
-  if(d.kind==='music')return d.targets.flatMap(t=>[...[t].flat().map(v=>'play:'+v),'check'])
+  if(d.policy)return [...d.items.flatMap((item,i)=>item.answer?[i]:[]),'verify']
+  if(d.kind==='music'){
+    const bar={'music-5':[0,2,3],'music-12':[0,3],'music-18':[1,3,5,7]}[n.id]
+    const hits=d.targets.flatMap(t=>[...[t].flat().map(v=>'play:'+v),'check'])
+    return bar?[...hits,...bar.map(i=>'slot-'+i),'check']:hits
+  }
   if(d.kind==='prompt')return [0,1,2,3,'run']
   if(d.kind==='tune')return [...settings[n.lab].map((v,i)=>['v'+i,v]),'confirm']
   if(d.kind==='order')return d.steps.length===4?[1,3,0,2]:[3,2,0,4,1]

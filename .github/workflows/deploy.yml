@@ -86,8 +86,10 @@ jobs:
             try {
               const version = await (await read("version.json")).json()
               if (version.commit !== process.env.GITHUB_SHA) throw new Error("Previous release is cached")
-              if (version.tracks!==8 || version.modules!==114 || version.lessons!==196 || version.scenarios!==32) throw Error("Missing world content")
-              await Promise.all(["garden.js","garden.css","living.js","missions.js","mission-art.js","cases.js","journey.js","free.js","portfolio.js","island.js","map.js","world.css","music-course.js","expansion.js","engineering.js","physics.js","operations.js"].map(read))
+              if (version.tracks!==8 || version.modules!==114 || version.lessons!==340 || version.quizzes!==680 || version.scenarios!==32) throw Error("Missing world content")
+              await Promise.all(["garden.js","garden.css","living.js","missions.js","mission-art.js","cases.js","journey.js","free.js","portfolio.js","island.js","map.js","world.css","music-course.js","syllabus.js","experiments.js","bench.js","workshop-cases.js","expressions.js","systems-course.js","quant-course.js","builders-course.js","performance-course.js","expansion.js","engineering.js","physics.js","operations.js"].map(read))
+              const objectives = await (await read("data/objectives.json")).json()
+              if (objectives.length!==32 || objectives.some(t=>!t.projects.length) || objectives.flatMap(t=>t.lessons).length!==version.lessons) throw Error("Missing objectives")
               const html = await (await read("")).text()
               const data = await (await read("data/roadmap.json")).json()
               if (!html.includes("./app.js") || data.paths.length !== 4 || data.paths.some(p=>!p.nodes.length || data.levels.some(l=>!p.nodes.some(n=>n.level===l)))) throw new Error("Incomplete release")

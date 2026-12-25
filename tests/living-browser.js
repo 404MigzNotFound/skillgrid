@@ -150,7 +150,8 @@ try{
  for(const t of tracks){
   await click('[data-path='+t+']')
   await click('[data-fly="3"]')
-  await page.waitForSelector('.district.active.fog .mist i')
+  // A full crossing can take longer under software rendering. Still require visible fog.
+  await page.waitForSelector('.district.active.fog .mist i',{timeout:60000})
   const samples=await page.evaluate(async()=>{
    const fog=document.querySelector('.active .mist'),banks=[...fog.children]
    const {cloudBank}=await import('./living.js')

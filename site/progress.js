@@ -95,7 +95,11 @@ export async function decodeWorld(data,code){
 }
 export async function encodeCode(data,p){
   const {v,done,days,checkpoints,scores,misses,...extras}=snapshot(data,p)
-  const fields=[done,days,checkpoints,scores,misses,p.last]
+  // Longer courses repeat hundreds of IDs in the score map. In private
+  // clipboard codes only, align the digits to the embedded ID list. Cloud
+  // records and short codes keep their existing shape.
+  const marks=done.length>196?done.map(id=>scores[id]??'-').join(''):scores
+  const fields=[done,days,checkpoints,marks,misses,p.last]
   if(Object.keys(extras).length)fields.push(extras)
   const payload=JSON.stringify(fields)
   let bytes=new TextEncoder().encode(payload),prefix='SG1'
@@ -116,7 +120,12 @@ export async function decodeCode(data,code){
   if(prefix==='SG1Z')bytes=await transform(bytes,new DecompressionStream('gzip'))
   const parts=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
   if(!Array.isArray(parts)||![6,7].includes(parts.length))invalid()
-  const [done,days,checkpoints,scores,misses,last,extras={}]=parts
+  const [done,days,checkpoints,marks,misses,last,extras={}]=parts
+  let scores=marks
+  if(typeof marks==='string'){
+    if(!Array.isArray(done)||done.length!==marks.length||!/^[012-]+$/.test(marks))invalid()
+    scores=Object.fromEntries(done.flatMap((id,i)=>marks[i]==='-'?[]:[[id,+marks[i]]]))
+  }
   if(!plain(extras)||Object.keys(extras).some(k=>k!=='speed'&&k!=='avatar'))invalid()
   if(!data.paths.some(s=>s.id===last))invalid()
   return {...validated(data,{v:1,done,days,checkpoints,scores,misses,...extras}),last}
