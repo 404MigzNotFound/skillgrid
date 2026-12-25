@@ -29,6 +29,21 @@ export function experiment(path,m,record,tier){
     return {name,values:list.join(':').split(',').map(s=>/^-?\d+(\.\d+)?$/.test(s)?+s:s)}
   })
   machines.set(id,compute)
+  // A preview needs the model, but not the Cartesian product of every
+  // parameter. Share one on-demand assessment between every use of the lab.
+  let assessment
+  const tasks=()=>assessment??=buildTasks(id,fields,title,summary,rule,metric,settings)
+  const objective=summary+' '+rule
+  return {id,lab:id,title,icon:m.icon,summary,points:[summary,rule],route:['Inspect','Model','Test'],
+    get example(){return tasks().example},
+    task:settings.task||rule,
+    drill:{kind:'experiment',fields,metric,get rounds(){return tasks().rounds},
+      project:!!settings.project,score:settings.score,editor:settings.editor},
+    get quizzes(){return tasks().quizzes},
+    get transfer(){return tasks().transfer},
+    certifications:m.certifications,objective,minutes:(settings.project?14:7)+tier*2,xp:100+tier*50,requires:[]}
+}
+function buildTasks(id,fields,title,summary,rule,metric,settings){
   const rows=combinations(fields).map(input=>({input,...simulate(id,input)}))
   const unique=[...new Map(rows.map(x=>[x.value,x])).values()]
   if(unique.length<3)throw Error(id+' needs distinct consequences')
@@ -77,12 +92,8 @@ export function experiment(path,m,record,tier){
   const why=r=>[r.detail,rule].filter(Boolean).join(' ')
   const quiz=(r,k)=>options(probe(r)+'. What is the '+metric+'?',r.value,
     unique.map(x=>x.value),(title.length+k)%3,why(r))
-  const objective=summary+' '+rule
-  return {id,lab:id,title,icon:m.icon,summary,points:[summary,rule],route:['Inspect','Model','Test'],
+  return {rounds,
     example:describeRow(sample)+' → '+metric+' '+sample.value+'.',
-    task:settings.task||rule,
-    drill:{kind:'experiment',fields,metric,rounds,project:!!settings.project,score:settings.score,editor:settings.editor},
     quizzes:[quiz(pre,0),quiz(post,1)],
-    transfer:{task:'Predict the '+metric+' under these conditions.',cases:[a,b].map(r=>[probe(r),r.value,why(r)])},
-    certifications:m.certifications,objective,minutes:(settings.project?14:7)+tier*2,xp:100+tier*50,requires:[]}
+    transfer:{task:'Predict the '+metric+' under these conditions.',cases:[a,b].map(r=>[probe(r),r.value,why(r)])}}
 }

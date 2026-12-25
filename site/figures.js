@@ -202,10 +202,11 @@ function decision(root,tell,n){
     card.onpointerdown=e=>{
       if(e.button)return
       card.setPointerCapture(e.pointerId)
-      const reset=()=>{card.style.translate='';card.onpointermove=null;card.onpointerup=null}
-      card.onpointermove=m=>{card.style.translate=(m.clientX-e.clientX)+'px '+(m.clientY-e.clientY)+'px'}
-      card.onpointercancel=reset
+      // The shared drag feedback controller owns the visual transform.
+      const reset=()=>{card.onpointerup=card.onpointercancel=card.onlostpointercapture=null}
+      card.onpointercancel=card.onlostpointercapture=reset
       card.onpointerup=m=>{
+        if(m.pointerId!==e.pointerId)return
         const target=Array.from(bins).find(el=>{
           const r=el.getBoundingClientRect()
           return m.clientX>=r.left&&m.clientX<=r.right&&m.clientY>=r.top&&m.clientY<=r.bottom

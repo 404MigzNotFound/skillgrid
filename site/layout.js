@@ -237,7 +237,14 @@ export function layout(id,tier){
  const land=(x,y)=>cells.has(cell(Math.floor(x),Math.floor(y)))
  const margin=(p,q)=>Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1])
  const bridges=roads.routes.filter(s=>s.bridge)
- for(let i=-22;i<22;i++)for(let j=-22;j<22;j++){
+ // In a release the exact same tile search has already run at build time.
+ const packed=typeof __SG_CELLS__==='undefined'?null:__SG_CELLS__[key]
+ if(packed){
+  for(let k=0;k<packed.length;k+=2){
+   const i=packed.charCodeAt(k)-65,j=packed.charCodeAt(k+1)-65
+   tiles.push([i,j]);cells.add(cell(i,j))
+  }
+ }else for(let i=-22;i<22;i++)for(let j=-22;j<22;j++){
   const p=ground([i+.5,j+.5])
   if(Math.abs(p[0])>10||Math.abs(p[1])>10.25)continue
   const must=design.sites.some(q=>margin(q,p)<3.03)||dist(p,design.focus)<1.55

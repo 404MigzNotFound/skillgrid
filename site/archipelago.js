@@ -388,6 +388,25 @@ function covers(o,x,y,w){
  return false
 }
 
+// Restrict texture sampling to the changed part of the island. Snap the
+// source and destination to a shared 10-unit grid so both are integer pixel
+// rectangles at every supported scale. The extra cell protects filtering
+// along the edge. Keep the original high resolution texture through zooms.
+function restoreFloor(c,bitmap,source,target,left,top,right,bottom){
+ const x=Math.max(0,Math.floor((left+100)/10)-1)
+ const y=Math.max(0,Math.floor(top/10)-1)
+ const w=Math.min(120,Math.ceil((right+100)/10)+1)-x
+ const h=Math.min(80,Math.ceil(bottom/10)+1)-y
+ const s=Math.round(source*10),t=Math.round(target*10)
+ // ceil(800 * 1.1), for example, can allocate one extra source row.
+ // Preserve the original scale exactly on those backing stores.
+ if(bitmap.width!==120*s||bitmap.height!==80*s){
+  c.drawImage(bitmap,0,0,c.canvas.width,c.canvas.height)
+  return
+ }
+ c.drawImage(bitmap,x*s,y*s,w*s,h*s,x*t,y*t,w*t,h*t)
+}
+
 function composite(scene,d,scale,a,shift,dt,full,time,still,light,clip){
  const {c}=d
  const {objects,floor,rails}=scene
@@ -487,10 +506,12 @@ function composite(scene,d,scale,a,shift,dt,full,time,still,light,clip){
  c.save()
  c.clip()
  c.globalCompositeOperation='copy'
- c.drawImage(night===1?scene.dark:floor,0,0,c.canvas.width,c.canvas.height)
+ restoreFloor(c,night===1?scene.dark:floor,scene.scale,scale,left,top,right,bottom)
  c.globalCompositeOperation='source-over'
  if(night>0&&night<1){
-  c.globalAlpha=night;c.drawImage(scene.dark,0,0,c.canvas.width,c.canvas.height);c.globalAlpha=1
+  c.globalAlpha=night
+  restoreFloor(c,scene.dark,scene.scale,scale,left,top,right,bottom)
+  c.globalAlpha=1
  }
  c.setTransform(scale,0,0,scale,scale*100,0)
  if(sunset){

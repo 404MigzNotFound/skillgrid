@@ -21,34 +21,41 @@ export function journal(data, storage, uuid=()=>crypto.randomUUID(), account='')
     try{
       epoch=get(resetKey)||'original'
       const saved=!account&&epoch==='original'?restore(data,get(STORE)):restore(data,null)
-      const earned=nodes.filter(n=>get(prefix()+'done.'+n.id)).map(n=>n.id)
-      const base=restore(data,JSON.stringify({...saved,done:[...saved.done,...earned]}))
-      base.checkpoints={}
-      base.misses={}
-      let face
-      try{face=JSON.parse(get(prefix()+'avatar'))}catch{}
-      base.avatar=newest(face,base.avatar)
-      const days=new Set(base.days), today=dayNumber(), scope=prefix()
-      for(let i=0;i<storage.length;i++){
+      // A journal can be very sparse. Index the keys while collecting days
+      // instead of crossing into Web Storage for every possible lesson key.
+      // Rebuild on every read so other tabs and resets are immediately visible.
+      const scope=prefix(),keys=new Set(),days=new Set(saved.days),today=dayNumber()
+      for(let i=0,length=storage.length;i<length;i++){
         const key=storage.key(i)
-        if(key?.startsWith(scope+'day.')){
+        if(!key?.startsWith(scope))continue
+        keys.add(key)
+        if(key.startsWith(scope+'day.')){
           const date=Number(key.slice((scope+'day.').length))
           if(Number.isInteger(date)&&date>0&&date<=today+1)days.add(date)
         }
       }
+      const readKey=key=>keys.has(key)?get(key):null
+      const earned=nodes.filter(n=>readKey(scope+'done.'+n.id)).map(n=>n.id)
+      const base=restore(data,JSON.stringify({...saved,done:[...saved.done,...earned]}))
+      base.checkpoints={}
+      base.misses={}
+      let face
+      try{face=JSON.parse(readKey(scope+'avatar'))}catch{}
+      base.avatar=newest(face,base.avatar)
+      const completed=new Set(base.done)
       for(const n of nodes){
-        if(base.done.includes(n.id)){
-          const bonus=[15,10,5].find(k=>get(scope+'speed.'+n.id+'.'+k))
+        if(completed.has(n.id)){
+          const bonus=[15,10,5].find(k=>readKey(scope+'speed.'+n.id+'.'+k))
           if(bonus)base.speed[n.id]=bonus
-          const best=[2,1,0].find(k=>get(scope+'score.'+n.id+'.'+k))
+          const best=[2,1,0].find(k=>readKey(scope+'score.'+n.id+'.'+k))
           if(best!==undefined)base.scores[n.id]=Math.max(best,base.scores[n.id]??0)
           continue
         }
-        if(!canRestoreQuiz(n,base.done))continue
+        if(!keys.has(scope+'quiz.'+n.id)||!canRestoreQuiz(n,base.done))continue
         const step=Number(get(scope+'quiz.'+n.id))
         if(step===1||step===2){
           base.checkpoints[n.id]=step
-          const missed=Number(get(scope+'miss.'+n.id))
+          const missed=Number(readKey(scope+'miss.'+n.id))
           if([1,2,3].includes(missed))base.misses[n.id]=missed
         }
       }
@@ -113,7 +120,7 @@ export function journal(data, storage, uuid=()=>crypto.randomUUID(), account='')
       return !available||(get(resetKey)||'original')===attempt
     }catch{available=false;return true}
   }
-  return {read,save,adopt,get epoch(){return epoch},get available(){return available},
+  return {read,save,adopt,get current(){return state},get epoch(){return epoch},get available(){return available},
     reset(nextEpoch,keepAvatar=true){
       if(nextEpoch&&available&&get(resetKey)===nextEpoch)return read()
       const previous=prefix(),face=keepAvatar&&state.avatar

@@ -3,6 +3,7 @@ import {buildOffline} from './offline-build.js'
 import {prepare} from './site/course.js'
 import {cases} from './site/cases.js'
 import {createRequire} from 'node:module'
+import {bundleSite} from './bundle-site.js'
 import {resolve} from 'node:path'
 import {configStatus} from './site/cloud.js'
 import {SUPABASE_URL, SUPABASE_ANON_KEY} from './site/config.js'
@@ -37,4 +38,5 @@ buildSync({
   outfile:'dist/supabase-sdk.js',legalComments:'eof'
 })
 
-buildOffline('dist')
+const bundled=bundleSite(buildSync,course)
+buildOffline('dist',bundled)

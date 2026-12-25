@@ -94,12 +94,31 @@ export function island(c){
   const svg=root.querySelector('svg.plot-board'),notice=root.querySelector('#notice')
   const notify=t=>notice.textContent=t
   const at=()=>items.findIndex(v=>v[1]===x&&v[2]===y)
+  const terrain=svg.querySelector('.terrain')
+  const shade=i=>i%2?'#71974a16':'#d2e2a92b'
+  terrain.innerHTML=Array.from({length:49},(_,i)=>{
+   const a=i%7,b=Math.floor(i/7),[u,v]=xy(a,b)
+   return `<path transform="translate(${u},${v})" d="M-43 0L0-22 43 0 0 22Z" stroke="#ffffdf77" fill="${shade(i)}"/>`
+  }).join('')
+  // Keep the grid and its occupants mounted while the cursor moves.
+  // An edit, undo or redo replaces the item array and changes depth order.
+  const plots=[...terrain.children]
+  let previous,placed,pieces=[],highlight
   function draw(){
    const valid=place(items,kind,x,y,rot,selected)
-   svg.querySelector('.terrain').innerHTML=Array.from({length:49},(_,i)=>{
-    const a=i%7,b=Math.floor(i/7),[u,v]=xy(a,b)
-    return `<path transform="translate(${u},${v})" d="M-43 0L0-22 43 0 0 22Z" stroke="#ffffdf77" fill="${x===a&&y===b?valid?'#ffea8e':'#ec9273':i%2?'#71974a16':'#d2e2a92b'}"/>`
-   }).join('')+items.map(([k,a,b,t],i)=>({i,z:a+b,html:`<g data-piece="${i}" transform="translate(${xy(a,b)})" opacity="${i===selected?.64:1}">${miniature(k,t,earned.length)}</g>`})).sort((a,b)=>a.z-b.z).map(p=>p.html).join('')
+   if(previous!==undefined)plots[previous].setAttribute('fill',shade(previous))
+   previous=y*7+x
+   plots[previous].setAttribute('fill',valid?'#ffea8e':'#ec9273')
+   if(placed!==items){
+    for(const piece of pieces)piece.remove()
+    terrain.insertAdjacentHTML('beforeend',items.map(([k,a,b,t],i)=>({i,z:a+b,html:`<g data-piece="${i}" transform="translate(${xy(a,b)})" opacity="1">${miniature(k,t,earned.length)}</g>`})).sort((a,b)=>a.z-b.z).map(p=>p.html).join(''))
+    pieces=[...terrain.querySelectorAll('[data-piece]')]
+    placed=items;highlight=null
+   }
+   if(highlight!==selected){
+    for(const piece of pieces)piece.setAttribute('opacity',+piece.dataset.piece===selected?'.64':'1')
+    highlight=selected
+   }
    notify(catalog[kind]+' · Column '+(x+1)+' · Row '+(y+1)+(valid?' · Ready':' · Occupied or already placed'))
    for(const [act,disabled] of Object.entries({undo:!history.length,redo:!redo.length,remove:selected<0||!kind,place:!valid}))root.querySelector('[data-do='+act+']').disabled=disabled
   }
@@ -108,10 +127,11 @@ export function island(c){
    if(log){history.push(items);redo.length=0}
    items=next;selected=-1;kind=1;j.set('layout',items)
    root.querySelector('details summary').textContent='Inventory · '+items.length+'/49'
+   const {available}=economy(c)
    root.querySelectorAll('[data-do=piece]').forEach(b=>{
     const id=+b.dataset.val
     b.setAttribute('aria-pressed',String(id===kind))
-    if(economy(c).available(id))b.textContent=catalog[id]+' · '+items.filter(p=>p[0]===id).length
+    if(available(id))b.textContent=catalog[id]+' · '+items.filter(p=>p[0]===id).length
    })
    draw()
   }
@@ -120,18 +140,32 @@ export function island(c){
   const clamp=n=>Math.max(0,Math.min(6,n))
   function aim(e){
    const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse()),a=(pt.x-340)/86,b=(pt.y-135)/44
-   x=clamp(Math.round(a+b));y=clamp(Math.round(b-a));draw()
+   const u=clamp(Math.round(a+b)),v=clamp(Math.round(b-a))
+   if(x===u&&y===v)return
+   x=u;y=v;draw()
   }
-  let drag
+  let drag,frame=0
   svg.onpointerdown=e=>{
+   if(drag)return
    const hit=e.target.closest('[data-piece]')
-   drag={start:e.clientX,top:e.clientY,hit:!!hit}
+   drag={id:e.pointerId,start:e.clientX,top:e.clientY,hit:!!hit}
    svg.setPointerCapture(e.pointerId)
    if(hit)select(+hit.dataset.piece);else aim(e)
   }
-  svg.onpointermove=e=>{if(drag&&Math.hypot(drag.start-e.clientX,drag.top-e.clientY)>6){drag.moved=true;aim(e)}}
-  svg.onpointerup=e=>{if(drag&&(!drag.hit||drag.moved)){aim(e);drop()}drag=null}
-  svg.onpointercancel=()=>{drag=null}
+  svg.onpointermove=e=>{
+   if(drag?.id!==e.pointerId||Math.hypot(drag.start-e.clientX,drag.top-e.clientY)<=6)return
+   drag.moved=e
+   if(!frame)frame=requestAnimationFrame(()=>{
+    frame=0
+    if(svg.isConnected&&drag?.moved)aim(drag.moved)
+   })
+  }
+  svg.onpointerup=svg.onpointercancel=svg.onlostpointercapture=e=>{
+   if(drag?.id!==e.pointerId)return
+   cancelAnimationFrame(frame);frame=0
+   if(e.type==='pointerup'&&(!drag.hit||drag.moved)){aim(e);drop()}
+   drag=null
+  }
   root.onclick=e=>{
    const b=e.target.closest('button[data-do]');if(!b)return
    const {do:act,val}=b.dataset

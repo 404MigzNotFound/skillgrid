@@ -172,6 +172,18 @@ export function wireMap(root,id,focus=false){
   let drag,frame,skipClick=false
   const fingers=new Map()
   let pinch
+  function samplePinch(){
+    if(!pinch?.pending||fingers.size!==2)return
+    pinch.pending=false
+    const [a,b]=fingers.values()
+    const distance=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)
+    const z=clamp(Math.round(pinch.z*distance/pinch.distance*100)/100,.7,2)
+    // Project the original world point under the latest midpoint. Sampling
+    // the two fingers together avoids drift from interleaved move events.
+    follow=null
+    camera={z,x:(a.clientX+b.clientX)/2-pinch.ox-pinch.anchorX*z,
+      y:(a.clientY+b.clientY)/2-pinch.oy-pinch.anchorY*z}
+  }
   function paint(animate=false){
     const {z}=camera
     const w=width,h=height
@@ -236,6 +248,7 @@ export function wireMap(root,id,focus=false){
     frame=requestAnimationFrame(()=>{
       frame=0
       if(!view.isConnected)return
+      samplePinch()
       if(wheelDelta){
         const rect=view.getBoundingClientRect()
         zoom(wheelDelta,pointerX-rect.left-originX,pointerY-rect.top-originY)
@@ -267,7 +280,10 @@ export function wireMap(root,id,focus=false){
     fingers.set(e.pointerId,e)
     if(fingers.size===2){
       const [a,b]=fingers.values()
-      pinch={rect:view.getBoundingClientRect(),distance:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),z:camera.z}
+      const rect=view.getBoundingClientRect(),ox=rect.left+originX,oy=rect.top+originY
+      pinch={ox,oy,distance:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)),z:camera.z,
+        anchorX:((a.clientX+b.clientX)/2-ox-camera.x)/camera.z,
+        anchorY:((a.clientY+b.clientY)/2-oy-camera.y)/camera.z}
       drag=null;skipClick=true;queue();return
     }
     if(!e.isPrimary)return
@@ -277,9 +293,7 @@ export function wireMap(root,id,focus=false){
   view.onpointermove=e=>{
     if(fingers.has(e.pointerId))fingers.set(e.pointerId,e)
     if(pinch&&fingers.size===2){
-      const [a,b]=fingers.values(),rect=pinch.rect
-      zoom(pinch.z*Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/Math.max(pinch.distance,1)-camera.z,
-        (a.clientX+b.clientX)/2-rect.left-originX,(a.clientY+b.clientY)/2-rect.top-originY)
+      pinch.pending=true
       queue()
       return
     }
@@ -297,6 +311,8 @@ export function wireMap(root,id,focus=false){
     skipClick=false
   },true)
   view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{
+    if(!fingers.has(e.pointerId))return
+    samplePinch()
     fingers.delete(e.pointerId)
     if(pinch){pinch=null;queue()}
     drag=null

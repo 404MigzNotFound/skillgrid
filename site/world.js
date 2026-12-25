@@ -244,20 +244,33 @@ document.addEventListener('pointerdown',e=>{
   const box=card.getBoundingClientRect(),bounds=area.getBoundingClientRect()
   const listeners=new AbortController(),options={signal:listeners.signal,passive:true}
   card.classList.add('lifted')
-  card.addEventListener('pointermove',m=>{
-    if(m.pointerId!==e.pointerId)return
+  // A touch stream can report several positions in one display frame.
+  // Resolve the targets together, before moving the prompt or styling bins.
+  let frame=0,latest
+  function update(){
+    frame=0
+    if(!card.isConnected)return listeners.abort()
+    const m=latest
     const x=m.clientX-e.clientX,y=m.clientY-e.clientY
     const lift=Math.min(1,Math.max(0,y/95))*(box.bottom-e.clientY+23)
     const dx=Math.max(bounds.left+9-box.left,Math.min(bounds.right-9-box.right,x))
     const dy=Math.max(bounds.top+6-box.top,Math.min(bounds.bottom-8-box.bottom,y-lift))
-    card.style.translate=dx+'px '+dy+'px'
+    let target
     for(const b of bins){
       const r=b.getBoundingClientRect()
-      b.classList.toggle('drop-target',m.clientX>=r.left&&m.clientX<=r.right&&m.clientY>=r.top&&m.clientY<=r.bottom)
+      if(m.clientX>=r.left&&m.clientX<=r.right&&m.clientY>=r.top&&m.clientY<=r.bottom)target=b
     }
+    card.style.translate=dx+'px '+dy+'px'
+    for(const b of bins)b.classList.toggle('drop-target',b===target)
+  }
+  card.addEventListener('pointermove',m=>{
+    if(m.pointerId!==e.pointerId)return
+    latest=m
+    if(!frame)frame=requestAnimationFrame(update)
   },options)
   function release(m){
     if(m.pointerId!==e.pointerId)return
+    cancelAnimationFrame(frame)
     listeners.abort()
     card.classList.remove('lifted')
     card.style.translate=''
