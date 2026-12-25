@@ -12,14 +12,37 @@ import {weather,cloudBank,settlement,guide,arrive} from './living.js'
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v))
 const small=matchMedia('(max-width: 860px)')
 
+const pinLeft=(x,selected)=>selected?'clamp(63px,'+x+'%,100% - 63px)':x+'%'
+// Keep the world and its animation clock mounted for a selection on
+// the same island. A different tier still uses the bridge travel path.
+export function selectPin(root,lesson,focus){
+  const view=root.querySelector('.map-window')
+  const land=view?.querySelector('.district.active')||root.querySelector('.listing')
+  if(!land)return false
+  const pins=[...land.querySelectorAll('.node')]
+  const post=pins.findIndex(p=>p.dataset.node===lesson.module)
+  if(post<0)return false
+  for(const [i,pin] of pins.entries()){
+    const active=i===post
+    if(pin.getAttribute('aria-pressed')===String(active))continue
+    pin.style.setProperty('--x',pinLeft(pin.dataset.pinX,active))
+    pin.setAttribute('aria-pressed',String(active))
+  }
+  for(const el of land.querySelectorAll('[data-side]')){
+    const active=String(el.dataset.side===lesson.id)
+    if(el.getAttribute('aria-pressed')!==active)el.setAttribute('aria-pressed',active)
+  }
+  view?.selectPost(pins[post],post,focus)
+  return true
+}
 function pin(p,selected,list){
   const {m,final,msg,state,x,y}=p
   // A selected title expands horizontally on phones. Keep its edges
   // within the island even when the building sits on a headland.
-  const left=m.id===selected.module?'clamp(63px,'+x+'%,100% - 63px)':x+'%'
+  const left=pinLeft(x,m.id===selected.module)
   const glyph=state==='done'?'check':final?'crown':state==='locked'?'lock':m.icon
   return `<button class="node ${state} ${final?'boss':''}" data-node="${m.id}"
-    style="--x:${left};--y:${y}%" aria-pressed="${m.id===selected.module}" aria-label="${msg}, ${m.title}, ${state}">
+    data-pin-x="${x}" style="--x:${left};--y:${y}%" aria-pressed="${m.id===selected.module}" aria-label="${msg}, ${m.title}, ${state}">
     <span class="orb">${icon(glyph,18)}</span>
     <span class="node-name"><small>${msg}</small><strong>${m.title}</strong></span>${list?icon('arrow',16):''}</button>`
 }
@@ -141,7 +164,7 @@ export function wireMap(root,id,focus=false){
   for(const el of plane.querySelectorAll('.climate i,.mist i,.gulls,.jetty,.skiff,.aerostat,.sonde,.pebble,.dock-drone'))details.observe(el)
   const nodes=[...plane.querySelectorAll('.node,.satellite')]
   const focusTier=()=>-index*step
-  const target=nodes.find(n=>n.classList.contains('node')&&n.getAttribute('aria-pressed')==='true')
+  let target=nodes.find(n=>n.classList.contains('node')&&n.getAttribute('aria-pressed')==='true')
   let drag,frame,skipClick=false
   const fingers=new Map()
   let pinch
@@ -195,6 +218,12 @@ export function wireMap(root,id,focus=false){
     if(progress>=1)follow=null
     paint()
   })
+  view.selectPost=(pin,post,move)=>{
+    target=pin
+    focus=move
+    if(move)center(pin)
+    terrain.select?.(post,move)
+  }
   animateWorld(view)
   // Coalesce high-frequency input before touching layout or the compositor.
   let wheelDelta=0,pointerX,pointerY

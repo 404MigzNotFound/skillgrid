@@ -28,7 +28,7 @@ try{
   })
   browser=await chromium.launch(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{channel:'chrome'})
   const errors=[]
-  const context=await browser.newContext({reducedMotion:'no-preference'})
+  const context=await browser.newContext({serviceWorkers:'block',reducedMotion:'no-preference'})
   context.on('page',p=>{
     p.setDefaultTimeout(5500)
     p.on('pageerror',e=>errors.push(e.message))
@@ -467,7 +467,7 @@ try{
   assert.equal((await page.locator('.stats .xp').innerText()).trim(),'0 XP')
   await page.setViewportSize({width:360,height:800})
   await checkExpansion(page,data)
-  const account=await browser.newPage({viewport:{width:360,height:800}})
+  const account=await browser.newPage({serviceWorkers:'block',viewport:{width:360,height:800}})
   account.on('pageerror',e=>errors.push(e.message))
   if(process.env.SKILLGRID_STATIC)await fixture(account)
   await account.route('**/config.js',route=>route.fulfill({contentType:'text/javascript',

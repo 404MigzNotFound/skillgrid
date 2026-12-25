@@ -7,7 +7,7 @@ const base='http://127.0.0.1:4173/'
 const errors=[]
 const snap=async(p,key,s)=>{if(process.env.CAPTURE)await p.locator(s).screenshot({path:process.env.CAPTURE+'/'+key+'.png',animations:'disabled'})}
 async function user(){
- const p=await browser.newPage({viewport:{width:1366,height:900},reducedMotion:'no-preference'})
+ const p=await browser.newPage({serviceWorkers:'block',viewport:{width:1366,height:900},reducedMotion:'no-preference'})
  p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(10000)
  await fixture(p)
  await p.route('**/config.js',r=>r.fulfill({contentType:'text/javascript',body:"export const SUPABASE_URL='https://fixture.supabase.co',SUPABASE_ANON_KEY='sb_publishable_fixture'"}))

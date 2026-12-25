@@ -1,3 +1,4 @@
+import {buildOffline} from './offline-build.js'
 import {prepare} from './site/course.js'
 import {cases} from './site/cases.js'
 import {createRequire} from 'node:module'
@@ -33,3 +34,5 @@ buildSync({
   bundle:true,platform:'browser',format:'esm',target:'es2022',minify:true,
   outfile:'dist/supabase-sdk.js',legalComments:'eof'
 })
+
+buildOffline('dist')

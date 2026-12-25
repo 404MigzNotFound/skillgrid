@@ -84,9 +84,10 @@ const limit=(v,lo,hi)=>Math.min(hi,Math.max(lo,v))
 const angleDelta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a))
 function traveler(view,el,key,earned,focus,follow,islands){
  const canvas=el.querySelector('canvas'),ring=view.querySelector('.walk-ring')
- const tier=Number(view.dataset.region),offset=tier*spacing,post=Number(el.dataset.post)
+ const tier=Number(view.dataset.region),offset=tier*spacing
+ let post=Number(el.dataset.post)
  const roads=streets(key,tier,view.querySelectorAll('.district').length)
- const [x,y]=roads.points[roads.stops[post]]
+ let [x,y]=roads.points[roads.stops[post]]
  const fresh=actor?.key!==key
  if(fresh)actor={key,tier,post,x,y,tx:x,ty:y,route:[],heading:.49,phase:0,walk:0,time:0,rest:0,manual:false,dust:[]}
  const a=actor
@@ -202,7 +203,16 @@ function traveler(view,el,key,earned,focus,follow,islands){
    if(onLand(layout(key,region),px-spacing*region,py)||distance(target,[px,py])<4)moveTo(px,py,true)
   }
  }
- return {frame,measure,a}
+ function select(index,focus){
+  if(!focus&&post===index)return
+  post=a.post=index
+  el.dataset.post=post
+  ;[x,y]=roads.points[roads.stops[post]]
+  moveTo(x,y,true)
+  if(focus&&!reduced())a.arrival=post
+  else delete a.arrival
+ }
+ return {frame,measure,a,select}
 }
 export function arrive(view,id,focus,camera,follow){
  const land=view.querySelector('.active'),el=land.querySelector('.path-guide'),key=id+view.dataset.region
@@ -234,5 +244,5 @@ export function arrive(view,id,focus,camera,follow){
   bits.addEventListener('animationend',()=>bits.remove(),{once:true})
  }
  last={count,key}
- return {measure}
+ return {measure,select:walker?.select}
 }
