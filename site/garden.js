@@ -1,17 +1,17 @@
 import {needsContent,withContent} from './catalog.js'
-import {dayNumber,progress} from './core.js'
+import {dayNumber} from './core.js'
 import {escapeText as esc} from './widgets.js'
 import {mastery,study,careerMap,careers,nextQuest,reviewDate} from './journey.js'
-import {sprig} from './living.js'
+import {plantArt,botanicalStyles} from './island-art.js'
 import {cases,tracks,phoenixProgress,restoreDistrict,defaults} from './cases.js'
 import {missionList,play,bosses,career,paths} from './missions.js'
 import {island} from './island.js'
 import {portfolio} from './portfolio.js'
 import {sandbox} from './free.js'
-import {graphics,setGraphics,terraceArt,plantArt,plotPoint,careIcon} from './world.js'
+import {graphics,setGraphics,terraceArt,plotPoint,careIcon} from './world.js'
 import {gardenSeeds} from './vault.js'
 import {campus,raiseBuilding} from './scenery.js'
-import {equipment,outfit,rank,particles,reduced,soundButton,soundEnabled,windMusicBox,
+import {particles,reduced,soundButton,soundEnabled,windMusicBox,
   gardenSound,gardenEarnings,wateringCan,canSize,bugXP} from './game.js'
 
 const events=['Cyber Defense Week','Network Recovery Week','Market Simulation Week','AI Research Week','Music Theory Challenge','Debugging Festival','Physics Playground','Cloud Rescue Challenge']
@@ -84,7 +84,7 @@ function next(c,s){
  const pick=nextQuest(c.data,j,c.done,s)
  const n=current(s),weak=recommendations(c,s)[0],path=paths.find(p=>p[0]===j.get('career'))
  const item=(label,text,act)=>`<div class="trail-row"><span><b>${esc(label)}</b><br><small>${text}</small></span>${button(act,'Open')}</div>`
- page('Recommended next',`${j.get('sprig','always')==='always'?'<div class="field-note">'+sprig('wave')+'Tap the island to walk with Sprig. Choose a quest flag to try its sandbox.</div>':''}
+ page('Recommended next',`
  ${pick?item(pick.n.title,pick.reason,'personal'):item(n.title,'Review your '+n.level+' route.','resume')}
  ${item(j.get('career','Career roadmaps'),'See remaining quests or take a short assessment.','goals')}
  ${item(weak.n.title,weak.m.due&&weak.m.due<=dayNumber()?'Due for recall.':weak.m.count?'Build independent recall here.':'Establish your first practice result.','review')}
@@ -122,7 +122,7 @@ function daily(c){
  ${[find(review).title,(cases[+mission]||cases[0]).title,find(personal).title].map((name,i)=>`<div class="trail-row"><span><small>${['Recall','Hands-on','Personal'][i]}</small><br><b>${esc(name)}</b></span>${button('open',earned(i)?'✓ Replay':'Start',i)}</div>`).join('')}
  <div class="garden-card"><span class="eyeline">This week · ${j.get('week.'+w)?'Badge earned':'Seasonal decoration'}</span>
  <h3>${events[event]}</h3><p>Clear this week’s mission to keep a seasonal garden piece.</p>
- ${button('weekly',cases[event*4+w%4].title)}</div>${button('settings','Streak and companion settings')}`,
+ ${button('weekly',cases[event*4+w%4].title)}</div>${button('settings','Streak and display settings')}`,
  {open,weekly:()=>week(dayNumber())===w?play(c,cases[event*4+w%4],{weekly:w}):daily(c),settings:()=>settings(c)})
 }
 export function reward(j,d,i){
@@ -135,10 +135,9 @@ function settings(c){
  const {j,page,button}=c
  const {preference,quality}=graphics()
  const select=(key,title,opts,base)=>`<label>${title}<select data-setting="${key}">${Object.entries(opts).map(([v,label])=>`<option value="${v}" ${String(j.get(key,base))===v?'selected':''}>${label}</option>`).join('')}</select></label>`
- page('Island settings',`<div class="eyeline">Skillgrid 5.0 · Adventure</div><label>Display name<input maxlength="32" data-setting="name" value="${esc(j.get('name','Explorer'))}"></label>
+ page('Settings',`<div class="eyeline">Skillgrid 5.0 · Adventure</div><label>Display name<input maxlength="32" data-setting="name" value="${esc(j.get('name','Explorer'))}"></label>
  <label>Graphics quality<select data-setting="graphics">${['auto','low','balanced','high'].map((id,i)=>`<option value="${id}" ${preference===id?'selected':''}>${['Automatic','Low','Balanced','High'][i]}</option>`).join('')}</select></label>
  <small data-quality-note>Current quality · ${quality}. This setting stays on this device.</small>
- ${select('sprig','Sprig',{always:'Always visible',hints:'Hints only',hidden:'Hidden'},'always')}
  ${select('weather','Environmental effects',{auto:'Local weather or timed cycle',clear:'Clear',mist:'Mist',drizzle:'Drizzle',snow:'Snow',calm:'Lighting only',rain:'Soft rain',leaves:'Drifting leaves',flies:'Fireflies',off:'Off'},'auto')}
  <small>Auto uses your approximate location with permission. Without it, the weather changes every four minutes. Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>.</small>
  ${select('shield','Streak protection',{0:'Off',1:'Bridge one missed day'},0)}
@@ -165,11 +164,11 @@ export function open(id,ctx){
  actions[id]?.()
 }
 
-function guideCard(c,words,pose='wave'){
- return `<div class="field-note">${c.j.get('sprig','always')==='always'?sprig(pose):''}<span>${esc(words)}</span></div>`
+function card(words,heading=''){
+ return '<div class="garden-card">'+(heading?'<small class="eyeline">'+heading+'</small>':'')+'<p>'+esc(words)+'</p></div>'
 }
 function skipTour(c){
- c.j.set('date.sprig-intro',dayNumber())
+ c.j.set('date.onboarding',dayNumber())
  c.dialog.querySelector('[data-action=close]').click()
 }
 function roadmaps(c,name=c.j.get('career')){
@@ -177,7 +176,7 @@ function roadmaps(c,name=c.j.get('career')){
  const routes=careers.map(([title])=>careerMap(data,done,title))
  const route=routes.find(r=>r.name===name)||routes[0]
  const primary=route.path
- page('Career roadmaps',`${guideCard(c,'Pick a goal. I’ll find a starting quest and bring back skills when they’re due for review.')}
+ page('Career roadmaps',`${card('Choose a career, then take a short assessment to find your first quest.','1 of 3 · Career goal')}
  <div class="garden-controls">${routes.map(r=>button('goal',r.name+' · '+r.percent+'%',r.name,route===r)).join('')}</div>
  <h3>${route.name}</h3><p>${route.description}</p>
  <progress value="${route.count}" max="${route.lessons.length}" aria-label="${route.name} progress"></progress>
@@ -193,16 +192,16 @@ function roadmaps(c,name=c.j.get('career')){
 }
 function questCard(c,pick,summary=''){
  const {page,button,j}=c
- if(!pick)return page('Roadmap complete',`${guideCard(c,'All your quests are complete. Come back for scheduled reviews or choose another career.','cheer')}${button('goals','Choose a new goal')}`,{goals:()=>roadmaps(c)})
+ if(!pick)return page('Roadmap complete',`${card('All your quests are complete. Come back for scheduled reviews or choose another career.')}${button('goals','Choose a new goal')}`,{goals:()=>roadmaps(c)})
  const {path,n,reason}=pick
  const m=mastery(j,n.id)
- page('Personalized quest',`${guideCard(c,summary||reason,'point')}
+ page('Personalized quest',`${card(summary||reason,summary?'3 of 3 · Your first quest':'Recommended for you')}
   <div class="garden-card"><small>${path.title} · ${n.level} · ${n.minutes} min</small><h3>${esc(n.title)}</h3><p>${esc(n.summary)}</p>
   ${m.miss?'<p>Focus on the worked example before trying the lab.</p>':''}
   ${c.done(n)&&m.due?'<small>Recall scheduled for '+reviewDate(m.due)+'</small>':''}</div>
   <p>Explore the lesson, complete the lab and apply what you learned to a new case.</p>
   <div class="garden-controls">${button('start',c.done(n)?'Start review':'Start personalized quest')}${button('skip','Skip')}</div>`,{
-   start:()=>{j.set('date.sprig-intro',dayNumber());c.go(path,n,false,true)},skip:()=>skipTour(c)
+   start:()=>{j.set('date.onboarding',dayNumber());c.go(path,n,false,true)},skip:()=>skipTour(c)
   })
 }
 function assessmentTour(c,name){
@@ -219,7 +218,7 @@ function assessmentTour(c,name){
   if(needsContent(n))return loadReview(c,n,ask)
   const q=n.quizzes[0]
   page('Skill assessment',`<small>${name} · ${at+1} of ${samples.length}</small>
-   ${guideCard(c,'Try your best. This check helps me choose your first quest. Your XP stays the same.')}
+   ${card('Your answers help select a starting quest. This check does not affect XP.','2 of 3 · Skill assessment')}
    <h3>${esc(q.question)}</h3><div class="stack answers">${q.choices.map((v,i)=>button('pick',v,i)).join('')}</div>
    <p role="status"></p><div class="garden-controls">${button('skip','Skip')}</div>`,{
     pick:(v,el,root)=>{
@@ -234,9 +233,9 @@ function assessmentTour(c,name){
     },skip:()=>skipTour(c),next:()=>{
      if(++at<samples.length)return ask()
      j.set('career',name)
-     j.set('date.sprig-intro',dayNumber())
+     j.set('date.onboarding',dayNumber())
      const pick=nextQuest(data,j,done,main)
-     questCard(c,pick,score+' / 3 correct. '+(score===3?'Let’s put your knowledge to work.':pick?.reason||'Good practice.'))
+     questCard(c,pick,score+' / 3 correct. '+(score===3?'Ready for your first challenge.':pick?.reason||'Good practice.'))
     }})
  }
  ask()
@@ -247,7 +246,13 @@ const wings=[
  ['ai','Robotics Lab'],['game','Retro Arcade'],['software','Dev Command Deck'],
  ['cloud','Dev Command Deck · Cloud'],['trade','Trading Terminal']
 ]
+let gardenStyle
 function headquarters(c){
+ if(!gardenStyle){
+   gardenStyle=document.createElement('style')
+   gardenStyle.textContent=botanicalStyles()
+   document.head.append(gardenStyle)
+ }
  const {data,done,j}=c
  const lots=wings.map(([id,name])=>{
   const s=data.paths.find(path=>path.id===id)
@@ -255,23 +260,16 @@ function headquarters(c){
   const level=count===s.nodes.length?3:count>=Math.ceil(s.nodes.length/2)?2:count>=2?1:0
   return [id,name,level,count,s.nodes.length]
  })
- const {level}=progress(data,c.p())
  const completed=lots.filter(x=>x[2]).length
- const wardrobe=()=>{
-  const gear=equipment(level,j)
-  return `${j.get('sprig','always')==='always'?`<div class="field-note"><div style="position:relative;flex:none;width:58px;aspect-ratio:6/7">${sprig('wave')}${outfit(level,j)}</div><span>Sprig · ${gear.label}<br><small>${rank(level)}${gear.next?' · '+gear.next+' at level '+gear.nextLevel:' · Full kit earned'}</small></span></div>`:''}
-   ${gear.earned?`<div class="garden-controls">${['Wear latest rank','Scarf','Satchel','Goggles'].slice(0,gear.earned+1).map((name,i)=>`<button type="button" data-gear="${i}" aria-pressed="${j.get('step.sprig-kit',0)===i}">${name}</button>`).join('')}</div>`:''}`
- }
  const phases=phoenixProgress(j).phases.filter(p=>p.complete).map(p=>({...p,kind:cases[p.ids[0]].track}))
  const seeds=gardenSeeds(c,tracks,phases)
- const garden={selected:seeds.find(s=>s.id===c.seed)||seeds[0],tool:'water',music:false}
- const summary=`<section class="zen" aria-label="Zen Garden"></section><div class="garden-card">
+ const garden={selected:seeds.find(s=>s.id===c.seed)||seeds[0],tool:null,music:false}
+ const summary=`<section class="zen" aria-label="Garden"></section><div class="garden-card">
    <div class="eyeline">Personal Headquarters · ${completed}/8 wings · ${j.keys('date.relic-').length}/32 compasses</div>
    <details><summary>Wings and upgrades</summary>${campus(lots,'Headquarters, '+completed+' of 8 wings built')}<p>Complete two lessons in a track to open its wing. It grows at halfway and again when you finish the track.</p>
    ${lots.map(([id,name,tier,count,total])=>`<div class="trail-row"><span><b>${name}</b><br><small>${data.paths.find(s=>s.id===id).title} · ${count}/${total}</small></span>${['Planned','Open','Expanded','Complete'][tier]}</div>`).join('')}
    <p>One landmark in each tier hides a compass. Look for a glint near a building and tap it.</p></details>
-   <div data-wardrobe>${wardrobe()}</div>
-  </div><h3>Island grounds</h3><p>Earn 3 Skill Coins per new lesson. Choose a cosmetic from Inventory, then tap a free plot.</p>`
+  </div><h3>Garden grounds</h3><p>Earn 3 Skill Coins per new lesson. Choose a cosmetic from Inventory, then tap a free plot.</p>`
  // Keep the existing editor, inventory ledger, undo stack and layout encoding.
  // Only the editor's wallet reads this count. Its daily unit is worth two
  // coins. Apply the signed garden balance here without issuing daily XP,
@@ -282,23 +280,13 @@ function headquarters(c){
    const {credit,spent}=gardenEarnings(j)
    return credit===spent?keys:{length:keys.length+(credit-spent)/2}
  }}
- island({...c,j:wallet,page(title,body,actions,init){
-  c.page(title,summary+body,actions,root=>{
+ island({...c,j:wallet,page(_title,body,actions,init){
+  const editor=body.replace('Seven by seven island.', 'Seven by seven garden.')
+    .replace('Island name and trophies','Garden name and trophies')
+    .replace('>Island name<','>Garden name<')
+  c.page('Garden',summary+editor,actions,root=>{
    init?.(root)
-   mountGarden(c,root,garden,seeds,lots,level)
-   const rack=root.querySelector('[data-wardrobe]')
-   rack.onclick=e=>{
-    const b=e.target.closest('[data-gear]')
-    if(!b)return
-    e.stopPropagation()
-    const v=+b.dataset.gear
-    if(v>equipment(level,j).earned)return
-    j.set('step.sprig-kit',v)
-    rack.innerHTML=wardrobe()
-    const kit=root.querySelector('.zen-walker .sprig-kit')
-    if(kit)kit.outerHTML=outfit(level,j)
-    rack.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})
-   }
+   mountGarden(c,root,garden,seeds,lots)
   })
  }})
 }
@@ -310,11 +298,11 @@ function city(c,latest=-1){
  lots.push(['software','Planning office',count>=3?1:0],['music','Music hall',count===6?2:0])
  page('Project Phoenix — Rebuild a Digital City',`<div class="eyeline">Global Expedition · ${count}/6 phases</div>
  ${campus(lots,'Project Phoenix, '+count+' phases restored',latest)}
- ${latest>=0?'<button class="chip" data-g="hq" data-seed="phoenix-'+latest+'">Night-Blooming seed earned · Visit Zen Garden</button>':''}
+ ${latest>=0?'<button class="chip" data-g="hq" data-seed="phoenix-'+latest+'">Night-Blooming seed earned · Visit Garden</button>':''}
  ${active?`<div class="garden-card"><small>Phase ${active.index+1}</small><h3>${active.title}</h3><p>${active.story}</p>
- ${button('launch','Begin · '+cases[active.remaining[0]].title)}</div>`:guideCard(c,'Every district is running. The dispatch office, cloud service and music hall are back online!','cheer')}
+ ${button('launch','Begin · '+cases[active.remaining[0]].title)}</div>`:card('Every district is running. The dispatch office, cloud service and music hall are back online!')}
  ${phases.map(p=>`<div class="trail-row"><span>${p.index+1} · ${p.title}</span><small>${p.complete?'Restored':p===active?(p.ids.length-p.remaining.length)+' / '+p.ids.length+' missions':'Locked'}</small></div>`).join('')}
- ${button('home','Personal Headquarters')}`,{
+ ${button('home','Garden')}`,{
   launch:()=>mission(c),home:()=>headquarters(c)
  },raiseBuilding)
 }
@@ -334,7 +322,7 @@ function mission(c){
    if(j.scope!==scope)return
    if(restoreDistrict(j,phase.index,id,values,dayNumber()))return city(c,phase.remaining.length===1?phase.index:-1)
    const feedback=model.run(values).filter(r=>!r.ok)
-   root.querySelector('[role=status]').innerHTML=feedback.map(r=>'<p>'+esc(r.label)+' · '+esc(r.report)+'</p>').join('')+guideCard(c,model.hint,'think')
+   root.querySelector('[role=status]').innerHTML=feedback.map(r=>'<p>'+esc(r.label)+' · '+esc(r.report)+'</p>').join('')+card(model.hint)
   }
  },root=>{
   root.oninput=e=>{
@@ -347,7 +335,7 @@ function mission(c){
 }
 
 
-const growth=['Sprout','Bud','Full Bloom','Radiant Masterwork']
+const growth=['Sprout','Bud','Bloom','Radiant Masterwork']
 const toolNames={water:'Water',feed:'Fertilizer',music:'Music Box',bug:'Catcher'}
 const toolTips={
  water:'Water a thirsty plant once a day to grow it. The can refills daily and after a scheduled review.',
@@ -365,35 +353,38 @@ function plantStatus(j,seeds,day){
    watered:!!j.get('date.zen-water-'+day+'-'+seed.id)
  }))
 }
-function mountGarden(c,root,state,seeds,lots,level){
+function mountGarden(c,root,state,seeds,lots){
  const {j,dialog}=c,scope=j.scope
  const host=root.querySelector('.zen'),purse=root.querySelector(':scope>.trail-row strong')
- const sprigOn=j.get('sprig','always')==='always'
- const pose=face=>sprig(face)+outfit(level,j)
  const gift=seeds.length===1?'Finish a lesson to earn more seeds.':'Choose a seed to find its plot.'
  const toolTitles={water:'Watering Can',feed:'Fertilizer · 4 Skill Coins',music:'Cozy Music Box',bug:'Glitch-Bug Catcher'}
  const tools=Object.keys(toolNames)
- host.innerHTML=`<div class="zen-line"><h3>Zen Garden</h3>
+ host.innerHTML=`<div class="zen-line"><h3 data-collection></h3>
    <span class="zen-purse">${careIcon('coin')}<span data-funds></span></span></div>
    <div class="zen-choose">
      <button data-zen="prev" aria-label="Previous plant">‹</button>
      <select aria-label="My seeds">${seeds.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>
      <button data-zen="next" aria-label="Next plant">›</button>${soundButton()}
    </div>
-   <div class="zen-album"><small data-zen-stage></small><progress max="3" aria-label="Plant growth"></progress></div>
-   <div class="zen-scene">${terraceArt(lots)}<div class="zen-bed"></div>
-     ${sprigOn?`<div class="zen-walker" aria-hidden="true" style="left:35%;top:78%">${pose('wave')}</div>`:''}
-   </div>
-   <div class="zen-caption"><small data-zen-source></small><div class="zen-hint" role="status" aria-live="polite"></div></div>
+   <div class="zen-scene">${terraceArt(lots)}<div class="zen-bed"></div></div>
+   <section class="plant-card" aria-label="Plant profile" aria-live="polite">
+     <div class="plant-portrait"></div>
+     <div class="plant-info">
+       <div class="plant-head"><strong data-plant-name></strong><span class="plant-tag"></span></div>
+       <div class="zen-album"><small data-zen-stage></small><progress max="3" aria-label="Plant growth"></progress></div>
+       <p data-lore></p><small data-zen-source></small>
+     </div>
+   </section>
+   <div class="zen-hint" role="status"></div>
    <div class="zen-tools" role="group" aria-label="Garden tools">
      ${tools.map(tool=>`<button type="button" title="${toolTitles[tool]}" data-zen="${tool}" aria-pressed="false">${careIcon(tool)}${toolNames[tool]}<small></small></button>`).join('')}
    </div>
    <details class="zen-help"><summary>Garden guide · ${seeds.length} ${seeds.length===1?'seed':'seeds'}</summary>
    <p>${gift} Achievements, first lessons and tier crowns plant new seeds automatically. Bosses yield golden varieties. Rebuild Project Phoenix for night blooms.</p>
-   <p>Sprout → Bud → Full Bloom → Radiant Masterwork. Choose a tool, then tap a pot. Water once daily or use fertilizer to grow immediately. The can holds ${canSize} servings. A due knowledge review refills it.</p>
+   <p>Sprout → Bud → Bloom → Radiant Masterwork. Choose a tool, then tap a pot. Tap the tool again to put it down. Water once daily or use fertilizer to grow immediately. The can holds ${canSize} servings. A due knowledge review refills it.</p>
    <p>Watered plants are happy. The music box makes every plant happy and doubles the drop rate. Collect up to six coins and catch two harmless beetles a day. Tap the speaker to change sound effects.</p></details>`
  const find=selector=>host.querySelector(selector)
- const bed=find('.zen-bed'),scene=find('.zen-scene'),picker=find('select'),walker=find('.zen-walker')
+ const bed=find('.zen-bed'),scene=find('.zen-scene'),picker=find('select')
  const hint=find('.zen-hint')
  const active=()=>dialog.open&&host.isConnected&&scope===j.scope
  const selected=()=>seeds.indexOf(state.selected)
@@ -401,8 +392,9 @@ function mountGarden(c,root,state,seeds,lots,level){
  const point=i=>{const [x,y]=plotPoint(i);return `left:${x/6.2}%;top:${y/4}%`}
  const plot=i=>find('[data-pot="'+i+'"]')
  const notice=message=>{hint.textContent=message}
- const message=()=>state.music?'Happy plants · Double coin rate'+(soundEnabled()?'':' · Tap the speaker to hear music.'):toolTips[state.tool]
- let day=dayNumber(),plants,can,coin=null,beetle=null,coinTime=0,bugTime=0,walkTime=0,walkAt=-1,stopMusic
+ const inspectTip='Tap a plant to inspect it. Choose a tool to tend it.'
+ const message=()=>state.music?'Happy plants · Double coin rate'+(soundEnabled()?'':' · Tap the speaker to hear music.'):(toolTips[state.tool]||inspectTip)
+ let day=dayNumber(),plants,can,coin=null,beetle=null,coinTime=0,bugTime=0,stopMusic
  let nextBug=12+Math.random()*8
  let balance=parseInt(purse.textContent,10)||0
  const funds=()=>Math.max(0,balance)
@@ -417,20 +409,25 @@ function mountGarden(c,root,state,seeds,lots,level){
  }
  refreshWallet()
  function label(i){
-   // Refresh the journal before paying in case another tab just tended this pot.
-   refreshWallet()
-   plants=plantStatus(j,seeds,day)
-   can=wateringCan(j,day)
-   caption()
    const {seed,stage,watered}=plants[i]
-   return seed.name+' · '+growth[stage]+' · '+(watered?'Watered':'Thirsty')
+   return seed.name+' · '+seed.tag+' · '+growth[stage]+' · '+(watered?'Watered':'Thirsty')+' · '+seed.source
  }
+ let shown
  function caption(){
    const i=selected(),p=plants[i]
    picker.value=p.seed.id
+   const key=p.seed.id+'-'+p.stage
+   if(key!==shown){
+     shown=key
+     find('[data-collection]').textContent='Plant collection · '+(i+1)+' / '+seeds.length
+     find('.plant-portrait').innerHTML=plantArt(p.seed,p.stage)
+     find('[data-plant-name]').textContent=p.seed.name
+     find('.plant-tag').textContent=p.seed.tag
+     find('[data-lore]').textContent=p.seed.lore
+     find('[data-zen-source]').textContent='Unlocked by '+p.seed.source
+   }
    find('[data-zen-stage]').textContent=growth[p.stage]+' · '+(p.watered?'Watered':'Thirsty')+(p.watered||state.music?' · Happy':'')
    find('progress').value=p.stage
-   find('[data-zen-source]').textContent=(i+1)+' / '+seeds.length+(seeds.length===1?' seed · ':' seeds · ')+p.seed.source
    find('[data-funds]').textContent=funds()+' Skill Coins'
    const tags={water:can.left+' / '+canSize,feed:'4 coins',music:state.music?(soundEnabled()?'Playing':'Muted'):'Off',bug:'+'+bugXP+' XP'}
    for(const tool of tools){
@@ -483,18 +480,12 @@ function mountGarden(c,root,state,seeds,lots,level){
      fx.onfinish=fx.oncancel=()=>p.remove()
    }
  }
- function walk(i,cheer=false){
-   const pot=plot(i)
-   if(!walker||!pot||reduced())return
-   const [x,y]=plotPoint(+pot.dataset.zenPlot)
-   walker.style.left=(x+(x>310?-41:41))/6.2+'%'
-   walker.style.top=(y+18)/4+'%'
-   walker.innerHTML=pose(cheer?'cheer':'think')
-   walker.classList.toggle('zen-cheer',cheer)
-   walkTime=0
- }
  function care(i){
+   refreshWallet()
+   plants=plantStatus(j,seeds,day)
+   can=wateringCan(j,day)
    choose(i)
+   if(!state.tool)return
    if(state.tool==='bug')return beetle?.i===i?claim('bug'):notice('No beetle here. Watch for purple wings.')
    const {seed,stage,watered}=plants[i]
    if(state.tool==='water'){
@@ -510,7 +501,7 @@ function mountGarden(c,root,state,seeds,lots,level){
    const keyboard=plot(i)===document.activeElement
    showBed()
    if(keyboard)plot(i).focus({preventScroll:true})
-   burst(i,state.tool);walk(i,true)
+   burst(i,state.tool)
    notice(stage<3?seed.name+' grew into '+growth[stage+1]+'!':'Refreshed! This masterwork is happy.')
  }
 
@@ -542,7 +533,7 @@ function mountGarden(c,root,state,seeds,lots,level){
    if(j.get(drop.key))return notice('Already collected.')
    j.set(drop.key,day)
    refreshWallet()
-   burst(drop.i,kind);walk(drop.i,true);caption()
+   burst(drop.i,kind);caption()
    notice(bug?'Beetle rescued! +'+bugXP+' XP · +4 Skill Coins':'Collected 2 Skill Coins!')
  }
  function sound(){
@@ -572,11 +563,12 @@ function mountGarden(c,root,state,seeds,lots,level){
      sound();caption()
      notice(state.music?message():'Music box closed. Watered plants stay happy.')
    }else if(tools.includes(action)){
-     state.tool=action;caption();notice(toolTips[action])
+     state.tool=state.tool===action?null:action
+     caption();notice(toolTips[state.tool]||inspectTip)
    }
  }
  showBed()
- notice(gift+' Tap a pot to water it.')
+ notice(toolTips[state.tool]||inspectTip)
  sound()
  let visible=true
  const visibility=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting})
@@ -585,12 +577,6 @@ function mountGarden(c,root,state,seeds,lots,level){
    if(!active())return dispose()
    if(document.hidden||!visible)return
    updateDay()
-   if(++walkTime>=5){
-     const count=bed.children.length
-     walkAt=(walkAt+1)%count
-     walk(pageStart()+walkAt,walkAt%2===1)
-     walkTime=0
-   }
    if(!coin&&(state.music||bed.querySelector('.zen-happy'))){
      coinTime+=state.music?2:1
      if(coinTime>=16){spawn('coin');coinTime=0}

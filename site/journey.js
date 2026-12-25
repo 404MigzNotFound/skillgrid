@@ -47,11 +47,14 @@ export function resetNumber(epoch){
  const m=/^reset-(\d+)$/.exec(epoch)
  return m?Number(m[1]):0
 }
-const preferences=records=>Object.fromEntries(Object.entries(records).filter(([k])=>['name','isle','weather','sprig','shield'].includes(k)))
+// Keep legacy keys in the journal and its exported copy. A saved character
+// preference must never reactivate the old map overlay.
+export const hasOnboarded=j=>!!(j.get('date.onboarding')||j.get('date.sprig-intro'))
+const preferences=records=>Object.fromEntries(Object.entries(records).filter(([k])=>['name','isle','weather','shield'].includes(k)))
 export function journal4(storage,changed=()=>{}){
  let generation=0,refreshBase,projects='',projectEpoch
  let prefix='',entries={},owner,client,version=0,timer,busy=false,again=false,available=true,pending=false
- const get=(k,fallback)=>entries[k]?.[1]??fallback
+ const get=(k,fallback)=>k==='sprig'?'hidden':entries[k]?.[1]??fallback
  const keys=start=>Object.keys(entries).filter(k=>k.startsWith(start))
  function ingest(records){
   validate(records)
