@@ -1,4 +1,5 @@
 import {spacing} from './walkways.js'
+import {mapBusy,pixelRatio,touchTablet} from './world.js'
 
 // Same seeded paired crests as the original SVGs. Use a single camera-sized
 // underlay, with the map's current transform even during an eased zoom.
@@ -56,7 +57,7 @@ function lights(el,time,still,width,hiRes,ratio){
  // The eight centers span 8–68% horizontally and 10–67% vertically.
  // Match .spark-batch, allowing the full flight path and 20px halo.
  const w=width*.60+68,h=width*.8*.57+70
- const scale=ratio*(hiRes?1.25:1)
+ const scale=ratio*(hiRes&&!touchTablet()?1.25:1)
  if(el.width!==Math.round(w*scale)||el.height!==Math.round(h*scale)){
   el.width=Math.round(w*scale);el.height=Math.round(h*scale)
  }
@@ -86,7 +87,7 @@ export function waterMotion(view,plane,islands){
  // The camera only translates and scales uniformly. Read its two end
  // matrices once and sample the browser's own eased progress, including
  // overshoot and reversals. Fall back to the live matrix for other formats.
- let easing=false,glide
+ let easing=false,glide,elapsed=0
  plane.addEventListener('transitionrun',e=>{
   if(e.target!==plane||e.propertyName!=='transform')return
   easing=true;glide=null
@@ -101,6 +102,13 @@ export function waterMotion(view,plane,islands){
   if(e.target===plane&&e.propertyName==='transform'){easing=false;glide=null}
  })
  return (dt,still,night,weather,width,height,ratio,center,size,x,y,z,hiRes)=>{
+  if(mapBusy())return
+  ratio=Math.min(ratio,pixelRatio())
+  const wPixels=Math.round(width*ratio),hPixels=Math.round(height*ratio)
+  const resize=el.width!==wPixels||el.height!==hPixels
+  elapsed+=dt
+  if(!still&&!easing&&!resize&&dt>.016&&elapsed<.032)return
+  dt=elapsed;elapsed=0
   if(easing&&!still){
    const t=glide?.effect.getComputedTiming().progress
    if(t!=null){
@@ -111,9 +119,7 @@ export function waterMotion(view,plane,islands){
     x=transform.e;y=transform.f;z=transform.a
    }
   }
-  if(el.width!==Math.round(width*ratio)||el.height!==Math.round(height*ratio)){
-   el.width=Math.round(width*ratio);el.height=Math.round(height*ratio)
-  }
+  if(resize){el.width=wPixels;el.height=hPixels}
   c.setTransform(ratio,0,0,ratio,0,0)
   c.clearRect(0,0,width,height)
   const tile=night?(moon??=crest(true)):(day??=crest(false))

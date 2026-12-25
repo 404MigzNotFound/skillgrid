@@ -2,7 +2,7 @@ import {layout} from './layout.js'
 import {vessel} from './vessels.js'
 import {spacing,project} from './walkways.js'
 import {markers} from './markers.js'
-import {refresh} from './world.js'
+import {refresh,mapGesture} from './world.js'
 import {decorations,animateWorld} from './scenery.js'
 import {horizon,airborne} from './horizons.js'
 import {icon} from './art.js'
@@ -127,9 +127,11 @@ export function mapView({tiers,selected,done,status,number,list,world}){
     </div></div>`
 }
 
-let details,sizing,visible,prior
+let details,sizing,visible,prior,disconnectInput
 let camera={x:0,y:0,z:1},key=''
 export function wireMap(root,id,focus=false){
+  disconnectInput?.()
+  disconnectInput=null
   details?.disconnect()
   sizing?.disconnect()
   visible?.disconnect()
@@ -173,38 +175,44 @@ export function wireMap(root,id,focus=false){
   const nodes=[...plane.querySelectorAll('.node,.satellite')]
   const focusTier=()=>-index*step
   let target=nodes.find(n=>n.classList.contains('node')&&n.getAttribute('aria-pressed')==='true')
-  let drag,frame,skipClick=false,lastTarget
   const fingers=new Map()
-  let pinch
-  function samplePinch(){
-    if(!pinch?.pending||fingers.size!==2)return
-    pinch.pending=false
-    const [a,b]=fingers.values()
-    const distance=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)
-    const z=clamp(Math.round(pinch.z*distance/pinch.distance*100)/100,.7,2)
-    // Project the original world point under the latest midpoint. Sampling
-    // the two fingers together avoids drift from interleaved move events.
-    follow=null
-    camera={z,x:(a.clientX+b.clientX)/2-pinch.ox-pinch.anchorX*z,
-      y:(a.clientY+b.clientY)/2-pinch.oy-pinch.anchorY*z}
+  let drag,pinch,pending,frame,skipClick=false,lastTarget,pulled
+  let wheelDelta=0,wheelEnd,wheelX,wheelY,anchorX,anchorY,resizePending=false
+  // A contact change can occur between two frames. Rebase on the pending
+  // sample without publishing an intermediate camera transform.
+  function sample(input){
+    if(!input)return camera
+    const {base,a,b}=input
+    if(!b)return {x:base.x+(a.x-input.sx),y:base.y+(a.y-input.sy),z:base.z}
+    const distance=Math.hypot(a.x-b.x,a.y-b.y)
+    const z=clamp(Math.round(base.z*distance/input.distance*100)/100,.7,2)
+    return {z,x:(a.x+b.x)/2-input.ox-input.ax*z,y:(a.y+b.y)/2-input.oy-input.ay*z}
   }
+  function pan(a){
+    return {a,base:sample(pending),sx:a.x,sy:a.y}
+  }
+  function moving(){return !!(pinch||drag&&skipClick||wheelEnd)}
   function paint(animate=false){
     const {z}=camera
     const w=width,h=height
     const dx=w*(z*.5-.12),dy=h*(small.matches?Math.max(.16,(z-.75)*.5):z*.5-.14)
-    const target=z<1?Math.ceil(44/z):44
-    if(lastTarget!==target){
+    const active=moving(),target=z<1?Math.ceil(44/z):44
+    if(!active&&lastTarget!==target){
       lastTarget=target
       plane.style.setProperty('--tap',target+'px')
     }
-    view.classList.toggle('magnified',z>1)
+    if(!active)view.classList.toggle('magnified',z>1)
     camera.x=clamp(camera.x,-dx-step*z*(count-1),dx)
     camera.y=clamp(camera.y,-dy,dy)
     plane.classList.toggle('glide',animate&&!reduced())
     plane.style.transform=`matrix3d(${z},0,0,0,0,${z},0,0,0,0,1,0,${camera.x},${camera.y},0,1)`
     overview.classList.toggle('glide',animate&&!reduced())
     overview.style.transform=`translate3d(${(-camera.x/(step*z))*100}%,${-camera.y/(h*z)*100}%,0) scale(${1/z})`
-    terrain?.measure(z,camera.x,w,isletWidth,camera.y,!!pinch)
+    if(active){
+      terrain?.freeze()
+      return
+    }
+    terrain?.measure(z,camera.x,w,isletWidth,camera.y)
     refresh(view)
     if(zoomIn.disabled!==(z>=2))zoomIn.disabled=z>=2
     if(zoomOut.disabled!==(z<=.7))zoomOut.disabled=z<=.7
@@ -251,17 +259,20 @@ export function wireMap(root,id,focus=false){
   }
   animateWorld(view)
   // Coalesce high-frequency input before touching layout or the compositor.
-  let wheelDelta=0,pointerX,pointerY
   function queue(){
     if(frame)return
     frame=requestAnimationFrame(()=>{
       frame=0
       if(!view.isConnected)return
-      samplePinch()
+      if(pending){camera=sample(pending);pending=null}
       if(wheelDelta){
-        const rect=view.getBoundingClientRect()
-        zoom(wheelDelta,pointerX-rect.left-originX,pointerY-rect.top-originY)
+        zoom(wheelDelta,wheelX,wheelY)
         wheelDelta=0
+      }
+      if(!moving()&&!fingers.size){
+        mapGesture(view,false)
+        if(pulled){pulled.style.removeProperty('--pull');pulled=null}
+        if(resizePending){resizePending=false;resize();return}
       }
       paint()
     })
@@ -273,93 +284,114 @@ export function wireMap(root,id,focus=false){
     camera={z,x:x-(x-camera.x)*ratio,y:y-(y-camera.y)*ratio}
   }
   for(const button of view.querySelectorAll('[data-zoom]'))button.onclick=()=>{
+    if(fingers.size)return
     const action=button.dataset.zoom
     if(action==='reset')reset()
     else{zoom(action==='in' ? .15:-.15);paint(true)}
   }
   view.addEventListener('wheel',e=>{
-    if(e.ctrlKey||small.matches||!e.deltaY)return
+    if(e.ctrlKey||small.matches||!e.deltaY||fingers.size||e.target.closest('.map-foot'))return
     e.preventDefault()
-    pointerX=e.clientX;pointerY=e.clientY
+    if(!wheelEnd){
+      const r=view.getBoundingClientRect()
+      anchorX=r.left+originX;anchorY=r.top+originY
+      mapGesture(view,true)
+    }
     wheelDelta+=e.deltaY<0?.1:-.1
+    wheelX=e.clientX-anchorX;wheelY=e.clientY-anchorY
+    clearTimeout(wheelEnd)
+    wheelEnd=setTimeout(()=>{wheelEnd=0;queue()},80)
     queue()
   },{passive:false})
-  view.onpointerdown=e=>{
-    if(e.button||fingers.size>=2||e.target.closest('.map-foot'))return
-    fingers.set(e.pointerId,e)
-    if(fingers.size===2){
-      const [a,b]=fingers.values()
-      const rect=view.getBoundingClientRect(),ox=rect.left+originX,oy=rect.top+originY
-      pinch={ox,oy,distance:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)),z:camera.z,
-        anchorX:((a.clientX+b.clientX)/2-ox-camera.x)/camera.z,
-        anchorY:((a.clientY+b.clientY)/2-oy-camera.y)/camera.z}
-      // Capture both contacts even when the gesture starts on a label.
-      for(const pointer of fingers.values()){
-        if(pointer.isTrusted)view.setPointerCapture(pointer.pointerId)
+  const nonPassive={passive:false,capture:true}
+  view.addEventListener('pointerdown',e=>{
+    if(e.button||fingers.size>=2||e.target.closest('.map-foot')||!fingers.size&&!e.isPrimary)return
+    if(!fingers.size){
+      // Only the first contact needs a layout read. A second contact or
+      // a wheel-to-touch handoff keeps this same viewport origin.
+      if(!wheelEnd){
+        const r=view.getBoundingClientRect()
+        anchorX=r.left+originX;anchorY=r.top+originY
       }
-      drag=null;skipClick=true;queue();return
+      clearTimeout(wheelEnd)
+      wheelEnd=wheelDelta=0
+      skipClick=false
+      mapGesture(view,true)
     }
-    if(!e.isPrimary)return
-    skipClick=false
-    drag={id:e.pointerId,sx:e.clientX,sy:e.clientY,x:camera.x,y:camera.y}
-  }
-  view.onpointermove=e=>{
-    if(fingers.has(e.pointerId))fingers.set(e.pointerId,e)
-    if(pinch&&fingers.size===2){
-      pinch.pending=true
-      queue()
-      return
-    }
-    if(!drag||drag.id!==e.pointerId)return
-    const x=e.clientX-drag.sx,y=e.clientY-drag.sy
-    if(!skipClick&&Math.hypot(x,y)<5)return
-    if(!skipClick&&e.isTrusted)view.setPointerCapture(e.pointerId)
+    // Retain the original button as the capture target for a real tap.
+    const owner=e.target.closest('button')||view
+    if(e.isTrusted)owner.setPointerCapture(e.pointerId)
+    const point={x:e.clientX,y:e.clientY,owner}
+    fingers.set(e.pointerId,point)
+    if(fingers.size===1){drag=pan(point);return}
+    const [a,b]=fingers.values(),base=sample(pending)
+    pinch={a,b,base,ox:anchorX,oy:anchorY,distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),
+      ax:((a.x+b.x)/2-anchorX-base.x)/base.z,ay:((a.y+b.y)/2-anchorY-base.y)/base.z}
+    drag=follow=null
+    skipClick=true
+    queue()
+  },nonPassive)
+  view.addEventListener('pointermove',e=>{
+    const p=fingers.get(e.pointerId)
+    if(!p)return
+    if(e.cancelable)e.preventDefault()
+    e.stopPropagation()
+    p.x=e.clientX;p.y=e.clientY
+    if(!pinch&&!skipClick&&Math.hypot(p.x-drag.sx,p.y-drag.sy)<5)return
     skipClick=true
     follow=null
-    camera.x=drag.x+x;camera.y=drag.y+y
+    pending=pinch||drag
     queue()
-  }
+  },nonPassive)
   view.addEventListener('click',e=>{
     if(skipClick&&e.detail&&!e.target.closest('.map-foot')){e.stopPropagation();e.preventDefault()}
-    skipClick=false
   },true)
-  view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{
-    if(!fingers.has(e.pointerId))return
-    // Touch gives the tapped child implicit capture first. Its loss bubbles
-    // when the map takes over a drag and must not end the new capture.
-    if(e.type==='lostpointercapture'&&e.target!==view&&view.hasPointerCapture(e.pointerId))return
-    samplePinch()
+  function release(e){
+    const p=fingers.get(e.pointerId)
+    if(!p||e.type==='lostpointercapture'&&e.target!==p.owner)return
+    if(skipClick&&e.type==='pointerup'&&(p.x!==e.clientX||p.y!==e.clientY)){
+      p.x=e.clientX;p.y=e.clientY
+      pending=pinch||drag
+    }
     fingers.delete(e.pointerId)
-    drag=null
-    if(pinch){
-      pinch=null
-      const remaining=fingers.values().next().value
-      if(remaining&&e.type==='pointerup'){
-        drag={id:remaining.pointerId,sx:remaining.clientX,sy:remaining.clientY,x:camera.x,y:camera.y}
-      }
-      queue()
+    if(p.owner.hasPointerCapture(e.pointerId))p.owner.releasePointerCapture(e.pointerId)
+    pinch=null
+    drag=fingers.size?pan(fingers.values().next().value):null
+    if(skipClick||resizePending)queue()
+    else{
+      mapGesture(view,false)
+      if(pulled){pulled.style.removeProperty('--pull');pulled=null}
     }
   }
-  view.onpointerleave=e=>{
-    if(!skipClick&&e.pointerType==='mouse'){drag=null;fingers.delete(e.pointerId)}
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])view.addEventListener(type,release,nonPassive)
+  disconnectInput=()=>{
+    cancelAnimationFrame(frame)
+    clearTimeout(wheelEnd)
+    mapGesture(view,false)
   }
   for(const node of nodes){
     node.onpointerenter=e=>{
-      if(drag||e.pointerType!=='mouse'||reduced())return
+      if(fingers.size||moving()||pending||e.pointerType!=='mouse'||reduced())return
+      pulled=node
       const b=node.getBoundingClientRect()
       node.style.setProperty('--pull',`translate(${(e.clientX-b.left-b.width/2)*.14}px,${(e.clientY-b.top-b.height/2)*.14}px)`)
     }
-    node.onpointerleave=()=>node.style.removeProperty('--pull')
-    node.onfocus=()=>{if(node.matches(':focus-visible')&&(!focus||node!==target))center(node)}
+    node.onpointerleave=()=>{
+      if(fingers.size||moving())return
+      node.style.removeProperty('--pull');pulled=null
+    }
+    node.onfocus=()=>{if(!fingers.size&&!moving()&&node.matches(':focus-visible')&&(!focus||node!==target))center(node)}
   }
   prior=index
-  sizing=new ResizeObserver(()=>{
+  function resize(){
+    if(fingers.size||moving()){resizePending=true;return}
     const old=step,oldHeight=height
     layout()
     if(!old||!oldHeight||!height)return reset(false)
     camera.x*=step/old;camera.y*=height/oldHeight
     if(view.dataset.size)paint(false)
     view.dataset.size=width+'x'+height
-  })
+  }
+  sizing=new ResizeObserver(resize)
   sizing.observe(view)
 }

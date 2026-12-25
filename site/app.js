@@ -1,7 +1,7 @@
 import {studioShortcut,labKey,warm,usePart,setupLab} from './parts.js'
 import {portrait} from './avatars.js'
 import {wireClimate} from './climate.js'
-import {atmosphere,focusSurface} from './world.js'
+import {atmosphere,focusSurface,mapBusy} from './world.js'
 import {prepareTabs} from './tabs.js'
 import {board,labCard,records,budget,seconds,stopwatch} from './arcade.js'
 import {trophies,vault,inspect} from './vault.js'
@@ -692,7 +692,7 @@ document.addEventListener('click',e=>{
   if(!e.target.closest('.tier'))app.querySelector('.tier[open]')?.removeAttribute('open')
 })
 document.addEventListener('keydown',e=>{
-  if(e.altKey||e.metaKey||e.ctrlKey||e.defaultPrevented)return
+  if(e.altKey||e.metaKey||e.ctrlKey||e.defaultPrevented||mapBusy())return
   if(e.key==='Escape'&&!dialog.open){dismiss();return}
   if(e.target.closest('.grove'))return
   if(!data||e.target.matches('input,textarea,select,video,[contenteditable]')||studioShortcut(e)||app.querySelector('.expanded,.tier[open]'))return
@@ -731,7 +731,7 @@ document.addEventListener('keydown',e=>{
   node=pick(members(next));render(true,'node');route()
   app.querySelector('.node[aria-pressed=true]')?.focus({preventScroll:true})
 })
-const compactLabs=matchMedia('(width < 768px)')
+const compactLabs=matchMedia('(width < 768px), (pointer: coarse) and (max-width: 1280px)')
 // Dismiss an open sheet before a tap can activate the controls behind it.
 document.addEventListener('click',e=>{
   if(!compactLabs.matches||dialog.open||!e.detail)return

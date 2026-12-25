@@ -4,7 +4,7 @@ import {archipelago} from './archipelago.js'
 import {streets,walkTo,spacing,distance,project} from './walkways.js'
 import {reduced} from './game.js'
 import {miniature} from './miniature.js'
-import {animate,refresh} from './world.js'
+import {animate,refresh,mapBusy,pixelRatio,touchTablet} from './world.js'
 import {layout,onLand} from './layout.js'
 const anchors=(id,tier)=>layout(id,tier).sites.map(([u,v])=>project(u,v,66))
 // Each puff has an explicit finite radius and a transparent margin on all four sides.
@@ -99,7 +99,7 @@ function traveler(view,el,key,earned,focus,follow,islands){
  function measure(hiRes,width=el.parentElement.clientWidth){
   if(!width)return
   a.width=limit(100000/width,85,117)
-  const pixels=Math.min(600,Math.ceil(a.width*width/1000*(hiRes?1.25:1)*Math.min(2,window.devicePixelRatio||1)/6)*6)
+  const pixels=Math.min(600,Math.ceil(a.width*width/1000*(hiRes&&!touchTablet()?1.25:1)*pixelRatio()/6)*6)
   if(!paint||canvas.width<pixels||canvas.width>pixels*1.1){
    canvas.width=pixels;canvas.height=pixels*7/6
    paint=miniature(canvas);lastPaint=-1
@@ -190,6 +190,7 @@ function traveler(view,el,key,earned,focus,follow,islands){
   }
  }
  function walk(e,landmark){
+  if(mapBusy())return
   const ground=view.querySelector('.active .islet'),box=ground.getBoundingClientRect()
   const px=offset+100*(e.clientX-box.left)/box.width,py=100*(e.clientY-box.top)/box.height
   if(landmark){
@@ -230,16 +231,53 @@ export function arrive(view,id,focus,camera,follow,initial){
  // forecast. Inherit the live lighting clock without surface precipitation.
  const high=id==='cloud'||id==='game'
  const effects=weatherPass(view,high?Object.assign(Object.create(sky),{weather:'calm'}):sky,initial)
- // Promote all three surfaces immediately, but retain the sharper buffers
- // through a pinch, the camera glide and closely spaced wheel events.
- let hiRes=false,settle,measuredWidth,lastZoom
- function measure(z,pan,viewport,isletWidth,y,pinching){
+ // The island canvas already composites the baked tiles, terrain and buildings.
+ // Flatten it once offscreen at gesture resolution. The compositor then moves
+ // this buffer with the pins, without copying the large source on every frame.
+ const layers=Array.from(view.querySelectorAll('.island'),source=>({source,land:source.closest('.district')}))
+ let frozen=false,restore,hiRes=false,settle,measuredWidth,lastZoom
+ function freeze(){
+  if(restore){clearTimeout(restore);restore=0}
+  if(frozen)return
+  frozen=true
+  clearTimeout(settle);settle=0
+  view.setAttribute('data-gesturing','')
+  if(!touchTablet())return
+  const width=Math.round(measuredWidth*1.2*pixelRatio(1.25))
+  for(const layer of layers){
+   const {source,land}=layer
+   if(source.width<=width||land.classList.contains('offstage'))continue
+   const cache=layer.cache??=document.createElement('canvas')
+   const height=Math.round(width*source.height/source.width)
+   if(cache.width!==width||cache.height!==height){cache.width=width;cache.height=height}
+   const context=cache.getContext('2d')
+   if(!context)continue
+   context.globalCompositeOperation='copy'
+   context.drawImage(source,0,0,width,height)
+   cache.className='pan-cache'
+   cache.setAttribute('aria-hidden','true')
+   source.after(cache)
+   source.style.visibility='hidden'
+  }
+ }
+ function thaw(){
+  restore=0;frozen=false
+  for(const layer of layers){
+   if(!layer.cache?.isConnected)continue
+   layer.source.style.removeProperty('visibility')
+   layer.cache.remove()
+  }
+  view.removeAttribute('data-gesturing')
+  refresh(view)
+ }
+ function measure(z,pan,viewport,isletWidth,y){
+  if(frozen&&!restore)restore=setTimeout(thaw,120)
   islands.measure(z,pan,viewport,isletWidth,y)
   measuredWidth=isletWidth
-  if(settle&&(pinching||z!==lastZoom)){clearTimeout(settle);settle=0}
+  if(settle&&z!==lastZoom){clearTimeout(settle);settle=0}
   lastZoom=z
   if(z>1.25)hiRes=true
-  else if(hiRes&&!pinching&&!settle)settle=setTimeout(()=>{
+  else if(hiRes&&!settle)settle=setTimeout(()=>{
    settle=0
    if(!view.isConnected)return
    hiRes=false
@@ -248,15 +286,24 @@ export function arrive(view,id,focus,camera,follow,initial){
   },580)
   walker?.measure(hiRes,isletWidth)
  }
+ let elapsed=0,painted=false
  function frame(t,dt){
+  if(frozen&&!restore)return
+  const still=reduced()
+  elapsed+=dt
+  // Keep walking and travel responsive. Sample ambient passes at half
+  // rate when animation frames are already taking over 16 ms.
+  if(!still&&dt>.016&&elapsed<.032&&painted&&!walker?.a.route.length&&!walker?.a.walk)return
+  dt=elapsed;elapsed=0
   walker?.frame(t,dt)
-  const light=effects.draw(t,dt,reduced())
+  painted=true
+  const light=effects.draw(t,dt,still)
   light.condition=sky.weather
   islands.paint(walker?.a,dt,t,light,hiRes)
  }
  measure(camera.z,camera.x,initial.width,initial.isletWidth,camera.y)
  frame(0,0)
- animate(view,frame,()=>{clearTimeout(settle);islands.dispose();effects.dispose();walker?.dispose()})
+ animate(view,frame,()=>{clearTimeout(restore);clearTimeout(settle);islands.dispose();effects.dispose();walker?.dispose()})
  if(open&&!reduced()){
   land.classList.add('unveiling')
   const newNode=land.querySelector('.node.ready')||land.querySelector('.boss')
@@ -264,5 +311,5 @@ export function arrive(view,id,focus,camera,follow,initial){
   bits.addEventListener('animationend',()=>bits.remove(),{once:true})
  }
  last={count,key}
- return {measure,select:walker?.select}
+ return {measure,freeze,select:walker?.select}
 }
