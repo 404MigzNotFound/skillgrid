@@ -1,7 +1,7 @@
 import {needsContent,withContent} from './catalog.js'
 import {dayNumber} from './core.js'
 import {escapeText as esc} from './widgets.js'
-import {mastery,study,careerMap,careers,nextQuest,reviewDate} from './journey.js'
+import {mastery,study,careerMap,careers,nextQuest,reviewDate,markerPreference} from './journey.js'
 import {plantArt,botanicalStyles} from './island-art.js'
 import {cases,tracks,phoenixProgress,restoreDistrict,defaults} from './cases.js'
 import {missionList,play,bosses,career,paths} from './missions.js'
@@ -138,6 +138,7 @@ function settings(c){
  page('Settings',`<div class="eyeline">Skillgrid 5.0 · Adventure</div><label>Display name<input maxlength="32" data-setting="name" value="${esc(j.get('name','Explorer'))}"></label>
  <label>Graphics quality<select data-setting="graphics">${['auto','low','balanced','high'].map((id,i)=>`<option value="${id}" ${preference===id?'selected':''}>${['Automatic','Low','Balanced','High'][i]}</option>`).join('')}</select></label>
  <small data-quality-note>Current quality · ${quality}. This setting stays on this device.</small>
+ ${select(markerPreference,'Quest marker',{always:'Show selected landmark',hints:'Show after selection',hidden:'Hidden'},'always')}
  ${select('weather','Environmental effects',{auto:'Local weather or timed cycle',clear:'Clear',mist:'Mist',drizzle:'Drizzle',snow:'Snow',calm:'Lighting only',rain:'Soft rain',leaves:'Drifting leaves',flies:'Fireflies',off:'Off'},'auto')}
  <small>Auto uses your approximate location with permission. Without it, the weather changes every four minutes. Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>.</small>
  ${select('shield','Streak protection',{0:'Off',1:'Bridge one missed day'},0)}
