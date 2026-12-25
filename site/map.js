@@ -73,22 +73,26 @@ function scenery(id,index,ps,phase,sky){
     <div class="scene">
     ${settlement(id,index,ps,phase)}${weather(sky,phase)}${decorations(id,index)}</div>
     <button type="button" data-prop="gull" class="jetty" style="left:${portX-7}%;top:${portY-.25}%" aria-label="Greet the gull on the pier">
-     <svg viewBox="0 0 60 50" aria-hidden="true">
+     <i class="perch" aria-hidden="true"><svg viewBox="0 0 60 50">
       <ellipse cx="28" cy="41" rx="15" ry="4" fill="#45250c44"/>
       <path d="M25 33v7h4m2-7v7h4" fill="none" stroke="#ec9b33" stroke-width="2"/>
       <path d="M12 24Q23 32 32 22C38 4 50 17 42 26Q39 44 12 24" fill="#fffcea"/>
       <circle cx="41" cy="19" r="1.5" fill="#19252a"/>
       <path d="M44 20l8 3-8 1" fill="#ed8b26"/>
-      <path class="wing" d="M34 28Q31 25 10 24L20 32Q33 37 34 28" fill="#9cabb4"/>
-      <path d="M19 25l-10-2 9 7" fill="#344861"/>
-     </svg><span aria-hidden="true"></span>
+     </svg><i class="wing"><svg viewBox="0 0 60 50">
+       <path d="M34 28Q31 25 10 24L20 32Q33 37 34 28" fill="#9cabb4"/>
+     </svg></i><svg class="tail" viewBox="0 0 60 50">
+       <path d="M19 25l-10-2 9 7" fill="#344861"/>
+     </svg></i><span aria-hidden="true"></span>
     </button>
     <button type="button" data-prop="boat" class="skiff" aria-label="Sound the boat horn">
     ${vessel(id)}<span aria-hidden="true"><i></i><i></i></span></button>
     <div class="breeze" aria-hidden="true"><i></i><i></i><i></i></div>
-    <svg class="gulls" viewBox="0 0 80 54" aria-hidden="true">
-      <path d="M7 17q9-3 13 6 6-9 16-6"/><path d="M46 4q6-1 10 5 5-6 12-5"/><path d="M39 33q7-3 11 5 5-7 13-5"/>
-    </svg>`
+    <div class="gulls" aria-hidden="true">
+      <i><svg viewBox="0 0 80 54"><path d="M7 17q9-3 13 6 6-9 16-6"/></svg></i>
+      <i><svg viewBox="0 0 80 54"><path d="M46 4q6-1 10 5 5-6 12-5"/></svg></i>
+      <i><svg viewBox="0 0 80 54"><path d="M39 33q7-3 11 5 5-7 13-5"/></svg></i>
+    </div>`
 }
 export function mapView({tiers,selected,done,status,number,list,world}){
   const current=tiers.findIndex(t=>t.level===selected.level)
@@ -179,7 +183,7 @@ export function wireMap(root,id,focus=false){
     plane.style.transform=`matrix3d(${z},0,0,0,0,${z},0,0,0,0,1,0,${camera.x},${camera.y},0,1)`
     overview.classList.toggle('glide',animate&&!reduced())
     overview.style.transform=`translate3d(${(-camera.x/(step*z))*100}%,${-camera.y/(h*z)*100}%,0) scale(${1/z})`
-    terrain?.measure(z,camera.x,w,isletWidth,camera.y)
+    terrain?.measure(z,camera.x,w,isletWidth,camera.y,!!pinch)
     refresh(view)
     if(zoomIn.disabled!==(z>=2))zoomIn.disabled=z>=2
     if(zoomOut.disabled!==(z<=.7))zoomOut.disabled=z<=.7
@@ -264,7 +268,7 @@ export function wireMap(root,id,focus=false){
     if(fingers.size===2){
       const [a,b]=fingers.values()
       pinch={rect:view.getBoundingClientRect(),distance:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),z:camera.z}
-      drag=null;skipClick=true;return
+      drag=null;skipClick=true;queue();return
     }
     if(!e.isPrimary)return
     skipClick=false
@@ -293,7 +297,9 @@ export function wireMap(root,id,focus=false){
     skipClick=false
   },true)
   view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{
-    fingers.delete(e.pointerId);pinch=null;drag=null
+    fingers.delete(e.pointerId)
+    if(pinch){pinch=null;queue()}
+    drag=null
   }
   view.onpointerleave=()=>{if(!skipClick){drag=null;fingers.clear()}}
   for(const node of nodes){

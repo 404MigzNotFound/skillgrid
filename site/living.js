@@ -95,10 +95,10 @@ function traveler(view,el,key,earned,focus,follow,islands){
  a.ring=ring
  islands.interactions(a,walk)
  let paint,lastX,lastY,lastPaint=-1,total=0,remaining=0
- function measure(z,width=el.parentElement.clientWidth){
+ function measure(hiRes,width=el.parentElement.clientWidth){
   if(!width)return
   a.width=limit(100000/width,85,117)
-  const pixels=Math.min(600,Math.ceil(a.width*width/1000*(z>1.25?2:1.25)*2/6)*6)
+  const pixels=Math.min(600,Math.ceil(a.width*width/1000*(hiRes?2:1.25)*2/6)*6)
   if(!paint||canvas.width<pixels||canvas.width>pixels*1.45){
    canvas.width=pixels;canvas.height=pixels*7/6
    paint=miniature(canvas);lastPaint=-1
@@ -225,18 +225,33 @@ export function arrive(view,id,focus,camera,follow){
  // forecast. Inherit the live lighting clock without surface precipitation.
  const high=id==='cloud'||id==='game'
  const effects=weatherPass(view,high?Object.assign(Object.create(sky),{weather:'calm'}):sky)
- function measure(z,pan,viewport,isletWidth,y){
-  islands.measure(z,pan,viewport,isletWidth,y);walker?.measure(z,isletWidth)
+ // Promote all three surfaces immediately, but retain the sharper buffers
+ // through a pinch, the camera glide and closely spaced wheel events.
+ let hiRes=false,settle,measuredWidth,lastZoom
+ function measure(z,pan,viewport,isletWidth,y,pinching){
+  islands.measure(z,pan,viewport,isletWidth,y)
+  measuredWidth=isletWidth
+  if(settle&&(pinching||z!==lastZoom)){clearTimeout(settle);settle=0}
+  lastZoom=z
+  if(z>1.25)hiRes=true
+  else if(hiRes&&!pinching&&!settle)settle=setTimeout(()=>{
+   settle=0
+   if(!view.isConnected)return
+   hiRes=false
+   walker?.measure(false,measuredWidth)
+   refresh(view)
+  },580)
+  walker?.measure(hiRes,isletWidth)
  }
  function frame(t,dt){
   walker?.frame(t,dt)
   const light=effects.draw(t,dt,reduced())
   light.condition=sky.weather
-  islands.paint(walker?.a,dt,t,light)
+  islands.paint(walker?.a,dt,t,light,hiRes)
  }
  measure(camera.z,camera.x,undefined,undefined,camera.y)
  frame(0,0)
- animate(view,frame,()=>{islands.dispose();effects.dispose()})
+ animate(view,frame,()=>{clearTimeout(settle);islands.dispose();effects.dispose()})
  if(open&&!reduced()){
   land.classList.add('unveiling')
   const newNode=land.querySelector('.node.ready')||land.querySelector('.boss')

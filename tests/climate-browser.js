@@ -160,7 +160,64 @@ async function checkDeferred(cores,expectReuse){
  await p.close()
  console.log('PASS first worker bake, rapid terrain handoff, deferred modules, lab retry and timer start',cores,'cores')
 }
+async function checkMobileRendering(){
+ const p=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,
+  deviceScaleFactor:3,reducedMotion:'no-preference'})
+ p.setDefaultTimeout(15000)
+ p.on('pageerror',e=>errors.push(e.message))
+ await fixture(p,'site')
+ await p.addInitScript(()=>{
+  localStorage.setItem('skillgrid.lighting','moon')
+  Object.defineProperty(navigator,'deviceMemory',{value:2})
+  Object.defineProperty(navigator,'hardwareConcurrency',{value:2})
+  Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition(ok,fail){fail({code:1})}}})
+ })
+ await p.goto(base)
+ await p.waitForFunction(()=>document.querySelector('.map-window:not([data-baking]) .active .island')?.width>1&&
+  document.querySelector('.active .spark-batch')?.width>1)
+ const layers=await p.evaluate(()=>document.getAnimations().filter(a=>a.effect.target.closest('.active')&&
+  a.effect.target instanceof HTMLElement&&['ruffle','reflect','sea-wind','soar'].includes(a.animationName))
+  .map(a=>a.animationName).sort())
+ assert.deepEqual(layers,['reflect','ruffle','sea-wind','soar','soar','soar'])
+ await p.evaluate(async()=>{
+  const view=document.querySelector('.map-window'),b=view.getBoundingClientRect()
+  const canvases=['.island','.sprig','.spark-batch'].map(q=>view.querySelector('.active '+q))
+  const sizes=canvases.map(c=>[c.width])
+  const observer=new MutationObserver(records=>{
+   for(const {target} of records)sizes[canvases.indexOf(target)].push(target.width)
+  })
+  for(const c of canvases)observer.observe(c,{attributeFilter:['width']})
+  const touch=(type,id,dx)=>view.dispatchEvent(new PointerEvent('pointer'+type,{pointerType:'touch',pointerId:id,
+   button:0,buttons:1,isPrimary:id===1,bubbles:true,clientX:b.x+b.width/2+dx,clientY:b.y+b.height/2}))
+  const frame=()=>new Promise(requestAnimationFrame)
+  // Count the individual clipped rectangles on an ambient frame.
+  const ctx=canvases[0].getContext('2d'),rect=ctx.rect,clip=ctx.clip
+  let count=0,regional=false
+  ctx.rect=function(...args){count++;return rect.apply(this,args)}
+  ctx.clip=function(...args){if(count>1)regional=true;count=0;return clip.apply(this,args)}
+  try{
+   touch('down',1,-50);touch('down',2,50)
+   for(let i=0;i<12;i++){
+    touch('move',2,i%2?74:76)
+    await frame();await frame()
+   }
+   await new Promise(done=>setTimeout(done,660))
+   if(!regional)throw Error('No regional redraws during pinch')
+   if(!sizes.every(s=>s.length===2&&s[1]>s[0]))throw Error('Unstable pinch buffers '+JSON.stringify(sizes))
+   touch('cancel',2,74);touch('up',1,-50)
+   const deadline=performance.now()+3500
+   while(sizes.some(s=>s.length<3)&&performance.now()<deadline)await frame()
+   if(!sizes.every(s=>s.length===3&&s[0]===s[2]))throw Error('Did not release pinch buffers '+JSON.stringify(sizes))
+  }finally{
+   observer.disconnect()
+   ctx.rect=rect;ctx.clip=clip
+  }
+ })
+ await p.close()
+ console.log('PASS mobile pinch jitter, cancellation, regional redraws and animated coastal layers')
+}
 try{
+ await checkMobileRendering()
  await checkStartup()
  await checkDeferred(8,true)
  await checkDeferred(2,false)
@@ -250,7 +307,7 @@ try{
    assert.equal(await page.locator('.horizon').count(),0)
    const name=shoreMarks[track]
    assert.equal(await page.locator('.landmark[title*="'+name+'"]').count(),4)
-   boats.add(await page.locator('.active .skiff svg').evaluate(el=>el.innerHTML))
+   boats.add(await page.locator('.active .skiff .craft>svg').evaluate(el=>el.innerHTML))
    waters.add(await page.locator('.sea').evaluate(el=>getComputedStyle(el,'::before').backgroundImage))
   }
   for(let tier=0;tier<4;tier++){

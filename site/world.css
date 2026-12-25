@@ -362,30 +362,37 @@ body:has(.map-window) .seascape{display:block}
 body:has(.map-window) .sea>i:not(.ripple){display:none}
 
 .map-window .jetty{position:absolute;pointer-events:auto;left:20%;top:66.5%;width:6%;aspect-ratio:1;overflow:visible;padding:0}
-.jetty svg{width:100%;animation:peck 6s ease-in-out infinite;transform-origin:55% 78%}
-.jetty.awake svg{animation:take-flight .83s ease-out}
-.jetty .wing,.gulls path{transform-box:fill-box;transform-origin:center 80%}
-.jetty.awake .wing,.gulls path{animation:flap .48s ease-in-out alternate infinite}
+/* Keep the vector outlines static. Transform only their outer boxes,
+   using the same pivots in the original SVG view boxes. */
+.craft,.perch{position:relative;isolation:isolate;overflow:hidden;pointer-events:none}
+.craft{display:block}
+.perch{display:inline-block;width:100%;animation:peck 6s ease-in-out infinite;transform-origin:55% 78%}
+.jetty.awake .perch{animation:take-flight .83s ease-out}
+.jetty svg,.gulls svg{display:block;width:100%}
+.perch .wing,.perch .tail,.craft i,.gulls i{position:absolute;inset:0;pointer-events:none}
+.jetty .wing{transform-origin:36.66667% 63.65714%}
+.jetty.awake .wing{animation:flap .48s ease-in-out alternate infinite}
 .jetty.awake .wing{animation-duration:.1s}
 @keyframes peck{0%,61%,78%,100%{rotate:0deg}67%,74%{rotate:14deg}}
 @keyframes take-flight{45%{translate:-44% -142%;rotate:-12deg}80%{translate:-15% -54%}}
 @keyframes flap{to{transform:scaleY(.48)}}
-.skiff .reflection{animation:reflect 2.1s ease-in-out infinite alternate;transform-origin:center 87%}
+.skiff .reflection{z-index:-1;opacity:.45;animation:reflect 2.1s ease-in-out infinite alternate;transform-origin:center 87%}
 @keyframes reflect{to{transform:skewX(-19deg) scaleY(.64);opacity:.18}}
-.skiff.awake svg{animation:rock .79s ease-out;transform-origin:50% 83%}
+.skiff.awake .craft{animation:rock .79s ease-out;transform-origin:50% 83%}
 @keyframes rock{24%{rotate:-9deg}62%{rotate:5deg}}
 
 .wave-batch,.spark-batch{position:absolute;pointer-events:none}
 .wave-batch{inset:0;width:100%;height:100%}
 .spark-batch{left:calc(8% - 34px);top:calc(10% - 45px);width:calc(60% + 68px);height:calc(57% + 70px)}
 .spark-batch[width="1"]{display:none}
-.map-window .skiff .pennant{transform-box:fill-box;transform-origin:left center;animation:sea-wind 1.7s ease-in-out alternate infinite}
+.map-window .skiff .pennant{animation:sea-wind 1.7s ease-in-out alternate infinite}
 @keyframes sea-wind{0%{transform:skewY(-8deg) scaleX(.83)}40%{transform:skewY(6deg) scaleX(1)}100%{transform:skewY(-3deg) scaleX(.94)}}
 .map-window .jetty:not(.awake) .wing{animation:ruffle 7.8s ease-in-out infinite}
 @keyframes ruffle{0%,65%,75%,100%{rotate:0deg}68%,72%{rotate:17deg}70%{rotate:4deg}}
-.map-window .gulls path{animation:soar 3.7s ease-in-out infinite}
-.map-window .gulls path:nth-child(2){animation-delay:-1s;animation-duration:4.2s}
-.map-window .gulls path:nth-child(3){animation-delay:-2.6s;animation-duration:3.85s}
+.map-window .gulls{aspect-ratio:80/54;pointer-events:none}
+.map-window .gulls i{transform-origin:50% 40.09259%;animation:soar 3.7s ease-in-out infinite}
+.map-window .gulls i:nth-child(2){transform-origin:50% 14.76190%;animation-delay:-1s;animation-duration:4.2s}
+.map-window .gulls i:nth-child(3){transform-origin:50% 68.21549%;animation-delay:-2.6s;animation-duration:3.85s}
 @keyframes soar{0%,18%,35%,100%{transform:scaleY(1)}9%,27%{transform:scaleY(-.5)}60%{transform:scaleY(.6)}}
 .map-window .offstage *{animation-play-state:paused!important}
 .map-window .out-of-view:not(.awake),.map-window .out-of-view:not(.awake) *{animation-play-state:paused!important}

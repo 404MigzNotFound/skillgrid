@@ -52,11 +52,11 @@ for(let i=0;i<=256;i++){
 }
 const frames=[[0,0,0,0],[.2,8,-13,.77],[.55,-5,-9,.18],[.78,-14,-25,.91],[1,0,0,0]]
 let spark,day,moon
-function lights(el,time,still,width,zoom,ratio){
+function lights(el,time,still,width,hiRes,ratio){
  // The eight centers span 8–68% horizontally and 10–67% vertically.
  // Match .spark-batch, allowing the full flight path and 20px halo.
  const w=width*.60+68,h=width*.8*.57+70
- const scale=Math.min(4,ratio*(zoom>1.25?2:1.25))
+ const scale=Math.min(4,ratio*(hiRes?2:1.25))
  if(el.width!==Math.round(w*scale)||el.height!==Math.round(h*scale)){
   el.width=Math.round(w*scale);el.height=Math.round(h*scale)
  }
@@ -83,15 +83,33 @@ export function waterMotion(view,plane,islands){
  const groups=islands.map(({land,tier})=>({
   land,tier,waves:wavelets(tier),glints:land.querySelector('.spark-batch'),elapsed:0
  }))
- let easing=false
- plane.addEventListener('transitionrun',e=>{if(e.target===plane&&e.propertyName==='transform')easing=true})
- for(const type of ['transitioncancel','transitionend'])plane.addEventListener(type,e=>{
-  if(e.target===plane&&e.propertyName==='transform')easing=false
+ // The camera only translates and scales uniformly. Read its two end
+ // matrices once and sample the browser's own eased progress, including
+ // overshoot and reversals. Fall back to the live matrix for other formats.
+ let easing=false,glide
+ plane.addEventListener('transitionrun',e=>{
+  if(e.target!==plane||e.propertyName!=='transform')return
+  easing=true;glide=null
+  const effect=plane.getAnimations?.().find(a=>a.transitionProperty==='transform')?.effect
+  const keys=effect?.getKeyframes?.()
+  if(keys?.length===2&&keys.every(k=>k.easing==='linear'&&/^matrix(3d)?\(/.test(k.transform))){
+   const [from,to]=keys.map(k=>new DOMMatrixReadOnly(k.transform))
+   glide={effect,from,to}
+  }
  })
- return (dt,still,night,weather,width,height,ratio,center,size,x,y,z)=>{
+ for(const type of ['transitioncancel','transitionend'])plane.addEventListener(type,e=>{
+  if(e.target===plane&&e.propertyName==='transform'){easing=false;glide=null}
+ })
+ return (dt,still,night,weather,width,height,ratio,center,size,x,y,z,hiRes)=>{
   if(easing&&!still){
-   const transform=new DOMMatrixReadOnly(getComputedStyle(plane).transform)
-   x=transform.e;y=transform.f;z=transform.a
+   const t=glide?.effect.getComputedTiming().progress
+   if(t!=null){
+    const {from,to}=glide
+    x=from.e+(to.e-from.e)*t;y=from.f+(to.f-from.f)*t;z=from.a+(to.a-from.a)*t
+   }else{
+    const transform=new DOMMatrixReadOnly(getComputedStyle(plane).transform)
+    x=transform.e;y=transform.f;z=transform.a
+   }
   }
   if(el.width!==Math.round(width*ratio)||el.height!==Math.round(height*ratio)){
    el.width=Math.round(width*ratio);el.height=Math.round(height*ratio)
@@ -105,7 +123,7 @@ export function waterMotion(view,plane,islands){
    const visible=left+w*1.4>=0&&left-w*.4<=width&&!g.land.classList.contains('offstage')
    const f=g.glints
    if(f){
-    if(visible&&night&&weather!=='calm')lights(f,g.elapsed,still,size,z,ratio)
+    if(visible&&night&&weather!=='calm')lights(f,g.elapsed,still,size,hiRes,ratio)
     else if(f.width!==1)f.width=f.height=1
    }
    if(!visible)continue
