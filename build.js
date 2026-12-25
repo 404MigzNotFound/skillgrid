@@ -1,3 +1,4 @@
+import {objectives} from './objectives.js'
 import {buildOffline} from './offline-build.js'
 import {prepare} from './site/course.js'
 import {cases} from './site/cases.js'
@@ -25,9 +26,10 @@ const lessons=course.paths.flatMap(p=>p.nodes)
 const manifest={commit:process.env.GITHUB_SHA||'local',tracks:course.paths.length,
   modules:course.paths.flatMap(p=>p.modules).length,lessons:lessons.length,
   quizzes:lessons.flatMap(n=>n.quizzes).length,scenarios:cases.length}
-if(manifest.tracks!==8||manifest.lessons!==196||manifest.modules!==114||manifest.quizzes!==392||manifest.scenarios!==32)
+if(manifest.tracks!==8||manifest.lessons!==340||manifest.modules!==114||manifest.quizzes!==680||manifest.scenarios!==32)
   throw Error('Incomplete Skillgrid release')
 writeFileSync('dist/version.json',JSON.stringify(manifest))
+writeFileSync('dist/data/objectives.json',JSON.stringify(objectives(course),null,2))
 
 buildSync({
   stdin:{contents:"export { createClient } from '@supabase/supabase-js'",resolveDir:resolve('sdk')},

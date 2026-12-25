@@ -48,6 +48,7 @@ export function practiceMusic(ui,n){
       const answer=describe(type,targets[i])
       if(i+1===targets.length){
         done=true
+        if(patterns[n.id])return rhythmTest(ui,patterns[n.id])
         ui.html('<div class="readout correct">All three matched. Last answer · '+answer+'</div>')
         ui.pass();return
       }
@@ -63,4 +64,55 @@ export function practiceMusic(ui,n){
     draw()
   }
   draw()
+}
+
+// Subdivision positions are graded separately from the instrument warmup.
+// The visual pulse works with sound off and does not require precise motor timing.
+export const patterns={
+  'music-5':[4,[0,2,3],'Four quarter beats. Rest only on the second beat.'],
+  'music-12':[6,[0,3],'Six eighths. Mark the start of each dotted-quarter group.'],
+  'music-18':[8,[1,3,5,7],'Eight eighths. Accent the offbeats between the four quarter notes.']
+}
+function rhythmTest(ui,[size,target,prompt]){
+  const hits=new Set()
+  function show(){
+    ui.html('<div class="scenario">'+prompt+'</div><div class="choices">'+Array.from({length:size},(_,i)=>
+      '<button class="chip '+(hits.has(i)?'active':'')+'" aria-pressed="'+hits.has(i)+'" data-act="slot-'+i+'">'+(i+1)+'</button>').join('')+
+      '</div><div class="readout" aria-live="polite">Tap the subdivisions that should sound.</div>'+
+      '<button class="chip" data-act="audition">Play bar</button><button class="primary" data-act="check">Check rhythm</button>')
+  }
+  ui.act=async key=>{
+    if(key==='audition'){
+      const {instrument}=await import('./game.js')
+      const b=ui.find('[data-act=audition]')
+      if(!b.isConnected||b.disabled)return
+      b.disabled=true
+      for(let i=0;i<size;i++){
+        if(!b.isConnected)return
+        const slot=ui.find('[data-act=slot-'+i+']')
+        slot.classList.add('now-playing')
+        slot.textContent='●'
+        if(hits.has(i))instrument([],'snare')
+        await new Promise(resolve=>setTimeout(resolve,size===4?500:250))
+        slot.textContent=i+1
+        slot.classList.remove('now-playing')
+      }
+      b.disabled=false
+    }else if(key==='check'){
+      const mismatch=Array.from({length:size},(_,i)=>i).find(i=>hits.has(i)!==target.includes(i))
+      if(mismatch!==undefined){
+        ui.show('Listen again from slot '+(mismatch+1)+'. Check the pulse before adding the next hit.')
+        ui.retry?.('check')
+      }else{
+        ui.html('<div class="readout correct">Bar matched. '+prompt+'</div>')
+        ui.pass()
+      }
+    }else if(key.startsWith('slot-')){
+      const k=Number(key.slice(5))
+      if(hits.has(k))hits.delete(k)
+      else hits.add(k)
+      show()
+    }
+  }
+  show()
 }

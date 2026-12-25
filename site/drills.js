@@ -66,6 +66,7 @@ function promptLab(ui){
 }
 export function drill(n){
   const d=n.drill
+  if(d.policy)return ui=>policyLab(ui,d)
   switch(d.kind){
     case 'prompt': return promptLab
     case 'sort':
@@ -77,4 +78,36 @@ export function drill(n){
     }
     default:throw Error('Missing exercise '+n.id)
   }
+}
+
+// Validate the complete effective access matrix, including denied probes.
+// Fixing an exposure must not take a legitimate capability away.
+function policyLab(ui,d){
+  const active=new Set(d.items.map((_,i)=>i))
+  function draw(){
+    const checks=d.items.map((row,i)=>active.has(i)===(row.answer===0))
+    const leaks=d.items.filter((row,i)=>!checks[i]&&active.has(i))
+    const blocked=d.items.filter((row,i)=>!checks[i]&&!active.has(i))
+    ui.html('<div class="stack">'+d.items.map((row,i)=>
+      button(i,(active.has(i)?'✓ '+d.options[0]:d.options[1])+' · '+escapeText(row.prompt),active.has(i))).join('')+
+      '</div>'+output('Probe results · '+leaks.length+' excess grants · '+blocked.length+' required grants missing')+
+      button('verify','Test policy'))
+  }
+  ui.act=k=>{
+    if(k==='verify'){
+      const bad=d.items.findIndex((r,i)=>active.has(i)!==(r.answer===0))
+      if(bad>=0){
+        ui.show(escapeText(d.items[bad].why))
+        ui.retry?.('verify')
+      }else{
+        ui.html('<div class="readout correct">All access probes match the policy.</div>')
+        ui.pass()
+      }
+    }else if(d.items[k]){
+      if(active.has(+k))active.delete(+k)
+      else active.add(+k)
+      draw()
+    }
+  }
+  draw()
 }

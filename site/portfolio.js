@@ -68,7 +68,7 @@ export function portfolio(c){
  const {j,page,button,p,data,collection}=c,person=p(),{xp,level,streak}=progress(data,person)
  const achievements=collection().filter(b=>b.earned),list=subjects(c),name=esc(j.get('name','Explorer'))
  const activity=new Set(person.days),days=Array.from({length:84},(_,i)=>dayNumber()-83+i)
- const stats=`<h2>${name}</h2><p>Level ${level} · ${xp.toLocaleString()} XP · ${person.done.length}/196 lessons · ${streak} day streak</p>
+ const stats=`<h2>${name}</h2><p>Level ${level} · ${xp.toLocaleString()} XP · ${person.done.length}/${data.paths.reduce((count,path)=>count+path.nodes.length,0)} lessons · ${streak} day streak</p>
  <p>${list.filter(i=>i[0].startsWith('track.')).length} tracks complete · ${j.keys('mission.').length} scenarios · ${j.keys('boss.').length} capstones · ${j.keys('week.').length} weekly badges</p>`
  const body=`<h3>Disciplines</h3>${data.paths.map(s=>{
  const count=s.nodes.filter(c.done).length

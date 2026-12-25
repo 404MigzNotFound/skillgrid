@@ -73,6 +73,11 @@ function checklist(ui,intro,items,correct,submit,success){
 function mount(root,setup,pass,reset=()=>{},{correct,retry}={}) {
   const ui={
     setTarget:(type,target,selected,round)=>root.closest('dialog')?.querySelector('.figure')?.guide?.(type,target,selected,round,k=>ui.act(k)),
+    reflect:values=>root.closest('dialog')?.querySelector('.figure')?.setExperiment?.(values),
+    connect:listener=>{
+      const figure=root.closest('dialog')?.querySelector('.figure')
+      if(figure)figure.onExperiment=listener
+    },
     observe:listener=>{
       const figure=root.closest('dialog')?.querySelector('.figure')
       if(figure)figure.observeLab=listener

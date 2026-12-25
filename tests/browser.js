@@ -10,7 +10,7 @@ import {prepare,total} from '../site/course.js'
 const data=prepare(JSON.parse(readFileSync('dist/data/roadmap.json','utf8')))
 const nodes=data.paths.flatMap(s=>s.nodes)
 for(const n of nodes){
-  if(['music','workshop'].includes(n.drill?.kind)){
+  if(['music','workshop','experiment'].includes(n.drill?.kind)){
     assert.equal(n.points.length,2)
     assert.ok(n.example)
     continue
@@ -355,7 +355,7 @@ try{
             document.querySelector('[data-tier="'+index+'"]').click()
             document.querySelector('[data-lab="'+id+'"]').click()
           },{id:n.id,index:data.levels.indexOf(n.level)})
-          if(['music','tune'].includes(n.drill?.kind))await page.waitForSelector('.labcard .figure:not([aria-busy])')
+          if(['music','tune','experiment'].includes(n.drill?.kind))await page.waitForSelector('.labcard .figure:not([aria-busy])')
           await page.evaluate(({id,mode})=>{
             const button=document.querySelector('[data-'+mode+'="'+id+'"]')
             const preview=button.closest('article').querySelector('.figure')
@@ -461,7 +461,7 @@ try{
   await click('article.unlocked button')
   assert.match(await page.locator('dialog .exhibit small').innerText(),/Unlocked/)
   await action('close')
-  console.log('PASS all 196 Quick Play and Timed runs, timer expiry, isolated progress and 32 boss unlocks')
+  console.log('PASS all '+nodes.length+' Quick Play and Timed runs, timer expiry, isolated progress and 32 boss unlocks')
   await checkBonus(page,earned)
   await action('profile');await action('reset');await action('erase')
   assert.equal((await page.locator('.stats .xp').innerText()).trim(),'0 XP')
