@@ -1,3 +1,4 @@
+import {ambientRegions} from './regions.js'
 import {waterMotion} from './water-motion.js'
 import {drawing,random,iso,tone,tau,slope} from './drawing.js'
 import {layout,footprint,ground,closest,onLand} from './layout.js'
@@ -392,9 +393,12 @@ function composite(scene,d,scale,a,shift,dt,full,time,still,light,clip){
  const {objects,floor,rails}=scene
  const {night,wet,sunset}=light
  if(night&&!scene.dark)nightLayer(scene,scene.scale)
- if(scene.night!==night||scene.wet!==wet||scene.sunset!==sunset){
+ if(scene.night!==night||scene.wet!==wet||scene.sunset!==sunset||scene.snow!==light.snow||
+    scene.condition!==light.condition||(scene.time===null)!==still){
   full=true
-  scene.night=night;scene.wet=wet;scene.sunset=sunset
+  scene.night=night;scene.wet=wet;scene.sunset=sunset;scene.snow=light.snow
+  scene.condition=light.condition
+  scene.regions=null
  }
  const x=a?a.x*10-shift:-1000,y=a?a.y*8:0
  const w=a?.width||0,h=w*7/6
@@ -405,38 +409,66 @@ function composite(scene,d,scale,a,shift,dt,full,time,still,light,clip){
  const advance=scene.time!==now
  scene.time=now
  let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
+ // Union all damage in one clip. Every overlapping pixel is restored
+ // once and every layer is drawn in its original depth order.
  function dirty(x,y,w,h){
-  left=Math.min(left,x);top=Math.min(top,y);right=Math.max(right,x+w);bottom=Math.max(bottom,y+h)
+  include(Math.floor(x)-2,Math.floor(y)-2,Math.ceil(x+w)+2,Math.ceil(y+h)+2)
  }
- if(full||advance||scene.condition!==light.condition)dirty(-100,0,size,800)
- scene.condition=light.condition
- const newPose=a&&(a.pose!==scene.pose||a.walk||dest||a.dust.length)
+ function include(l,t,r,b){
+  if(r<=l||b<=t||r<=-100||l>=1100||b<=0||t>=800)return
+  if(left===Infinity)c.beginPath()
+  const x0=Math.floor((l+100)*scale),y0=Math.floor(t*scale)
+  c.rect(x0,y0,Math.ceil((r+100)*scale)-x0,Math.ceil(b*scale)-y0)
+  left=Math.min(left,l);top=Math.min(top,t);right=Math.max(right,r);bottom=Math.max(bottom,b)
+ }
+ if(full)dirty(-100,0,size,800)
+ else if(advance){
+  scene.regions??=ambientRegions(scene,night,wet)
+  for(const r of scene.regions)include(Math.max(r.l,clip.left),Math.max(r.t,clip.top),
+    Math.min(r.r,clip.right),Math.min(r.b,clip.bottom))
+ }
+ const moved=scene.actorX!==x||scene.actorY!==y||scene.actorWidth!==w
+ const newPose=a&&(moved||a.pose!==scene.pose||a.walk||dest||a.dust.length)
  scene.pose=a?.pose
- if(scene.previous&&newPose)dirty(...scene.previous)
- if(scene.ripple)dirty(...scene.ripple)
+ if(!full&&scene.previous&&moved)dirty(...scene.previous)
+ if(!full&&scene.ripple)dirty(...scene.ripple)
  scene.ripple=dest?[a.tx*10-shift-44,a.ty*8-26,88,52]:null
- if(scene.ripple&&scene.ripple[0]>-200&&scene.ripple[0]<1100)dirty(...scene.ripple)
- else scene.ripple=null
+ if(scene.ripple&&(scene.ripple[0]<=-200||scene.ripple[0]>=1100))scene.ripple=null
+ if(!full&&scene.ripple)dirty(...scene.ripple)
  const here=a&&x>-100-w&&x<1100+w
  if(!here)scene.previous=null
- else if(!scene.previous||scene.actorX!==x||scene.actorY!==y||scene.actorWidth!==w){
+ else if(!scene.previous||moved){
   scene.previous=[x-w*.65,y-h,w*1.3,h*1.32]
  }
- if(here&&newPose)dirty(...scene.previous)
+ if(!full&&here&&newPose)dirty(...scene.previous)
  // Pose changes (blinks, gestures, etc.) do not affect depth. Only a
  // change of world coordinates or physical footprint invalidates the tests.
- const moved=scene.actorX!==x||scene.actorY!==y||scene.actorWidth!==w
  if(moved){
   scene.actorX=x;scene.actorY=y;scene.actorWidth=w
   scene.insert=here?objects.findIndex(o=>o.y>y):-1
  }
+ // Include the old trail even when the final particle expires. Transient
+ // marks can leave the viewport and must still be erased on that canvas.
+ if(!full&&scene.trail)dirty(...scene.trail)
+ if(a?.dust.length){
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity
+  for(const f of a.dust){
+   x0=Math.min(x0,f.x);x1=Math.max(x1,f.x)
+   y0=Math.min(y0,f.y);y1=Math.max(y1,f.y)
+  }
+  const jet=scene.realm==='game'?w*.42:0
+  const trail=scene.trail??=[]
+  trail[0]=x0-shift-12;trail[1]=y0-14-jet
+  trail[2]=x1-x0+24;trail[3]=y1-y0+28+jet
+  if(!full)dirty(...trail)
+ }else scene.trail=null
  if(!full&&!advance&&!moved&&!scene.animating&&left===Infinity)return
  scene.animating=false
  for(const o of objects){
   if(o.elapsed<1.65){
    o.elapsed=still?Infinity:o.elapsed+dt
    scene.animating=true
-   dirty(o.x-200,o.y-330,400,425)
+   if(!full)dirty(o.x-200,o.y-330,400,425)
   }
   if((advance||o.elapsed<1.65)&&(o.kind==='tree'||o.kind==='bush')){
    const gust=now===null?0:wind(now,o.x+shift,o.y,o.phase)
@@ -448,26 +480,11 @@ function composite(scene,d,scale,a,shift,dt,full,time,still,light,clip){
   if(target!==o.alpha){
    scene.animating=true
    o.alpha+=Math.sign(target-o.alpha)*Math.min(Math.abs(target-o.alpha),dt?dt*5:1)
-   dirty(o.left,o.top,o.w,o.height)
+   if(!full)dirty(o.left-12,o.top,o.w+24,o.height)
   }
  }
- for(const f of a?.dust||[]){
-  const jet=scene.realm==='game'?w*.42:0
-  dirty(f.x-shift-12,f.y-14-jet,24,28+jet)
- }
- // With reduced motion there is no next ambient frame to clear a
- // previous pose that is currently outside the viewport.
- if(!full&&!still){
-  left=Math.max(left,clip.left);right=Math.min(right,clip.right)
-  top=Math.max(top,clip.top);bottom=Math.min(bottom,clip.bottom)
- }
- if(right<=left||bottom<=top||right<=-100||left>=1100)return
- left=Math.floor(left)-2;top=Math.floor(top)-2;right=Math.ceil(right)+2;bottom=Math.ceil(bottom)+2
+ if(left===Infinity)return
  c.save()
- // Clip on both integer pixel boundaries before applying the world matrix.
- const x0=Math.floor((left+100)*scale),y0=Math.floor(top*scale)
- c.beginPath()
- c.rect(x0,y0,Math.ceil((right+100)*scale)-x0,Math.ceil(bottom*scale)-y0)
  c.clip()
  c.globalCompositeOperation='copy'
  c.drawImage(night===1?scene.dark:floor,0,0,c.canvas.width,c.canvas.height)
@@ -622,7 +639,7 @@ function recover(id){
  parked=null
  // Keep the immutable textures. Discard the previous actor and tap state.
  const scene=item.scene
- scene.previous=scene.ripple=null
+ scene.previous=scene.ripple=scene.trail=null
  scene.actorX=scene.time=undefined
  scene.animating=false
  for(const o of scene.objects){
@@ -745,7 +762,7 @@ export function archipelago(view,id,reduced,refresh){
   if(!owner||!view.isConnected)return
   // The shared animation clock may be asleep behind a modal, in a
   // background tab or in reduced-motion mode.
-  if(waiting&&lastFrame)paint(lastFrame.actor,0,lastFrame.time,lastFrame.light)
+  if(waiting&&lastFrame)paint(lastFrame.actor,0,lastFrame.time,lastFrame.light,lastFrame.hiRes)
   refresh(view)
  }
  function watchdog(){
@@ -791,9 +808,9 @@ export function archipelago(view,id,reduced,refresh){
   planeCenter=plane.offsetTop+plane.clientHeight/2
  })
  resize.observe(view)
- function paint(a,dt,time,light){
+ function paint(a,dt,time,light,hiRes){
   if(!owner)return
-  if(waiting)lastFrame={actor:a,time,light}
+  if(waiting)lastFrame={actor:a,time,light,hiRes}
   if(!width||ratio!==Math.min(window.devicePixelRatio||1,2))measure(zoom)
   if(!width){show();return}
   // Budget for maximum optical zoom up front. Neither the bake key nor
@@ -802,7 +819,7 @@ export function archipelago(view,id,reduced,refresh){
   const resolution=Math.min(3200,Math.max(1000,Math.ceil(width*density/100)*100))
   const scale=resolution/1000
   const still=reduced(),unit=width*zoom/1000
-  waves?.(dt,still,light.night>=.5,light.condition,viewport,height,ratio,planeCenter,width,pan,panY,zoom)
+  waves?.(dt,still,light.night>=.5,light.condition,viewport,height,ratio,planeCenter,width,pan,panY,zoom,hiRes)
   // Give a lighting reversal a chance to reuse the night pass, then
   // return those backing stores once the transition has settled.
   if(light.night)daySince=undefined
@@ -861,7 +878,7 @@ export function archipelago(view,id,reduced,refresh){
     // Keep fill rate proportional to the view, not maximum zoom. Two
     // output sizes share the exact same pre-baked terrain and hit masks.
     const normal=Math.max(1000,Math.ceil(width*Math.max(1.6,ratio*1.25)/100)*100)
-    const output=Math.min(item.scale*1000,zoom>1.25?resolution:normal)
+    const output=Math.min(item.scale*1000,hiRes?resolution:normal)
     if(el.width!==Math.round(output*1.2)){
      el.width=Math.round(output*1.2);el.height=Math.round(output*.8)
      full=true

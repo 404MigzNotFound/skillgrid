@@ -7,7 +7,6 @@ const craft={
  <path d="M47 36L45 48M58 36V49" stroke="white" stroke-width="3"/>
  <path d="M30 32L81 33" stroke="#dc5538" stroke-width="6"/>
  <path d="M60 29V9M46 15H73" stroke="#3b4d76" stroke-width="4"/>
- <path d="M70 13L90 19 70 24" class="pennant" fill="#ee6239"/>
  <circle cx="46" cy="30" r="5" fill="#ffc957"/>`,
  net:`<path d="M18 71L109 76 95 85 32 81Z" fill="#743e2d"/>
  <path d="M22 59L109 65 97 72 30 69Z" fill="#d9823c"/>
@@ -15,15 +14,13 @@ const craft={
  <path d="M62 69L50 9" stroke="#74422b" stroke-width="4"/>
  <path d="M50 10Q18 37 22 53L58 61" fill="#fff3d6"/>
  <path d="M50 10L100 62 62 59" fill="#fa7b36"/>
- <path d="M33 30L55 34 83 45 94 57 26 40Z" fill="#117583"/>
- <path class="pennant" d="M51 8L76 13 53 19Z" fill="#ffbb42"/>`,
+ <path d="M33 30L55 34 83 45 94 57 26 40Z" fill="#117583"/>`,
  trade:`<path d="M12 62L113 68 90 88 34 81Z" fill="#8f4330"/>
  <path d="M16 65L108 71" stroke="#ffe093" stroke-width="5"/>
  <path d="M40 63V18M78 65V5" stroke="#774529" stroke-width="4"/>
  <path d="M20 27L58 28Q49 45 58 58L14 55Q25 40 20 27" fill="#fff6d5"/>
  <path d="M59 15L102 16Q95 39 106 61L60 59Q68 42 59 15" fill="#fff3d7"/>
  <path d="M80 23L82 51M69 36L94 37" stroke="#db5a34" stroke-width="7"/>
- <path class="pennant" d="M78 5L106 10 78 14" fill="#f97c38"/>
  <path d="M37 74L87 78" stroke="#ffcf59" stroke-dasharray="5 6" stroke-width="4"/>`,
  ai:`<path d="M6 62L48 35 98 52 122 73 52 82Z" fill="#243273"/>
  <path d="M7 58L46 38 117 69 51 73Z" fill="#cddfff"/>
@@ -52,13 +49,19 @@ const craft={
  <path d="M97 62V50H111V64Z" fill="#d68140"/>`
 }
 
+// The animated pieces share the original view box. Put the motion on
+// HTML layers so transforming a pennant never lays out the SVG path.
+const flags={
+ cyber:[70,18.5,'<path d="M70 13L90 19 70 24" fill="#ee6239"/>'],
+ net:[51,13.5,'<path d="M51 8L76 13 53 19Z" fill="#ffbb42"/>'],
+ trade:[78,9.5,'<path d="M78 5L106 10 78 14" fill="#f97c38"/>']
+}
+const vector=body=>`<svg viewBox="0 0 130 104">${body}</svg>`
 export function vessel(id){
- return `<svg viewBox="0 0 130 104" aria-hidden="true">
-  <g class="reflection" opacity=".45">
-   <ellipse cx="65" cy="84" rx="46" ry="10" fill="#174685"/>
-   <path d="M39 88L97 90 78 98 54 96Z" fill="#bee4fc"/>
-  </g>
-  <path d="M16 84Q37 84 46 88T106 89M26 92L52 95M84 97H98" stroke="#e4fbff" stroke-width="2" fill="none"/>
-  ${craft[id]}
- </svg>`
+ const flag=flags[id]
+ const hull='<path d="M16 84Q37 84 46 88T106 89M26 92L52 95M84 97H98" stroke="#e4fbff" stroke-width="2" fill="none"/>'+craft[id]
+ return `<i class="craft" aria-hidden="true">${vector(hull)}
+  <i class="reflection">${vector('<ellipse cx="65" cy="84" rx="46" ry="10" fill="#174685"/><path d="M39 88L97 90 78 98 54 96Z" fill="#bee4fc"/>')}</i>
+  ${flag?`<i class="pennant" style="transform-origin:${flag[0]*100/130}% ${flag[1]*100/104}%">${vector(flag[2])}</i>`:''}
+ </i>`
 }
