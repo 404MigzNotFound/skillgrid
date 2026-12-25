@@ -185,8 +185,64 @@ function tiers(){
       `<button data-tier="${i}" aria-pressed="${node.level===b.level}">${b.earned?icon('check',16):locked(pick(members(b.path.modules.find(m=>m.level===b.level))))?icon('lock',15):icon('flag',15)}
         ${b.level}<small>${b.count}/${b.total}</small></button>`).join('')}</div></details>`
 }
-// Navigation is tied to explicit quest selections. The pin is decorative and
-// never captures a tap, moves independently, or runs a character animation.
+// A user-controlled waypoint replaces the character. Nothing runs while idle.
+function waypoint(region){
+  const pin=document.createElement('div'),ring=document.createElement('div')
+  pin.className='path-guide'
+  pin.setAttribute('aria-hidden','true')
+  pin.style.cssText='position:absolute;width:clamp(20px,4.5%,30px);height:auto;pointer-events:none;translate:-50% -100%;z-index:2'
+  pin.innerHTML='<canvas width="96" height="120" style="display:block;width:100%;height:auto"></canvas>'
+  ring.className='walk-ring'
+  ring.hidden=true
+  ring.style.cssText='position:absolute;width:6%;height:auto;aspect-ratio:2;border:2px solid #fff2c1;border-radius:50%;box-shadow:0 0 0 2px #327060;translate:-50% -50%;pointer-events:none'
+  region.append(ring,pin)
+  const ctx=pin.firstChild.getContext('2d')
+  const rim=new Path2D('M16 39Q2 23 2 15a14 14 0 1 1 28 0q0 8-14 24Z')
+  const needle=new Path2D('M0-11L4 0 0 10-4 0Z')
+  let frame=0
+  function draw(angle){
+    if(!ctx)return
+    ctx.setTransform(3,0,0,3,0,0)
+    ctx.clearRect(0,0,32,40)
+    ctx.fillStyle='#ffe198';ctx.strokeStyle='#443525';ctx.lineWidth=1.8
+    ctx.fill(rim);ctx.stroke(rim)
+    ctx.translate(16,15);ctx.rotate(angle)
+    ctx.fillStyle='#225f56';ctx.fill(needle)
+    ctx.fillStyle='#ce522e';ctx.fillRect(-1.8,-2,3.6,4)
+  }
+  function move(x,y,mark){
+    cancelAnimationFrame(frame)
+    const a=parseFloat(pin.style.left),b=parseFloat(pin.style.top)
+    const dx=x-a,dy=y-b
+    const duration=reduced()||!Number.isFinite(a)?0:Math.min(1500,440+Math.hypot(dx,dy)*21)
+    ring.hidden=!mark||!duration
+    ring.style.left=x+'%';ring.style.top=y+'%'
+    const start=performance.now()
+    function slide(now){
+      if(!pin.isConnected)return
+      const t=duration?Math.min(1,(now-start)/duration):1
+      const rest=1-t*t*(3-2*t)
+      pin.style.left=(t===1?x:x-rest*dx)+'%'
+      pin.style.top=(t===1?y:y-rest*dy)+'%'
+      draw(t===1?.55:Math.atan2(dy,dx)+Math.PI/2+Math.sin(t*Math.PI*6)*.45)
+      if(t<1)frame=requestAnimationFrame(slide)
+      else ring.hidden=true
+    }
+    slide(start)
+  }
+  const view=region.closest('.map-window')
+  view.addEventListener('click',e=>{
+    if(e.defaultPrevented||!e.target.matches('.map-window,.canvas,.islet'))return
+    // Measure only after a tap. The camera suppresses clicks following a drag.
+    const rect=region.getBoundingClientRect()
+    const x=(e.clientX-rect.left)*100/rect.width,y=(e.clientY-rect.top)*100/rect.height
+    if(Math.abs(x-50)+Math.abs(y-50)>48)return
+    delete pin.dataset.post
+    move(x,y,true)
+  })
+  pin.place=move
+  return pin
+}
 function positionMarker(moved){
   const mode=world.get(markerPreference,'always')
   if(mode==='hidden'||mode==='hints'&&!moved)return
@@ -194,27 +250,11 @@ function positionMarker(moved){
   const sites=Array.from(region?.querySelectorAll('[data-site]')||[])
   const index=sites.findIndex(el=>el.dataset.site===node.module)
   if(index<0)return
-  const site=sites[index]
-  let pin=region.querySelector('.path-guide')
-  if(pin?.dataset.post===String(index))return
-  const origin=pin&&{left:pin.style.left,top:pin.style.top}
-  if(!pin){
-    pin=document.createElement('div')
-    pin.className='path-guide'
-    pin.setAttribute('aria-hidden','true')
-    pin.style.cssText='position:absolute;width:clamp(18px,4.5%,30px);height:auto;pointer-events:none;translate:-50% -90%;z-index:2'
-    pin.innerHTML='<svg viewBox="0 0 32 40" width="100%"><ellipse cx="16" cy="37" rx="11" ry="2.6" fill="#28463855"/><path d="M16 36Q2 23 2 15a14 14 0 1 1 28 0q0 8-14 21Z" fill="#ffe198" stroke="#443525" stroke-width="2"/><path fill="#286456" d="M16 4l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z"/></svg>'
-    region.append(pin)
-  }
+  const site=sites[index],pin=region.querySelector('.path-guide')||waypoint(region)
+  if(pin.dataset.post===String(index))return
   pin.dataset.post=String(index)
-  pin.style.left=(parseFloat(site.style.left)+(parseFloat(site.style.left)>50?-6:6))+'%'
-  pin.style.top=(parseFloat(site.style.top)+5)+'%'
-  if(moved&&!reduced()){
-    for(const animation of pin.getAnimations())animation.cancel()
-    pin.animate([origin||{opacity:0},{translate:'-50% -125%',offset:.55},
-      {left:pin.style.left,top:pin.style.top,translate:'-50% -90%',opacity:1}],
-      {duration:480,easing:'ease-in-out'})
-  }
+  const x=parseFloat(site.style.left)
+  pin.place(x+(x>50?-6:6),parseFloat(site.style.top)+5,false)
 }
 function roadmap(){
   // Disable the retired overlay even for imported saves with visibility on.
