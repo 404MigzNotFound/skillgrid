@@ -312,6 +312,9 @@ export function wireMap(root,id,focus=false){
   },true)
   view.onpointerup=view.onpointercancel=view.onlostpointercapture=e=>{
     if(!fingers.has(e.pointerId))return
+    // Touch gives the tapped child implicit capture first. Its loss bubbles
+    // when the map takes over a drag and must not end the new capture.
+    if(e.type==='lostpointercapture'&&e.target!==view&&view.hasPointerCapture(e.pointerId))return
     samplePinch()
     fingers.delete(e.pointerId)
     if(pinch){pinch=null;queue()}
