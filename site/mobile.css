@@ -91,20 +91,30 @@ input,select,textarea{max-width:100%}
 }
 @media(width < 768px){
   :root{--hud:66px;--dock:68px;--pad:10px}
-  .top{display:flex;justify-content:space-between;gap:6px;padding-inline:var(--pad)}
+  /* One safe-area HUD owns both control rows. The open middle passes
+     touches and scrolling through to the map or lesson beneath it. */
+  html{scroll-padding-top:calc(var(--safe-top) + var(--hud))}
+  #header{height:var(--hud)}
+  .top{
+    position:fixed;z-index:9;inset:var(--safe-top) var(--safe-right) auto var(--safe-left);
+    height:calc(var(--screen) - var(--safe-top) - var(--safe-bottom));
+    display:grid;grid-template-columns:max-content minmax(0,1fr);
+    grid-template-rows:var(--hud) minmax(0,1fr) var(--dock);
+    gap:0 6px;padding-inline:var(--pad);pointer-events:none
+  }
+  .top .brand,.top .stats{grid-row:1;pointer-events:auto}
+  body:has(.stage.expanded) .top{visibility:hidden}
   .top .stats{margin-left:auto;min-width:0;gap:4px;padding-inline:5px}
   .top .rank{overflow:hidden}
   .rank .xp-row{white-space:nowrap}
-  .top .brand{flex:none}
   .top .sky-tools,.top nav{
-    position:fixed;z-index:9;bottom:calc(var(--safe-bottom) + 8px);
-    left:calc(var(--safe-left) + 6px);right:calc(var(--safe-right) + 6px);
-    margin:0;height:52px;min-height:0
+    grid-column:1/-1;grid-row:3;align-self:center;
+    margin:0 -4px;height:52px;min-height:0
   }
   .top .sky-tools{justify-content:space-between;pointer-events:none}
   .top .sky-tools button{pointer-events:auto}
   .top nav{
-    margin-inline:auto;width:calc(100% - var(--safe-left) - var(--safe-right) - 112px);
+    margin-inline:auto;width:calc(100% - 92px);pointer-events:auto;
     max-width:354px;gap:1px;padding:4px
   }
   .top nav :is(button,.tab-label){justify-content:center;flex:1;gap:4px;padding-inline:0;font-size:14px}
