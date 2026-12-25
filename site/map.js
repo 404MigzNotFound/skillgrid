@@ -2,7 +2,7 @@ import {layout} from './layout.js'
 import {vessel} from './vessels.js'
 import {spacing,project} from './walkways.js'
 import {markers} from './markers.js'
-import {refresh,mapGesture} from './world.js'
+import {refresh,mapGesture,touchTablet} from './world.js'
 import {decorations,animateWorld} from './scenery.js'
 import {horizon,airborne} from './horizons.js'
 import {icon} from './art.js'
@@ -208,11 +208,11 @@ export function wireMap(root,id,focus=false){
     plane.style.transform=`matrix3d(${z},0,0,0,0,${z},0,0,0,0,1,0,${camera.x},${camera.y},0,1)`
     overview.classList.toggle('glide',animate&&!reduced())
     overview.style.transform=`translate3d(${(-camera.x/(step*z))*100}%,${-camera.y/(h*z)*100}%,0) scale(${1/z})`
-    if(active){
+    if(active&&touchTablet()){
       terrain?.freeze()
       return
     }
-    terrain?.measure(z,camera.x,w,isletWidth,camera.y)
+    terrain?.measure(z,camera.x,w,isletWidth,camera.y,!!pinch)
     refresh(view)
     if(zoomIn.disabled!==(z>=2))zoomIn.disabled=z>=2
     if(zoomOut.disabled!==(z<=.7))zoomOut.disabled=z<=.7
