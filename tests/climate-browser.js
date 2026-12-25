@@ -83,17 +83,22 @@ async function checkStartup(){
  await p.close()
  console.log('PASS boot lighting, reduced motion, retry and compact cache re-entry without workers')
 }
-async function checkDeferred(){
- const p=await browser.newPage({viewport:{width:1280,height:800},reducedMotion:'reduce'})
+async function checkDeferred(cores,expectReuse){
+ const p=await browser.newPage({viewport:{width:1280,height:800},deviceScaleFactor:1,reducedMotion:'reduce'})
  p.setDefaultTimeout(15000)
  p.on('pageerror',e=>errors.push(e.message))
  await fixture(p,'site')
- await p.addInitScript(()=>{
+ // The roughly 45 MiB night tier fits the 56 MiB reserve but exceeds
+ // the 24 MiB compact reserve. Exercise both independently of CI hardware.
+ await p.addInitScript(cores=>{
+  localStorage.setItem('skillgrid.lighting','moon')
+  Object.defineProperty(navigator,'deviceMemory',{value:8})
+  Object.defineProperty(navigator,'hardwareConcurrency',{value:cores})
   Object.defineProperty(navigator,'geolocation',{value:undefined})
   const proto=CanvasRenderingContext2D.prototype,read=proto.getImageData
   window.maskReads=0
   proto.getImageData=function(...args){window.maskReads++;return read.apply(this,args)}
- })
+ },cores)
  let release,requests=0
  const gate=new Promise(resolve=>{release=resolve})
  await p.route('**/drills.js*',async r=>{
@@ -108,18 +113,20 @@ async function checkDeferred(){
  assert.deepEqual(await p.evaluate(()=>performance.getEntriesByType('resource').map(r=>r.name)
   .filter(url=>/\/(studio|kit|trading|security|workshop-task)\.js$/.test(url))),[])
  assert.ok(p.workers().some(w=>w.url().endsWith('/island-worker.js')))
- await p.evaluate(()=>{
+ await p.evaluate(expectReuse=>{
   const old=document.querySelector('.active .island')
   document.querySelector('[data-path=net]').click()
   if(!old.matches('.terrain-snapshot')||!old.isConnected||old.width<=1)throw Error('Lost terrain during handoff')
   document.querySelector('[data-path=cyber]').click()
   const returned=document.querySelector('.active .island')
   if(returned.width<=1&&!old.isConnected)throw Error('Lost terrain on rapid reversal')
-  if(navigator.deviceMemory>1&&returned.width<=1)throw Error('A warm tier was rebuilt')
- })
+  if(expectReuse&&returned.width<=1)throw Error('A warm tier was rebuilt')
+  if(!expectReuse&&returned.width>1)throw Error('An oversized tier was retained')
+ },expectReuse)
  await p.waitForSelector('.map-window:not([data-baking]) .active .island')
  assert.equal(await p.locator('.terrain-snapshot').count(),0)
  assert.equal(await p.evaluate(()=>window.maskReads),0)
+ assert.equal((await pixels(p))[3],255)
  await p.evaluate(()=>{
   const map=document.querySelector('.map-window'),canvas=map.querySelector('.active .island')
   const guide=map.querySelector('.active .path-guide'),toggle=document.querySelector('[data-lighting]')
@@ -151,11 +158,12 @@ async function checkDeferred(){
  assert.equal(requests,2)
  assert.equal(await p.locator('.countdown').count(),1)
  await p.close()
- console.log('PASS first worker bake, rapid terrain handoff, deferred modules, lab retry and timer start')
+ console.log('PASS first worker bake, rapid terrain handoff, deferred modules, lab retry and timer start',cores,'cores')
 }
 try{
  await checkStartup()
- await checkDeferred()
+ await checkDeferred(8,true)
+ await checkDeferred(2,false)
  const {page,calls}=await visit(true,61)
  await page.waitForSelector('[data-source=local]')
  assert.deepEqual(await state(page),['day','rain','local'])
