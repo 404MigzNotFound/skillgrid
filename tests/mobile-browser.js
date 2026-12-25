@@ -78,6 +78,24 @@ try{
   if(back.a!==1||Math.abs(back.e)>.1||!canvas.isConnected)throw Error('Pinch drift or terrain replacement')
   observe.disconnect()
  })
+ // Browser touch input, unlike dispatched DOM events, implicitly captures
+ // a finger on the first element it hits. Pan from a real map button.
+ const finger=await page.evaluate(()=>{
+  for(const b of document.querySelectorAll('.district.active :is(.satellite,.node)')){
+   const r=b.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2
+   if(b.contains(document.elementFromPoint(x,y)))return {x,y,dir:x<innerWidth/2?1:-1}
+  }
+ })
+ assert.ok(finger,'No visible map button to drag')
+ const cdp=await page.context().newCDPSession(page)
+ const touch=(type,dx)=>cdp.send('Input.dispatchTouchEvent',{type:'touch'+type,
+  touchPoints:type==='End'?[]:[{id:1,x:finger.x+finger.dir*dx,y:finger.y}]})
+ await touch('Start',0)
+ for(let dx=10;dx<=80;dx+=10)await touch('Move',dx)
+ await touch('End')
+ await page.waitForFunction(()=>Math.abs(new DOMMatrix(document.querySelector('.canvas').style.transform).e)>60)
+ await cdp.detach()
+ console.log('PASS continuous touch pan starting on a map button')
  await page.click('nav [data-page=trophy]')
  await page.locator('[data-g=island]').first().evaluate(b=>b.click())
  await page.waitForSelector('.plot-board')

@@ -162,6 +162,7 @@ export function island(c){
   }
   svg.onpointerup=svg.onpointercancel=svg.onlostpointercapture=e=>{
    if(drag?.id!==e.pointerId)return
+   if(e.type==='lostpointercapture'&&e.target!==svg&&svg.hasPointerCapture(e.pointerId))return
    cancelAnimationFrame(frame);frame=0
    if(e.type==='pointerup'&&(!drag.hit||drag.moved)){aim(e);drop()}
    drag=null
