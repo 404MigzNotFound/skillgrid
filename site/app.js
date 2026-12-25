@@ -16,7 +16,7 @@ import {icon} from './art.js'
 import {clearCombo,nextCombo,colors,milestones,soundButton,rank,crest,ring,celebrate,correct,retry,reduced,gardenXP,reviewRefill} from './game.js'
 import {mapView,wireMap,selectPin} from './map.js'
 import {mountFigure as mountPreview} from './figures.js'
-import {journal4,project,admitted,study,resetNumber,careers,careerMap,nextQuest,repairStep,reviewDate,mastery,hasOnboarded} from './journey.js'
+import {journal4,project,admitted,study,resetNumber,careers,careerMap,nextQuest,repairStep,reviewDate,mastery,hasOnboarded,markerPreference} from './journey.js'
 import {dayNumber} from './core.js'
 import {construct,newLandmark,raiseBuilding} from './scenery.js'
 let world,help=0,wrong=0
@@ -89,6 +89,7 @@ function updateSelection(action,focus){
   if(app.dataset.view!==screen||app.dataset.track!==path.id)return false
   if(screen==='map'&&['node','part','side'].includes(action)){
     if(!selectPin(app,node,focus))return false
+    positionMarker(true)
     app.querySelector('.detail').innerHTML=detail()
   }else if(screen==='flask'&&action==='lab'){
     const book=app.querySelector('.lab-book')
@@ -159,6 +160,7 @@ function render(focus=false,action){
     pill.focus({preventScroll:true})
   }
   wireMap(app,path.id,focus,world)
+  if(screen==='map'&&!list)positionMarker(false)
   if(screen==='flask'&&compactLabs.matches)app.querySelector('.lab-book').open=false
   if(screen!=='trophy')mountFigure(app.querySelector('.stage'),node)
   animateTabs?.()
@@ -183,8 +185,33 @@ function tiers(){
       `<button data-tier="${i}" aria-pressed="${node.level===b.level}">${b.earned?icon('check',16):locked(pick(members(b.path.modules.find(m=>m.level===b.level))))?icon('lock',15):icon('flag',15)}
         ${b.level}<small>${b.count}/${b.total}</small></button>`).join('')}</div></details>`
 }
+// Navigation is tied to explicit quest selections. The pin is decorative and
+// never captures a tap, moves independently, or runs a character animation.
+function positionMarker(moved){
+  const mode=world.get(markerPreference,'always')
+  if(mode==='hidden'||mode==='hints'&&!moved)return
+  const region=app.querySelector('.district.active .islet')
+  const sites=Array.from(region?.querySelectorAll('[data-site]')||[])
+  const index=sites.findIndex(el=>el.dataset.site===node.module)
+  if(index<0)return
+  const site=sites[index]
+  let pin=region.querySelector('.quest-marker')
+  if(!pin){
+    pin=document.createElement('div')
+    pin.className='quest-marker'
+    pin.setAttribute('aria-hidden','true')
+    pin.style.cssText='position:absolute;width:clamp(18px,4.5%,30px);pointer-events:none;translate:-50% -90%;z-index:2'
+    pin.innerHTML='<svg viewBox="0 0 32 40" width="100%"><ellipse cx="16" cy="37" rx="11" ry="2.6" fill="#28463855"/><path d="M16 36Q2 23 2 15a14 14 0 1 1 28 0q0 8-14 21Z" fill="#ffe198" stroke="#443525" stroke-width="2"/><path fill="#286456" d="M16 4l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z"/></svg>'
+    region.append(pin)
+  }
+  pin.style.left=site.style.left
+  pin.style.top=site.style.top
+  if(moved&&!reduced())pin.animate([{translate:'-50% -125%',opacity:0},{translate:'-50% -90%',opacity:1}],{duration:225,easing:'ease-out'})
+}
 function roadmap(){
-  const map=mapView({world,level:progress(data,view()).level,tiers:bosses(),selected:node,done,
+  // Disable the retired overlay even for imported saves with visibility on.
+  const mapState={get:(key,fallback)=>key===markerPreference?'hidden':world.get(key,fallback)}
+  const map=mapView({world:mapState,level:progress(data,view()).level,tiers:bosses(),selected:node,done,
     number,status:m=>complete(m)?'done':locked(pick(members(m)))?'locked':'ready',
     list})
   return `<div class="workspace"><section class="tree" aria-label="Quest map">${paths()}
