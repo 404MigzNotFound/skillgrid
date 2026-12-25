@@ -1,5 +1,4 @@
 import {spacing} from './walkways.js'
-import {mapBusy,pixelRatio,touchTablet} from './world.js'
 
 // Same seeded paired crests as the original SVGs. Use a single camera-sized
 // underlay, with the map's current transform even during an eased zoom.
@@ -57,7 +56,7 @@ function lights(el,time,still,width,hiRes,ratio){
  // The eight centers span 8–68% horizontally and 10–67% vertically.
  // Match .spark-batch, allowing the full flight path and 20px halo.
  const w=width*.60+68,h=width*.8*.57+70
- const scale=ratio*(hiRes&&!touchTablet()?1.25:1)
+ const scale=ratio*(hiRes?1.25:1)
  if(el.width!==Math.round(w*scale)||el.height!==Math.round(h*scale)){
   el.width=Math.round(w*scale);el.height=Math.round(h*scale)
  }
@@ -75,7 +74,10 @@ function lights(el,time,still,width,hiRes,ratio){
   c.drawImage(spark,x+(still?0:a[1]+(b[1]-a[1])*u),y+(still?0:a[2]+(b[2]-a[2])*u),40,40)
  }
 }
+// Drawing modules are also loaded by the terrain worker. Keep browser
+// dependencies local to the mounted water surface.
 export function waterMotion(view,plane,islands){
+ const wide=matchMedia('(min-width: 768px)')
  const el=document.createElement('canvas')
  el.className='wave-batch'
  el.setAttribute('aria-hidden','true')
@@ -102,13 +104,15 @@ export function waterMotion(view,plane,islands){
   if(e.target===plane&&e.propertyName==='transform'){easing=false;glide=null}
  })
  return (dt,still,night,weather,width,height,ratio,center,size,x,y,z,hiRes)=>{
-  const active=mapBusy()
-  if(active&&touchTablet())return
-  ratio=Math.min(ratio,pixelRatio())
+  if(view.hasAttribute('data-gesturing'))return
+  if(wide.matches&&navigator.maxTouchPoints>0){
+   ratio=Math.min(ratio,1.5)
+   hiRes=false
+  }
   const wPixels=Math.round(width*ratio),hPixels=Math.round(height*ratio)
   const resize=el.width!==wPixels||el.height!==hPixels
   elapsed+=dt
-  if(!still&&!easing&&!resize&&(active||dt>.016)&&elapsed<.032)return
+  if(!still&&!easing&&!resize&&dt>.016&&elapsed<.032)return
   dt=elapsed;elapsed=0
   if(easing&&!still){
    const t=glide?.effect.getComputedTiming().progress
