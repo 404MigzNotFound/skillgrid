@@ -1,7 +1,7 @@
 import {studioShortcut,labKey,warm,usePart,setupLab} from './parts.js'
 import {portrait} from './avatars.js'
 import {wireClimate} from './climate.js'
-import {atmosphere,focusSurface,mapBusy} from './world.js'
+import {atmosphere,focusSurface,mapBusy,pixelRatio} from './world.js'
 import {prepareTabs} from './tabs.js'
 import {board,labCard,records,budget,seconds,stopwatch} from './arcade.js'
 import {trophies,vault,inspect,trackSeed,speedSeed} from './vault.js'
@@ -187,23 +187,38 @@ function tiers(){
 }
 // A user-controlled waypoint replaces the character. Nothing runs while idle.
 function waypoint(region){
-  const pin=document.createElement('div'),ring=document.createElement('div')
+  const pin=document.createElement('div'),ring=document.createElement('canvas')
   pin.className='path-guide'
   pin.setAttribute('aria-hidden','true')
-  pin.style.cssText='position:absolute;width:clamp(20px,4.5%,30px);height:auto;pointer-events:none;translate:-50% -100%;z-index:2'
-  pin.innerHTML='<canvas width="96" height="120" style="display:block;width:100%;height:auto"></canvas>'
+  // Keep the existing responsive surface's stylesheet hook. Only a compass
+  // needle and its bezel are drawn here, with no avatar assets or idle loop.
+  const face=document.createElement('canvas')
+  face.className='quest-compass sprig'
+  pin.append(face)
   ring.className='walk-ring'
+  ring.setAttribute('aria-hidden','true')
   ring.hidden=true
-  ring.style.cssText='position:absolute;width:6%;height:auto;aspect-ratio:2;border:2px solid #fff2c1;border-radius:50%;box-shadow:0 0 0 2px #327060;translate:-50% -50%;pointer-events:none'
+  ring.width=264;ring.height=156
+  const target=ring.getContext('2d')
+  if(target){
+    target.scale(2,2)
+    target.lineWidth=7
+    target.strokeStyle='#327060'
+    target.beginPath();target.ellipse(66,39,55,28,0,0,Math.PI*2);target.stroke()
+    target.lineWidth=3;target.strokeStyle='#fff2c1';target.stroke()
+    target.fillStyle='#fff2c1';target.beginPath();target.ellipse(66,39,10,6,0,0,Math.PI*2);target.fill()
+  }
   region.append(ring,pin)
-  const ctx=pin.firstChild.getContext('2d')
+  const ctx=face.getContext('2d')
   const rim=new Path2D('M16 39Q2 23 2 15a14 14 0 1 1 28 0q0 8-14 24Z')
   const needle=new Path2D('M0-11L4 0 0 10-4 0Z')
   let frame=0
   function draw(angle){
     if(!ctx)return
-    ctx.setTransform(3,0,0,3,0,0)
-    ctx.clearRect(0,0,32,40)
+    ctx.resetTransform()
+    ctx.clearRect(0,0,face.width,face.height)
+    const s=face.width/82
+    ctx.setTransform(s,0,0,s,face.width/2-s*16,face.height*.84-s*40)
     ctx.fillStyle='#ffe198';ctx.strokeStyle='#443525';ctx.lineWidth=1.8
     ctx.fill(rim);ctx.stroke(rim)
     ctx.translate(16,15);ctx.rotate(angle)
@@ -216,6 +231,7 @@ function waypoint(region){
     const dx=x-a,dy=y-b
     const duration=reduced()||!Number.isFinite(a)?0:Math.min(1500,440+Math.hypot(dx,dy)*21)
     ring.hidden=!mark||!duration
+    if(!ring.hidden)ring.animate([{scale:'.65',opacity:.4},{scale:'1.12',opacity:1},{scale:'1',opacity:.8}],{duration,easing:'ease-out'})
     ring.style.left=x+'%';ring.style.top=y+'%'
     const start=performance.now()
     function slide(now){
@@ -230,6 +246,9 @@ function waypoint(region){
     }
     slide(start)
   }
+  const unit=Math.min(innerWidth<768?16:24,Math.round(13*pixelRatio()))
+  face.width=6*unit
+  face.height=7*unit
   const view=region.closest('.map-window')
   view.addEventListener('click',e=>{
     if(e.defaultPrevented||!e.target.matches('.map-window,.canvas,.islet'))return
