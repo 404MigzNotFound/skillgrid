@@ -4,7 +4,7 @@ import {wireClimate} from './climate.js'
 import {atmosphere,focusSurface,mapBusy} from './world.js'
 import {prepareTabs} from './tabs.js'
 import {board,labCard,records,budget,seconds,stopwatch} from './arcade.js'
-import {trophies,vault,inspect,trackSeed} from './vault.js'
+import {trophies,vault,inspect,trackSeed,speedSeed} from './vault.js'
 import { accessible,progress } from './core.js'
 import {profilePanel} from './profile.js'
 import {SUPABASE_URL} from './config.js'
@@ -16,9 +16,8 @@ import {icon} from './art.js'
 import {clearCombo,nextCombo,colors,milestones,soundButton,rank,crest,ring,celebrate,correct,retry,reduced,gardenXP,reviewRefill} from './game.js'
 import {mapView,wireMap,selectPin} from './map.js'
 import {mountFigure as mountPreview} from './figures.js'
-import {journal4,project,admitted,study,resetNumber,careers,careerMap,nextQuest,repairStep,reviewDate,mastery} from './journey.js'
+import {journal4,project,admitted,study,resetNumber,careers,careerMap,nextQuest,repairStep,reviewDate,mastery,hasOnboarded} from './journey.js'
 import {dayNumber} from './core.js'
-import {sprig} from './living.js'
 import {construct,newLandmark,raiseBuilding} from './scenery.js'
 let world,help=0,wrong=0
 const view=()=>{
@@ -206,9 +205,9 @@ const watch=()=>`<button class="watch" data-brief aria-expanded="false">${icon('
 function tour(){
   const goal=careerMap(data,done,world.get('career'))
   if(goal)return `<div class="garden-bar"><button data-g="goals">${goal.name} · ${goal.percent}% · ${goal.remaining.length} remaining</button></div>`
-  if(world.get('date.sprig-intro')||world.get('career')||p.done.length||world.keys('pass.').length||world.keys('skill.').length||Object.keys(p.checkpoints).length)return ''
+  if(hasOnboarded(world)||world.get('career')||p.done.length||world.keys('pass.').length||world.keys('skill.').length||Object.keys(p.checkpoints).length)return ''
   return `<div class="garden-bar" data-tour>
-    <button data-g="goals">${icon('flag',16)} Sprig · Choose a career goal</button>
+    <button data-g="goals">${icon('flag',16)} Choose a career goal</button>
     <button data-action="skip-tour" style="flex:0 0 auto">Skip</button></div>`
 }
 function detail(){
@@ -229,7 +228,7 @@ function detail(){
     </div>
     <div class="garden-bar" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr))">
       <button data-g="next">Recommended next</button><button data-g="daily">Daily challenges</button>
-      <button data-g="phoenix">Project Phoenix</button><button data-g="hq">Personal HQ</button>
+      <button data-g="phoenix">Project Phoenix</button><button data-g="hq">Garden</button>
     </div>
   </div>`
 }
@@ -362,7 +361,7 @@ function start(n,push=true,restoreStage,guided=false){
   misses=view().misses[n.id]||0
   practiceOnly=locked(n)
   const repair=practiceOnly?0:repairStep(world,n.id)
-  adaptive=!practiceOnly&&(guided||goalActive()||!!repair||!!world.get('date.sprig-intro'))
+  adaptive=!practiceOnly&&(guided||goalActive()||!!repair||hasOnboarded(world))
   settings={};variant=undefined
   labPassed=casePassed=false
   stage='predict'
@@ -375,12 +374,8 @@ function start(n,push=true,restoreStage,guided=false){
   }else if(['practice','case','quiz'].includes(restoreStage))practice()
   else predict()
 }
-function companion(pose,words,hint=false){
-  const mode=world.get('sprig','always')
-  return mode==='hidden'||mode==='hints'&&!hint?'':'<div class="field-note">'+sprig(pose)+'<span>'+esc(words)+'</span></div>'
-}
 function options(q,key){
-  return `<div class="stack answers">${q.choices.map((choice,i)=>`<button class="chip" data-tilt data-${key}="${i}">${String.fromCharCode(65+i)} · ${esc(choice)}</button>`).join('')}</div><p role="status"></p><div class="guide-tip"></div><button class="help-step" data-clue="0">Need a clue?</button><p class="clue-text" aria-live="polite"></p>`
+  return `<div class="stack answers">${q.choices.map((choice,i)=>`<button class="chip" data-tilt data-${key}="${i}">${String.fromCharCode(65+i)} · ${esc(choice)}</button>`).join('')}</div><p role="status"></p><button class="help-step" data-clue="0">Need a clue?</button><p class="clue-text" aria-live="polite"></p>`
 }
 function predict(){
   warm(labKey(path.id,node))
@@ -414,6 +409,7 @@ function finishRun(expired=false){
   if(clock&&!expired&&ms==null)return
   const combo=expired?0:nextCombo()
   let bonus=0
+  const firstSpeed=ms&&solo.eligible&&!Object.values(view().speed).some(v=>v>0)
   if(ms&&solo.eligible&&store.epoch===solo.epoch){
     const snapshot=store.read()
     if(store.epoch===solo.epoch&&done(node)&&!view().speed[node.id]){
@@ -434,6 +430,7 @@ function finishRun(expired=false){
     <div class="prize">${icon(expired?'timer':'check',38)}</div>
     <h2>${ms?seconds(ms):esc(node.title)}</h2><p>${message}</p>
     ${ms?'<strong class="prize-text">'+combo+'× combo · '+(bonus?'+'+bonus+' XP speed bonus':p.speed[node.id]?'Bonus already earned':'Finish the quest to earn speed XP')+'</strong>':''}
+    ${bonus&&firstSpeed?'<button class="chip" data-g="hq" data-seed="'+speedSeed().id+'">New seed · '+speedSeed().name+'</button>':''}
     <button class="primary" data-${mode}="${node.id}">Play again</button>
     ${mode==='timed'?`<button class="chip" data-quick="${node.id}">Practice without a timer</button>`:''}
     <button class="chip" data-action="close">Back to ${screen==='map'?'skill tree':'arcade'}</button></div>`)
@@ -515,7 +512,6 @@ function repairLesson(error,reason){
   labPassed=casePassed=false
   stage='explain';route()
   modal('Needs practice',`<div class="modal-body">${phase(1)}
-    ${companion('think','Let’s work through the part that went wrong.',true)}
     <h3>${esc(node.title)}</h3><p role="status" class="encourage">${esc(error)}</p>
     <div class="garden-card"><b>Why this matters</b><p>${esc(reason)}</p></div>
     <p>Try a different example, then repeat the practical to show you can apply it.</p>
@@ -558,8 +554,6 @@ function respond(el,key){
       repairLesson('You chose “'+q.choices[i]+'”. '+feedback,q.why&&feedback?.includes(q.why)?node.example:q.why||q.explanation||node.example)
       return
     }
-    const tip=dialog.querySelector('.guide-tip')
-    if(tip)tip.innerHTML=companion('think',wrong>1?'Try the clue below.':'Try a different approach.',true)
     if(prediction)misses|=1
     if(key==='answer'){
       misses|=2
@@ -592,8 +586,6 @@ function respond(el,key){
     dialog.querySelectorAll('.answers button').forEach(b=>b.disabled=true)
     el.classList.add('correct')
     correct(el)
-    const tip=dialog.querySelector('.guide-tip')
-    if(tip)tip.innerHTML=companion('cheer','That fits! Try it in practice.')
     status.classList.remove('encourage')
     status.textContent=applied?q.why:q.explanation
     dialog.querySelector('#continue').innerHTML=prediction?'<button class="primary" data-action="practice">Start exercise →</button>':'<button class="primary" data-action="quiz">Take quiz →</button>'
@@ -630,11 +622,10 @@ function respond(el,key){
     ${won.filter(b=>!b.boss).map(b=>`<strong class="new-trophy">${icon('trophy',20)} ${b.name} unlocked</strong>`).join('')}
     <h2>${review?'Correct!':'+'+node.xp+' XP'}</h2><p>${q.explanation}</p>
     <strong>${review?'Review recorded':'Mastery demonstrated · +3 Skill Coins'}</strong>
-    ${refilled?'<small>Zen Garden · Watering can refilled</small>':''}
+    ${refilled?'<small>Garden · Watering can refilled</small>':''}
     ${newSeeds.length?'<button class="chip" data-g="hq" data-seed="'+newSeeds[0].id+'">New seed · '+esc(newSeeds[0].name)+(newSeeds.length>1?' +'+(newSeeds.length-1):'')+'</button>':''}
     <small>Knowledge review · ${reviewDate(knowledge.due)}</small>
     <small>Best quiz score · ${view().scores[node.id]} / 2 · Recall · ${knowledge.state}</small>
-    ${companion('cheer',won.length?'A new trophy for the shelf!':'Nice work! Your island remembers.')}
     <div class="garden-controls"><small>How did it feel?</small>${['Hard','Steady','Easy'].map((x,i)=>'<button data-feel="'+i+'">'+x+'</button>').join('')}</div>
     <p>${upcoming?esc(upcoming.reason)+' · '+esc(upcoming.n.title):last?path.title+' path complete!':'Up next · '+current(path).title}</p>
     ${upcoming?'<button class="primary" data-action="next-quest">Next personalized quest →</button>':last?'':'<button class="primary" data-action="resume">Next lesson →</button>'}
@@ -651,7 +642,6 @@ document.addEventListener('click',e=>{
     help++
     const notes=[node.points[0],(stage==='case'||stage==='alternative')?trial.prompt:node.points.at(-1),node.example,q.explanation||q.why]
     dialog.querySelector('.clue-text').textContent=notes[i]
-    dialog.querySelector('.guide-tip').innerHTML=companion('point',['Start with this idea.','Focus on the highlighted part.','Compare this example.','Follow the reasoning and try again.'][i],true)
     if(i===1)dialog.querySelector('.scenario,.walk,h3')?.classList.add('focus-clue')
     el.dataset.clue=i+1;el.textContent=['Show me where','Worked example','Walk me through it','All clues shown'][i];el.disabled=i===3
     return
@@ -740,7 +730,7 @@ document.addEventListener('click',e=>{
   for(const key of ['predict','case','answer','alternative'])if(d[key]!==undefined)respond(el,key)
   switch(d.action){
     case 'skip-tour':
-      world.set('date.sprig-intro',dayNumber())
+      world.set('date.onboarding',dayNumber())
       el.closest('[data-tour]')?.remove()
       app.querySelector('[data-open]')?.focus({preventScroll:true})
       break

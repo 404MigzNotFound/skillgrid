@@ -37,7 +37,7 @@ export function profilePanel({dialog,modal,data,read,apply,switchUser,world,view
     if(nav){nav.dataset.sync=state;nav.title='Profile / Sync · '+label}
     if(!showing())return
     const badge=find('[data-world-state]')
-    if(badge)badge.textContent=!world.available?'World storage unavailable. Copy a code before leaving.':world.pending?'Island and mastery sync pending. Changes kept locally.':''
+    if(badge)badge.textContent=!world.available?'World storage unavailable. Copy a code before leaving.':world.pending?'Garden and mastery sync pending. Changes kept locally.':''
     find('.sync-state').dataset.sync=state
     find('.sync-state').textContent=label
     find('.account-name').textContent=user?.email|| (user?'Signed in':'This device')
@@ -86,7 +86,7 @@ export function profilePanel({dialog,modal,data,read,apply,switchUser,world,view
     const account=user?.id,scope=world.scope,stats=progress(data,view()),count=view().done.length
     modal(account?'Reset synced progress?':'Reset guest progress?',`<section class="modal-body reset-confirm">
       <p><strong>${stats.xp.toLocaleString()} XP · ${count} ${count===1?'lesson':'lessons'}</strong></p>
-      <p>${account?'This resets your signed-in account on every device when it syncs.':'This resets guest progress on this browser only.'} It clears lessons, XP, streaks, scores, mastery, challenges, coins, rewards and your island layout.</p>
+      <p>${account?'This resets your signed-in account on every device when it syncs.':'This resets guest progress on this browser only.'} It clears lessons, XP, streaks, scores, mastery, challenges, coins, rewards and your garden layout.</p>
       <p>Your avatar, settings and saved experiments stay. For a backup, cancel and choose <b>Copy Progress Code</b> first.</p>
       ${account?'<label>Type <strong>RESET</strong> to confirm<input type="text" autocomplete="off" spellcheck="false" maxlength="5" placeholder="RESET"></label>':''}
       <p role="status"></p>
@@ -114,7 +114,7 @@ export function profilePanel({dialog,modal,data,read,apply,switchUser,world,view
     if(confirm)return confirmReset()
     modal('Profile / Sync',`<section class="modal-body account">
       ${gallery(read().avatar?.id)}
-      <div class="garden-bar"><button data-g="island">My Island</button><button data-g="radar">Learning</button><button data-g="settings">Settings</button></div>
+      <div class="garden-bar"><button data-g="island">Garden</button><button data-g="radar">Learning</button><button data-g="settings">Settings</button></div>
       <small data-world-state></small>
       <div class="account-progress">${stats()}</div>
       <button type="button" class="reset-link" data-action="reset">${iconReset()} Reset progress</button>
