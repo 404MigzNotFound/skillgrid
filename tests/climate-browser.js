@@ -42,7 +42,49 @@ async function pixels(page){
   return [...c.getImageData(el.width/2,el.height/2,1,1).data]
  })
 }
+async function checkStartup(){
+ const p=await browser.newPage({viewport:{width:360,height:740},reducedMotion:'reduce'})
+ p.setDefaultTimeout(15000)
+ p.on('pageerror',e=>errors.push(e.message))
+ await fixture(p,'site')
+ await p.addInitScript(()=>{
+  localStorage.setItem('skillgrid.lighting','moon')
+  Object.defineProperty(navigator,'deviceMemory',{value:2})
+  Object.defineProperty(navigator,'geolocation',{value:undefined})
+  // Exercise the same compact cache without a worker, as on older browsers.
+  window.Worker=undefined
+ })
+ let release
+ const pending=new Promise(resolve=>{release=resolve})
+ let failed=true
+ await p.route('**/data/roadmap.json',async route=>{
+  if(!failed)return route.fallback()
+  await pending
+  return route.fulfill({status:503,body:'Unavailable'})
+ })
+ await p.goto(base,{waitUntil:'domcontentloaded'})
+ await p.waitForSelector('#boot[data-stage=course]')
+ assert.equal(await p.locator('html').getAttribute('data-theme'),'night')
+ assert.equal(await p.locator('#boot').evaluate(el=>el.getAnimations({subtree:true}).length),0)
+ release()
+ await p.waitForSelector('#boot[data-stage=error]')
+ failed=false
+ await p.click('.boot-retry button')
+ await p.waitForSelector('.active .island')
+ assert.equal(await p.locator('#boot').count(),0)
+ // Crossing several tiers and coming back must rebuild evicted textures.
+ for(const tier of [1,2,3,0]){
+  await p.locator('[data-fly="'+tier+'"]').evaluate(el=>el.click())
+  await p.waitForFunction(i=>document.querySelector('.map-window').dataset.region===String(i)&&
+   document.querySelector('.active .island').width>1,tier)
+  assert.equal((await pixels(p))[3],255)
+  if(tier===3)assert.equal(await p.locator('.island').first().evaluate(el=>el.width),1)
+ }
+ await p.close()
+ console.log('PASS boot lighting, reduced motion, retry and compact cache re-entry without workers')
+}
 try{
+ await checkStartup()
  const {page,calls}=await visit(true,61)
  await page.waitForSelector('[data-source=local]')
  assert.deepEqual(await state(page),['day','rain','local'])

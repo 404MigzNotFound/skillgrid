@@ -263,7 +263,13 @@ export function model(source,tier,id,scale){
   mask.globalCompositeOperation='source-in'
   mask.fillStyle='#382c22'
   mask.fillRect(0,0,w,height)
-  const silhouette=mask.getImageData(0,0,mask.canvas.width,mask.canvas.height)
+  // Only alpha participates in hit testing and depth. Keep it lossless
+  // at the same sample pitch, without retaining or transferring RGB.
+  const mw=mask.canvas.width,mh=mask.canvas.height
+  const rgba=mask.getImageData(0,0,mw,mh).data
+  const alpha=new Uint8Array(mw*mh)
+  for(let i=0;i<alpha.length;i++)alpha[i]=rgba[i*4+3]
+  const silhouette={width:mw,height:mh,data:alpha}
   floor.save()
   floor.translate(x,y);floor.transform(1,0,-.52,.22,0,0)
   floor.globalAlpha=.23
@@ -375,12 +381,13 @@ function covers(o,x,y,w){
  const {data,width,height}=o.silhouette
  for(const dx of [0,-.09,.09])for(let k=1;k<=8;k++){
   const col=Math.floor((x+w*dx-o.left-o.lean*(y-w*k*.098-o.y))/2),row=Math.floor((y-w*k*.098-o.top)/2)
-  if(col>=0&&row>=0&&col<width&&row<height&&data[4*(row*width+col)+3]>110)return true
+  if(col>=0&&row>=0&&col<width&&row<height&&data[row*width+col]>110)return true
  }
  return false
 }
 
-function composite(scene,c,scale,a,shift,dt,full,time,still,light,clip){
+function composite(scene,d,scale,a,shift,dt,full,time,still,light,clip){
+ const {c}=d
  const {objects,floor,rails}=scene
  const {night,wet,sunset}=light
  if(night&&!scene.dark)nightLayer(scene,scene.scale)
@@ -388,7 +395,6 @@ function composite(scene,c,scale,a,shift,dt,full,time,still,light,clip){
   full=true
   scene.night=night;scene.wet=wet;scene.sunset=sunset
  }
- const d=drawing(c)
  const x=a?a.x*10-shift:-1000,y=a?a.y*8:0
  const w=a?.width||0,h=w*7/6
  const dest=a&&!a.ring.hidden
@@ -411,7 +417,10 @@ function composite(scene,c,scale,a,shift,dt,full,time,still,light,clip){
  if(scene.ripple&&scene.ripple[0]>-200&&scene.ripple[0]<1100)dirty(...scene.ripple)
  else scene.ripple=null
  const here=a&&x>-100-w&&x<1100+w
- scene.previous=here?[x-w*.65,y-h,w*1.3,h*1.32]:null
+ if(!here)scene.previous=null
+ else if(!scene.previous||scene.actorX!==x||scene.actorY!==y||scene.actorWidth!==w){
+  scene.previous=[x-w*.65,y-h,w*1.3,h*1.32]
+ }
  if(here&&newPose)dirty(...scene.previous)
  // Pose changes (blinks, gestures, etc.) do not affect depth. Only a
  // change of world coordinates or physical footprint invalidates the tests.
@@ -559,11 +568,18 @@ function composite(scene,c,scale,a,shift,dt,full,time,still,light,clip){
 
 // Warm adjoining tiers while the player explores. Keep a bounded cache
 // and a single outstanding job so fast gestures can't queue stale builds.
+// ImageBitmaps have close(). Local and fallback bakes own canvases
+// instead, which can otherwise retain their backing stores until GC.
+function freeBitmap(image){
+ if(!image)return
+ if(image.close)image.close()
+ else image.width=1
+}
 function release(scene){
  if(!scene)return
- scene.floor.close?.();scene.dark?.close?.()
+ freeBitmap(scene.floor);freeBitmap(scene.dark)
  for(const o of [...scene.objects,...scene.rails]){
-  o.bitmap.close?.();o.dark?.close?.()
+  freeBitmap(o.bitmap);freeBitmap(o.dark)
  }
 }
 // A lesson selection rebuilds the DOM but keeps the same track. Hand the
@@ -581,7 +597,7 @@ export function archipelago(view,id,reduced,refresh){
    growth:Number(land.dataset.growth)
   }
   const cached=previous?.islands[tier]
-  const item={el,land,tier,source,c:el.getContext('2d'),clip:{}}
+  const item={el,land,tier,source,d:drawing(el.getContext('2d')),clip:{}}
   if(cached&&JSON.stringify(cached.source)===JSON.stringify(source)){
    item.ready=cached.ready
    if(cached.scene){
@@ -595,6 +611,7 @@ export function archipelago(view,id,reduced,refresh){
  })
  let width=0,zoom=1,ratio=0,pan=0,panY=0,viewport=view.clientWidth
  let height=view.clientHeight,owner=true
+ const compact=navigator.deviceMemory<=4||navigator.hardwareConcurrency<=4
  const plane=view.querySelector('.canvas')
  let planeCenter=plane.offsetTop+plane.clientHeight/2
  previousMount={take(track){
@@ -606,6 +623,7 @@ export function archipelago(view,id,reduced,refresh){
  }}
  function dispose(){
   resize.disconnect()
+  for(const {el} of islands)if(!el.isConnected&&el.width>1)el.width=el.height=1
   if(!owner)return
   owner=false
   previousMount=null
@@ -650,6 +668,7 @@ export function archipelago(view,id,reduced,refresh){
  })
  resize.observe(view)
  function paint(a,dt,time,light){
+  if(!owner)return
   if(!width||ratio!==Math.min(window.devicePixelRatio||1,2))measure(zoom)
   if(!width)return
   // Budget for maximum optical zoom up front. Neither the bake key nor
@@ -660,7 +679,7 @@ export function archipelago(view,id,reduced,refresh){
   const still=reduced(),unit=width*zoom/1000
   let candidate,priority=Infinity
   for(const item of islands){
-   const {el,tier,c,source,clip}=item
+   const {el,tier,d,source,clip}=item
    const center=pan+tier*spacing*10*unit
    const distance=Math.abs(center)/(width*zoom)
    // A full half-bridge extends to 60% of the islet width. Keep a
@@ -670,11 +689,12 @@ export function archipelago(view,id,reduced,refresh){
    clip.top=400-(cy+64)/unit;clip.bottom=400+(height-cy+64)/unit
    const visible=cx+unit*600>0&&cx-unit*600<viewport&&cy+unit*400>0&&cy-unit*400<height
    const near=distance<1.52
-   // Keep the four small tiers resident. For very large HiDPI textures,
-   // retain a sliding window around the camera to bound GPU memory.
-   if(!near&&!visible&&resolution>1800){
+   // Apply the large-texture window to smaller bakes on constrained
+   // devices too. Keep the next bridge warm in both directions.
+   if(!near&&!visible&&(resolution>1800||compact)){
     release(item.scene);release(item.ready?.scene)
     if(item.scene)el.width=el.height=1
+    item.visible=false
     item.scene=item.ready=null
     continue
    }
@@ -712,7 +732,7 @@ export function archipelago(view,id,reduced,refresh){
      el.width=Math.round(output*1.2);el.height=Math.round(output*.8)
      full=true
     }
-    composite(item.scene,c,output/1000,a,tier*spacing*10,dt,full||!item.visible,time,still,light,clip)
+    composite(item.scene,d,output/1000,a,tier*spacing*10,dt,full||!item.visible,time,still,light,clip)
    }
    item.visible=visible
   }
@@ -736,7 +756,7 @@ export function archipelago(view,id,reduced,refresh){
    for(let i=scene.objects.length-1;i>=0;i--){
     const o=scene.objects[i],{data,width,height}=o.silhouette
     const u=Math.floor((x-o.left-o.lean*(y-o.y))/2),v=Math.floor((y-o.top)/2)
-    if(u>=0&&v>=0&&u<width&&v<height&&data[4*(v*width+u)+3]>80)return {o,land,scene}
+    if(u>=0&&v>=0&&u<width&&v<height&&data[v*width+u]>80)return {o,land,scene}
    }
   }
  }

@@ -93,7 +93,7 @@ function traveler(view,el,key,earned,focus,follow,islands){
  a.canvas=canvas
  a.ring=ring
  islands.interactions(a,walk)
- let paint,lastPaint=-1,total=0,remaining=0
+ let paint,lastX,lastY,lastPaint=-1,total=0,remaining=0
  function measure(z,width=el.parentElement.clientWidth){
   if(!width)return
   a.width=limit(100000/width,85,117)
@@ -125,7 +125,7 @@ function traveler(view,el,key,earned,focus,follow,islands){
   if(!paint)return
   const still=reduced()
   a.time+=dt
-  a.dust=a.dust.filter(f=>f.age<.37)
+  while(a.dust.length&&a.dust[0].age>=.37)a.dust.shift()
   for(const f of a.dust)f.age+=dt
   if(still){a.x=a.tx;a.y=a.ty;a.walk=0;a.route=[];a.dust=[]}
   while(a.route.length&&distance([a.x,a.y],a.route[0])<.01)a.route.shift()
@@ -155,7 +155,7 @@ function traveler(view,el,key,earned,focus,follow,islands){
   }else{
    a.x=a.tx;a.y=a.ty
    a.walk=Math.max(0,a.walk-dt*6)
-   ring.hidden=true
+   if(!ring.hidden)ring.hidden=true
    if(a.arrival!==undefined){
     islands.activate(tier,a.arrival)
     delete a.arrival
@@ -172,7 +172,8 @@ function traveler(view,el,key,earned,focus,follow,islands){
    follow(a.x,moving?Math.max(.002,1-remaining/(total||1)):1)
    if(!moving)a.crossing=false
   }
-  el.style.left=(a.x-offset)+'%';el.style.top=a.y+'%'
+  if(a.x!==lastX){el.style.left=(a.x-offset)+'%';lastX=a.x}
+  if(a.y!==lastY){el.style.top=a.y+'%';lastY=a.y}
   const cheer=a.celebrate>a.time,wave=a.waveUntil>a.time||!a.manual&&a.time<1.65
   const pause=a.rest%15.8,look=!still&&!moving&&!cheer&&!wave&&pause>3.2&&pause<5.7
   const mood=cheer?'cheer':wave?'wave':look?'think':'idle'
@@ -183,7 +184,7 @@ function traveler(view,el,key,earned,focus,follow,islands){
   if(still||lastPaint<0||(active?t-lastPaint>=1/70:Math.floor(t*20)!==Math.floor(lastPaint*20))){
    lastPaint=t
    a.pose=(a.pose||0)+1
-   paint({...a,mood,gesture})
+   paint({key,time:a.time,heading:a.heading,phase:a.phase,walk:a.walk,mood,gesture})
   }
  }
  function walk(e,landmark){

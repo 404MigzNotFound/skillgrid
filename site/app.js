@@ -666,9 +666,13 @@ compactLabs.addEventListener('change',e=>{
 })
 
 async function boot(){
+  const splash=document.getElementById('boot')
+  splash.dataset.stage='course'
   const response=await fetch('./data/roadmap.json')
   if(!response.ok)throw new Error('Missing roadmap')
   data=prepare(await response.json())
+  splash.dataset.stage='map'
+  splash.querySelector('span').textContent='Preparing your journey…'
   for(const s of data.paths)s.color=s.ink=colors[s.id]
   try{storage=localStorage}catch{}
   store=journal(data,storage)
@@ -681,8 +685,19 @@ async function boot(){
   panel=profilePanel({generation,advance,settled:()=>{incomingGuest=null},world,view,dialog,modal,data,read:()=>p,apply,switchUser,hasStorage:()=>store.available})
   panel.start()
   loadRoute()
+  splash.dataset.stage='ready'
+  splash.style.pointerEvents='none'
+  if(reduced()||!splash.animate)splash.remove()
+  else{
+    // Do not hold up input or impose a minimum loading time.
+    const fade=splash.animate([{opacity:1},{opacity:0}],{duration:240,easing:'ease-in',fill:'forwards'})
+    fade.onfinish=fade.oncancel=()=>splash.remove()
+  }
   window.addEventListener('hashchange',loadRoute)
   window.addEventListener('storage',e=>{if(e.key===null||e.key===RESET||e.key?.startsWith(ROOT))sync()})
   window.addEventListener('pageshow',e=>{if(e.persisted)sync()})
 }
-boot().catch(err=>{console.error(err);app.innerHTML='<h1>Could not load learning paths</h1><p>Serve the site over HTTP and check that data/roadmap.json is available.</p>'})
+boot().catch(err=>{
+  console.error(err)
+  document.getElementById('boot').dataset.stage='error'
+})

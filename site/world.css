@@ -390,3 +390,4 @@ body:has(.map-window) .sea>i:not(.ripple){display:none}
 .map-window .gulls path:nth-child(3){animation-delay:-2.6s;animation-duration:3.85s}
 @keyframes soar{0%,18%,35%,100%{transform:scaleY(1)}9%,27%{transform:scaleY(-.5)}60%{transform:scaleY(.6)}}
 body:has(dialog[open]) .map-window .swell,.map-window .offstage *{animation-play-state:paused!important}
+.map-window .out-of-view:not(.awake),.map-window .out-of-view:not(.awake) *{animation-play-state:paused!important}

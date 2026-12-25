@@ -1,0 +1,55 @@
+/* Shown only while the module graph and curriculum load. */
+#boot{
+  position:fixed;inset:0;z-index:1000;isolation:isolate;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:radial-gradient(ellipse at 47% 31%,#e6f9cf88,transparent 58%),
+    linear-gradient(157deg,#99e3df,#74cfd1 56%,#5db1c6);
+  color:#163f48;--foam:#fffbe1;--bird:#32747e;--shine:#ffd15f;
+}
+#boot .boot-sea{position:absolute;inset:0;z-index:-1;pointer-events:none;color:var(--foam);opacity:.34}
+#boot .boot-isle{width:min(93vw,476px,78vh);height:auto;flex:none;overflow:visible}
+#boot strong{font:800 clamp(40px,min(12vw,9vh),68px)/1 var(--display);letter-spacing:-.06em;text-shadow:0 2px #fffcda66;margin:clamp(4px,1.6vh,18px) 0 clamp(16px,3vh,26px)}
+#boot span{font:700 clamp(13px,2vh,15px)/1.4 Figtree,system-ui,sans-serif;margin-top:13px}
+#boot .boot-meter{
+  width:min(55vw,222px);height:15px;padding:3px;border-radius:20px;
+  background:#194957;box-shadow:inset 0 2px 2px #0b193955,0 2px #fffad480
+}
+#boot .boot-meter i{
+  position:relative;display:block;height:100%;overflow:hidden;border-radius:10px;
+  background:linear-gradient(#ffeb92 0 27%,var(--shine) 27% 72%,#ff9e39 73%);
+  width:23%;transition:width .18s ease-out
+}
+#boot .boot-meter i:after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 29%,#fff9cc 50%,transparent 68%);animation:sweep-boot 1.25s ease-in-out infinite}
+#boot[data-stage=course] i{width:53%}
+#boot[data-stage=map] i{width:81%}
+#boot[data-stage=ready] i{width:100%}
+#boot .boot-retry,#boot[data-stage=error] :is(span,.boot-meter){display:none}
+#boot[data-stage=error] .boot-retry{display:block;font-weight:700;text-align:center;padding:0 14px}
+#boot .boot-retry small{display:block;max-width:34em;margin:8px auto 0;font-weight:500}
+#boot .boot-retry button{padding:10px 14px;background:var(--shine);color:#153342;border-radius:12px}
+#boot .boot-birds{color:var(--bird);animation:drift-boot 5s ease-in-out infinite alternate}
+#boot .boot-beacon{transform-origin:257px 61px;animation:scan-boot 3.7s ease-in-out infinite alternate}
+#boot .boot-boat{animation:bob-boot 2.8s ease-in-out infinite alternate;transform-origin:396px 230px}
+#boot .boot-glints{animation:glow-boot 1.7s ease-in-out infinite alternate}
+[data-theme=night] #boot{
+  color:#fff2d9;--foam:#80c4f6;--bird:#bde5f4;
+  background:radial-gradient(ellipse at 50% 38%,#2c6387,transparent 56%),
+    linear-gradient(156deg,#1d3056,#122345 63%,#0b1630)
+}
+[data-theme=night] #boot .boot-sea{opacity:.28}
+[data-theme=night] #boot .boot-land{filter:brightness(.82) saturate(.92)}
+[data-theme=night] #boot .boot-meter{background:#08182e;box-shadow:inset 0 0 0 1px #ffffff26,0 2px #8adfff33}
+[data-theme=night] #boot strong{text-shadow:0 3px #09153380}
+@keyframes sweep-boot{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@keyframes scan-boot{from{transform:rotate(-11deg);opacity:.42}to{transform:rotate(12deg);opacity:1}}
+@keyframes glow-boot{from{opacity:.35}to{opacity:1}}
+@keyframes drift-boot{to{transform:translate(14px,-6px)}}
+@keyframes bob-boot{from{transform:translate(-4px,1px) rotate(-4deg)}to{transform:translate(3px,-3px) rotate(4deg)}}
+@media(max-height:475px){
+  #boot .boot-isle{width:min(74vw,71vh)}
+  #boot strong{font-size:clamp(25px,10vh,44px);margin:4px 0 12px}
+  #boot span{margin-top:7px}
+}
+@media(prefers-reduced-motion:reduce){
+  #boot *,#boot *:after{animation:none!important;transition:none!important}
+}
