@@ -1,8 +1,8 @@
 import {progress,dayNumber} from './core.js'
 import {portrait} from './avatars.js'
 import {escapeText as esc} from './widgets.js'
-import {mastery} from './journey.js'
-import {cases,tracks} from './cases.js'
+import {mastery,careerMap,careers} from './journey.js'
+import {cases,tracks,phoenixProgress} from './cases.js'
 import {paths,route,campaigns} from './missions.js'
 import {islandArt} from './island-art.js'
 import {files,download} from './free.js'
@@ -75,6 +75,10 @@ export function portfolio(c){
  const score=Math.round(s.nodes.reduce((v,n)=>v+mastery(j,n.id).score,0)/s.nodes.length)
  return `<div class="trail-row"><b>${s.title}</b><span>${count}/${s.nodes.length} lessons · ${score}% mastery</span></div>`}).join('')}
  <h3>Milestones</h3><p>${achievements.map(b=>esc(b.name)).join(' · ')||'First lesson ahead'}</p>
+ <h3>Career roadmaps</h3>${careers.map(([name])=>{
+ const r=careerMap(data,c.done,name)
+ return `<div class="trail-row"><span>${name}${j.get('career')===name?' · Current goal':''}</span><span>${r.percent}% · ${r.remaining.length} remaining</span></div>`}).join('')}
+ <h3>Project Phoenix</h3><p>${phoenixProgress(j).count} / 6 districts restored · ${j.keys('date.relic-').length} / 32 hidden compasses found</p>
  <h3>Career paths</h3>${paths.map(p=>`<div class="trail-row"><span>${p[0]}</span>${route(c,p).complete?'★ Completed':route(c,p).stages.filter(s=>s.complete).length+' / 3 milestones'}</div>`).join('')}
  <h3>Applied work</h3><p>${cases.filter(m=>j.get('mission.'+m.id)).map(m=>m.title).join(' · ')||'No missions completed yet.'}</p>
  <p>${list.filter(x=>x[0].startsWith('boss.')).map(x=>x[1]).join(' · ')}</p>`

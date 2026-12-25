@@ -69,3 +69,34 @@ add('Rollback drill','Revision 9 fails readiness. Revision 8 is the most recent 
 export const cases=jobs
 export const defaults=m=>m.controls.map(c=>c[1])
 export const cleared=(m,x)=>m.run(x).every(r=>r.ok)
+
+// The campaign uses the same closed simulators as the practice library.
+// An independent completion date keeps an earlier free play from skipping a phase.
+export const phoenix=[
+ ['Network Infrastructure','Reconnect the dispatch office so the city can coordinate repairs.',[4]],
+ ['Digital Security','Let residents reach the help desk while keeping administrative controls private.',[1]],
+ ['Cloud Deployment','Repair the service build, then size the cloud pool for reopening day.',[28,30]],
+ ['AI Assistant','Calibrate the assistant against two weather sensors before it reports to residents.',[12]],
+ ['Virtual Economy','Balance the city’s simulated reserve and investment funds.',[8]],
+ ['Interactive Entertainment District','Make the arcade jump playable and restore the music hall’s rhythm.',[24,18]]
+]
+const seal=(phase,id)=>'date.phoenix-'+phase+'-'+id
+export function phoenixProgress(j){
+ const phases=phoenix.map(([title,story,ids],index)=>{
+  const remaining=ids.filter(id=>!j.get(seal(index,id)))
+  return {index,title,story,ids,remaining,complete:!remaining.length}
+ })
+ const active=phases.find(p=>!p.complete)
+ return {phases,active,count:active?.index??phases.length}
+}
+export function restoreDistrict(j,index,id,values,day){
+ const phase=phoenixProgress(j).active
+ if(!phase||phase.index!==index||phase.remaining[0]!==id)return false
+ const mission=cases[id]
+ if(values.length!==mission.controls.length||!mission.controls.every(([, ,limit,min=0],i)=>
+  Number.isInteger(values[i])&&values[i]>=min&&values[i]<=(Array.isArray(limit)?limit.length-1:limit)))return false
+ if(!cleared(mission,values))return false
+ j.set(seal(index,id),day)
+ j.set('active.'+day,1)
+ return true
+}

@@ -16,15 +16,17 @@ import {icon} from './art.js'
 import {clearCombo,nextCombo,colors,milestones,soundButton,rank,crest,ring,celebrate,correct,retry,reduced} from './game.js'
 import {mapView,wireMap,selectPin} from './map.js'
 import {mountFigure as mountPreview} from './figures.js'
-import {journal4,project,admitted,study,resetNumber} from './journey.js'
+import {journal4,project,admitted,study,resetNumber,careers,careerMap,nextQuest,repairStep,reviewDate} from './journey.js'
 import {dayNumber} from './core.js'
 import {sprig} from './living.js'
+import {construct,newLandmark,raiseBuilding} from './scenery.js'
 let world,help=0,wrong=0
 const view=()=>project(data,p,world)
 const header=document.querySelector('#header'),app=document.querySelector('#app'),dialog=document.querySelector('dialog')
 let panel,storage,activeUser=null,misses=0
 let data,p,path,node,screen='map',list=false,store,attempt,stage='',labPassed=false,casePassed=false,trial,practiceOnly=false
-let solo,returnTarget
+let solo,returnTarget,variant,settings,adaptive=false,building
+const goalActive=()=>careers.some(([name])=>world.get('career')===name)
 const times=()=>records(activeUser,store.epoch)
 const collection=()=>trophies(data,view(),done)
 function stopRun(){
@@ -153,7 +155,7 @@ function render(focus=false,action){
     animateTabs?.measurePath(pill)
     pill.focus({preventScroll:true})
   }
-  wireMap(app,path.id,focus)
+  wireMap(app,path.id,focus,world)
   if(screen==='flask'&&compactLabs.matches)app.querySelector('.lab-book').open=false
   if(screen!=='trophy')mountFigure(app.querySelector('.stage'),node)
   animateTabs?.()
@@ -179,7 +181,7 @@ function tiers(){
         ${b.level}<small>${b.count}/${b.total}</small></button>`).join('')}</div></details>`
 }
 function roadmap(){
-  const map=mapView({world,tiers:bosses(),selected:node,done,
+  const map=mapView({world,level:progress(data,view()).level,tiers:bosses(),selected:node,done,
     number,status:m=>complete(m)?'done':locked(pick(members(m)))?'locked':'ready',
     list})
   return `<div class="workspace"><section class="tree" aria-label="Quest map">${paths()}
@@ -197,10 +199,19 @@ function figure(){
   </div>`
 }
 const watch=()=>`<button class="watch" data-brief aria-expanded="false">${icon('watch',19)}<span>Watch Visual Briefing</span></button>`
+function tour(){
+  const goal=careerMap(data,done,world.get('career'))
+  if(goal)return `<div class="garden-bar"><button data-g="goals">${goal.name} · ${goal.percent}% · ${goal.remaining.length} remaining</button></div>`
+  if(world.get('date.sprig-intro')||world.get('career')||p.done.length||world.keys('pass.').length||world.keys('skill.').length||Object.keys(p.checkpoints).length)return ''
+  return `<div class="garden-bar" data-tour>
+    <button data-g="goals">${icon('flag',16)} Sprig · Choose a career goal</button>
+    <button data-action="skip-tour" style="flex:0 0 auto">Skip</button></div>`
+}
 function detail(){
   const m=group(node),ns=members(m),i=path.modules.indexOf(m)
   const boss=bosses().find(b=>b.boss===m)
   return `<div class="quest">
+    ${tour()}
     <div class="eyeline"><span>${icon(boss?'crown':'flag',17)}${boss?'Boss':'Quest'} ${number(i+1)} <span class="slash">/</span> ${number(path.modules.length)}</span>
     ${meta(node)}</div>
     <h1>${esc(m.topic||m.title)}</h1>
@@ -210,9 +221,12 @@ function detail(){
     ${figure()}
     ${locked(node)?`<small class="prereq">${icon('lock',14)} Complete ${esc(current(path).title)} next to earn XP.</small>`:''}
     <div class="actions">
-      <button class="primary" data-open="${node.id}">${done(node)?'Review quest':locked(node)?'Practice only':view().checkpoints[node.id]?'Resume quiz':'Start quest'} ${icon('right',20)}</button>${watch()}
+      <button class="primary" data-open="${node.id}">${locked(node)?'Practice only':repairStep(world,node.id)?'Resume practice':done(node)?'Review quest':view().checkpoints[node.id]?'Resume quiz':'Start quest'} ${icon('right',20)}</button>${watch()}
     </div>
-    <div class="garden-bar"><button data-g="next">Recommended next</button><button data-g="daily">Daily challenges</button></div>
+    <div class="garden-bar" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr))">
+      <button data-g="next">Recommended next</button><button data-g="daily">Daily challenges</button>
+      <button data-g="phoenix">Project Phoenix</button><button data-g="island">Personal HQ</button>
+    </div>
   </div>`
 }
 function directory(){
@@ -300,12 +314,15 @@ function loadRoute(){
 }
 function leave(home=false){
   const source=returnTarget
+  const unlock=dialog.querySelector('.result')&&building?.scope===world.scope&&building.lesson===node.id?building:null
+  building=null
   const reveal=dialog.querySelector('.result')&&screen==='map'&&!list&&!solo&&done(node)
   if(reveal)node=current(path)
   stopRun()
   if(home){screen='map';node=current(path)}
   stage='';labPassed=casePassed=false
   dialog.close();dialog.replaceChildren();render(home?'tier':!!reveal);route()
+  if(unlock)construct(app,unlock.module)
   const prior=source?.closest('[data-inspect]')?.dataset.inspect
   if(prior!=null&&screen==='trophy'){
     app.querySelector(`[data-inspect="${prior}"]`)?.focus({preventScroll:true})
@@ -330,8 +347,8 @@ function restart(){
   const next=dialog.querySelector('#continue')
   if(next)next.innerHTML='<button class="primary" disabled>Complete the lab to continue</button>'
 }
-function start(n,push=true,restoreStage){
-  if(needsContent(n))return awaitLesson(n,()=>start(n,push,restoreStage))
+function start(n,push=true,restoreStage,guided=false){
+  if(needsContent(n))return awaitLesson(n,()=>start(n,push,restoreStage,guided))
   clearCombo()
   stopRun()
   app.querySelector('.briefing')?.remove()
@@ -340,9 +357,14 @@ function start(n,push=true,restoreStage){
   help=0;wrong=world.get('fail.'+n.id,0)
   misses=view().misses[n.id]||0
   practiceOnly=locked(n)
+  const repair=practiceOnly?0:repairStep(world,n.id)
+  adaptive=!practiceOnly&&(guided||goalActive()||!!repair||!!world.get('date.sprig-intro'))
+  settings={};variant=undefined
   labPassed=casePassed=false
   stage='predict'
   route(push)
+  if(repair===3)return practice()
+  if(repair)return alternative()
   if(!practiceOnly&&view().checkpoints[n.id]){
     labPassed=casePassed=true
     quiz()
@@ -364,7 +386,7 @@ function predict(){
     <div class="walk"><svg viewBox="0 0 300 10" preserveAspectRatio="none" aria-hidden="true"><path d="M50 5H250" stroke="var(--accent)" stroke-width="2" stroke-dasharray="4 4"/></svg>
       ${n.route.map((label,i)=>`<button data-step="${i}" aria-pressed="false"><span>${icon([n.icon,path.icon,'book'][i],23)}</span>${label}</button>`).join('')}
     </div>
-    <p class="note" aria-live="polite">Explore the three stops or predict now.</p>
+    <p class="note" aria-live="polite">${adaptive?'Interactive lesson · Explore the three stops, then test your prediction.':'Explore the three stops or predict now.'}</p>
     <h3>${esc(q.question)}</h3>${options(q,'predict')}
     <div id="continue"></div>${tags(n)}</div>`)
 }
@@ -452,20 +474,58 @@ function mountPractice(n,timed,host,setup){
       '<button class="primary" data-action="case">Try an unseen case →</button>'
     const card=dialog.querySelector('#lab .correct')
     correct(card||next.querySelector('button'))
-  },()=>{if(!solo)restart()},{correct,retry})
+  },()=>{if(!solo)restart()},{correct,retry:target=>{
+    retry(target)
+    if(!adaptive||solo||labPassed||stage!=='practice')return
+    queueMicrotask(()=>{
+      if(!host.isConnected||stage!=='practice'||labPassed)return
+      const feedback=Array.from(host.querySelectorAll('.readout,[role=status],.feedback,.incorrect,[aria-live]'))
+        .map(el=>el.textContent.trim()).find(Boolean)
+      const context=host.querySelector('.scenario')?.textContent.trim()
+      const choice=target?.closest('button')?.textContent.trim()
+      wrong++
+      world.set('fail.'+n.id,Math.min(3,wrong))
+      repairLesson([context,choice&&'Your choice was “'+choice+'”.',feedback||n.task].filter(Boolean).join(' '),n.example)
+    })
+  }})
 }
 function challenge(){
   if(!labPassed||practiceOnly||locked(node)||stage!=='practice')return
-  const settings=Object.fromEntries([...dialog.querySelectorAll('#lab input[type=range]')].map(el=>[el.dataset.field,+el.value]))
-  let variant=Math.floor(Math.random()*node.transfer.cases.length)
+  settings=Object.fromEntries([...dialog.querySelectorAll('#lab input[type=range]')].map(el=>[el.dataset.field,+el.value]))
+  const prior=variant
+  variant=prior===undefined?Math.floor(Math.random()*node.transfer.cases.length):(prior+1)%node.transfer.cases.length
   try{
     const key='skillgrid.variant.'+node.id,old=sessionStorage.getItem(key)
-    if(old!==null)variant=(Number(old)+1)%node.transfer.cases.length
+    if(prior===undefined&&old!==null&&Number.isInteger(+old)&&+old>=0)variant=(Number(old)+1)%node.transfer.cases.length
     sessionStorage.setItem(key,String(variant))
   }catch{}
   trial=assessment(node,variant,Math.random()<.5,settings)
   stage='case';route()
   modal(node.title,`<div class="modal-body">${phase(2)}<small>New case</small><div class="scenario">${esc(trial.prompt)}</div><h3>${trial.task}</h3>${options(trial,'case')}<div id="continue"></div><button class="text-link" data-action="retry">Start over</button></div>`)
+}
+// A failed practical or knowledge check must pass a different transfer
+// case and the hands-on lab again. Neither detour can award a pass.
+function repairLesson(error,reason){
+  if(store.epoch!==attempt||practiceOnly||locked(node))return
+  repairStep(world,node.id,variant===0?2:1)
+  labPassed=casePassed=false
+  stage='explain';route()
+  modal('Needs practice',`<div class="modal-body">${phase(1)}
+    ${companion('think','Let’s work through the part that went wrong.',true)}
+    <h3>${esc(node.title)}</h3><p role="status" class="encourage">${esc(error)}</p>
+    <div class="garden-card"><b>Why this matters</b><p>${esc(reason)}</p></div>
+    <p>Try a different example, then repeat the practical to show you can apply it.</p>
+    <button class="primary" data-action="alternative">Try alternative practice</button></div>`)
+}
+function alternative(){
+  const step=repairStep(world,node.id)
+  if(locked(node)||practiceOnly||!step||step>2||store.epoch!==attempt)return
+  variant=step-1
+  trial=assessment(node,variant,Math.random()<.5,settings)
+  stage='alternative';route()
+  modal('Alternative practice',`<div class="modal-body">${phase(1)}
+    <div class="scenario">${esc(trial.prompt)}</div><h3>${esc(trial.task)}</h3>
+    ${options(trial,'alternative')}<div id="continue"></div></div>`)
 }
 function quiz(){
   if(!casePassed||!labPassed||practiceOnly||locked(node))return
@@ -476,14 +536,24 @@ function quiz(){
     <button class="text-link" data-action="retry">Start over</button></div>`)
 }
 function respond(el,key){
-  const prediction=key==='predict',applied=key==='case'
-  if((prediction?'predict':applied?'case':'quiz')!==stage)return
-  if(!prediction&&(!labPassed||practiceOnly||locked(node)||(!applied&&!casePassed)))return
-  const q=applied?trial:node.quizzes[prediction?0:1]
+  const prediction=key==='predict',applied=key==='case',remedial=key==='alternative'
+  if((key==='answer'?'quiz':key)!==stage||store.epoch!==attempt)return
+  if(!prediction&&(practiceOnly||locked(node)||!remedial&&(!labPassed||!applied&&!casePassed)))return
+  const q=applied||remedial?trial:node.quizzes[prediction?0:1]
   const i=+el.dataset[key],status=dialog.querySelector('[role=status]')
   if(i!==q.answer){
     wrong++
     if(!practiceOnly)world.set('fail.'+node.id,Math.min(3,wrong))
+    if(adaptive&&!prediction){
+      if(key==='answer'){
+        misses|=2
+        if(!saveStep(node,1,attempt,misses)){sync();return}
+        p=store.read();p.last=path.id;panel.pending()
+      }
+      const feedback=applied||remedial?q.hint:q.hints[i]
+      repairLesson('You chose “'+q.choices[i]+'”. '+feedback,q.why&&feedback?.includes(q.why)?node.example:q.why||q.explanation||node.example)
+      return
+    }
     const tip=dialog.querySelector('.guide-tip')
     if(tip)tip.innerHTML=companion('think',wrong>1?'Try the clue below.':'Try a different approach.',true)
     if(prediction)misses|=1
@@ -499,10 +569,20 @@ function respond(el,key){
     dialog.querySelector('.answers button:enabled')?.focus()
     return
   }
+  if(remedial){
+    repairStep(world,node.id,3)
+    dialog.querySelectorAll('.answers button').forEach(b=>b.disabled=true)
+    correct(el)
+    status.textContent=trial.why
+    dialog.querySelector('#continue').innerHTML='<button class="primary" data-action="practice">Repeat practical challenge →</button>'
+    dialog.querySelector('#continue button').focus()
+    return
+  }
   if(prediction||applied){
     if(applied){
       if(!saveStep(node,1,attempt,misses)){sync();return}
       p=store.read();p.last=path.id;panel.pending()
+      repairStep(world,node.id,0)
       casePassed=true
     }
     dialog.querySelectorAll('.answers button').forEach(b=>b.disabled=true)
@@ -523,6 +603,13 @@ function respond(el,key){
   const knowledge=study(world,node.id,!wrong&&!misses&&!help,wrong||Number(!!misses),help)
   world.set('fail.'+node.id,0)
   if(!review)world.set('date.'+node.id,dayNumber())
+  building=null
+  if(!review){
+    const m=group(node),i=path.modules.indexOf(m)
+    const opened=complete(m)&&path.modules[i+1]?.level===m.level?path.modules[i+1]:m
+    building={module:opened.id,scope:world.scope,lesson:node.id}
+  }
+  const upcoming=adaptive?nextQuest(data,world,done,path):null
   const last=path.nodes.every(done)
   stage='';labPassed=casePassed=false;route();render()
   const won=collection().filter((b,i)=>b.earned&&!before[i].earned)
@@ -530,16 +617,19 @@ function respond(el,key){
   const nextTier=levels()[levels().indexOf(node.level)+1]
   const unlock=nextTier&&current(path).level===nextTier
   modal(review?'Review complete':milestone?'Boss cleared':'Quest complete',`<div class="modal-body result ${milestone?'victory':''}">
-    <div class="prize">${icon(milestone?'crown':'check',42)}</div>
+    <div class="prize">${review||milestone?icon(milestone?'crown':'check',42):newLandmark(path.id)}</div>
     ${milestone?`<strong>${milestone.name} study badge earned</strong>${unlock?'<span>'+nextTier+' unlocked</span>':''}`:''}
     ${won.filter(b=>!b.boss).map(b=>`<strong class="new-trophy">${icon('trophy',20)} ${b.name} unlocked</strong>`).join('')}
     <h2>${review?'Correct!':'+'+node.xp+' XP'}</h2><p>${q.explanation}</p>
-    <small>Best quiz score · ${view().scores[node.id]} / 2 · ${knowledge.state}</small>
+    <strong>${review?'Review recorded':'Mastery demonstrated · +3 Skill Coins'}</strong>
+    <small>Knowledge review · ${reviewDate(knowledge.due)}</small>
+    <small>Best quiz score · ${view().scores[node.id]} / 2 · Recall · ${knowledge.state}</small>
     ${companion('cheer',won.length?'A new trophy for the shelf!':'Nice work! Your island remembers.')}
     <div class="garden-controls"><small>How did it feel?</small>${['Hard','Steady','Easy'].map((x,i)=>'<button data-feel="'+i+'">'+x+'</button>').join('')}</div>
-    <p>${last?path.title+' path complete!':'Up next · '+current(path).title}</p>
-    ${last?'':'<button class="primary" data-action="resume">Next lesson →</button>'}
+    <p>${upcoming?esc(upcoming.reason)+' · '+esc(upcoming.n.title):last?path.title+' path complete!':'Up next · '+current(path).title}</p>
+    ${upcoming?'<button class="primary" data-action="next-quest">Next personalized quest →</button>':last?'':'<button class="primary" data-action="resume">Next lesson →</button>'}
     <button class="chip" data-action="home">Back to skill tree</button></div>`)
+  raiseBuilding(dialog)
   celebrate(dialog.querySelector('.result'),review?0:node.xp,milestone,won.length?'Trophy unlocked':'',complete(group(node)))
 }
 document.addEventListener('click',e=>{
@@ -547,9 +637,9 @@ document.addEventListener('click',e=>{
   if(!el||!data||el.disabled||!el.isConnected)return
   const d=el.dataset
   if(d.clue!==undefined){
-    const i=Number(d.clue),q=stage==='case'?trial:node.quizzes[stage==='predict'?0:1]
+    const i=Number(d.clue),q=(stage==='case'||stage==='alternative')?trial:node.quizzes[stage==='predict'?0:1]
     help++
-    const notes=[node.points[0],stage==='case'?trial.prompt:node.points.at(-1),node.example,q.explanation||q.why]
+    const notes=[node.points[0],(stage==='case'||stage==='alternative')?trial.prompt:node.points.at(-1),node.example,q.explanation||q.why]
     dialog.querySelector('.clue-text').textContent=notes[i]
     dialog.querySelector('.guide-tip').innerHTML=companion('point',['Start with this idea.','Focus on the highlighted part.','Compare this example.','Follow the reasoning and try again.'][i],true)
     if(i===1)dialog.querySelector('.scenario,.walk,h3')?.classList.add('focus-clue')
@@ -563,9 +653,9 @@ document.addEventListener('click',e=>{
     const scope=world.scope
     import('./garden.js').then(({open})=>{
       if(scope!==world.scope)return
-      open(d.g||'settings',{data,j:world,p:view,path,node,modal,dialog,done,current,collection,go:(s,n,quick=false)=>{
+      open(d.g||'settings',{data,j:world,p:view,path,node,modal,dialog,done,current,collection,go:(s,n,quick=false,guided=false)=>{
         dialog.close();dialog.replaceChildren();screen='map';select(s,n);render('tier');route(true)
-        if(n){if(quick)training(n,'quick');else start(n)}
+        if(n){if(quick)training(n,'quick');else start(n,true,undefined,guided)}
       }})
     })
     return
@@ -637,8 +727,24 @@ document.addEventListener('click',e=>{
   if(d.open){
     start(path.nodes.find(n=>n.id===d.open))
   }
-  for(const key of ['predict','case','answer'])if(d[key]!==undefined)respond(el,key)
+  for(const key of ['predict','case','answer','alternative'])if(d[key]!==undefined)respond(el,key)
   switch(d.action){
+    case 'skip-tour':
+      world.set('date.sprig-intro',dayNumber())
+      el.closest('[data-tour]')?.remove()
+      app.querySelector('[data-open]')?.focus({preventScroll:true})
+      break
+    case 'alternative':if(stage==='explain')alternative();break
+    case 'next-quest':{
+      const next=nextQuest(data,world,done,path)
+      if(!next)return leave(true)
+      dialog.close();dialog.replaceChildren()
+      screen='map'
+      select(next.path,next.n)
+      render('tier');route()
+      start(next.n,true,undefined,true)
+      break
+    }
     case 'profile':panel.show();break
     case 'reset':panel.show(true);break
     case 'erase':if(!panel.signedIn())advance(0,true);break

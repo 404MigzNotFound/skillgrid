@@ -3,10 +3,10 @@ import {vessel} from './vessels.js'
 import {spacing,project} from './walkways.js'
 import {markers} from './markers.js'
 import {refresh,mapGesture,touchTablet} from './world.js'
-import {decorations,animateWorld} from './scenery.js'
+import {decorations,animateWorld,coast} from './scenery.js'
 import {horizon,airborne} from './horizons.js'
 import {icon} from './art.js'
-import {reduced} from './game.js'
+import {reduced,outfit} from './game.js'
 
 import {weather,cloudBank,settlement,guide,arrive} from './living.js'
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v))
@@ -63,15 +63,15 @@ function route(ps){
     ${ps.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="7" fill="${p.final?'var(--gold)':'currentColor'}"/>`).join('')}
   </svg>`
 }
-function scenery(id,index,ps,phase,sky){
+function scenery(id,index,ps,phase,sky,world){
   const plan=layout(id,index)
   const [portX,portY]=project(...plan.berth)
   if(id==='cloud'||id==='game')return `<canvas class="island" width="1" height="1" aria-hidden="true"></canvas>
-    <div class="scene">${settlement(id,index,ps,phase)}${decorations(id,index)}</div>
+    <div class="scene">${settlement(id,index,ps,phase)}${decorations(id,index,ps,world)}</div>
     ${airborne(id,index,portX,portY)}`
   return `<div class="coast-air" aria-hidden="true"></div><canvas class="island" width="1" height="1" aria-hidden="true"></canvas>
     <div class="scene">
-    ${settlement(id,index,ps,phase)}${weather(sky,phase)}${decorations(id,index)}</div>
+    ${settlement(id,index,ps,phase)}${weather(sky,phase)}${coast(id,portX,portY)}${decorations(id,index,ps,world)}</div>
     <button type="button" data-prop="gull" class="jetty" style="left:${portX-7}%;top:${portY-.25}%" aria-label="Greet the gull on the pier">
      <i class="perch" aria-hidden="true"><svg viewBox="0 0 60 50">
       <ellipse cx="28" cy="41" rx="15" ry="4" fill="#45250c44"/>
@@ -94,7 +94,15 @@ function scenery(id,index,ps,phase,sky){
       <i><svg viewBox="0 0 80 54"><path d="M39 33q7-3 11 5 5-7 13-5"/></svg></i>
     </div>`
 }
-export function mapView({tiers,selected,done,status,number,list,world}){
+function fog(id,i,ps,phase){
+  // Feather the entire moving bank before its finite mask can clip a puff.
+  // Preserve each transparent opening over a discovered landmark.
+  const bank=cloudBank(id,i,ps,phase)
+  const fade='radial-gradient(ellipse 50% 50% at 50% 50%,#000 56%,rgb(0 0 0 / .82) 70%,rgb(0 0 0 / .18) 90%,transparent 100%)'
+  return bank.includes('mask-image:')?bank.replace('mask-image:','mask-image:'+fade+','):
+    bank.replace('style=""','style="mask-image:'+fade+'"')
+}
+export function mapView({tiers,selected,done,status,number,list,world,level=1}){
   const current=tiers.findIndex(t=>t.level===selected.level)
   const lands=tiers.map((t,tier)=>{
     const plan=layout(t.path.id,tier)
@@ -113,13 +121,13 @@ export function mapView({tiers,selected,done,status,number,list,world}){
     const phase=locked?0:count===ps.length?4:count>=ps.length-1?3:count||ps.some(p=>p.m.lessons.some(done))?2:1
     const id=tiers[i].path.id
     return `<section data-growth="${phase}" aria-label="${tiers[i].level} quests" class="district ${i===current?'active':'offstage'} ${locked?'fog':''}" style="left:${i*100}%">
-      <div class="islet">${scenery(id,i,ps,phase,world.get('weather','auto'))}
-        ${cloudBank(id,i,ps,phase)}${i===current?guide(ps,selected,world):''}
+      <div class="islet">${scenery(id,i,ps,phase,world.get('weather','auto'),world)}
+        ${fog(id,i,ps,phase)}${i===current?guide(ps,selected,world):''}
         ${ps.map(p=>pin(p,selected,false)+stops(p,selected,done)).join('')}
       </div>
     </section>`
   }).join('')
-  return `<div class="map-window" data-region="${current}">
+  return `<div class="map-window" data-region="${current}" data-rank="${level}">
     <div class="canvas">${districts}</div>
     <canvas class="precipitation" aria-hidden="true" width="1" height="1"></canvas>
     <div class="map-foot"><div class="zoom">${[['out','minus','Zoom out'],['in','plus','Zoom in'],['reset','fit','Recenter map']].map(([id,g,t])=>`<button class="tool" data-zoom="${id}" aria-label="${t}" title="${t}">${icon(g,17)}</button>`).join('')}</div>
@@ -129,7 +137,7 @@ export function mapView({tiers,selected,done,status,number,list,world}){
 
 let details,sizing,visible,prior,disconnectInput
 let camera={x:0,y:0,z:1},key=''
-export function wireMap(root,id,focus=false){
+export function wireMap(root,id,focus=false,world){
   disconnectInput?.()
   disconnectInput=null
   details?.disconnect()
@@ -257,7 +265,9 @@ export function wireMap(root,id,focus=false){
     if(move)center(pin)
     terrain.select?.(post,move)
   }
-  animateWorld(view)
+  const sprig=view.querySelector('.path-guide')
+  if(sprig&&world)sprig.insertAdjacentHTML('beforeend',outfit(Number(view.dataset.rank),world))
+  animateWorld(view,world)
   // Coalesce high-frequency input before touching layout or the compositor.
   function queue(){
     if(frame)return
