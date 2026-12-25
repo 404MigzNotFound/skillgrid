@@ -159,7 +159,7 @@ export function open(id,ctx){
    root.onclick=e=>{const b=e.target.closest('[data-do]');if(b&&root.contains(b))actions[b.dataset.do]?.(b.dataset.val,b,root)}
    init?.(root)
   }}
- const actions={next:()=>next(c,c.path),radar:()=>radar(c,c.path),settings:()=>settings(c),daily:()=>daily(c),missions:()=>missionList(c),bosses:()=>bosses(c),career:()=>career(c),island:()=>headquarters(c),goals:()=>roadmaps(c),phoenix:()=>city(c),portfolio:()=>portfolio(c),sandbox:()=>sandbox(c)}
+ const actions={next:()=>next(c,c.path),radar:()=>radar(c,c.path),settings:()=>settings(c),daily:()=>daily(c),missions:()=>missionList(c),bosses:()=>bosses(c),career:()=>career(c),island:()=>headquarters(c),hq:()=>headquarters(c),goals:()=>roadmaps(c),phoenix:()=>city(c),portfolio:()=>portfolio(c),sandbox:()=>sandbox(c)}
  actions[id]?.()
 }
 
