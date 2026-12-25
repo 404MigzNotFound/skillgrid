@@ -83,8 +83,62 @@ async function checkStartup(){
  await p.close()
  console.log('PASS boot lighting, reduced motion, retry and compact cache re-entry without workers')
 }
+async function checkDeferred(){
+ const p=await browser.newPage({viewport:{width:1280,height:800},reducedMotion:'reduce'})
+ p.setDefaultTimeout(15000)
+ p.on('pageerror',e=>errors.push(e.message))
+ await fixture(p,'site')
+ await p.addInitScript(()=>{
+  Object.defineProperty(navigator,'geolocation',{value:undefined})
+  const proto=CanvasRenderingContext2D.prototype,read=proto.getImageData
+  window.maskReads=0
+  proto.getImageData=function(...args){window.maskReads++;return read.apply(this,args)}
+ })
+ let release,requests=0
+ const gate=new Promise(resolve=>{release=resolve})
+ await p.route('**/drills.js*',async r=>{
+  if(++requests>1)return r.fallback()
+  await gate
+  return r.fulfill({status:503,body:'Unavailable'})
+ })
+ await p.goto(base)
+ await p.waitForSelector('.map-window:not([data-baking]) .active .island')
+ assert.equal(requests,0)
+ assert.equal(await p.locator('.wave-batch').count(),1)
+ assert.deepEqual(await p.evaluate(()=>performance.getEntriesByType('resource').map(r=>r.name)
+  .filter(url=>/\/(studio|kit|trading|security|workshop-task)\.js$/.test(url))),[])
+ assert.ok(p.workers().some(w=>w.url().endsWith('/island-worker.js')))
+ await p.evaluate(()=>{
+  const old=document.querySelector('.active .island')
+  document.querySelector('[data-path=net]').click()
+  if(!old.matches('.terrain-snapshot')||!old.isConnected||old.width<=1)throw Error('Lost terrain during handoff')
+  document.querySelector('[data-path=cyber]').click()
+  if(!old.isConnected)throw Error('Lost terrain on rapid reversal')
+ })
+ await p.waitForSelector('.map-window:not([data-baking]) .active .island')
+ assert.equal(await p.locator('.terrain-snapshot').count(),0)
+ assert.equal(await p.evaluate(()=>window.maskReads),0)
+ await p.click('[data-page=flask]')
+ const timed='[data-timed="cyber-cia"]'
+ await p.click(timed)
+ await p.waitForSelector('dialog #lab[aria-busy]')
+ assert.equal(await p.locator('.countdown').count(),0)
+ await p.click('dialog [data-action=close]')
+ await p.click(timed)
+ release()
+ await p.waitForSelector('dialog #lab .chip')
+ assert.equal(requests,1)
+ assert.equal(await p.locator('.countdown').count(),0)
+ await p.click('dialog #lab .chip')
+ await p.waitForSelector('dialog #lab [data-act]')
+ assert.equal(requests,2)
+ assert.equal(await p.locator('.countdown').count(),1)
+ await p.close()
+ console.log('PASS first worker bake, rapid terrain handoff, deferred modules, lab retry and timer start')
+}
 try{
  await checkStartup()
+ await checkDeferred()
  const {page,calls}=await visit(true,61)
  await page.waitForSelector('[data-source=local]')
  assert.deepEqual(await state(page),['day','rain','local'])
@@ -97,6 +151,7 @@ try{
  await time(page,'18:00')
  await page.waitForFunction(()=>document.documentElement.dataset.theme==='night')
  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+ await page.waitForFunction(()=>document.querySelector('.active .spark-batch')?.width>1)
  const night=await pixels(page)
  assert.equal(night[3],255)
  assert(night[0]<day[0])
@@ -163,7 +218,7 @@ try{
   await click('[data-path='+track+']')
   if(effect){
    await page.waitForSelector('.horizon[data-track='+track+']')
-   assert.equal(await page.locator('.map-window :is(.swell,.waterline,.skiff)').count(),0)
+   assert.equal(await page.locator('.map-window :is(.wave-batch,.waterline,.skiff)').count(),0)
    assert.equal(await page.locator('.canvas').evaluate(el=>getComputedStyle(el,'::before').display),'none')
    assert.equal(await page.locator(effect).evaluate(el=>getComputedStyle(el).animationName),'none')
   }else{

@@ -69,16 +69,32 @@ button.try-again,.answers button:disabled:not(.correct),#lab .chip.try-again{col
 .heard{position:relative;text-align:center;font:700 clamp(11px,3.2cqw,15px)/1.3 var(--mono);color:var(--bright);margin-top:10px}
 .strings{padding:4px;border-radius:12px;background:linear-gradient(100deg,#95623f,#c89160 60%,#8b593d);box-shadow:0 4px #62402b;color:var(--paper)}
 .strings>div{display:grid;grid-template-columns:1.5fr repeat(6,minmax(0,1fr));align-items:center;text-align:center;font:600 clamp(10px,2.8cqw,14px) var(--mono)}
-.strings button{position:relative;border-right:2px solid #e0c8a7;min-height:36px}
-.strings button:first-of-type{border-right:5px solid #fff2ce}
-.strings button:before{content:'';position:absolute;background:#f5e0b7;inset:50% 0 auto;height:var(--thickness);box-shadow:0 1px #52331c}
+.strings [data-play]{position:relative;border-right:2px solid #e0c8a7;min-height:36px}
+.strings [data-play]:first-of-type{border-right:5px solid #fff2ce}
+.strings [data-play]:before{content:'';position:absolute;background:#f5e0b7;inset:50% 0 auto;height:var(--thickness);box-shadow:0 1px #52331c}
 .strings button span{display:inline-grid;place-items:center;position:relative;width:24px;height:24px;border-radius:50%;background:#6f452e;color:white}
 .strings button[aria-pressed=true] span{background:#215d4a;box-shadow:0 0 0 2px #ffe0a3}
-.drums{display:grid;grid-template-columns:1fr 1fr;gap:9px;width:min(100%,410px);margin:auto}
-.drums button{background:var(--paper);border:1px solid var(--edge);box-shadow:0 4px #d6c8ac;border-radius:16px;font-size:14px;font-weight:700;padding:8px}
-.drums svg{display:block;width:74px;margin:auto}
-.drums button[aria-pressed=true]{background:#e3f2e7}
-.drums button:active{translate:0 3px;box-shadow:0 1px #b3a68c}
+.register{display:flex;justify-content:center;align-items:center;gap:6px;color:var(--text)}
+.register button{display:grid;place-items:center;border-radius:10px;min-width:40px;min-height:34px;border:1px solid var(--edge);background:var(--paper);box-shadow:var(--shadow);font:700 12px var(--mono)}
+.register [data-shift="0"]{min-width:110px}
+.register button:enabled:hover,.drums button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.heard .chord-id{display:block;font:800 clamp(15px,4cqw,20px)/1.15 var(--display);letter-spacing:-.02em;color:var(--text);margin-bottom:4px}
+.strings b{color:#fff9ea}
+.strings [data-mute]{width:100%;color:inherit;white-space:nowrap;min-height:34px;border:0;background:#371e1652;border-radius:8px;text-decoration:underline dotted #ffd999;text-underline-offset:3px}
+.strings [data-mute][aria-pressed=true]{background:#3f211d;color:#ffcb96}
+.drums{width:min(100%,490px);position:relative;margin:auto;isolation:isolate;user-select:none}
+.drums svg{display:block;width:100%;overflow:visible}
+.drums [data-piece]{transform-box:fill-box;transform-origin:center;cursor:pointer;touch-action:none}
+.drums button{position:absolute;translate:-50% -50%;display:flex;align-items:center;gap:4px;padding:4px 7px 4px 4px;min-height:26px;white-space:nowrap;border-radius:10px;background:#202e3eef;color:#fffae8;border:1px solid #fff7da80;box-shadow:0 2px 4px #161f324d;font:800 clamp(10px,2.75cqw,14px)/1.1 var(--display);touch-action:none}
+.drums button small{display:grid;place-items:center;width:1.55em;height:1.55em;background:#ffdf97;color:#202838;border-radius:6px;font:700 .85em var(--mono)}
+.drums button[aria-pressed=true]{background:#ffdc91;color:#253342;border-color:#fff0c1;box-shadow:0 0 0 2px #513614,0 0 14px #ffc45096}
+.drums button[aria-pressed=true] small{color:#fff4cf;background:#334852}
+.quest .stage:not(.expanded) .drums{max-width:min(100%,max(302px,49svh))}
+.stage.expanded .drums{width:min(95%,850px,96svh)}
+@container(max-width:360px){
+ .drums button{gap:2px;padding:3px 5px;min-height:22px}
+ .strings [data-mute]{font-size:9px}
+}
 .music-task{display:grid;gap:10px;min-width:0}
 .music-task strong{font:800 22px var(--display)}
 .music-task .readout{position:relative}

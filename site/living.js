@@ -48,7 +48,7 @@ export function weather(mode,phase){
  if(mode==='off')return ''
  const effect=mode==='leaves'?'leaves':mode==='flies'?'flies':'fireflies'
  const date=new Date(),season=date.getMonth()===11?'❄':date.getMonth()<5?'✿':'❧'
- return `<div class="climate ${effect}" aria-hidden="true">${Array.from({length:8},(_,i)=>`<i style="left:${8+i*29%85}%;top:${10+i*19%65}%;animation-delay:-${i*1.31}s"></i>`).join('')}${phase>=3?'<b>'+season+'</b>':''}</div>`
+ return `<div class="climate ${effect}" aria-hidden="true">${effect==='fireflies'?'<canvas class="spark-batch" width="1" height="1"></canvas>':Array.from({length:8},(_,i)=>`<i style="left:${8+i*29%85}%;top:${10+i*19%65}%;animation-delay:-${i*1.31}s"></i>`).join('')}${phase>=3?'<b>'+season+'</b>':''}</div>`
 }
 export function sprig(pose='idle'){
  return `<canvas width="216" height="252" class="sprig" data-pose="${pose}" aria-hidden="true"></canvas>`

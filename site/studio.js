@@ -1,3 +1,6 @@
+import {identify,natural,registers} from './harmony.js'
+import {drumPads,strikeDrum} from './kit.js'
+import {icon} from './art.js'
 import {musicianship} from './musicianship.js'
 import {pads,pitch,tuning,white,signature} from './music.js'
 import {soundButton,soundEnabled,instrument,correct,retry} from './game.js'
@@ -36,41 +39,57 @@ function drawStaff(note,accidentals=0,value=1,conceal=false){
       ${value===4?'':`<path d="M${up?7:-7} 0v${up?-30:30}${value===.5?(up?'q13 6 9 18':'q-13-6-9-18'):''}" fill="none" stroke="currentColor" stroke-width="2.8"/>`}
     </g>${conceal?'':`<text font-size="19" x="373" y="${active<60?141:52}" font-weight="700" fill="currentColor">${pitch(note)}</text>`}</svg>`
 }
-function piano(){
-  let result=''
+const middle=registers.indexOf(48)
+function piano(first){
+  let result='',count=0
   for(let i=0;i<=24;i++){
-    const m=48+i,dark=!white.includes(m),offset=white.filter(k=>k<m).length
-    result+=`<button class="ivory ${dark?'ebony':''}" data-play="${m}" aria-label="${pitch(m)} · ${shortcuts[i]}" title="${pitch(m)} · ${shortcuts[i]}" style="--left:${offset*100/15}%">
+    const m=first+i,dark=!natural(m)
+    result+=`<button class="ivory ${dark?'ebony':''}" data-play="${m}" aria-label="${pitch(m)} · ${shortcuts[i]}" title="${pitch(m)} · ${shortcuts[i]}" style="--left:${count*100/15}%">
       <small>${shortcuts[i].toUpperCase()}</small><span>${dark?'':pitch(m)}</span></button>`
+    if(!dark)count++
   }
   return `<div class="piano">${result}</div>`
 }
-function fretboard(mode){
+function keyboardControls(){
+  return `<div class="register">
+    <button data-shift="-1" aria-label="Lower piano range">${icon('back',16)}</button>
+    <button data-shift="0" aria-label="Reset to middle range" title="Return to C3–C5"></button>
+    <button data-shift="1" aria-label="Higher piano range">${icon('right',16)}</button>
+  </div>`
+}
+function fretboard(mode,guided){
   const strings=tuning[mode]
   return `<div class="strings">${strings.map((m,s)=>`<div style="--thickness:${1+(strings.length-s)*.35}px">
-    <b>${strings.length-s} · ${pitch(m)}</b>
+    <b>${guided?(strings.length-s)+' · '+pitch(m):`<button data-mute="${s}" aria-label="Mute string ${strings.length-s}, ${pitch(m)}" title="Mute or unmute string ${strings.length-s}"></button>`}</b>
     ${Array.from({length:6},(_,f)=>`<button data-play="${s}:${f}" aria-label="String ${strings.length-s}, fret ${f}, ${pitch(m+f)}"><span>${f}</span></button>`).join('')}
   </div>`).reverse().join('')}</div>`
 }
 const padNames=Object.keys(pads)
-function drumPads(){
-  return `<div class="drums">${padNames.map((name,i)=>`<button data-play="${name}"><svg viewBox="0 0 96 58" aria-hidden="true">
-    <path fill="${['#b85233','#508978','#c39238','#426e79'][i]}" d="M8 16h80v25a40 15 0 0 1-80 0Z"/>
-    <path d="M17 26v21m21-15v21m21-21v21m20-27v21" stroke="#ffebb0" stroke-width="3"/>
-    <ellipse cx="48" cy="17" rx="40" ry="14" fill="${i===2?'#edbf62':'#fef1d6'}" stroke="#705035" stroke-width="2"/>
-    <ellipse cx="48" cy="17" rx="31" ry="10" fill="none" stroke="#c6a879"/></svg>${pads[name]} · ${i+1}</button>`).join('')}</div>`
-}
 const select=(name,values)=>`<select aria-label="${name}" data-picker="${name}">${values.map(x=>`<option>${x}</option>`).join('')}</select>`
 export function mountStudio(root,tell,n){
   const d=n.drill
   let mode={ear:'keys',signature:'staff'}[d.instrument]||d.instrument
   let note=60,acc=0,value=1,shape='Major',tonic=0,held=[],frets=[],beat=[],round=-1
+  let register=middle
+  const muted=new Set()
+  const voicing=()=>frets.flatMap((f,s)=>muted.has(s)?[]:[tuning[mode][s]+f])
+  function shift(step){
+    if(mode!=='keys'||guided)return
+    const i=step?Math.max(0,Math.min(registers.length-1,register+step)):middle
+    if(register===i)return
+    register=i
+    root.querySelector('.piano').outerHTML=piano(registers[i])
+    refresh()
+    const button=root.querySelector('[data-shift="'+step+'"]')
+    ;(button.disabled?root.querySelector('[data-shift="0"]'):button).focus({preventScroll:true})
+  }
   let taps=[],strokes=[],rhythm=false
   let guided=false,target,selected=[],input
   const current=()=>root.closest('.stage')
   const hint=()=>!soundEnabled()?'Use the speaker here to enable sound. ':''
   function draw(){
     const strings=tuning[mode],onStaff=mode==='staff'
+    register=middle;muted.clear()
     root.innerHTML=`<section class="studio" aria-label="Music workbench">
       <div class="sources">${guided?`<strong>${modes[mode]}</strong>`:Object.entries(modes).map(([id,name])=>`<button data-source="${id}" aria-pressed="${id===mode}">${name}</button>`).join('')}
       ${soundButton().replace('data-sound','data-sound data-instrument-sound')}</div>
@@ -79,11 +98,12 @@ export function mountStudio(root,tell,n){
        ${guided?'':select('Duration',durations)+'<button data-rhythm>Read rhythm</button>'}`:
         strings?'<button data-strum="down">↓ Strum</button><button data-strum="up">↑ Strum</button><button data-clear>Open strings</button>':
         mode==='pads'?'<b>Tap a pulse</b><button data-clear>Clear</button>':
-        guided?'<b>Tap a key or type its letter</b>':select('Root',Array.from({length:12},(_,k)=>pitch(60+k).slice(0,-1)))+select('Guide',['Free',...Object.keys(scales)])+'<button data-chord>Play selection</button>'}
+        guided?'<b>Tap a key or type its letter</b>':select('Root',Array.from({length:12},(_,k)=>pitch(60+k).slice(0,-1)))+select('Guide',['Free',...Object.keys(scales)])+'<button data-chord>Play selection</button><button data-clear>Clear</button>'}
       </div>
       ${onStaff?'<div class="score"></div>':''}
-      ${strings?fretboard(mode):mode==='pads'?drumPads():piano()}
-      <div class="heard"></div></section>`
+      ${mode==='keys'&&!guided?keyboardControls():''}
+      ${strings?fretboard(mode,guided):mode==='pads'?drumPads():piano(registers[register])}
+      <div class="heard" aria-live="polite" aria-atomic="true"></div></section>`
     if(musicianship[mode]){
       const section=root.querySelector('.studio')
       section.replaceChildren(section.querySelector('.sources'))
@@ -97,7 +117,7 @@ export function mountStudio(root,tell,n){
     held=[];beat=[];strokes=[];taps=[];rhythm=false
     if(!onStaff&&!strings&&mode!=='pads')root.querySelector('[data-picker="Guide"]')?.querySelector('option:nth-child(2)')?.setAttribute('selected','')
     refresh()
-    tell(hint()+(guided?'Use the instrument for the challenge.':strings?'Choose frets, then strum your chord.':mode==='pads'?'Tap pads or use 1–4. The strip shows your last eight hits.':onStaff?'Play a key or tap the note to hear it.':'Select a guide or play with your keyboard.'))
+    tell(hint()+(guided?'Use the instrument for the challenge.':strings?'Choose frets. Tap a string name to mute it, then strum.':mode==='pads'?'Tap the kit or use 1–4. The strip shows your last eight hits.':onStaff?'Play a key or tap the note to hear it.':'Select a guide or play with your keyboard.'))
   }
   function refresh(){
     if(musicianship[mode])return
@@ -107,13 +127,19 @@ export function mountStudio(root,tell,n){
         (rhythm?'<div class="tuning beat-choices"><b>Beats in 4/4?</b>'+lengths.map(v=>'<button data-beats="'+v+'">'+v+'</button>').join('')+'</div>':'')
       root.querySelector('.key-name').textContent=guided?Math.abs(acc)+(acc<0?' ♭':' ♯'):signature(acc)
     }
+    if(mode==='keys'&&!guided){
+      const first=registers[register]
+      root.querySelector('[data-shift="-1"]').disabled=register===0
+      root.querySelector('[data-shift="1"]').disabled=register===registers.length-1
+      root.querySelector('[data-shift="0"]').textContent=pitch(first)+' – '+pitch(first+24)
+    }
     const strings=tuning[mode],labels=[]
     for(const el of root.querySelectorAll('[data-play]')){
       const k=el.dataset.play,m=Number(k)
       let lit
       if(strings){
         const [s,f]=k.split(':').map(Number)
-        lit=frets[s]===f
+        lit=!muted.has(s)&&frets[s]===f
       }else if(mode==='pads')lit=beat.at(-1)===k
       else{
         lit=(guided?selected:held).includes(m)
@@ -122,7 +148,12 @@ export function mountStudio(root,tell,n){
       el.setAttribute('aria-pressed',String(lit))
     }
     if(strings){
-      frets.forEach((f,i)=>labels.push(pitch(strings[i]+f)))
+      for(const b of root.querySelectorAll('[data-mute]')){
+        const i=Number(b.dataset.mute)
+        b.setAttribute('aria-pressed',String(muted.has(i)))
+        b.textContent=(strings.length-i)+' · '+(muted.has(i)?'×':pitch(strings[i]))
+      }
+      frets.forEach((f,i)=>labels.push(muted.has(i)?'×':pitch(strings[i]+f)))
       if(strokes.length)labels.push(strokes.join(' '))
     }
     else if(mode==='pads')labels.push(...beat.map(k=>pads[k]))
@@ -131,14 +162,26 @@ export function mountStudio(root,tell,n){
       const distance=Math.abs((guided?selected:held)[0]-(guided?selected:held)[1])
       labels.push(distance+' semitones')
     }
-    root.querySelector('.heard').textContent=mode==='staff'&&guided&&d.instrument==='signature'?'Find the key signature':labels.join(' · ')||' '
+    const output=root.querySelector('.heard')
+    output.textContent=mode==='staff'&&guided&&d.instrument==='signature'?'Find the key signature':labels.join(' · ')||' '
+    if(!guided&&(strings||mode==='keys')){
+      const chord=identify(strings?voicing():held)
+      if(chord){
+        const name=document.createElement('strong')
+        name.className='chord-id'
+        name.textContent=chord.symbol+' · '+chord.name
+        output.prepend(name)
+      }
+    }
   }
-  function play(key){
+  function play(key,piece){
     if(tuning[mode]){
       const [s,f]=key.split(':').map(Number)
+      muted.delete(s)
       frets[s]=f
       instrument([tuning[mode][s]+f],mode)
     }else if(mode==='pads'){
+      strikeDrum(root,key,piece)
       beat=[...beat.slice(-7),key]
       const now=performance.now()
       if(now-taps.at(-1)>2400)taps=[]
@@ -166,13 +209,20 @@ export function mountStudio(root,tell,n){
     refresh()
   }
   function down(e){
-    const el=e.target.closest('[data-play]')
+    const piece=e.target.closest('.drums [data-piece]')
+    const el=piece?root.querySelector('[data-play="'+piece.dataset.piece+'"]'):e.target.closest('[data-play]')
     if(!el||e.button!==0)return
     el.focus({preventScroll:true})
-    play(el.dataset.play)
+    play(el.dataset.play,piece)
   }
   root.listen=notes=>{instrument([notes].flat());tell(soundEnabled()?'Find those pitches on the keyboard.':'Turn on the speaker, then press Listen again.')}
   root.onkeydown=e=>{
+    if(mode==='keys'&&!guided&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&
+       e.target.closest('.piano,.register')&&['ArrowLeft','ArrowRight'].includes(e.key)){
+      e.preventDefault()
+      shift(e.key==='ArrowLeft'?-1:1)
+      return
+    }
     if(e.target.matches('[data-hear]')&&(e.key==='Enter'||e.key===' ')){
       e.preventDefault()
       instrument([Number(e.target.dataset.hear)],'keys',value)
@@ -185,6 +235,12 @@ export function mountStudio(root,tell,n){
     if(b.closest('.musicianship')||!root.contains(b))return
     const k=b.dataset
     if('source' in k){mode=k.source;note=60;shape='Major';tonic=acc=0;value=1;draw();return}
+    if('shift' in k){shift(Number(k.shift));return}
+    if('mute' in k){
+      const s=Number(k.mute)
+      if(muted.has(s))muted.delete(s)
+      else muted.add(s)
+    }
     if('play' in k){if(!e.detail)play(k.play);return}
     if('sound' in k){tell(soundEnabled()?'Audio enabled. Play a note.':'Sound off. Visual practice is still available.');return}
     if('hear' in k){instrument([Number(k.hear)],'keys',value);return}
@@ -224,14 +280,14 @@ export function mountStudio(root,tell,n){
     }
     if('strum' in k){
       strokes=[...strokes.slice(-7),k.strum==='up'?'↑':'↓']
-      const chord=frets.map((f,s)=>tuning[mode][s]+f)
-      instrument(k.strum==='up'?chord.reverse():chord,mode,1,.028)
+      const chord=voicing()
+      if(chord.length)instrument(k.strum==='up'?chord.reverse():chord,mode,1,.028)
     }
     if('chord' in k){
       if(held.length)instrument(held,'keys',1)
       else tell('Tap keys to select a chord first.')
     }
-    if('clear' in k){beat=[];taps=[];strokes=[];frets.fill(0);if(guided)input('clear')}
+    if('clear' in k){held=[];muted.clear();beat=[];taps=[];strokes=[];frets.fill(0);if(guided)input('clear')}
     refresh()
   }
   root.onchange=e=>{
@@ -245,7 +301,7 @@ export function mountStudio(root,tell,n){
     if(mode==='pads')return padNames[Number(e.key)-1]
     if(mode!=='keys'&&mode!=='staff')return
     const i=shortcuts.indexOf(e.key.toLowerCase())
-    return i<0||e.key.length!==1?undefined:String(48+i)
+    return i<0||e.key.length!==1?undefined:String(registers[register]+i)
   }
   root.strike=play
   root.guide=(type,t,answer,index,act)=>{
@@ -260,15 +316,4 @@ export function mountStudio(root,tell,n){
   root.resetStudio=()=>{acc=tonic=0;value=1;shape='Major';if(guided)input('clear');draw()}
   draw()
 }
-// The focused instrument owns its shortcuts. Never steal typing or map navigation elsewhere.
-export function studioShortcut(e){
-  const scope=document.querySelector('dialog[open]')||document
-  const root=scope.querySelector('.figure[data-kind="music"]')
-  if(!root||root.closest('[inert]')||!root.getClientRects().length)return false
-  if(!root.contains(e.target)&&!scope.querySelector('.music-task')&&!root.closest('.expanded'))return false
-  const k=root.playKey(e)
-  if(k===undefined)return false
-  e.preventDefault()
-  if(!e.repeat)root.strike(k)
-  return true
-}
+export {practiceMusic} from './music.js'

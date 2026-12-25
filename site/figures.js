@@ -3,7 +3,7 @@ import {icon} from './art.js'
 import {escapeText as esc} from './widgets.js'
 import {stack} from './stack.js'
 import {candles,neuron,subnet,sma,closes,risk,backtest,attention} from './core.js'
-import {simulations} from './simulators.js'
+import {usePart} from './parts.js'
 
 const property=[
   ['Confidentiality','Keep data private','A private transcript becomes visible to a stranger.'],
@@ -116,7 +116,7 @@ function model(root,tell,neural){
     tell(`${inputs[0]} × (${a}) + ${inputs[1]} × (${b}) = ${sum}`+(neural?' · Sigmoid '+sigmoid.toFixed(3):' · Drag a weight to change the score.'))
   })
 }
-function tuner(root,tell,n){
+function tuner(root,tell,n,simulations){
   const [fields,calculate]=simulations[n.lab]
   root.innerHTML=`<div class="instrument tuner"><div class="wave"></div><div class="meters"></div>${fields.map(v=>range(...v)).join('')}</div>`
   const wave=root.querySelector('.wave'),display=root.querySelector('.meters')
@@ -358,9 +358,16 @@ function route(root,tell,n){
 }
 import {explore,arrange} from './explorers.js'
 import {workshop} from './workshops.js'
-import {mountStudio} from './studio.js'
 import {correct as rewardChoice,retry} from './game.js'
-export function mountFigure(shell,n){
+export function mountFigure(shell,n,after){
+  const kind=n.drill?.kind
+  const specialized=kind==='music'||kind==='tune'
+  usePart(specialized?kind:null,shell.querySelector('.figure'),part=>{
+    setupFigure(shell,n,part)
+    after?.()
+  })
+}
+function setupFigure(shell,n,part){
   const root=shell.querySelector('.figure'),output=shell.querySelector('.caption span')
   const tell=t=>{if(output.textContent!==t)output.textContent=t}
   root.dataset.sim=n.lab
@@ -369,7 +376,7 @@ export function mountFigure(shell,n){
     if(n.drill?.kind==='workshop')workshop(root,tell,n)
     else if(n.drill?.kind==='music'){
       if(root.resetStudio)root.resetStudio()
-      else mountStudio(root,tell,n)
+      else part.mountStudio(root,tell,n)
     }else if(explore(root,tell,n))return
     else if(n.drill?.kind==='order')arrange(root,tell,n)
     else if(['cia','osi'].includes(n.lab))layers(root,tell,n.lab==='osi')
@@ -378,7 +385,7 @@ export function mountFigure(shell,n){
     else if(['dot','neural'].includes(n.lab))model(root,tell,n.lab==='neural')
     else if(['handshake','journey','firewall'].includes(n.lab))packets(root,tell,n)
     else if(n.lab==='subnet')address(root,tell)
-    else if(n.drill?.kind==='tune')tuner(root,tell,n)
+    else if(n.drill?.kind==='tune')tuner(root,tell,n,part.simulations)
     else if(['sort','case'].includes(n.drill?.kind))decision(root,tell,n)
     else if(['book','average','risk','backtest'].includes(n.lab))strategy(root,tell,n.lab)
     else if(['attention','fit','python'].includes(n.lab))dataLab(root,tell,n.lab)

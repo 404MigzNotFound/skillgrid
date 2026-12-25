@@ -4,9 +4,16 @@ import {solve} from './scenarios.js'
 // Drive the actual preview and sandbox controls without writing learner progress.
 export async function checkExpansion(page,data){
   const samples=data.paths.flatMap(p=>p.nodes.map(n=>({id:n.id,track:p.id,tier:data.levels.indexOf(n.level),lab:n.lab,steps:n.drill?.kind==='workshop'?solve(n):null})))
-  const results=await page.evaluate(samples=>{
+  const results=await page.evaluate(async samples=>{
     const get=s=>document.querySelector(s)
     const press=s=>{const b=get(s);if(!b)throw Error('Missing '+s);b.click()}
+    const ready=async el=>{
+      const deadline=performance.now()+8000
+      while(el.getAttribute('aria-busy')==='true'){
+        if(performance.now()>deadline)throw Error('Lab module did not load')
+        await new Promise(requestAnimationFrame)
+      }
+    }
     press('[data-page=flask]')
     const failures=[]
     let current=''
@@ -16,11 +23,13 @@ export async function checkExpansion(page,data){
         press('[data-tier="'+n.tier+'"]')
         press('[data-lab="'+n.id+'"]')
         const root=get('.labcard .figure')
+        await ready(root)
         if(!root.querySelector('svg')||!root.querySelector('button,input'))throw Error('No interactive graphic')
         if(root.scrollWidth>root.clientWidth+2)throw Error('Clipped figure '+root.scrollWidth+' > '+root.clientWidth)
         if(root.querySelector('.trace'))throw Error('Generic caption stepper')
         if(n.steps){
           press('[data-quick="'+n.id+'"]')
+          await ready(get('dialog #lab'))
           press('#lab [data-act=verify]')
           if(!get('#lab .try-again'))throw Error('Empty solution accepted')
           for(const step of n.steps){
@@ -48,6 +57,7 @@ export async function checkExpansion(page,data){
     press('[data-path=music]')
     press('[data-tier="0"]')
     press('[data-lab="music-1"]')
+    await ready(get('.labcard .figure'))
     press('[data-source=fifths]')
     press('[data-key="2"]')
     if(!get('.fifths .hub').textContent.includes('D major'))failures.push('Wheel')

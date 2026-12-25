@@ -230,6 +230,7 @@ try{
   await go(first.id)
   // Exercise a full multi-tab write, reload the checkpoint and reset from another tab.
   async function moves(p,n){
+    await p.waitForFunction(()=>document.querySelector('dialog #lab')?.childElementCount && !document.querySelector('dialog [aria-busy="true"]'))
     await p.evaluate(sequence=>{
       for(const move of sequence){
         if(Array.isArray(move)){
@@ -294,6 +295,7 @@ try{
   // Reproduce the first CIA card at phone width, including a retry and a
   // motion preference change while the exercise is open.
   await click('[data-quick="'+first.id+'"]')
+  await page.waitForSelector('#lab [data-act]')
   const [a,b]=first.drill.items
   // A miss moves only the chosen button. Repeated taps restart the nudge
   // without queuing animations or blocking another response.
@@ -331,6 +333,7 @@ try{
   await page.emulateMedia({reducedMotion:'no-preference'})
   console.log('PASS rapid tab changes, retry shakes, success animation and reduced motion')
   await click('[data-timed="'+first.id+'"]')
+  await page.waitForSelector('.countdown')
   // The clock checks the actual deadline, including when a tab was suspended.
   await page.evaluate(()=>{
     const then=performance.now()
@@ -348,15 +351,18 @@ try{
         for(const mode of ['quick','timed']){
           const journal=()=>page.evaluate(()=>Object.entries(localStorage).filter(([key])=>key.startsWith('skillgrid.progress.')).sort())
           const before=await journal()
-          await page.evaluate(({id,index,mode})=>{
+          await page.evaluate(({id,index})=>{
             document.querySelector('[data-tier="'+index+'"]').click()
             document.querySelector('[data-lab="'+id+'"]').click()
+          },{id:n.id,index:data.levels.indexOf(n.level)})
+          if(['music','tune'].includes(n.drill?.kind))await page.waitForSelector('.labcard .figure:not([aria-busy])')
+          await page.evaluate(({id,mode})=>{
             const button=document.querySelector('[data-'+mode+'="'+id+'"]')
             const preview=button.closest('article').querySelector('.figure')
             if(!preview.querySelector('svg')||!preview.querySelector('input,button'))throw Error('Missing playable lab preview')
             button.click()
-            if(!document.querySelector(mode==='quick'?'.free':'.countdown'))throw Error('Wrong mode')
-          },{id:n.id,index:data.levels.indexOf(n.level),mode})
+          },{id:n.id,mode})
+          await page.waitForSelector(mode==='quick'?'.free':'.countdown')
           await moves(page,n)
           assert.equal(await page.locator('#dialog-title').textContent(),'Mission clear')
           assert.deepEqual(await journal(),before)

@@ -25,9 +25,6 @@ body:not([data-region=game],[data-region=cloud]):has(.map-window) .sea:before{
 .seascape{background-image:var(--day-chart)}
 [data-theme=night] body:has(.map-window) .seascape{background-image:var(--moon-chart);opacity:.92}
 [data-theme=night] body:has(.map-window) #sky{opacity:.08}
-[data-theme=night] body .map-window .swell{stroke:#bdedff}
-[data-theme=night] body .map-window .swell path:first-child{stroke:#4188cd}
-[data-theme=night] body .map-window .swell path:last-child{stroke:#c0f4ff}
 
 /* One light path on the water, behind the hand-drawn surface texture. */
 .sea .reflection-path{position:absolute;inset:0 auto 0 1%;width:26%;pointer-events:none;opacity:0;transition:opacity .8s;
