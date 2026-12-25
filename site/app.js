@@ -246,10 +246,19 @@ function waypoint(region){
     }
     slide(start)
   }
-  const unit=Math.min(innerWidth<768?16:24,Math.round(13*pixelRatio()))
-  face.width=6*unit
-  face.height=7*unit
   const view=region.closest('.map-window')
+  // Match the island's backing scale after zoom settles. Reading the backing
+  // width avoids a layout measurement or reallocating on every pinch event.
+  const island=region.closest('.district').querySelector('canvas.island,.island canvas')
+  function fit(){
+    const unit=island?.width?Math.max(13,Math.min(24,Math.round(island.width/66))):Math.round(13*pixelRatio())
+    if(face.width===6*unit)return
+    face.width=6*unit
+    face.height=7*unit
+    draw(.55)
+  }
+  if(island)new MutationObserver(fit).observe(island,{attributes:true,attributeFilter:['width']})
+  fit()
   view.addEventListener('click',e=>{
     if(e.defaultPrevented||!e.target.matches('.map-window,.canvas,.islet'))return
     // Measure only after a tap. The camera suppresses clicks following a drag.
