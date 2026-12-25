@@ -574,7 +574,7 @@ function composite(scene,d,scale,a,shift,dt,full,time,still,light,clip){
 function freeBitmap(image){
  if(!image)return
  if(image.close)image.close()
- else image.width=1
+ else image.width=image.height=1
 }
 function release(scene){
  if(!scene)return
@@ -583,8 +583,57 @@ function release(scene){
   freeBitmap(o.bitmap);freeBitmap(o.dark)
  }
 }
-// A lesson selection rebuilds the DOM but keeps the same track. Hand the
-// baked textures to the next mount when its progress and geometry match.
+// Keep at most one recent tier for a quick track reversal. Count both
+// exposures and hit masks. Never retain DOM, output canvases or workers.
+function footprintBytes(scene){
+ const rgba=image=>image?image.width*image.height*4:0
+ let bytes=rgba(scene.floor)+rgba(scene.dark)
+ for(const o of [...scene.objects,...scene.rails]){
+  bytes+=rgba(o.bitmap)+rgba(o.dark)+(o.silhouette?.data.byteLength||0)
+ }
+ return bytes
+}
+function releaseNight(scene){
+ freeBitmap(scene.dark)
+ scene.dark=null
+ for(const o of [...scene.objects,...scene.rails]){
+  freeBitmap(o.dark)
+  o.dark=null
+ }
+}
+let parked,expiry
+function forget(){
+ clearTimeout(expiry)
+ release(parked?.scene)
+ parked=null
+}
+function park(id,item,budget){
+ if(!item.scene||document.hidden||!budget||footprintBytes(item.scene)>budget)return false
+ forget()
+ const {tier,source,scene,scale}=item
+ parked={id,tier,source,scene,scale}
+ expiry=setTimeout(forget,8000)
+ return true
+}
+function recover(id){
+ if(parked?.id!==id)return
+ clearTimeout(expiry)
+ const item=parked
+ parked=null
+ // Keep the immutable textures. Discard the previous actor and tap state.
+ const scene=item.scene
+ scene.previous=scene.ripple=null
+ scene.actorX=scene.time=undefined
+ scene.animating=false
+ for(const o of scene.objects){
+  o.elapsed=Infinity;o.alpha=1;o.lean=0;o.occluded=false
+ }
+ return item
+}
+if(typeof document!=='undefined'){
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)forget()})
+ window.addEventListener('pagehide',forget)
+}
 let previousMount
 export function archipelago(view,id,reduced,refresh){
  const previous=previousMount?.take(id)
@@ -600,7 +649,7 @@ export function archipelago(view,id,reduced,refresh){
    accent:getComputedStyle(land).getPropertyValue('--deep').trim()||'#a76540',
    growth:Number(land.dataset.growth)
   }
-  const cached=previous?.islands?.[tier]
+  const cached=previous?.islands?.[tier]||(previous?.restored?.tier===tier?previous.restored:null)
   const item={el,land,tier,source,d:drawing(el.getContext('2d')),clip:{}}
   if(cached&&JSON.stringify(cached.source)===JSON.stringify(source)){
    item.ready=cached.ready
@@ -616,6 +665,18 @@ export function archipelago(view,id,reduced,refresh){
  let width=0,zoom=1,ratio=0,pan=0,panY=0,viewport=view.clientWidth
  let height=view.clientHeight,owner=true
  const compact=navigator.deviceMemory<=4||navigator.hardwareConcurrency<=4
+ const reserve=(navigator.deviceMemory<=1?0:compact?24:56)*1024*1024
+ function trimReserve(){
+  if(!parked)return
+  let remaining=2*reserve-footprintBytes(parked.scene)
+  for(const item of islands){
+   if(item.scene)remaining-=footprintBytes(item.scene)
+   if(item.ready)remaining-=footprintBytes(item.ready.scene)
+  }
+  // The visible map always wins. Never lower its resolution to fit a spare.
+  if(remaining<0)forget()
+ }
+ let daySince,previousNight
  const plane=view.querySelector('.canvas')
  const waves=id==='game'||id==='cloud'?null:waterMotion(view,plane,islands)
  let planeCenter=plane.offsetTop+plane.clientHeight/2
@@ -648,12 +709,18 @@ export function archipelago(view,id,reduced,refresh){
   const snapshot=hold()
   owner=false
   complete()
+  const restored=track!==id?recover(track):null
   if(track!==id){
-   for(const item of islands){release(item.scene);release(item.ready?.scene)}
+   const selected=Number(view.dataset.region)
+   for(const item of islands){
+    if(item.tier!==selected||!park(id,item,reserve))release(item.scene)
+    release(item.ready?.scene)
+    item.scene=item.ready=null
+   }
   }
   // Preserve the worker across track switches. Never reuse geometry from
   // another track, or a bake with different quest progress.
-  return {islands:track===id?islands:null,worker,busy,snapshots:snapshot}
+  return {islands:track===id?islands:null,restored,worker,busy,snapshots:snapshot}
  }}
  for(const el of snapshots)view.insertBefore(el,plane)
  if(snapshots.length)plane.style.opacity='0'
@@ -664,6 +731,7 @@ export function archipelago(view,id,reduced,refresh){
   if(!owner)return
   owner=false
   previousMount=null
+  forget()
   clearTimeout(deadline)
   show()
   worker?.terminate()
@@ -686,6 +754,7 @@ export function archipelago(view,id,reduced,refresh){
  }
  function fail(){
   if(!owner)return
+  forget()
   clearTimeout(deadline)
   worker?.terminate()
   worker=null
@@ -707,6 +776,7 @@ export function archipelago(view,id,reduced,refresh){
     }
     release(item.ready?.scene)
     item.ready=data
+    trimReserve()
     resume()
    }
   }catch{fail()}
@@ -733,6 +803,11 @@ export function archipelago(view,id,reduced,refresh){
   const scale=resolution/1000
   const still=reduced(),unit=width*zoom/1000
   waves?.(dt,still,light.night>=.5,light.condition,viewport,height,ratio,planeCenter,width,pan,panY,zoom)
+  // Give a lighting reversal a chance to reuse the night pass, then
+  // return those backing stores once the transition has settled.
+  if(light.night)daySince=undefined
+  else daySince??=time
+  const daylight=daySince!==undefined&&(still||time-daySince>4)
   let candidate,priority=Infinity,nearest=Infinity,painted=false
   for(const item of islands){
    const {el,tier,d,source,clip}=item
@@ -745,14 +820,17 @@ export function archipelago(view,id,reduced,refresh){
    clip.top=400-(cy+64)/unit;clip.bottom=400+(height-cy+64)/unit
    const visible=cx+unit*600>0&&cx-unit*600<viewport&&cy+unit*400>0&&cy-unit*400<height
    const near=distance<1.52
-   // Apply the large-texture window to smaller bakes on constrained
-   // devices too. Keep the next bridge warm in both directions.
-   if(!near&&!visible&&(resolution>1800||compact)){
+   // No tier beyond the two adjoining bridges needs a backing store.
+   if(!near&&!visible){
     release(item.scene);release(item.ready?.scene)
     if(item.scene)el.width=el.height=1
     item.visible=false
     item.scene=item.ready=null
     continue
+   }
+   if(daylight){
+    if(item.scene?.dark)releaseNight(item.scene)
+    if(item.ready?.scene.dark)releaseNight(item.ready.scene)
    }
    if(item.ready&&item.ready.scale!==scale){
     release(item.ready.scene)
@@ -793,6 +871,8 @@ export function archipelago(view,id,reduced,refresh){
    if(visible&&distance<nearest){nearest=distance;painted=!!item.scene}
    item.visible=visible
   }
+  if(parked&&(waiting||light.night&&!previousNight))trimReserve()
+  previousNight=light.night
   if(waiting&&(painted||nearest===Infinity)){show();lastFrame=null}
   if(candidate){
    const {source,tier}=candidate

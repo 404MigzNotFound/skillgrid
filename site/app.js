@@ -3,7 +3,7 @@ import {portrait} from './avatars.js'
 import {wireClimate} from './climate.js'
 import {atmosphere} from './world.js'
 import {prepareTabs} from './tabs.js'
-import {board,records,budget,seconds,stopwatch} from './arcade.js'
+import {board,labCard,records,budget,seconds,stopwatch} from './arcade.js'
 import {trophies,vault,inspect} from './vault.js'
 import { accessible,progress } from './core.js'
 import {profilePanel} from './profile.js'
@@ -14,7 +14,7 @@ import {assessment} from './assessment.js'
 import {escapeText as esc,mount} from './widgets.js'
 import {icon} from './art.js'
 import {clearCombo,nextCombo,colors,milestones,soundButton,rank,crest,ring,celebrate,correct,retry,reduced} from './game.js'
-import {mapView,wireMap} from './map.js'
+import {mapView,wireMap,selectPin} from './map.js'
 import {mountFigure} from './figures.js'
 import {journal4,project,admitted,study,resetNumber} from './journey.js'
 import {dayNumber} from './core.js'
@@ -73,19 +73,56 @@ function soundAndStats(){
     <button data-action="profile" class="profile" aria-label="Profile / Sync">${portrait(p.avatar?.id)}</button>
   </div>`
 }
+// Only explicit selection events can use the fast path. Progress, settings,
+// navigation and sync changes still reconcile the entire screen.
+function updateSelection(action,focus){
+  if(app.dataset.view!==screen||app.dataset.track!==path.id)return false
+  if(screen==='map'&&['node','part','side'].includes(action)){
+    if(!selectPin(app,node,focus))return false
+    app.querySelector('.detail').innerHTML=detail()
+  }else if(screen==='flask'&&action==='lab'){
+    const book=app.querySelector('.lab-book')
+    const choices=[...book.querySelectorAll('.lab-choice')]
+    const index=choices.findIndex(b=>b.dataset.lab===node.id)
+    if(index<0)return false
+    const chapter=number(index+1),v=view()
+    book.querySelector('[aria-pressed=true]').setAttribute('aria-pressed','false')
+    choices[index].setAttribute('aria-pressed','true')
+    book.querySelector('summary span').textContent=chapter+' of '+choices.length
+    book.open=!compactLabs.matches
+    app.querySelector('.labcard').outerHTML=labCard(path,node,chapter,levels().indexOf(node.level)+1,
+      v,times(),locked,figure(),progress(data,v).streak)
+  }else return false
+  mountFigure(app.querySelector('.stage'),node)
+  return true
+}
+let previousStats
 function render(focus=false,action){
   const animateTabs=prepareTabs(app,screen,path.id,action)
   app.querySelector('.expanded [data-expand]')?.click()
+  if(updateSelection(action,focus)){animateTabs?.();return}
   const tabs=[['map','map','Map'],['flask','flask','Labs'],['trophy','trophy','Vault']]
   const oldBar=header.querySelector('.xp-bar i')?.style.width
-  header.innerHTML=`<div class="top">
+  const stats=soundAndStats()
+  if(!header.querySelector('.top'))header.innerHTML=`<div class="top">
     <button aria-label="Skillgrid home" class="brand" data-page="map"><img src="./mark.svg" alt="" width="32" height="34">Skillgrid</button>
     <nav aria-label="Main">${tabs.map(([id,g,t])=>`<button data-page="${id}" ${screen===id?'aria-current="page"':''}>${icon(g,18)}${t}</button>`).join('')}</nav>
     <div class="sky-tools">
       <button type="button" data-weather-pill></button>
       <button type="button" data-lighting></button>
     </div>
-    ${soundAndStats()}</div>`
+    ${stats}</div>`
+  else{
+    const nav=header.querySelector('nav')
+    nav.querySelector('.tab-ink')?.remove()
+    const before=nav.querySelector('[aria-current]'),after=nav.querySelector('[data-page="'+screen+'"]')
+    if(before!==after){
+      before?.removeAttribute('aria-current')
+      after.setAttribute('aria-current','page')
+    }
+    if(stats!==previousStats)header.querySelector('.stats').outerHTML=stats
+  }
+  previousStats=stats
   wireClimate(world.get('weather','auto'))
   const bar=header.querySelector('.xp-bar i')
   if(oldBar!==undefined&&oldBar!==bar.style.width&&!reduced()){
@@ -652,7 +689,7 @@ document.addEventListener('keydown',e=>{
     e.preventDefault()
     if(e.target.matches('.node')&&e.target.dataset.node!==node.module){
       node=pick(path.nodes.filter(n=>n.module===e.target.dataset.node))
-      render(true)
+      render(true,'node')
     }
     start(node);return
   }
@@ -661,7 +698,7 @@ document.addEventListener('keydown',e=>{
   const index=path.modules.indexOf(group(node))
   const next=path.modules[index+(['down','right'].includes(direction)?1:-1)]
   if(!next)return
-  node=pick(members(next));render(true);route()
+  node=pick(members(next));render(true,'node');route()
   app.querySelector('.node[aria-pressed=true]')?.focus({preventScroll:true})
 })
 const compactLabs=matchMedia('(max-width: 760px)')
@@ -694,6 +731,13 @@ async function boot(){
   window.addEventListener('storage',e=>{if(e.key===null||e.key===RESET||e.key?.startsWith(ROOT))sync()})
   window.addEventListener('pageshow',e=>{if(e.persisted)sync()})
   await app.querySelector('.map-window')?.mapReady
+  // Wait for the first usable map. Unsupported browsers, private storage
+  // limits and interrupted downloads must never hold up the boot screen.
+  if(document.documentElement.hasAttribute('data-offline')&&navigator.serviceWorker){
+    const register=()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{})
+    if(window.requestIdleCallback)window.requestIdleCallback(register,{timeout:5000})
+    else setTimeout(register,1000)
+  }
   splash.dataset.stage='ready'
   splash.style.pointerEvents='none'
   if(reduced()||!splash.animate)splash.remove()

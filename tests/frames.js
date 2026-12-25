@@ -42,7 +42,7 @@ try{
   await Promise.race([once(server.stdout,'data'),once(server,'exit').then(()=>{throw Error('Port 4173 is busy')})])
   browser=await chromium.launch(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{channel:'chrome'})
   for(const mobile of [false,true]){
-    const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1280,height:800},
+    const page=await browser.newPage({serviceWorkers:'block',viewport:mobile?{width:390,height:844}:{width:1280,height:800},
       isMobile:mobile,hasTouch:mobile,deviceScaleFactor:mobile?2:1,reducedMotion:'no-preference'})
     const errors=[]
     page.on('pageerror',e=>errors.push(e.message))

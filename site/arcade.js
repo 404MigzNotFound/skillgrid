@@ -53,7 +53,7 @@ const props={
 }
 export function board(path,n,tiers,levels,progress,times,locked,figure,streak){
   const rows=path.nodes.filter(item=>item.level===n.level)
-  const best=times.best(n.id),score=progress.scores[n.id],difficulty=levels.indexOf(n.level)+1
+  const difficulty=levels.indexOf(n.level)+1
   const chapter=String(rows.indexOf(n)+1).padStart(2,'0')
   return `<section class="arcade" aria-label="${path.title} labs">
     <div class="lab-index">
@@ -70,7 +70,13 @@ export function board(path,n,tiers,levels,progress,times,locked,figure,streak){
         }).join('')}</div>
       </details>
     </div>
-    <article class="labcard">
+    ${labCard(path,n,chapter,difficulty,progress,times,locked,figure,streak)}
+  </section>`
+}
+
+export function labCard(path,n,chapter,difficulty,progress,times,locked,figure,streak){
+  const best=times.best(n.id),score=progress.scores[n.id]
+  return `<article class="labcard">
       <div class="lab-number"><span>Lab ${chapter}</span><span class="stars" aria-label="Difficulty ${difficulty} of 4">${[1,2,3,4].map(k=>icon('star',15,k<=difficulty)).join('')}</span></div>
       <div class="lab-banner"><div><h2>${esc(n.title)}</h2>
       <div class="mission-flags"><small>Target · ${budget(n)}s</small>${progress.done.includes(n.id)?'<small>Mastered</small>':''}${streak>=2?'<small>Hot streak · '+streak+' days</small>':''}${best?'<small>Personal best</small>':''}</div></div>
@@ -85,6 +91,5 @@ export function board(path,n,tiers,levels,progress,times,locked,figure,streak){
       <div class="quest-link"><small>${progress.speed[n.id]?'Speed bonus earned · +'+progress.speed[n.id]+' XP':progress.done.includes(n.id)?'First timed clear · up to +15 XP':'Complete the quest to unlock speed XP.'}</small>
         <button data-open="${n.id}">${locked(n)?'Preview quest':score==null?'Start quest':'Review quest'} ${icon('right',17)}</button>
       </div>
-    </article>
-  </section>`
+    </article>`
 }

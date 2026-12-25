@@ -9,7 +9,7 @@ const data=prepare(JSON.parse(readFileSync('dist/data/roadmap.json','utf8')))
 const browser=await chromium.launch(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{channel:'chrome'})
 const out=process.env.CAPTURE
 if(out)mkdirSync(out,{recursive:true})
-const page=await browser.newPage({reducedMotion:'reduce',viewport:{width:1366,height:850}})
+const page=await browser.newPage({serviceWorkers:'block',reducedMotion:'reduce',viewport:{width:1366,height:850}})
 const errors=[]
 page.setDefaultTimeout(15000)
 page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
