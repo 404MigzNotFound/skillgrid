@@ -4,7 +4,7 @@ import {wireClimate} from './climate.js'
 import {atmosphere,focusSurface,mapBusy} from './world.js'
 import {prepareTabs} from './tabs.js'
 import {board,labCard,records,budget,seconds,stopwatch} from './arcade.js'
-import {trophies,vault,inspect} from './vault.js'
+import {trophies,vault,inspect,trackSeed} from './vault.js'
 import { accessible,progress } from './core.js'
 import {profilePanel} from './profile.js'
 import {SUPABASE_URL} from './config.js'
@@ -13,15 +13,19 @@ import {loadCourse,loadContent,needsContent,withContent} from './catalog.js'
 import {assessment} from './assessment.js'
 import {escapeText as esc,mount} from './widgets.js'
 import {icon} from './art.js'
-import {clearCombo,nextCombo,colors,milestones,soundButton,rank,crest,ring,celebrate,correct,retry,reduced} from './game.js'
+import {clearCombo,nextCombo,colors,milestones,soundButton,rank,crest,ring,celebrate,correct,retry,reduced,gardenXP,reviewRefill} from './game.js'
 import {mapView,wireMap,selectPin} from './map.js'
 import {mountFigure as mountPreview} from './figures.js'
-import {journal4,project,admitted,study,resetNumber,careers,careerMap,nextQuest,repairStep,reviewDate} from './journey.js'
+import {journal4,project,admitted,study,resetNumber,careers,careerMap,nextQuest,repairStep,reviewDate,mastery} from './journey.js'
 import {dayNumber} from './core.js'
 import {sprig} from './living.js'
 import {construct,newLandmark,raiseBuilding} from './scenery.js'
 let world,help=0,wrong=0
-const view=()=>project(data,p,world)
+const view=()=>{
+  const v=project(data,p,world)
+  v.extra=(v.extra||0)+gardenXP(world)
+  return v
+}
 const header=document.querySelector('#header'),app=document.querySelector('#app'),dialog=document.querySelector('dialog')
 let panel,storage,activeUser=null,misses=0
 let data,p,path,node,screen='map',list=false,store,attempt,stage='',labPassed=false,casePassed=false,trial,practiceOnly=false
@@ -600,6 +604,8 @@ function respond(el,key){
   const before=collection()
   if(!saveStep(node,'finish',attempt,misses)){sync();return}
   p=store.read();p.last=path.id;panel.pending()
+  const due=review&&mastery(world,node.id).due
+  const refilled=due&&due<=dayNumber()&&reviewRefill(world,dayNumber())
   const knowledge=study(world,node.id,!wrong&&!misses&&!help,wrong||Number(!!misses),help)
   world.set('fail.'+node.id,0)
   if(!review)world.set('date.'+node.id,dayNumber())
@@ -613,6 +619,8 @@ function respond(el,key){
   const last=path.nodes.every(done)
   stage='';labPassed=casePassed=false;route();render()
   const won=collection().filter((b,i)=>b.earned&&!before[i].earned)
+  const newSeeds=won.map(b=>b.seed)
+  if(!review&&path.nodes.filter(done).length===1)newSeeds.unshift(trackSeed(path))
   const milestone=won.find(b=>b.boss)
   const nextTier=levels()[levels().indexOf(node.level)+1]
   const unlock=nextTier&&current(path).level===nextTier
@@ -622,6 +630,8 @@ function respond(el,key){
     ${won.filter(b=>!b.boss).map(b=>`<strong class="new-trophy">${icon('trophy',20)} ${b.name} unlocked</strong>`).join('')}
     <h2>${review?'Correct!':'+'+node.xp+' XP'}</h2><p>${q.explanation}</p>
     <strong>${review?'Review recorded':'Mastery demonstrated · +3 Skill Coins'}</strong>
+    ${refilled?'<small>Zen Garden · Watering can refilled</small>':''}
+    ${newSeeds.length?'<button class="chip" data-g="hq" data-seed="'+newSeeds[0].id+'">New seed · '+esc(newSeeds[0].name)+(newSeeds.length>1?' +'+(newSeeds.length-1):'')+'</button>':''}
     <small>Knowledge review · ${reviewDate(knowledge.due)}</small>
     <small>Best quiz score · ${view().scores[node.id]} / 2 · Recall · ${knowledge.state}</small>
     ${companion('cheer',won.length?'A new trophy for the shelf!':'Nice work! Your island remembers.')}
@@ -653,7 +663,7 @@ document.addEventListener('click',e=>{
     const scope=world.scope
     import('./garden.js').then(({open})=>{
       if(scope!==world.scope)return
-      open(d.g||'settings',{data,j:world,p:view,path,node,modal,dialog,done,current,collection,go:(s,n,quick=false,guided=false)=>{
+      open(d.g||'settings',{data,j:world,p:view,path,node,modal,dialog,done,current,collection,seed:d.seed,go:(s,n,quick=false,guided=false)=>{
         dialog.close();dialog.replaceChildren();screen='map';select(s,n);render('tier');route(true)
         if(n){if(quick)training(n,'quick');else start(n,true,undefined,guided)}
       }})
