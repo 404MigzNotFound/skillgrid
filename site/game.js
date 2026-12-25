@@ -25,6 +25,32 @@ export function rank(level){
   const titles=['Novice Analyst','Field Analyst','Specialist','Senior Specialist','Lead Engineer','Systems Architect','Principal Architect']
   return titles[Math.min(titles.length-1,Math.floor((level-1)/5))]
 }
+// The same five-level boundaries drive the HUD title and Sprig's equipment.
+const gear=['Trail scarf','Scout satchel','Field goggles','Ranger cape','Brass headlamp','Sky compass','Summit crown']
+export function equipment(level,j){
+  const earned=Math.min(gear.length-1,Math.floor((level-1)/5))
+  const choice=j.get('step.sprig-kit',0)
+  const tier=choice?Math.min(earned,choice-1):earned
+  return {tier,earned,label:gear[tier],next:gear[earned+1],nextLevel:(earned+1)*5+1}
+}
+export function outfit(level,j){
+  const {tier,label}=equipment(level,j)
+  const fabric=['#bf522a','#277c65','#277799','#a9463a','#365d8c','#674d87','#26735c'][tier]
+  return `<svg class="sprig-kit" aria-hidden="true" viewBox="0 0 84 98" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none">
+   <title>${label}</title>
+   ${tier>=3?'<path d="M35 38Q25 54 24 66L33 62L39 44" fill="'+fabric+'" stroke="#503624"/>':''}
+   <path d="M33 36Q42 41 51 36L49 41L43 44L38 42L32 48L30 44L36 40Z" fill="${fabric}" stroke="#54372a" stroke-width=".9"/>
+   ${tier>=1?'<path d="M49 42L36 57" stroke="#88522c" stroke-width="2.2"/><rect x="31" y="54" width="9" height="8" rx="2" fill="#b87539" stroke="#623525"/><path d="M32 56L36 58L40 56" fill="none" stroke="#f5c579"/>':''}
+   ${tier>=2?'<g fill="#7cc9c7" stroke="#664329" stroke-width="1.6"><circle cx="38" cy="20" r="3.7"/><circle cx="46" cy="20" r="3.7"/></g>':''}
+   ${tier>=4?'<circle cx="42" cy="16" r="3.5" fill="#fff8c6" stroke="#c27a27" stroke-width="2"/>':''}
+   ${tier>=5?'<path d="M49 40l4 5-4 5-4-5Z" fill="#ffce64" stroke="#815125"/>':''}
+   ${tier===6?'<path d="M33 16L31 6L38 10L42 3L46 10L53 6L51 16Z" fill="#ffd568" stroke="#90541c"/>':''}
+  </svg>`
+}
+export function particles(count){
+  const quality=document.documentElement.dataset.quality
+  return Math.max(1,Math.round(count*(quality==='low'?.25:quality==='balanced'?.65:1)))
+}
 export function crest(level){
   return `<svg class="crest" viewBox="0 0 48 50" aria-hidden="true">
     <path fill="#b3782b" d="m4 7 20-4 20 4v22q-1 10-20 19Q5 39 4 29Z"/>
@@ -144,9 +170,10 @@ export function correct(target){
   // All rays originate at the check, with no viewport measurements.
   const rays=document.createElement('span')
   rays.className='sparks'
-  for(let i=0;i<10;i++){
+  const count=particles(10)
+  for(let i=0;i<count;i++){
     const ray=document.createElement('i')
-    ray.style.setProperty('--angle',i*36+12+'deg')
+    ray.style.setProperty('--angle',i*360/count+12+'deg')
     ray.style.setProperty('--reach',(i%2?37:52)+'px')
     rays.append(ray)
   }
@@ -169,8 +196,9 @@ export function celebrate(result,xp,boss,award='',beam=false){
   burst.className='burst'
   burst.innerHTML=`<b>${xp?'+'+xp+' XP':award}</b>`
   result.append(burst)
-  for(let i=0;i<(boss?46:24);i++){
-    const bit=document.createElement('i'),theta=Math.PI*2*i/24,r=65+Math.random()*145
+  const count=particles(boss?46:24)
+  for(let i=0;i<count;i++){
+    const bit=document.createElement('i'),theta=Math.PI*2*i/count,r=65+Math.random()*145
     burst.append(bit)
     const x=Math.cos(theta)*r,y=Math.sin(theta)*r*.64
     bit.animate([{transform:'scale(0)'},{opacity:1,transform:`translate(${x}px,${y}px) rotate(${theta}rad)`,offset:.45},

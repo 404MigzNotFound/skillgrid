@@ -5,7 +5,45 @@ import {random,tau} from './drawing.js'
 
 const wide=matchMedia('(min-width: 768px)')
 export const touchTablet=()=>wide.matches&&navigator.maxTouchPoints>0
-export const pixelRatio=(cap=2)=>Math.min(window.devicePixelRatio||1,cap,touchTablet()?1.5:2)
+const presets={low:1,balanced:1.5,high:2}
+const prefKey='skillgrid.graphics'
+let preference='auto',quality,slow=0,samples=0,lastChange=0
+try{
+  const stored=localStorage.getItem(prefKey)
+  if(Object.hasOwn(presets,stored))preference=stored
+}catch{}
+export const graphics=()=>({preference,quality})
+export const pixelRatio=(cap=2)=>Math.min(window.devicePixelRatio||1,cap,presets[quality]||2,touchTablet()?1.5:2)
+function suggested(){
+  const memory=navigator.deviceMemory??8,cores=navigator.hardwareConcurrency??8
+  return memory<=2||cores<=2?'low':memory<=4||cores<=4||touchTablet()?'balanced':'high'
+}
+function applyGraphics(next){
+  slow=samples=0
+  if(quality===next)return
+  quality=next
+  lastChange=performance.now()
+  document.documentElement.dataset.quality=next
+  tides()
+  for(const job of jobs.values())job.resize?.()
+  resumeClock()
+}
+export function setGraphics(mode){
+  preference=Object.hasOwn(presets,mode)?mode:'auto'
+  try{localStorage.setItem(prefKey,preference)}catch{}
+  applyGraphics(preference==='auto'?suggested():preference)
+}
+// Downshift only after sustained missed frames. A resize, an idle gap or a
+// single expensive terrain bake must not make the resolution oscillate.
+function sampleBudget(now,ms){
+  if(preference!=='auto'||dialog.open||mapBusy()||reduced()||now-lastChange<4000||ms<=0||ms>120)return
+  if(ms>24)slow++
+  if(++samples<120)return
+  const next=slow>36?(quality==='high'?'balanced':'low'):
+    slow<4&&now-lastChange>30000&&presets[quality]<presets[suggested()]?(quality==='low'?'balanced':'high'):quality
+  slow=samples=0
+  if(next!==quality)applyGraphics(next)
+}
 
 let gestureView
 export const mapBusy=()=>!!gestureView?.isConnected
@@ -51,6 +89,7 @@ function tick(now){
   frame=0
   if(document.hidden)return
   if(expanded&&!expanded.isConnected)expanded=null
+  if(previous)sampleBudget(now,now-previous)
   const dt=previous?Math.min(.055,(now-previous)/1000):0
   previous=now
   let repeat=false
@@ -64,8 +103,15 @@ function tick(now){
       job.dirty=false
       continue
     }
-    job.elapsed+=dt
-    job.draw(job.elapsed,dt)
+    // Keep idle scenery inexpensive without slowing labs or camera input.
+    let delta=dt
+    if(el.classList.contains('map-window')){
+      delta+=job.held||0
+      if(quality==='low'&&dt&&delta<.045&&!gestureView){job.held=delta;repeat=true;continue}
+      job.held=0
+    }
+    job.elapsed+=delta
+    job.draw(job.elapsed,delta)
     job.dirty=true
     repeat=true
   }
@@ -100,20 +146,25 @@ export function surface(canvas,draw,cap=1.5){
   const c=canvas.getContext('2d')
   if(!c)return
   let w,h
-  const resize=new ResizeObserver(([entry])=>{
+  function fit(){
+    if(!w||!h)return
     const d=pixelRatio(cap)
-    w=entry.contentRect.width;h=entry.contentRect.height
     canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)
     c.setTransform(d,0,0,d,0,0)
     refresh(canvas)
+  }
+  const resize=new ResizeObserver(([entry])=>{
+    w=entry.contentRect.width;h=entry.contentRect.height;fit()
   })
   resize.observe(canvas)
-  return animate(canvas,(time,dt)=>{
+  const job=animate(canvas,(time,dt)=>{
     if(!w||!h)return
     c.clearRect(0,0,w,h);c.save()
     draw(c,w,h,time,dt)
     c.restore()
   },()=>resize.disconnect())
+  job.resize=fit
+  return job
 }
 // Anchor deep water in screen space. The crests travel with the islands
 // using the existing camera matrix, including during animated glides.
@@ -244,6 +295,11 @@ function tides(){
   }
 }
 new ResizeObserver(tides).observe(sky)
+applyGraphics(preference==='auto'?suggested():preference)
+wide.addEventListener('change',()=>{
+  if(preference==='auto')applyGraphics(suggested())
+  tides()
+})
 const ripple=document.createElement('i')
 ripple.className='ripple'
 sky.parentElement.append(ripple)
@@ -324,3 +380,41 @@ document.addEventListener('pointerdown',e=>{
   }
   for(const name of ['lostpointercapture','pointerup','pointercancel'])card.addEventListener(name,release,options)
 },{passive:true})
+
+// These effects share the map's existing ink, panel and landscape palette.
+// The frozen gesture layer owns movement while the camera is being dragged.
+const effects=document.createElement('style')
+effects.textContent=`
+  @media(min-width:861px){
+    .workspace>.detail{min-height:0;max-height:calc(var(--screen) - var(--hud) - var(--safe-top) - var(--safe-bottom) - var(--dock));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+    .detail>.quest{margin-block:auto;flex:none}
+  }
+  .map-window .crew-member,.map-window .harbor-water,.map-window .land-shadow,
+  .map-window .compass-find,.map-window .site-build{position:absolute;pointer-events:none}
+  .map-window .crew-member{width:clamp(18px,4.5%,40px);translate:-50% -50%;animation:crew-tour 8s ease-in-out infinite alternate}
+  @keyframes crew-tour{0%,12%{transform:translate(-20%,0)}45%,63%{transform:translate(26%,-15%)}100%{transform:translate(48%,2%)}}
+  .map-window .land-shadow{width:17%;height:7%;transform-origin:left center;transform:rotate(17deg) skew(-15deg);background:radial-gradient(ellipse at 35% 50%,#20363455,transparent 68%)}
+  :root[data-theme=night] .land-shadow{transform:scaleX(-1.35) rotate(-12deg);background:radial-gradient(ellipse at 35% 50%,#08122e88,transparent 70%)}
+  .map-window .harbor-water{width:22%;translate:-50% -8%;overflow:visible}
+  .harbor-foam{opacity:.76;animation:harbor-wave 4s ease-in-out infinite alternate}
+  .harbor-glow{opacity:.38;animation:harbor-wave 2.6s ease-in-out -1s infinite alternate-reverse}
+  :root[data-theme=night] .harbor-glow{stroke:#bee7ff;opacity:.7}
+  @keyframes harbor-wave{to{transform:translate(4px,3px);opacity:.18}}
+  .map-window .landmark .compass-find{inset:auto 8% 12% auto;width:clamp(12px,16%,22px);height:auto;animation:find-spark 3.5s ease-in-out infinite}
+  .map-window .landmark:nth-of-type(odd) .compass-find{left:8%;right:auto}
+  @keyframes find-spark{50%{opacity:.45;transform:rotate(-18deg)}}
+  .map-window .site-build{inset:0;display:grid;align-items:end}
+  .site-build svg{width:100%}
+  .relic-note{position:absolute;z-index:3;bottom:25%;left:50%;translate:-50% 0;width:max-content;max-width:90%;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px 14px;text-align:center;pointer-events:none}
+  .map-window .mist i{mask-image:radial-gradient(ellipse 50% 50%,#000 58%,transparent 100%)}
+  :root[data-quality=low] :is(.mist i,.town-life *,.gulls,.breeze *,.sea>i,.scene .crew-member,.harbor-water *,.compass-find),
+  .district.offstage :is(.crew-member,.harbor-water *,.compass-find),
+  [data-gesturing] :is(.crew-member,.harbor-water *,.compass-find){animation-play-state:paused!important}
+  :root[data-quality=low] :is(.spark-batch,.breeze,.harbor-glow,.climate i:nth-child(n+3),.town-life span),
+  :root[data-quality=balanced] :is(.climate i:nth-child(n+6),.town-life span:nth-of-type(even)){display:none!important}
+  :root[data-quality=low] .mist{filter:none!important}
+  @media(prefers-reduced-motion:reduce){
+    .map-window :is(.crew-member,.harbor-water *,.compass-find){animation:none!important}
+  }
+`
+document.head.append(effects)

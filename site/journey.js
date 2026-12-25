@@ -197,3 +197,68 @@ export function admitted(path,n,p,j,levels){
  const passed=id=>p.done.includes(id)||!!j.get('pass.'+id)
  return passed(n.id)||n.requires.every(id=>passed(id)||tier>0&&path.nodes.some(x=>x.id===id&&levels.indexOf(x.level)>=0&&levels.indexOf(x.level)<tier))
 }
+
+// Roadmaps are views of real lessons. A shared foundation can count toward
+// several careers without issuing another pass or another XP award.
+export const careers=[
+ ['Security Engineer','cyber','net','Protect a service and keep its network available.'],
+ ['Cloud Architect','cloud','net','Design a resilient deployment from the network up.'],
+ ['Full-Stack Dev','software','cloud','Build a working application and ship it.'],
+ ['AI Engineer','ai','software','Train, evaluate and integrate a model.'],
+ ['Quant Trader','trade','ai','Test a simulated strategy and measure its risk.'],
+ ['Game Dev','game','software','Program a playable world and tune how it responds.'],
+ ['Audio Producer','music',null,'Build a musical arrangement from rhythm to harmony.']
+]
+export function careerMap(data,done,name){
+ const goal=careers.find(([title])=>title===name)
+ if(!goal)return
+ const [,main,support,description]=goal
+ const path=data.paths.find(s=>s.id===main)
+ const foundation=data.paths.find(s=>s.id===support)
+ const lessons=[...path.nodes,...(foundation?.nodes.filter(n=>n.level===data.levels[0])||[])]
+ const remaining=lessons.filter(n=>!done(n))
+ const count=lessons.length-remaining.length
+ return {name,description,path,foundation,lessons,count,remaining,percent:Math.floor(100*count/lessons.length)}
+}
+export function nextQuest(data,j,done,fallback,today=dayNumber()){
+ const goal=careerMap(data,done,j.get('career'))
+ const paths=goal?[goal.path,goal.foundation].filter(Boolean):[fallback]
+ const pool=goal?.lessons||fallback.nodes
+ const byId=new Map(pool.map(n=>[n.id,n]))
+ const recommend=(n,reason)=>({n,path:paths.find(s=>s.nodes.includes(n)),reason})
+ for(const key of j.keys('step.repair-')){
+  const n=byId.get(key.slice('step.repair-'.length))
+  if(n&&j.get(key))return recommend(n,'Finish your practice loop.')
+ }
+ // Only inspect recorded concepts, even on the first visit to a long path.
+ const studied=new Set(j.keys('skill.').map(k=>k.split('.')[1]))
+ const due=[]
+ for(const id of studied){
+  const n=byId.get(id)
+  if(!n||!done(n))continue
+  const m=mastery(j,id,today)
+  if(m.due&&m.due<=today)due.push({n,priority:m.score+5*j.get('confidence.'+id,1)-2*(today-m.due)})
+ }
+ if(due.length){
+  due.sort((a,b)=>a.priority-b.priority)
+  return recommend(due[0].n,'Scheduled knowledge review')
+ }
+ const available=paths.map(s=>{
+  const level=j.get('place.'+s.id,0)
+  const inScope=n=>byId.has(n.id)&&!done(n)
+  return s.nodes.find(n=>inScope(n)&&data.levels.indexOf(n.level)>=level)||s.nodes.find(inScope)
+ }).filter(Boolean)
+ if(!available.length)return
+ const weak=available.find(n=>j.get('fail.'+n.id)||studied.has(n.id)&&mastery(j,n.id,today).miss)
+ return recommend(weak||available[0],weak?'Practice a concept you missed.':goal?'Next step toward '+goal.name:'Continue your learning path.')
+}
+
+// Quiz checkpoints belong to SG1. A separate SG4 step keeps a failed
+// mastery check from becoming a shortcut on reload. Values 1 and 2 select
+// a transfer case, 3 requires a fresh practical, 0 clears the detour.
+export function repairStep(j,id,value){
+ const key='step.repair-'+id
+ if(value!==undefined&&(value||j.get(key)))j.set(key,value)
+ return j.get(key,0)
+}
+export const reviewDate=day=>new Date(day*86400000).toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'})

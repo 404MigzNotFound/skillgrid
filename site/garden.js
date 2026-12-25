@@ -1,13 +1,16 @@
 import {needsContent,withContent} from './catalog.js'
-import {dayNumber} from './core.js'
+import {dayNumber,progress} from './core.js'
 import {escapeText as esc} from './widgets.js'
-import {mastery,study} from './journey.js'
+import {mastery,study,careerMap,careers,nextQuest,reviewDate} from './journey.js'
 import {sprig} from './living.js'
-import {cases,tracks} from './cases.js'
+import {cases,tracks,phoenixProgress,restoreDistrict,defaults} from './cases.js'
 import {missionList,play,bosses,career,paths} from './missions.js'
 import {island} from './island.js'
 import {portfolio} from './portfolio.js'
 import {sandbox} from './free.js'
+import {graphics,setGraphics} from './world.js'
+import {campus,raiseBuilding} from './scenery.js'
+import {equipment,outfit,rank} from './game.js'
 
 const events=['Cyber Defense Week','Network Recovery Week','Market Simulation Week','AI Research Week','Music Theory Challenge','Debugging Festival','Physics Playground','Cloud Rescue Challenge']
 export const week=d=>Math.floor((d-4)/7)
@@ -37,7 +40,7 @@ function radar(c,s){
  <details><summary>How progress is measured</summary><p>Each lesson tracks its own concept. Independent retrieval, practical work and successful days build mastery. Mistakes or hints bring review back tomorrow. Clean recalls extend it to 3, 7, 14, 30 and 60 days. Speed has no effect. Older completions keep their XP and start without an accuracy history.</p></details>
  <h3>${s.title}</h3><div>${s.nodes.map(n=>{
  const m=mastery(j,n.id)
- return `<div class="trail-row"><span><b>${esc(n.title)}</b><br><small>${m.count?m.state+' · '+m.accuracy+'% independent · '+m.miss+' misses · '+m.hints+' hints · '+m.practice+' practical':done(n)?'Completed · review to measure':'Unfamiliar'}</small></span>${button('review',done(n)?'Review':'Practice',n.id)}</div>`}).join('')}</div>`,{
+ return `<div class="trail-row"><span><b>${esc(n.title)}</b><br><small>${m.count?m.state+' · Review '+reviewDate(m.due)+' · '+m.accuracy+'% independent · '+m.miss+' misses · '+m.hints+' hints · '+m.practice+' practical':done(n)?'Completed · review to measure':'Unfamiliar'}</small></span>${button('review',done(n)?'Review':'Practice',n.id)}</div>`}).join('')}</div>`,{
  track:id=>radar(c,data.paths.find(p=>p.id===id)),place:()=>placement(c,s),next:()=>next(c,s),review:id=>go(s,s.nodes.find(n=>n.id===id))})
 }
 function loadReview(c,n,show){
@@ -76,14 +79,16 @@ function placement(c,s){
 }
 function next(c,s){
  const {current,button,go,page,j}=c
+ const pick=nextQuest(c.data,j,c.done,s)
  const n=current(s),weak=recommendations(c,s)[0],path=paths.find(p=>p[0]===j.get('career'))
  const item=(label,text,act)=>`<div class="trail-row"><span><b>${esc(label)}</b><br><small>${text}</small></span>${button(act,'Open')}</div>`
  page('Recommended next',`${j.get('sprig','always')==='always'?'<div class="field-note">'+sprig('wave')+'Tap the island to walk with Sprig. Choose a quest flag to try its sandbox.</div>':''}
- ${item(n.title,'Continue your '+n.level+' route.','resume')}
+ ${pick?item(pick.n.title,pick.reason,'personal'):item(n.title,'Review your '+n.level+' route.','resume')}
+ ${item(j.get('career','Career roadmaps'),'See remaining quests or take a short assessment.','goals')}
  ${item(weak.n.title,weak.m.due&&weak.m.due<=dayNumber()?'Due for recall.':weak.m.count?'Build independent recall here.':'Establish your first practice result.','review')}
  ${item('Short challenge','Practice a skill with no quest penalty.','short')}
- ${item(path?.[0]||'Choose a career','Connect skills across three disciplines.','career')}
- ${button('place','Check my starting level')}`,{resume:()=>go(s,n),review:()=>go(s,weak.n),short:()=>go(s,n,true),career:()=>career(c),place:()=>placement(c,s)})
+ ${item(path?.[0]||'Milestone paths','Connect skills across three disciplines.','career')}
+ ${button('place','Check my starting level')}`,{personal:()=>questCard(c,pick),goals:()=>roadmaps(c),resume:()=>go(s,n),review:()=>go(s,weak.n),short:()=>go(s,n,true),career:()=>career(c),place:()=>placement(c,s)})
 }
 function daily(c){
  const {j,path,page,button,current,data}=c,d=dayNumber(),w=week(d),event=w%8,s=path
@@ -126,14 +131,24 @@ export function reward(j,d,i){
 }
 function settings(c){
  const {j,page,button}=c
+ const {preference,quality}=graphics()
  const select=(key,title,opts,base)=>`<label>${title}<select data-setting="${key}">${Object.entries(opts).map(([v,label])=>`<option value="${v}" ${String(j.get(key,base))===v?'selected':''}>${label}</option>`).join('')}</select></label>`
- page('Island settings',`<label>Display name<input maxlength="32" data-setting="name" value="${esc(j.get('name','Explorer'))}"></label>
+ page('Island settings',`<div class="eyeline">Skillgrid 5.0 · Adventure</div><label>Display name<input maxlength="32" data-setting="name" value="${esc(j.get('name','Explorer'))}"></label>
+ <label>Graphics quality<select data-setting="graphics">${['auto','low','balanced','high'].map((id,i)=>`<option value="${id}" ${preference===id?'selected':''}>${['Automatic','Low','Balanced','High'][i]}</option>`).join('')}</select></label>
+ <small data-quality-note>Current quality · ${quality}. This setting stays on this device.</small>
  ${select('sprig','Sprig',{always:'Always visible',hints:'Hints only',hidden:'Hidden'},'always')}
  ${select('weather','Environmental effects',{auto:'Local weather or timed cycle',clear:'Clear',mist:'Mist',drizzle:'Drizzle',snow:'Snow',calm:'Lighting only',rain:'Soft rain',leaves:'Drifting leaves',flies:'Fireflies',off:'Off'},'auto')}
  <small>Auto uses your approximate location with permission. Without it, the weather changes every four minutes. Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>.</small>
  ${select('shield','Streak protection',{0:'Off',1:'Bridge one missed day'},0)}
  <p>Changes apply on return. Your display name appears on local exports.</p>${button('back','Done')}`,{back:()=>c.dialog.querySelector('[data-action=close]').click()},root=>{
-  root.onchange=e=>{const k=e.target.dataset.setting;if(k)j.set(k,k==='shield'?+e.target.value:e.target.value.replace(/[<>]/g,'').trim()||'Explorer')}
+  root.onchange=e=>{
+   const k=e.target.dataset.setting
+   if(k==='graphics'){
+    setGraphics(e.target.value)
+    root.querySelector('[data-quality-note]').textContent='Current quality · '+graphics().quality+'. This setting stays on this device.'
+    return
+   }
+   if(k)j.set(k,k==='shield'?+e.target.value:e.target.value.replace(/[<>]/g,'').trim()||'Explorer')}
  })
 }
 export function open(id,ctx){
@@ -144,6 +159,172 @@ export function open(id,ctx){
    root.onclick=e=>{const b=e.target.closest('[data-do]');if(b&&root.contains(b))actions[b.dataset.do]?.(b.dataset.val,b,root)}
    init?.(root)
   }}
- const actions={next:()=>next(c,c.path),radar:()=>radar(c,c.path),settings:()=>settings(c),daily:()=>daily(c),missions:()=>missionList(c),bosses:()=>bosses(c),career:()=>career(c),island:()=>island(c),portfolio:()=>portfolio(c),sandbox:()=>sandbox(c)}
+ const actions={next:()=>next(c,c.path),radar:()=>radar(c,c.path),settings:()=>settings(c),daily:()=>daily(c),missions:()=>missionList(c),bosses:()=>bosses(c),career:()=>career(c),island:()=>headquarters(c),goals:()=>roadmaps(c),phoenix:()=>city(c),portfolio:()=>portfolio(c),sandbox:()=>sandbox(c)}
  actions[id]?.()
+}
+
+function guideCard(c,words,pose='wave'){
+ return `<div class="field-note">${c.j.get('sprig','always')==='always'?sprig(pose):''}<span>${esc(words)}</span></div>`
+}
+function skipTour(c){
+ c.j.set('date.sprig-intro',dayNumber())
+ c.dialog.querySelector('[data-action=close]').click()
+}
+function roadmaps(c,name=c.j.get('career')){
+ const {j,page,button,data,done}=c
+ const routes=careers.map(([title])=>careerMap(data,done,title))
+ const route=routes.find(r=>r.name===name)||routes[0]
+ const primary=route.path
+ page('Career roadmaps',`${guideCard(c,'Pick a goal. I’ll find a starting quest and bring back skills when they’re due for review.')}
+ <div class="garden-controls">${routes.map(r=>button('goal',r.name+' · '+r.percent+'%',r.name,route===r)).join('')}</div>
+ <h3>${route.name}</h3><p>${route.description}</p>
+ <progress value="${route.count}" max="${route.lessons.length}" aria-label="${route.name} progress"></progress>
+ <p>${route.count} / ${route.lessons.length} complete · ${route.remaining.length} remaining</p>
+ <div class="garden-controls">${button('assess','Take skill assessment')}${button('follow','Follow this roadmap')}${button('skip','Skip')}</div>
+ ${[primary,route.foundation].filter(Boolean).map(s=>{
+  const list=route.remaining.filter(n=>s.nodes.includes(n))
+  return `<details><summary>${s.title}${s!==primary?' foundations':''} · ${list.length} remaining</summary><ol>${list.map(n=>'<li>'+esc(n.title)+'</li>').join('')}</ol></details>`
+ }).join('')}${button('legacy','View milestone paths')}`,{
+  goal:title=>roadmaps(c,title),assess:()=>assessmentTour(c,route.name),legacy:()=>career(c),skip:()=>skipTour(c),
+  follow:()=>{j.set('career',route.name);questCard(c,nextQuest(data,j,done,primary))}
+ })
+}
+function questCard(c,pick,summary=''){
+ const {page,button,j}=c
+ if(!pick)return page('Roadmap complete',`${guideCard(c,'All your quests are complete. Come back for scheduled reviews or choose another career.','cheer')}${button('goals','Choose a new goal')}`,{goals:()=>roadmaps(c)})
+ const {path,n,reason}=pick
+ const m=mastery(j,n.id)
+ page('Personalized quest',`${guideCard(c,summary||reason,'point')}
+  <div class="garden-card"><small>${path.title} · ${n.level} · ${n.minutes} min</small><h3>${esc(n.title)}</h3><p>${esc(n.summary)}</p>
+  ${m.miss?'<p>Focus on the worked example before trying the lab.</p>':''}
+  ${c.done(n)&&m.due?'<small>Recall scheduled for '+reviewDate(m.due)+'</small>':''}</div>
+  <p>Explore the lesson, complete the lab and apply what you learned to a new case.</p>
+  <div class="garden-controls">${button('start',c.done(n)?'Start review':'Start personalized quest')}${button('skip','Skip')}</div>`,{
+   start:()=>{j.set('date.sprig-intro',dayNumber());c.go(path,n,false,true)},skip:()=>skipTour(c)
+  })
+}
+function assessmentTour(c,name){
+ const {j,page,button,data,done}=c
+ const goal=careerMap(data,done,name)
+ if(!goal)return roadmaps(c)
+ const main=goal.path,support=goal.foundation
+ const samples=[main.nodes[0],(support||main).nodes[support?0:1],main.nodes[support?1:2]]
+ let at=0,score=0
+ const scope=j.scope
+ function ask(){
+  if(j.scope!==scope)return
+  const n=samples[at]
+  if(needsContent(n))return loadReview(c,n,ask)
+  const q=n.quizzes[0]
+  page('Skill assessment',`<small>${name} · ${at+1} of ${samples.length}</small>
+   ${guideCard(c,'Try your best. This check helps me choose your first quest. Your XP stays the same.')}
+   <h3>${esc(q.question)}</h3><div class="stack answers">${q.choices.map((v,i)=>button('pick',v,i)).join('')}</div>
+   <p role="status"></p><div class="garden-controls">${button('skip','Skip')}</div>`,{
+    pick:(v,el,root)=>{
+     if(j.scope!==scope||el.disabled)return
+     const ok=Number(v)===q.answer
+     if(ok)score++
+     study(j,n.id,ok,ok?0:1,0,false)
+     for(const b of root.querySelectorAll('[data-do=pick]'))b.disabled=true
+     root.querySelector('[role=status]').textContent=ok?q.explanation:q.hints[+v]
+     root.querySelector('.garden-controls').insertAdjacentHTML('afterbegin',button('next',at===2?'See my first quest':'Next question'))
+     root.querySelector('[data-do=next]').focus()
+    },skip:()=>skipTour(c),next:()=>{
+     if(++at<samples.length)return ask()
+     j.set('career',name)
+     j.set('date.sprig-intro',dayNumber())
+     const pick=nextQuest(data,j,done,main)
+     questCard(c,pick,score+' / 3 correct. '+(score===3?'Let’s put your knowledge to work.':pick?.reason||'Good practice.'))
+    }})
+ }
+ ask()
+}
+
+const wings=[
+ ['net','Server Room'],['cyber','Security Operations Center (SOC)'],['music','Recording Studio'],
+ ['ai','Robotics Lab'],['game','Retro Arcade'],['software','Dev Command Deck'],
+ ['cloud','Dev Command Deck · Cloud'],['trade','Trading Terminal']
+]
+function headquarters(c){
+ const {data,done,j}=c
+ const lots=wings.map(([id,name])=>{
+  const s=data.paths.find(path=>path.id===id)
+  const count=s.nodes.filter(done).length
+  const level=count===s.nodes.length?3:count>=Math.ceil(s.nodes.length/2)?2:count>=2?1:0
+  return [id,name,level,count,s.nodes.length]
+ })
+ const {level}=progress(data,c.p())
+ const completed=lots.filter(x=>x[2]).length
+ const wardrobe=()=>{
+  const gear=equipment(level,j)
+  return `${j.get('sprig','always')==='always'?`<div class="field-note"><div style="position:relative;flex:none;width:58px;aspect-ratio:6/7">${sprig('wave')}${outfit(level,j)}</div><span>Sprig · ${gear.label}<br><small>${rank(level)}${gear.next?' · '+gear.next+' at level '+gear.nextLevel:' · Full kit earned'}</small></span></div>`:''}
+   ${gear.earned?`<div class="garden-controls">${['Wear latest rank','Scarf','Satchel','Goggles'].slice(0,gear.earned+1).map((name,i)=>`<button type="button" data-gear="${i}" aria-pressed="${j.get('step.sprig-kit',0)===i}">${name}</button>`).join('')}</div>`:''}`
+ }
+ const summary=`<div class="garden-card">
+   <div class="eyeline">Personal Headquarters · ${completed}/8 wings · ${j.keys('date.relic-').length}/32 compasses</div>
+   ${campus(lots,'Headquarters, '+completed+' of 8 wings built')}
+   <details><summary>Wings and upgrades</summary><p>Complete two lessons in a track to open its wing. It grows at halfway and again when you finish the track.</p>
+   ${lots.map(([id,name,tier,count,total])=>`<div class="trail-row"><span><b>${name}</b><br><small>${data.paths.find(s=>s.id===id).title} · ${count}/${total}</small></span>${['Planned','Open','Expanded','Complete'][tier]}</div>`).join('')}
+   <p>One landmark in each tier hides a compass. Look for a glint near a building and tap it.</p></details>
+   <div data-wardrobe>${wardrobe()}</div>
+  </div><h3>Island grounds</h3><p>Earn 3 Skill Coins per new lesson. Choose a cosmetic from Inventory, then tap a free plot.</p>`
+ // Keep the existing editor, inventory ledger, undo stack and layout encoding.
+ island({...c,page(title,body,actions,init){
+  c.page(title,summary+body,actions,root=>{
+   init?.(root)
+   const rack=root.querySelector('[data-wardrobe]')
+   rack.onclick=e=>{
+    const b=e.target.closest('[data-gear]')
+    if(!b)return
+    e.stopPropagation()
+    const v=+b.dataset.gear
+    if(v>equipment(level,j).earned)return
+    j.set('step.sprig-kit',v)
+    rack.innerHTML=wardrobe()
+    rack.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})
+   }
+  })
+ }})
+}
+
+function city(c,latest=-1){
+ const {j,page,button}=c
+ const {phases,active,count}=phoenixProgress(j)
+ const lots=phases.map(p=>[cases[p.ids[0]].track,p.title,Number(p.complete)*2])
+ lots.push(['software','Planning office',count>=3?1:0],['music','Music hall',count===6?2:0])
+ page('Project Phoenix — Rebuild a Digital City',`<div class="eyeline">Global Expedition · ${count}/6 phases</div>
+ ${campus(lots,'Project Phoenix, '+count+' phases restored',latest)}
+ ${active?`<div class="garden-card"><small>Phase ${active.index+1}</small><h3>${active.title}</h3><p>${active.story}</p>
+ ${button('launch','Begin · '+cases[active.remaining[0]].title)}</div>`:guideCard(c,'Every district is running. The dispatch office, cloud service and music hall are back online!','cheer')}
+ ${phases.map(p=>`<div class="trail-row"><span>${p.index+1} · ${p.title}</span><small>${p.complete?'Restored':p===active?(p.ids.length-p.remaining.length)+' / '+p.ids.length+' missions':'Locked'}</small></div>`).join('')}
+ ${button('home','Personal Headquarters')}`,{
+  launch:()=>mission(c),home:()=>headquarters(c)
+ },raiseBuilding)
+}
+function mission(c){
+ const {page,button,j}=c,phase=phoenixProgress(j).active
+ if(!phase)return city(c)
+ const id=phase.remaining[0],model=cases[id],values=defaults(model),scope=j.scope
+ const controls=model.controls.map(([label,val,options,min=0],i)=>{
+  const field=Array.isArray(options)?
+   `<select data-input="${i}">${options.map((o,k)=>`<option value="${k}" ${k===val?'selected':''}>${esc(o)}</option>`).join('')}</select>`:
+   `<input data-input="${i}" type="range" min="${min}" max="${options}" value="${val}"><output>${val}</output>`
+  return '<label>'+esc(label)+field+'</label>'
+ }).join('')
+ page(phase.title,`<small>Project Phoenix · Phase ${phase.index+1} / 6</small><h3>${esc(model.title)}</h3><p>${esc(model.story)}</p>
+ ${controls}<div role="status"></div><div class="garden-controls">${button('check','Test solution')}${button('city','Back to city')}</div>`,{
+  city:()=>city(c),check:(_v,_el,root)=>{
+   if(j.scope!==scope)return
+   if(restoreDistrict(j,phase.index,id,values,dayNumber()))return city(c,phase.remaining.length===1?phase.index:-1)
+   const feedback=model.run(values).filter(r=>!r.ok)
+   root.querySelector('[role=status]').innerHTML=feedback.map(r=>'<p>'+esc(r.label)+' · '+esc(r.report)+'</p>').join('')+guideCard(c,model.hint,'think')
+  }
+ },root=>{
+  root.oninput=e=>{
+   const el=e.target
+   if(!el.hasAttribute('data-input'))return
+   values[+el.dataset.input]=Number(el.value)
+   if(el.nextElementSibling)el.nextElementSibling.textContent=el.value
+  }
+ })
 }
