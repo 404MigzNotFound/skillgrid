@@ -1,9 +1,9 @@
 /* The same local forecast drives both horizons. No water, foam, surface
    mist or celestial effects spill into the list, labs or other maps. */
-body:is([data-region=game],[data-region=cloud]):has(.map-window) :is(#sky,.seascape,.last-tide,.sea>.ripple),
+body:is([data-region=game],[data-region=cloud]):has(.map-window) .sea:not([data-coast]) :is(#sky,.seascape,.last-tide,.ripple),
 body:is([data-region=game],[data-region=cloud]) .map-window .canvas:before,
 body:is([data-region=game],[data-region=cloud]) .map-window .islet:after{display:none}
-body[data-region=game]:has(.map-window) .sea:after{display:none}
+body[data-region=game]:has(.map-window) .sea:not([data-coast]):after{display:none}
 .horizon{display:none;position:absolute;inset:0;overflow:hidden;pointer-events:none}
 body:has(.map-window) .horizon{display:block}
 .horizon>*{position:absolute;pointer-events:none}

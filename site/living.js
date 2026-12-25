@@ -212,19 +212,23 @@ function traveler(view,el,key,earned,focus,follow,islands){
   if(focus&&!reduced())a.arrival=post
   else delete a.arrival
  }
- return {frame,measure,a,select}
+ function dispose(){
+  // A new map can rebind the same actor before the old view is cleaned up.
+  if(a.canvas===canvas)a.canvas=a.ring=null
+ }
+ return {frame,measure,a,select,dispose}
 }
-export function arrive(view,id,focus,camera,follow){
+export function arrive(view,id,focus,camera,follow,initial){
  const land=view.querySelector('.active'),el=land.querySelector('.path-guide'),key=id+view.dataset.region
  const count=land.querySelectorAll('.node.done').length
  const open=last?.key===key&&count>last.count
- const islands=archipelago(view,id,reduced,refresh)
+ const islands=archipelago(view,id,reduced,refresh,initial)
  const walker=el?traveler(view,el,id,open,focus,follow,islands):null
  if(!walker){actor=null;islands.interactions(null)}
  // Above the cloud line and in orbit, the horizon interprets the
  // forecast. Inherit the live lighting clock without surface precipitation.
  const high=id==='cloud'||id==='game'
- const effects=weatherPass(view,high?Object.assign(Object.create(sky),{weather:'calm'}):sky)
+ const effects=weatherPass(view,high?Object.assign(Object.create(sky),{weather:'calm'}):sky,initial)
  // Promote all three surfaces immediately, but retain the sharper buffers
  // through a pinch, the camera glide and closely spaced wheel events.
  let hiRes=false,settle,measuredWidth,lastZoom
@@ -249,9 +253,9 @@ export function arrive(view,id,focus,camera,follow){
   light.condition=sky.weather
   islands.paint(walker?.a,dt,t,light,hiRes)
  }
- measure(camera.z,camera.x,undefined,undefined,camera.y)
+ measure(camera.z,camera.x,initial.width,initial.isletWidth,camera.y)
  frame(0,0)
- animate(view,frame,()=>{clearTimeout(settle);islands.dispose();effects.dispose()})
+ animate(view,frame,()=>{clearTimeout(settle);islands.dispose();effects.dispose();walker?.dispose()})
  if(open&&!reduced()){
   land.classList.add('unveiling')
   const newNode=land.querySelector('.node.ready')||land.querySelector('.boss')

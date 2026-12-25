@@ -1,3 +1,4 @@
+import {nextSky,finishSky} from './horizons.js'
 import {ambientRegions} from './regions.js'
 import {waterMotion} from './water-motion.js'
 import {drawing,random,iso,tone,tau,slope} from './drawing.js'
@@ -243,43 +244,54 @@ export function model(source,tier,id,scale){
  }
  // Each prop has its own transparent bitmap and foot pivot. Flatten a
  // silhouette in the sun direction and add a smaller contact shadow.
- function prop(u,v,w,h,r,paint,kind,index){
+ // Only explicitly identical props share pixels. All positions, shadows,
+ // occlusion and animation states remain independent. This temporary atlas
+ // never spans themes, tiers or resolution changes.
+ const sprites=new Map()
+ function prop(u,v,w,h,r,paint,kind,index,key){
   const [px,py]=project(u,v),x=px*10,y=py*8
   const top=y-h,left=x-w/2,height=h+Math.ceil(r*.65)+4
-  const layer=canvas(w,height,scale)
-  layer.translate(w/2,h)
-  const pen=drawing(layer)
-  if(index!==undefined)pen.panes=[]
-  paint(pen)
-  const bitmap=layer.canvas
-  const mask=canvas(w,height,.5)
-  mask.drawImage(bitmap,0,0,w,height)
-  if(index!==undefined||kind===plan.center){
-   mask.save()
-   mask.translate(w/2,h)
-   if(index!==undefined)mask.scale(...footprint(plan,index,kind))
-   if(realm)motion(drawing(mask),{kind,index,phase:0},null,id,plan.center,tier)
-   else if(!mechanism(drawing(mask),{kind,index,phase:0},null,0,0,id))details(drawing(mask),{kind,phase:0},null)
-   mask.restore()
+  const sprite=key&&sprites.get(key)
+  const {bitmap,mask,silhouette,panes,roof}=sprite||bake()
+  function bake(){
+   const layer=canvas(w,height,scale)
+   layer.translate(w/2,h)
+   const pen=drawing(layer)
+   if(index!==undefined)pen.panes=[]
+   paint(pen)
+   const bitmap=layer.canvas
+   const mask=canvas(w,height,.5)
+   mask.drawImage(bitmap,0,0,w,height)
+   if(index!==undefined||kind===plan.center){
+    mask.save()
+    mask.translate(w/2,h)
+    if(index!==undefined)mask.scale(...footprint(plan,index,kind))
+    if(realm)motion(drawing(mask),{kind,index,phase:0},null,id,plan.center,tier)
+    else if(!mechanism(drawing(mask),{kind,index,phase:0},null,0,0,id))details(drawing(mask),{kind,phase:0},null)
+    mask.restore()
+   }
+   mask.globalCompositeOperation='source-in'
+   mask.fillStyle='#382c22'
+   mask.fillRect(0,0,w,height)
+   // Only alpha participates in hit testing and depth. Keep it lossless
+   // at the same sample pitch, without retaining or transferring RGB.
+   const mw=mask.canvas.width,mh=mask.canvas.height
+   const rgba=mask.getImageData(0,0,mw,mh).data
+   const alpha=new Uint8Array(mw*mh)
+   for(let i=0;i<alpha.length;i++)alpha[i]=rgba[i*4+3]
+   const silhouette={width:mw,height:mh,data:alpha}
+   const result={bitmap,mask:mask.canvas,silhouette,panes:pen.panes,roof:pen.roof}
+   if(key)sprites.set(key,result)
+   return result
   }
-  mask.globalCompositeOperation='source-in'
-  mask.fillStyle='#382c22'
-  mask.fillRect(0,0,w,height)
-  // Only alpha participates in hit testing and depth. Keep it lossless
-  // at the same sample pitch, without retaining or transferring RGB.
-  const mw=mask.canvas.width,mh=mask.canvas.height
-  const rgba=mask.getImageData(0,0,mw,mh).data
-  const alpha=new Uint8Array(mw*mh)
-  for(let i=0;i<alpha.length;i++)alpha[i]=rgba[i*4+3]
-  const silhouette={width:mw,height:mh,data:alpha}
   floor.save()
   floor.translate(x,y);floor.transform(1,0,-.52,.22,0,0)
   floor.globalAlpha=.23
-  floor.drawImage(mask.canvas,-w/2,-h,w,height)
+  floor.drawImage(mask,-w/2,-h,w,height)
   floor.restore()
   base.glow(x,y,r*1.4,r*.69,'#44342088')
   base.glow(x,y,r*.82,r*.41,'#3d2f21a6')
-  objects.push({bitmap,panes:pen.panes,roof:pen.roof,x,y,lean:0,phase:(x*.017+y*.038+tier*2.12)%tau,w,height,left,top,r,silhouette,alpha:1,kind,index,elapsed:Infinity,fade:!!realm||index!==undefined||kind==='tree'||kind==='pylon'||kind===plan.center})
+  objects.push({bitmap,panes,roof,x,y,lean:0,phase:(x*.017+y*.038+tier*2.12)%tau,w,height,left,top,r,silhouette,alpha:1,kind,index,elapsed:Infinity,fade:!!realm||index!==undefined||kind==='tree'||kind==='pylon'||kind===plan.center})
  }
  // Keep footprints in the four beds. Small props are anchored beside the
  // sidewalk, leaving the centerline free even at the corners.
@@ -336,15 +348,15 @@ export function model(source,tier,id,scale){
     coastalTree(d,id,i+67*tier)
    },id==='ai'||id==='software'?'pylon':'tree')
   })
-  place(5,.69,p=>p.clearance<1.48&&!p.obscures,({u,v})=>prop(u,v,24,91,10,id==='ai'?lightPost:lamp,'lamp'))
-  if(id!=='ai')place(3,1.02,p=>p.clearance<1.85&&!p.verge,({u,v})=>prop(u,v,68,50,29,bench,'bench'))
-  place(id==='ai'?6:11,.49,p=>!p.verge&&p.clearance>1.18,({u,v})=>prop(u,v,48,34,18,d=>verge(d,id),id==='ai'?'pylon':'bush'))
+  place(5,.69,p=>p.clearance<1.48&&!p.obscures,({u,v})=>prop(u,v,24,91,10,id==='ai'?lightPost:lamp,'lamp',undefined,'lamp'))
+  if(id!=='ai')place(3,1.02,p=>p.clearance<1.85&&!p.verge,({u,v})=>prop(u,v,68,50,29,bench,'bench',undefined,'bench'))
+  place(id==='ai'?6:11,.49,p=>!p.verge&&p.clearance>1.18,({u,v})=>prop(u,v,48,34,18,d=>verge(d,id),id==='ai'?'pylon':'bush',undefined,'verge'))
   if(id!=='ai')place(8,.68,p=>p.verge&&Math.abs(p.x)<8,({u,v})=>{
    const end=plan.land(u+1,v)?1:-1
    prop(u,v,44,39,19,d=>{
     for(const h of [8,17])d.beam([-16*end,-9-h],[16*end,9-h],3,wood)
     d.drum(0,0,4,4,23,iron);d.drum(0,-22,4,4,3,'#dbaf68')
-   },'fence')
+   },'fence',undefined,'fence'+end)
   })
   prop(plan.u,plan.v,100,105,34,plan.center==='fountain'?basin:d=>monument(d,plan.center),plan.center)
  }
@@ -617,27 +629,34 @@ function freeBitmap(image){
 function release(scene){
  if(!scene)return
  freeBitmap(scene.floor);freeBitmap(scene.dark)
- for(const o of [...scene.objects,...scene.rails]){
-  freeBitmap(o.bitmap);freeBitmap(o.dark)
- }
+ const images=new Set()
+ for(const o of [...scene.objects,...scene.rails]){images.add(o.bitmap);images.add(o.dark)}
+ for(const image of images)freeBitmap(image)
 }
 // Keep at most one recent tier for a quick track reversal. Count both
 // exposures and hit masks. Never retain DOM, output canvases or workers.
 function footprintBytes(scene){
- const rgba=image=>image?image.width*image.height*4:0
+ const seen=new Set()
+ function rgba(image){
+  if(!image||seen.has(image))return 0
+  seen.add(image)
+  return image.byteLength??image.width*image.height*4
+ }
  let bytes=rgba(scene.floor)+rgba(scene.dark)
  for(const o of [...scene.objects,...scene.rails]){
-  bytes+=rgba(o.bitmap)+rgba(o.dark)+(o.silhouette?.data.byteLength||0)
+  bytes+=rgba(o.bitmap)+rgba(o.dark)+rgba(o.silhouette?.data)
  }
  return bytes
 }
 function releaseNight(scene){
  freeBitmap(scene.dark)
  scene.dark=null
+ const images=new Set()
  for(const o of [...scene.objects,...scene.rails]){
-  freeBitmap(o.dark)
+  images.add(o.dark)
   o.dark=null
  }
+ for(const image of images)freeBitmap(image)
 }
 let parked,expiry
 function forget(){
@@ -673,9 +692,13 @@ if(typeof document!=='undefined'){
  window.addEventListener('pagehide',forget)
 }
 let previousMount
-export function archipelago(view,id,reduced,refresh){
- const previous=previousMount?.take(id)
+export function archipelago(view,id,reduced,refresh,initial){
+ let previous=previousMount?.take(id)
  let worker=previous?.worker,busy=previous?.busy,deadline,waiting=true,lastFrame
+ // An adjacent tier can take longer to generate than the entire entrance
+ // animation. During a handoff, keep the worker available for visible
+ // requests. Any visible tier bypasses this speculative delay.
+ let warming,allowWarm=false
  let complete
  view.mapReady=new Promise(resolve=>{complete=resolve})
  const snapshots=previous?.snapshots||[]
@@ -684,11 +707,11 @@ export function archipelago(view,id,reduced,refresh){
   const source={
    kinds:Array.from(land.querySelectorAll('.landmark'),el=>el.dataset.prop),
    quests:Array.from(land.querySelectorAll('.node'),el=>!el.classList.contains('locked')),
-   accent:getComputedStyle(land).getPropertyValue('--deep').trim()||'#a76540',
+   accent:initial.accents[tier],
    growth:Number(land.dataset.growth)
   }
   const cached=previous?.islands?.[tier]||(previous?.restored?.tier===tier?previous.restored:null)
-  const item={el,land,tier,source,d:drawing(el.getContext('2d')),clip:{}}
+  const item={el,land,tier,source,d:drawing(el.getContext('2d'),true),clip:{}}
   if(cached&&JSON.stringify(cached.source)===JSON.stringify(source)){
    item.ready=cached.ready
    if(cached.scene){
@@ -700,8 +723,11 @@ export function archipelago(view,id,reduced,refresh){
   }
   return item
  })
- let width=0,zoom=1,ratio=0,pan=0,panY=0,viewport=view.clientWidth
- let height=view.clientHeight,owner=true
+ // The tier initializer shares a closure with the live worker handlers.
+ // Release old islands and their DOM listeners after adopting the scenes.
+ previous=null
+ let width=0,zoom=1,ratio=0,pan=0,panY=0,viewport=initial.width
+ let height=initial.height,owner=true
  const compact=navigator.deviceMemory<=4||navigator.hardwareConcurrency<=4
  const reserve=(navigator.deviceMemory<=1?0:compact?24:56)*1024*1024
  function trimReserve(){
@@ -717,7 +743,7 @@ export function archipelago(view,id,reduced,refresh){
  let daySince,previousNight
  const plane=view.querySelector('.canvas')
  const waves=id==='game'||id==='cloud'?null:waterMotion(view,plane,islands)
- let planeCenter=plane.offsetTop+plane.clientHeight/2
+ let planeCenter=initial.originY
  // Retain only the last visible output while the worker paints the next
  // world. Moving the old canvases avoids both a screen read and a GPU copy.
  function show(){
@@ -744,6 +770,7 @@ export function archipelago(view,id,reduced,refresh){
  }
  previousMount={take(track){
   clearTimeout(deadline)
+  clearTimeout(warming)
   const snapshot=hold()
   owner=false
   complete()
@@ -765,6 +792,8 @@ export function archipelago(view,id,reduced,refresh){
  view.dataset.baking=''
  function dispose(){
   resize.disconnect()
+  clearTimeout(warming)
+  for(const {d} of islands)d.clearPaints()
   for(const {el} of islands)if(!el.isConnected&&el.width>1)el.width=el.height=1
   if(!owner)return
   owner=false
@@ -808,6 +837,11 @@ export function archipelago(view,id,reduced,refresh){
     clearTimeout(deadline)
     const job=busy,item=islands[data.tier]
     busy=null
+    if(data.kind==='sky'){
+     finishSky(job,data.images)
+     resume()
+     return
+    }
     if(!view.isConnected||!worker||!owner){release(data.scene);return}
     if(job?.id!==id||!item||job.tier!==data.tier||JSON.stringify(job.source)!==JSON.stringify(item.source)){
      release(data.scene);resume();return
@@ -912,7 +946,24 @@ export function archipelago(view,id,reduced,refresh){
   if(parked&&(waiting||light.night&&!previousNight))trimReserve()
   previousNight=light.night
   if(waiting&&(painted||nearest===Infinity)){show();lastFrame=null}
+  // Visible terrain first, atmosphere second, neighboring tiers last.
+  // Share the worker and its existing deadline across every track.
+  const sky=nextSky()
+  if(sky&&!busy&&!waiting&&priority>=4){
+   if(!worker){finishSky(sky);return}
+   busy=sky
+   watchdog()
+   try{worker.postMessage(sky)}catch{fail()}
+   return
+  }
   if(candidate){
+   if(priority>=4&&!allowWarm&&!still){
+    warming??=setTimeout(()=>{
+     allowWarm=true
+     if(owner&&view.isConnected)refresh(view)
+    },380)
+    return
+   }
    const {source,tier}=candidate
    busy={source,tier,id,scale,night:!!light.night}
    watchdog()

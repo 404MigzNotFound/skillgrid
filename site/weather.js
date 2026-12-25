@@ -5,14 +5,14 @@ const rainfall=mode=>mode==='rain'?1:mode==='drizzle'?.42:0
 
 // A single screen-space pass means that a zoomed-out four-tier view
 // costs the same as a close-up. No per-drop DOM nodes or frame arrays.
-export function weatherPass(view,sky){
+export function weatherPass(view,sky,initial){
  const canvas=view.querySelector('.precipitation'),c=canvas.getContext('2d')
  const rand=random(601)
  const pool=Array.from({length:216},()=>({
   u:rand(),v:rand(),speed:.72+rand()*.5,radius:.85+rand()*1.55,phase:rand()*tau
  }))
  const light={sunset:sky.sunset,night:Number(sky.night),wet:rainfall(sky.weather),snow:Number(sky.weather==='snow')}
- let w=view.clientWidth,h=view.clientHeight,ratio=0,painted=false
+ let w=initial.width,h=initial.height,ratio=0,painted=false
  const size=new ResizeObserver(([entry])=>{
   w=entry.contentRect.width;h=entry.contentRect.height
  })

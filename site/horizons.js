@@ -1,121 +1,84 @@
-import {drawing,random,tau} from './drawing.js'
-
-// These textures live behind the camera, independent of pan, zoom and
-// lesson selection. CSS changes opacity and position as conditions change.
-function texture(parent,name,w,h,scale){
- const canvas=document.createElement('canvas')
- canvas.width=w*scale;canvas.height=h*scale;canvas.className=name
- const c=canvas.getContext('2d')
- c.scale(scale,scale)
- parent.append(canvas)
- return drawing(c)
-}
-function clouds(parent,seed,scale){
- const {c,ellipse,gradient,glow}=texture(parent,'cloud-pile pile-'+seed,620,254,scale)
- const rand=random(seed*1204)
- glow(310,147,307,99,'#faffffcb')
- for(let row=0;row<3;row++){
-  const base=129+row*38
-  for(let i=0;i<20;i++){
-   const t=i/19,x=60+t*490
-   const r=(24+Math.sin(t*Math.PI)*(row?30:58))*(.55+.54*rand())
-   const y=base-r*.27+rand()*24
-   const color=gradient(x-r*.45,y-r,x+r*.55,y+r,'#fffce0','#f5fdff','#cfedff','#97c7f1')
-   ellipse(x,y,r*1.35,r,color)
-  }
- }
- c.globalCompositeOperation='destination-in'
- c.fillStyle=gradient(0,137,0,254,'#ffffff','#ffffffde','#ffffff00')
- c.fillRect(0,0,620,254)
-}
-
-function stars(parent,scale){
- const w=Math.min(1920,Math.max(innerWidth,430)),h=Math.min(1200,Math.max(innerHeight,600))
- const {c,ellipse,line,glow}=texture(parent,'stardust',w,h,scale)
- const rand=random(2382)
- for(let i=0;i<w*h/550;i++){
-  const x=rand()*w,y=rand()*h,r=.32+rand()**5*1.02
-  const color=['#fff6d4','#c7d8ff','#ffffff','#f9b8ff'][i%4]
-  c.globalAlpha=.25+rand()*.73
-  if(i%56===0){
-   glow(x,y,9,9,color+'ed')
-   line([[x-4,y],[x+4,y]],color,.7)
-   line([[x,y-5],[x,y+5]],color,.7)
-  }
-  ellipse(x,y,r,r,color)
- }
-}
-
-function planet(parent,scale){
- const {c,local,glow,line,ellipse}=texture(parent,'giant',330,214,scale)
- glow(165,107,138,107,'#f692779c')
- local(165,107,()=>{
-  c.rotate(-.36)
-  const ring=(front)=>{
-   for(const [r,w,color] of [[101,11,'#ffe6ab55'],[112,8,'#ffc481be'],[119,3,'#ffdda5'],[126,6,'#fd876a'],[138,5,'#ffd6a6c4'],[144,2,'#ffc7bb']]){
-    c.beginPath();c.ellipse(0,0,r,r*.225,0,front?0:Math.PI,front?Math.PI:tau)
-    c.strokeStyle=color;c.lineWidth=w;c.stroke()
-   }
-  }
-  ring(false)
-  ellipse(0,0,69,69,'#eb9678','#ffedad',2)
-  c.save();c.clip()
-  for(let i=0;i<25;i++){
-   const y=i*6-82
-   line([[-78,y],[0,y+13],[78,y]],['#f9c17f','#ffdec0','#f27f79','#b05478','#ffbd7b'][i%5],i%3?3:8)
-  }
-  const shade=c.createRadialGradient(-29,-52,3,-31,-40,104)
-  for(const [at,col] of [[0,'#fff3b8aa'],[.49,'#ff896222'],[.68,'#aa487781'],[.9,'#341858ee'],[1,'#644b9a']])shade.addColorStop(at,col)
-  ellipse(0,0,70,70,shade)
-  c.restore()
-  ring(true)
- })
-}
+import {paintSky,finishPlanet} from './sky-paint.js'
 
 function element(parent,className){
  const el=document.createElement('div')
  el.className=className;parent.append(el)
  return el
 }
-export function horizon(id){
- const sea=document.querySelector('.sea')
- const old=sea.querySelector('.horizon')
- if(old?.dataset.track===id)return
- old?.remove()
- if(id!=='game'&&id!=='cloud')return
- const scale=Math.min(window.devicePixelRatio||1,2)
- const space=id==='game',layer=element(sea,'horizon '+(space?'cosmos':'stratus'))
- layer.dataset.track=id
- element(layer,'dusk')
- stars(layer,scale)
- if(space){
-  const rand=random(1723)
-  const {c,ellipse,glow}=texture(layer,'nebula',800,570,scale)
-  for(let i=0;i<1600;i++){
-   const x=rand()*800,y=418-x*.36+Math.cos(x*.014)*39+(rand()+rand()-1)*213
-   c.globalAlpha=.035+rand()*.14
-   if(i%5===0){
-    const r=8+rand()*84
-    glow(x,y,r*1.2,r*.75,i%2?'#ed76eaf0':'#72bbfff0')
-   }else ellipse(x,y,1,.8,'#effaff')
-  }
-  planet(layer,scale)
-  const moon=texture(layer,'far-moon',166,124,scale)
-  moon.glow(83,62,79,58,'#65bbffad')
-  moon.orb(83,62,34,34,'#6f7bd0')
-  moon.c.beginPath();moon.c.ellipse(83,62,72,13,-.45,0,Math.PI)
-  moon.c.strokeStyle='#93e9ffcf';moon.c.lineWidth=3;moon.c.stroke()
-  element(layer,'ion-veil')
-  for(let i=0;i<6;i++)element(layer,'shooting-star meteor-'+i)
- }else{
-  for(let i=1;i<=5;i++)clouds(layer,i,scale)
-  element(layer,'cloud-shade')
-  element(layer,'sheet-light').innerHTML=`<svg viewBox="0 0 200 100" fill="none" stroke="#f9fcff" stroke-width="2">
-   <path d="M3 51L45 41 37 50 89 28 79 46 128 20 148 24 193 13M79 46L70 61 109 48 98 59 136 59" /></svg>`
-  element(layer,'high-wind')
- }
+let pending,serial=0
+function clear(layer){
+ if(!layer)return
+ layer.remove()
+ for(const el of layer.querySelectorAll('canvas'))el.width=el.height=1
 }
+// Queue only the newest request. The island scheduler sends one job at a
+// time, so even a two-core device never runs two scenery workers at once.
+export function horizon(id){
+ const sea=document.querySelector('.sea'),old=sea.querySelector('.horizon')
+ if(id!=='game'&&id!=='cloud'){
+  pending=null
+  clear(old)
+  return
+ }
+ const scale=Math.min(window.devicePixelRatio||1,2)
+ if(old?.dataset.track===id&&old.dataset.density===String(scale)){pending=null;return}
+ if(pending?.id===id&&pending.scale===scale)return
+ pending={kind:'sky',token:++serial,id,scale,width:innerWidth,height:innerHeight}
+}
+export function nextSky(){return pending}
 
+function install(job,images){
+ const sea=document.querySelector('.sea'),old=sea.querySelector('.horizon')
+ const space=job.id==='game',layer=document.createElement('div')
+ layer.className='horizon '+(space?'cosmos':'stratus')
+ layer.dataset.track=job.id
+ layer.dataset.density=job.scale
+ element(layer,'dusk')
+ const add=(name,w,h)=>{
+  const canvas=document.createElement('canvas')
+  canvas.className=name;canvas.width=w;canvas.height=h
+  layer.append(canvas)
+  return canvas
+ }
+ try{
+  if(!images)paintSky(job,add)
+  else for(const {name,bitmap} of images){
+   const canvas=add(name,bitmap.width,bitmap.height)
+   const display=name!=='giant'&&canvas.getContext('bitmaprenderer')
+   if(display)display.transferFromImageBitmap(bitmap)
+   else canvas.getContext('2d').drawImage(bitmap,0,0)
+   if(name==='giant')finishPlanet(canvas,job.scale)
+  }
+  if(space){
+   element(layer,'ion-veil')
+   for(let i=0;i<6;i++)element(layer,'shooting-star meteor-'+i)
+  }else{
+   element(layer,'cloud-shade')
+   element(layer,'sheet-light').innerHTML=`<svg viewBox="0 0 200 100" fill="none" stroke="#f9fcff" stroke-width="2">
+    <path d="M3 51L45 41 37 50 89 28 79 46 128 20 148 24 193 13M79 46L70 61 109 48 98 59 136 59" /></svg>`
+   element(layer,'high-wind')
+  }
+  if(old)old.replaceWith(layer)
+  else sea.append(layer)
+  clear(old)
+  delete sea.dataset.coast
+ }catch(error){clear(layer);throw error}
+}
+export function finishSky(job,images){
+ try{
+  if(job?.token!==pending?.token||!pending)return
+  if(images){
+   try{install(job,images);pending=null;return}catch{/* Unsupported bitmap presentation. */}
+  }
+  // Fallback uses ordinary canvases and the same seeds. Let the current
+  // input and the first terrain paint finish before doing any CPU work.
+  setTimeout(()=>{
+   if(job!==pending)return
+   pending=null
+   install(job)
+  },0)
+ }finally{for(const image of images||[])image.bitmap.close()}
+}
 const balloon=`<svg viewBox="0 0 92 132" aria-hidden="true">
  <path d="M25 77L38 109H54L68 77M35 85L43 112M58 85L50 112" fill="none" stroke="#4a4652" stroke-width="2"/>
  <path d="M45 4C-8 4-8 61 34 91H58C99 61 99 4 45 4" fill="#ea6543" stroke="#b65337" stroke-width="2"/>
