@@ -37,13 +37,15 @@ const trading={
   candles(ui){
     const bars=candles()
     let i=0
-    ui.html(chart({interactive:true})+'<div class="stepper">'+button('prev','Previous')+button('next','Next')+'</div>'+output())
+    ui.html('<div class="candle-strip">'+chart({interactive:true})+'</div><div class="stepper">'+button('prev','Previous')+button('next','Next')+'</div>'+output())
     function draw(k){
       const b=bars[i]
       ui.find('[data-act="prev"]').disabled=i===0
       ui.find('[data-act="next"]').disabled=i===bars.length-1
       ui.find('.hits .selected')?.classList.remove('selected')
-      ui.find(`[data-act="${i}"]`).classList.add('selected')
+      const bar=ui.find(`[data-act="${i}"]`)
+      bar.classList.add('selected')
+      if(k==='prev'||k==='next')bar.scrollIntoView?.({block:'nearest',inline:'nearest'})
       const good=b.c>b.o && b.h>=100
       ui.show(`Bar ${i+1} of ${bars.length}<br>Open ${b.o} · High ${b.h} · Low ${b.l} · Close ${b.c}<br>${good?'Green body and a high of at least $100.':'Find a rising candle whose wick reaches $100.'}`)
       if(good) ui.pass()

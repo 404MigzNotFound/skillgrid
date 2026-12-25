@@ -1,0 +1,199 @@
+/* Reserve the physical edges once, including landscape devices. */
+:root{
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+  --safe-left:env(safe-area-inset-left,0px);
+  --safe-right:env(safe-area-inset-right,0px);
+  --dock:0px;
+  --screen:100vh
+}
+@supports(height:100dvh){:root{--screen:100dvh}}
+html{scroll-padding-block:var(--safe-top) calc(var(--dock) + var(--safe-bottom) + 8px)}
+body{
+  min-height:var(--screen);
+  padding:var(--safe-top) var(--safe-right) calc(var(--safe-bottom) + var(--dock)) var(--safe-left)
+}
+#boot{padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left)}
+.workspace{min-height:calc(var(--screen) - var(--hud) - var(--safe-top) - var(--safe-bottom) - var(--dock))}
+.map-window,.map-window.magnified{touch-action:none;overscroll-behavior:none;-webkit-touch-callout:none}
+html:has(dialog[open],.stage.expanded){overflow:hidden;overscroll-behavior:none}
+#dialog{
+  inset:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  max-width:calc(100% - var(--safe-left) - var(--safe-right) - 24px);
+  max-height:calc(var(--screen) - var(--safe-top) - var(--safe-bottom) - 24px);
+  overscroll-behavior:none;scroll-padding-block:80px 12px
+}
+.stage.expanded{
+  inset:calc(var(--safe-top) + 8px) calc(var(--safe-right) + 8px) auto calc(var(--safe-left) + 8px);
+  height:calc(var(--screen) - var(--safe-top) - var(--safe-bottom) - 16px);
+  min-height:0;overscroll-behavior:none;scroll-padding-top:60px
+}
+.stage.expanded .stage-tools{position:sticky;top:0;background:var(--ground);z-index:3;padding-bottom:6px}
+.stage.expanded .figure{flex-shrink:0;flex-basis:auto}
+body:has(.stage.expanded) :is(.map-window,.sea) *{animation-play-state:paused!important}
+
+/* The canvas transform can shrink to 70%. Keep the hit boxes in CSS pixels. */
+:where(button,summary,input,select,textarea,[role=button]){
+  min-width:var(--tap,44px)!important;min-height:var(--tap,44px)!important;
+  touch-action:manipulation!important
+}
+.map-window .landmark,.map-window .jetty{border-radius:0}
+.map-window .jetty .perch{width:min(100%,6cqw)}
+.paths{height:54px}
+.paths .path{justify-content:center}
+.minimap{min-width:176px;min-height:44px}
+.top nav{min-height:54px}
+.stats .rank{min-width:0;line-height:1.1}
+.stats .rank>span{min-width:0}
+.stats .rank strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stats .profile,.stats .tool,.stats .medals{flex:none;justify-content:center}
+.stats .profile{padding:4px}
+.switch button,.zoom button{flex:none}
+.tree-head,.map-foot{align-items:center}
+.key-strip,.beat-grid,.candle-strip{
+  max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;
+  padding-bottom:5px;scroll-padding-inline:6px
+}
+.key-strip .piano{min-width:728px;min-height:130px}
+.key-strip .piano .ivory{flex:none}
+.key-strip .piano .ebony{height:56%}
+.key-strip .strings{min-width:344px}
+.studio .beat-grid{grid-template-columns:max-content repeat(var(--beats),minmax(44px,1fr))}
+.candle-strip .chart{min-width:1040px}
+.candle-strip svg{display:block}
+.studio .drums [data-piece]{touch-action:manipulation}
+.studio .drums button{justify-content:center}
+.studio .grand{min-height:136px}
+.studio .musicianship{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.studio .fifths{min-width:252px}
+.control,.field,.dial,.stage,.figure,.mission-layout,.labcard,.modal-body,.garden-grid{min-width:0}
+input,select,textarea{max-width:100%}
+@media(max-width:1290px){
+  .tree-head{gap:3px;padding-inline:8px 4px}
+  .tree-head .path-progress{display:none}
+  .tree-head .tier summary span{display:none}
+  .minimap{position:absolute;right:0;bottom:61px}
+  .top{gap:7px}
+  .top .stats{gap:5px}
+}
+@media(min-width:768px) and (max-width:1050px){
+  .top .brand{padding-inline:9px}
+  .top nav :is(button,.tab-label){padding-inline:8px}
+  .top .stats{padding-inline:5px;min-width:0}
+  .top .rank{flex-shrink:1}
+}
+@media(min-width:768px) and (max-width:860px){
+  .map-foot .minimap{position:relative;bottom:auto}
+}
+@media(max-width:860px),(pointer:coarse){
+  input,textarea,select,[contenteditable=true]{font-size:16px!important}
+  .stage-tools>div{display:flex}
+}
+@media(width < 768px){
+  :root{--hud:66px;--dock:68px;--pad:10px}
+  .top{display:flex;justify-content:space-between;gap:6px;padding-inline:var(--pad)}
+  .top .stats{margin-left:auto;min-width:0;gap:4px;padding-inline:5px}
+  .top .rank{overflow:hidden}
+  .rank .xp-row{white-space:nowrap}
+  .top .brand{flex:none}
+  .top .sky-tools,.top nav{
+    position:fixed;z-index:9;bottom:calc(var(--safe-bottom) + 8px);
+    left:calc(var(--safe-left) + 6px);right:calc(var(--safe-right) + 6px);
+    margin:0;height:52px;min-height:0
+  }
+  .top .sky-tools{justify-content:space-between;pointer-events:none}
+  .top .sky-tools button{pointer-events:auto}
+  .top nav{
+    margin-inline:auto;width:calc(100% - var(--safe-left) - var(--safe-right) - 112px);
+    max-width:354px;gap:1px;padding:4px
+  }
+  .top nav :is(button,.tab-label){justify-content:center;flex:1;gap:4px;padding-inline:0;font-size:14px}
+  .tree{height:clamp(478px,calc(var(--screen) - 300px),630px)}
+  .tree .disciplines{top:4px}
+  .tree .canvas{inset:64px 0 124px}
+  .tree-head{left:8px;height:52px}
+  .tree-head,.map-foot{bottom:8px}
+  .map-foot{right:8px}
+  .zoom{padding:4px}
+  .map-foot .minimap{position:absolute;bottom:60px;right:0;height:44px}
+  .listing{margin:0 auto;width:95%;max-height:calc(100% - 145px)}
+  .detail{padding:6px 0 14px}
+  .quest{border-radius:23px}
+  .quest,.labcard,.modal-body,.modal-head,.stage{overflow-wrap:anywhere}
+  .detail .quest{border-radius:24px 24px 16px 16px}
+  .detail .quest:before,#dialog .modal-head:before{
+    content:"";position:absolute;width:42px;height:4px;top:7px;left:calc(50% - 21px);
+    border-radius:8px;background:var(--line);pointer-events:none
+  }
+  .detail .quest{position:relative;padding-top:23px}
+  .detail .quest:has(.expanded):before{display:none}
+  .quest .parts button{max-width:100%}
+  .mission-layout>aside,.task,.stage .figure{max-width:100%}
+  .modal-head h2{min-width:0}
+  #dialog[open]{
+    position:fixed;inset:auto var(--safe-right) 0 var(--safe-left);margin:0 auto;
+    width:calc(100% - var(--safe-left) - var(--safe-right));max-width:none;
+    max-height:calc(var(--screen) - var(--safe-top) - 8px);padding-bottom:var(--safe-bottom);
+    border-radius:23px 23px 0 0;animation:sheet-in .2s ease-out
+  }
+  #dialog:has(.expanded){animation:none}
+  #dialog .modal-head{padding:16px 14px 9px}
+  .tree .tier-menu,.lab-index .tier-menu{
+    position:fixed;inset:auto var(--safe-right) 0 var(--safe-left);
+    max-height:calc(var(--screen) - var(--safe-top) - 8px);overflow:auto;
+    padding:12px 10px calc(var(--safe-bottom) + 12px);
+    border-radius:20px 20px 0 0;box-shadow:0 0 0 100vmax #182f3459;
+    z-index:11;overscroll-behavior:none;animation:sheet-in .2s ease-out
+  }
+  .tree-head:has(.tier[open]),.lab-index:has(.tier[open]){z-index:11}
+  .map-window .canvas .node{padding:4px}
+  .canvas .node-name{display:none}
+  .canvas .node[aria-pressed=true] .node-name{display:block;max-width:78px}
+  .map-window .canvas .node[aria-pressed=true]{max-width:104px}
+  .map-window .canvas .node[aria-pressed=true] .node-name{min-width:0;overflow-wrap:anywhere}
+  .canvas .node-name strong{font-size:11.5px}
+  .map-window .node-name{line-height:1.05}
+  .lab-index .lab-book[open]{
+    position:fixed;z-index:12;inset:auto var(--safe-right) 0 var(--safe-left);
+    max-height:calc(var(--screen) * .78 - var(--safe-top));overflow-y:auto;
+    padding:0 12px calc(12px + var(--safe-bottom));background:var(--panel);
+    overscroll-behavior:none;border-radius:22px 22px 0 0;box-shadow:0 0 0 100vmax #182f3459
+  }
+  .lab-index .lab-book summary{display:flex;align-items:center;min-height:44px}
+  .lab-index .lab-book[open] summary{
+    position:sticky;top:0;z-index:1;padding:14px 8px;background:var(--panel)
+  }
+  .lab-index .lab-book[open] summary:after{content:'×';font-size:21px;margin-inline-start:8px}
+  .lab-index .lab-book[open] summary svg{display:none}
+  html:has(.lab-book[open],.tier[open]){overflow:hidden;overscroll-behavior:none}
+  .stops{gap:0}
+  .bins,.trace>div,.actions,.garden-bar{flex-wrap:wrap}
+  .dial{grid-template-columns:minmax(62px,1fr) minmax(48px,1.35fr) minmax(40px,auto);gap:6px}
+  .flow>div{overflow-x:auto;overscroll-behavior-x:contain}
+  .flow button{overflow-wrap:anywhere}
+  .grove .garden-controls{flex-wrap:wrap}
+}
+@keyframes sheet-in{from{translate:0 20px;opacity:.6}}
+@media(max-width:420px){
+  .top .brand{font-size:0;gap:0;padding-inline:7px}
+}
+@media(max-width:359px){
+  .top nav :is(button,.tab-label) .ic{display:none}
+  .top .stats{gap:2px}
+  .top .rank .xp-bar{display:none}
+  .tree-head{padding-block:2px;left:4px}
+  .map-foot{right:4px}
+  .zoom{padding:2px}
+}
+@media(max-width:389px){
+  .tree-head .tier summary{font-size:13px}
+  .tree-head .tier summary .ic{display:none}
+  .tree-head .switch{padding:0}
+  .tree-head{padding-inline:5px 2px}
+}
+@media(max-width:343px){
+  .tree-head .tier summary{width:73px;overflow-wrap:anywhere;text-align:center;justify-content:center;font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){
+  #dialog[open],.tree .tier-menu,.lab-index .tier-menu{animation:none}
+}

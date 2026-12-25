@@ -13,6 +13,11 @@ export function buildOffline(root,bundled=new Set()){
     if(/^[\w-]+\.webp$/.test(name))files.push('islands/'+name)
   }
   files.push('index.html','data/roadmap.json')
+  // The service worker installs only after first paint. Include unopened
+  // tracks so existing offline playback and cross-track reviews still work.
+  for(const name of readdirSync(join(root,'data'))){
+    if(/^(catalog|track-[a-z]+)\.json$/.test(name))files.push('data/'+name)
+  }
   const digest=bytes=>createHash('sha256').update(bytes).digest('base64')
   const manifest=Object.fromEntries(files.sort().map(file=>[file,digest(readFileSync(join(root,file)))]))
   const source=readFileSync(new URL('./offline-worker.js',import.meta.url),'utf8')

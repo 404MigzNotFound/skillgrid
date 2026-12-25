@@ -419,9 +419,35 @@ function restoreFloor(c,bitmap,source,target,left,top,right,bottom){
  c.drawImage(bitmap,x*s,y*s,w*s,h*s,x*t,y*t,w*t,h*t)
 }
 
+// The worker owns the full-resolution bake. Cache one screen-resolution
+// floor per visible phone island so a small dirty region needs only a blit.
+// Keep transitions on the original textures, never cache blended pixels.
+function dropFloor(scene){
+ if(!scene?.blit)return
+ freeBitmap(scene.blit.bitmap)
+ scene.blit=null
+}
+function floorPass(scene,c,scale,night,left,top,right,bottom){
+ const source=night===1?scene.dark:scene.floor
+ if(scale>=1||scale===scene.scale||night>0&&night<1){
+  return restoreFloor(c,source,scene.scale,scale,left,top,right,bottom)
+ }
+ if(scene.blit?.scale!==scale||scene.blit.source!==source){
+  dropFloor(scene)
+  const {width,height}=c.canvas
+  const bitmap=typeof OffscreenCanvas==='function'?new OffscreenCanvas(width,height)
+   :Object.assign(document.createElement('canvas'),{width,height})
+  const base=bitmap.getContext('2d')
+  if(!base)return restoreFloor(c,source,scene.scale,scale,left,top,right,bottom)
+  base.drawImage(source,0,0,width,height)
+  scene.blit={bitmap,scale,source}
+ }
+ restoreFloor(c,scene.blit.bitmap,scale,scale,left,top,right,bottom)
+}
+
 function composite(scene,d,scale,a,shift,dt,full,time,still,light,clip){
  const {c}=d
- const {objects,floor,rails}=scene
+ const {objects,rails}=scene
  const {night,wet,sunset}=light
  if(night&&!scene.dark)nightLayer(scene,scene.scale)
  if(scene.night!==night||scene.wet!==wet||scene.sunset!==sunset||scene.snow!==light.snow||
@@ -518,7 +544,7 @@ function composite(scene,d,scale,a,shift,dt,full,time,still,light,clip){
  c.save()
  c.clip()
  c.globalCompositeOperation='copy'
- restoreFloor(c,night===1?scene.dark:floor,scene.scale,scale,left,top,right,bottom)
+ floorPass(scene,c,scale,night,left,top,right,bottom)
  c.globalCompositeOperation='source-over'
  if(night>0&&night<1){
   c.globalAlpha=night
@@ -628,6 +654,7 @@ function freeBitmap(image){
 }
 function release(scene){
  if(!scene)return
+ dropFloor(scene)
  freeBitmap(scene.floor);freeBitmap(scene.dark)
  const images=new Set()
  for(const o of [...scene.objects,...scene.rails]){images.add(o.bitmap);images.add(o.dark)}
@@ -649,6 +676,7 @@ function footprintBytes(scene){
  return bytes
 }
 function releaseNight(scene){
+ if(scene.blit?.source===scene.dark)dropFloor(scene)
  freeBitmap(scene.dark)
  scene.dark=null
  const images=new Set()
@@ -665,6 +693,7 @@ function forget(){
  parked=null
 }
 function park(id,item,budget){
+ dropFloor(item.scene)
  if(!item.scene||document.hidden||!budget||footprintBytes(item.scene)>budget)return false
  forget()
  const {tier,source,scene,scale}=item
@@ -743,7 +772,8 @@ export function archipelago(view,id,reduced,refresh,initial){
  let daySince,previousNight
  const plane=view.querySelector('.canvas')
  const waves=id==='game'||id==='cloud'?null:waterMotion(view,plane,islands)
- let planeCenter=initial.originY
+ let planeCenter=initial.originY,projectionDirty=true
+ const nearby=[]
  // Retain only the last visible output while the worker paints the next
  // world. Moving the old canvases avoids both a screen read and a GPU copy.
  function show(){
@@ -843,7 +873,7 @@ export function archipelago(view,id,reduced,refresh,initial){
      return
     }
     if(!view.isConnected||!worker||!owner){release(data.scene);return}
-    if(job?.id!==id||!item||job.tier!==data.tier||JSON.stringify(job.source)!==JSON.stringify(item.source)){
+    if(job?.id!==id||!item||(!projectionDirty&&!nearby.includes(item))||job.tier!==data.tier||JSON.stringify(job.source)!==JSON.stringify(item.source)){
      release(data.scene);resume();return
     }
     release(item.ready?.scene)
@@ -854,15 +884,45 @@ export function archipelago(view,id,reduced,refresh,initial){
   }catch{fail()}
  }
  function measure(z,x=pan,w=viewport,isletWidth,y=panY){
+  projectionDirty=true
   pan=x;panY=y;viewport=w;zoom=z
   width=isletWidth??islands[0].el.parentElement.clientWidth
   ratio=Math.min(window.devicePixelRatio||1,2)
  }
  const resize=new ResizeObserver(()=>{
+  projectionDirty=true
   height=view.clientHeight
   planeCenter=plane.offsetTop+plane.clientHeight/2
  })
  resize.observe(view)
+ // Camera-space bounds are constant until a gesture, a crossing or a resize.
+ // Visiting a far tier once releases its storage and removes it from the loop.
+ function projectVisible(unit){
+  projectionDirty=false
+  nearby.length=0
+  const cy=planeCenter+panY
+  for(const item of islands){
+   const {tier,el,clip}=item
+   const center=pan+tier*spacing*10*unit
+   const cx=viewport/2+center
+   item.distance=Math.abs(center)/(width*zoom)
+   item.onscreen=cx+unit*600>0&&cx-unit*600<viewport&&cy+unit*400>0&&cy-unit*400<height
+   if(!item.onscreen){
+    if(item.visible)dropFloor(item.scene)
+    item.visible=false
+    if(item.distance>=1.52){
+     release(item.scene);release(item.ready?.scene)
+     if(item.scene)el.width=el.height=1
+     item.scene=item.ready=null
+     continue
+    }
+   }else{
+    clip.left=500-(cx+64)/unit;clip.right=500+(viewport-cx+64)/unit
+    clip.top=400-(cy+64)/unit;clip.bottom=400+(height-cy+64)/unit
+   }
+   nearby.push(item)
+  }
+ }
  function paint(a,dt,time,light,hiRes){
   if(!owner)return
   if(waiting)lastFrame={actor:a,time,light,hiRes}
@@ -870,7 +930,8 @@ export function archipelago(view,id,reduced,refresh,initial){
   if(!width){show();return}
   // Budget for maximum optical zoom up front. Neither the bake key nor
   // the character's world footprint depends on a camera gesture.
-  const density=Math.max(2.5,ratio*2)
+  const phone=viewport<768
+  const density=phone?2.5:Math.max(2.5,ratio*2)
   const resolution=Math.min(3200,Math.max(1000,Math.ceil(width*density/100)*100))
   const scale=resolution/1000
   const still=reduced(),unit=width*zoom/1000
@@ -881,25 +942,9 @@ export function archipelago(view,id,reduced,refresh,initial){
   else daySince??=time
   const daylight=daySince!==undefined&&(still||time-daySince>4)
   let candidate,priority=Infinity,nearest=Infinity,painted=false
-  for(const item of islands){
-   const {el,tier,d,source,clip}=item
-   const center=pan+tier*spacing*10*unit
-   const distance=Math.abs(center)/(width*zoom)
-   // A full half-bridge extends to 60% of the islet width. Keep a
-   // small guard band for the time between two landscape updates.
-   const cx=viewport/2+center,cy=planeCenter+panY
-   clip.left=500-(cx+64)/unit;clip.right=500+(viewport-cx+64)/unit
-   clip.top=400-(cy+64)/unit;clip.bottom=400+(height-cy+64)/unit
-   const visible=cx+unit*600>0&&cx-unit*600<viewport&&cy+unit*400>0&&cy-unit*400<height
-   const near=distance<1.52
-   // No tier beyond the two adjoining bridges needs a backing store.
-   if(!near&&!visible){
-    release(item.scene);release(item.ready?.scene)
-    if(item.scene)el.width=el.height=1
-    item.visible=false
-    item.scene=item.ready=null
-    continue
-   }
+  if(projectionDirty)projectVisible(unit)
+  for(const item of nearby){
+   const {el,tier,d,source,clip,onscreen:visible,distance}=item
    if(daylight){
     if(item.scene?.dark)releaseNight(item.scene)
     if(item.ready?.scene.dark)releaseNight(item.ready.scene)
@@ -924,7 +969,7 @@ export function archipelago(view,id,reduced,refresh,initial){
      item.scale=scale
      item.scene=next
      full=true
-    }else if((visible||near)&&worker&&!busy&&!item.ready){
+    }else if(worker&&!busy&&!item.ready){
      const rank=distance+(visible?0:4)
      if(rank<priority){priority=rank;candidate=item}
     }
@@ -933,7 +978,10 @@ export function archipelago(view,id,reduced,refresh,initial){
     // Keep fill rate proportional to the view, not maximum zoom. Two
     // output sizes share the exact same pre-baked terrain and hit masks.
     const normal=Math.max(1000,Math.ceil(width*Math.max(1.6,ratio*1.25)/100)*100)
-    const output=Math.min(item.scale*1000,hiRes?resolution:normal)
+    // The camera promotes once at 1.25× zoom. Use only whole tenths to
+    // align source rectangles and avoid resizing during every pinch event.
+    const phoneSize=Math.max(100,Math.floor(width*ratio*(hiRes?1.25:1)/100)*100)
+    const output=Math.min(item.scale*1000,phone?phoneSize:hiRes?resolution:normal)
     if(el.width!==Math.round(output*1.2)){
      el.width=Math.round(output*1.2);el.height=Math.round(output*.8)
      full=true
@@ -973,8 +1021,8 @@ export function archipelago(view,id,reduced,refresh,initial){
  // A painted pixel is a hit even outside a landmark's accessible button.
  // Empty space between branches still accepts a walking destination.
  function pick(e,actor){
-  for(const {land,el,scene,tier} of islands){
-   if(!scene)continue
+  for(const {land,el,scene,tier,onscreen} of nearby){
+   if(!scene||!onscreen)continue
    const rect=el.parentElement.getBoundingClientRect()
    const x=1000*(e.clientX-rect.left)/rect.width,y=800*(e.clientY-rect.top)/rect.height
    if(x<0||x>1000||y<0||y>800)continue
@@ -996,7 +1044,7 @@ export function archipelago(view,id,reduced,refresh,initial){
  function centered(e,mark){
   if(e.type==='click'&&!e.detail)return true
   const rect=mark.getBoundingClientRect()
-  return Math.hypot(e.clientX-rect.left-rect.width/2,e.clientY-rect.top-rect.height/2)<=20
+  return Math.max(Math.abs(e.clientX-rect.left-rect.width/2),Math.abs(e.clientY-rect.top-rect.height/2))<=22
  }
  function interactions(actor,walk){
   view.addEventListener('click',e=>{

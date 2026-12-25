@@ -1,6 +1,6 @@
 import {icon} from './art.js'
 import {progress} from './core.js'
-import {total} from './course.js'
+import {total} from './catalog.js'
 import {milestones,crest,rank} from './game.js'
 
 const metals=[

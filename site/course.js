@@ -27,4 +27,4 @@ export function layout(count) {
     return {row:row+1,col:col+1,x:(col+.5)*600/cols,y:(row+.5)*320/rows}
   })}
 }
-export const total=nodes=>nodes.reduce((sum,n)=>sum+n.xp,0)
+export {total} from './catalog.js'

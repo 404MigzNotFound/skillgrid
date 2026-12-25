@@ -1,7 +1,7 @@
 import {studioShortcut,labKey,warm,usePart,setupLab} from './parts.js'
 import {portrait} from './avatars.js'
 import {wireClimate} from './climate.js'
-import {atmosphere} from './world.js'
+import {atmosphere,focusSurface} from './world.js'
 import {prepareTabs} from './tabs.js'
 import {board,labCard,records,budget,seconds,stopwatch} from './arcade.js'
 import {trophies,vault,inspect} from './vault.js'
@@ -9,13 +9,13 @@ import { accessible,progress } from './core.js'
 import {profilePanel} from './profile.js'
 import {SUPABASE_URL} from './config.js'
 import {journal,moveGuest,ROOT,RESET,TRACK} from './storage.js'
-import {prepare} from './course.js'
+import {loadCourse,loadContent,needsContent,withContent} from './catalog.js'
 import {assessment} from './assessment.js'
 import {escapeText as esc,mount} from './widgets.js'
 import {icon} from './art.js'
 import {clearCombo,nextCombo,colors,milestones,soundButton,rank,crest,ring,celebrate,correct,retry,reduced} from './game.js'
 import {mapView,wireMap,selectPin} from './map.js'
-import {mountFigure} from './figures.js'
+import {mountFigure as mountPreview} from './figures.js'
 import {journal4,project,admitted,study,resetNumber} from './journey.js'
 import {dayNumber} from './core.js'
 import {sprig} from './living.js'
@@ -52,6 +52,13 @@ const pick=ns=>ns.find(n=>!done(n))||ns[0]
 const number=n=>String(n).padStart(2,'0')
 const theme=s=>`--accent:${s.color};--ink:${s.ink}`
 const meta=n=>`<div class="meta flex items-center gap-4"><span>${icon('clock',16)} ${n.minutes} min</span><span class="xp">${icon('bolt',16,true)} +${n.xp} XP</span></div>`
+function mountFigure(shell,n,after){
+  return withContent(n,shell.querySelector('.figure'),()=>mountPreview(shell,n,after))
+}
+function awaitLesson(n,show){
+  modal(esc(n.title),'<div class="modal-body" role="status"></div>')
+  return withContent(n,dialog.querySelector('.modal-body'),show)
+}
 function select(s,n=current(s)){
   path=s;node=n;p.last=s.id
   try{localStorage.setItem(TRACK,s.id)}catch{}
@@ -148,7 +155,6 @@ function render(focus=false,action){
   }
   wireMap(app,path.id,focus)
   if(screen==='flask'&&compactLabs.matches)app.querySelector('.lab-book').open=false
-  if(screen==='flask')for(const key of new Set(path.nodes.map(n=>labKey(path.id,n))))warm(key)
   if(screen!=='trophy')mountFigure(app.querySelector('.stage'),node)
   animateTabs?.()
 }
@@ -325,6 +331,7 @@ function restart(){
   if(next)next.innerHTML='<button class="primary" disabled>Complete the lab to continue</button>'
 }
 function start(n,push=true,restoreStage){
+  if(needsContent(n))return awaitLesson(n,()=>start(n,push,restoreStage))
   clearCombo()
   stopRun()
   app.querySelector('.briefing')?.remove()
@@ -364,6 +371,7 @@ function predict(){
 // Practice leaves quiz checkpoints alone. Only a first qualifying timed clear
 // of a previously completed lesson can add a capped bonus.
 function training(n,mode,push=true){
+  if(needsContent(n))return awaitLesson(n,()=>training(n,mode,push))
   stopRun()
   node=n
   stage='practice'
@@ -607,6 +615,7 @@ document.addEventListener('click',e=>{
   if('expand' in d){
     const stagePanel=el.closest('.stage')
     const expanded=stagePanel.classList.toggle('expanded')
+    focusSurface(expanded?stagePanel:null)
     // Keep keyboard focus in the enlarged figure without remounting its controls.
     const scope=dialog.open?dialog:document.body
     let child=stagePanel
@@ -643,7 +652,16 @@ document.addEventListener('click',e=>{
     case 'resume':screen='map';node=current(path);render();start(node);break
   }
 })
-function briefing(button){
+async function briefing(button){
+  if(needsContent(node)){
+    const lesson=node,label=button.querySelector('span')
+    button.disabled=true
+    label.textContent='Loading briefing…'
+    try{await loadContent(lesson)}
+    catch{label.textContent='Retry briefing';return}
+    finally{button.disabled=false}
+    if(!button.isConnected||lesson!==node)return
+  }
   const parent=button.closest('.quest,.mission-layout aside')
   const old=parent.querySelector('.briefing')
   button.setAttribute('aria-expanded',String(!old))
@@ -667,6 +685,7 @@ function dismiss(){
   if(close)close.click()
   else if(dialog.open)leave()
   else if(app.querySelector('.tier[open]'))app.querySelector('.tier').open=false
+  else if(compactLabs.matches&&app.querySelector('.lab-book[open]'))app.querySelector('.lab-book').open=false
 }
 dialog.addEventListener('cancel',e=>{e.preventDefault();dismiss()})
 document.addEventListener('click',e=>{
@@ -712,7 +731,17 @@ document.addEventListener('keydown',e=>{
   node=pick(members(next));render(true,'node');route()
   app.querySelector('.node[aria-pressed=true]')?.focus({preventScroll:true})
 })
-const compactLabs=matchMedia('(max-width: 760px)')
+const compactLabs=matchMedia('(width < 768px)')
+// Dismiss an open sheet before a tap can activate the controls behind it.
+document.addEventListener('click',e=>{
+  if(!compactLabs.matches||dialog.open||!e.detail)return
+  const sheet=app.querySelector('.tier[open],.lab-book[open]')
+  if(!sheet||sheet.contains(e.target))return
+  sheet.open=false
+  sheet.querySelector('summary').focus({preventScroll:true})
+  e.preventDefault()
+  e.stopPropagation()
+},true)
 compactLabs.addEventListener('change',e=>{
   const book=app.querySelector('.lab-book')
   if(book)book.open=!e.matches
@@ -721,9 +750,7 @@ compactLabs.addEventListener('change',e=>{
 async function boot(){
   const splash=document.getElementById('boot')
   splash.dataset.stage='course'
-  const response=await fetch('./data/roadmap.json')
-  if(!response.ok)throw new Error('Missing roadmap')
-  data=prepare(await response.json())
+  data=await loadCourse()
   splash.dataset.stage='map'
   splash.querySelector('span').textContent='Preparing your journey…'
   for(const s of data.paths)s.color=s.ink=colors[s.id]

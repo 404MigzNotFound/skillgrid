@@ -10,19 +10,36 @@ const jobs=new Map(),visibility=new IntersectionObserver(entries=>{
   }
   wake()
 })
-let frame=0,previous=0
+let frame=0,previous=0,expanded=null
 const dialog=document.querySelector('dialog')
 function wake(){
   if(!document.hidden&&!frame)frame=requestAnimationFrame(tick)
 }
+// Update coverage only when a sheet or an expanded workbench changes.
+// Keep the active instrument alive, without scheduling its covered map.
+export function focusSurface(stage){
+  expanded=stage
+  resumeClock()
+}
+function resumeClock(){
+  if(frame)cancelAnimationFrame(frame)
+  frame=previous=0
+  if(!document.hidden){
+    for(const job of jobs.values())job.dirty=true
+    wake()
+  }
+}
 function tick(now){
   frame=0
-  const dt=Math.min(.055,(now-previous)/1000)
+  if(document.hidden)return
+  if(expanded&&!expanded.isConnected)expanded=null
+  const dt=previous?Math.min(.055,(now-previous)/1000):0
   previous=now
   let repeat=false
   for(const [el,job] of jobs){
     if(!el.isConnected){stop(el);continue}
     if(!job.visible||job.paused||dialog.open&&!job.modal)continue
+    if(expanded&&(!dialog.open||dialog.contains(expanded))&&!expanded.contains(el))continue
     if(reduced()&&!job.manual){
       if(job.dirty)job.draw(job.elapsed,0)
       job.dirty=false
@@ -49,12 +66,14 @@ export function refresh(el){
   if(job)job.dirty=true
   wake()
 }
-document.addEventListener('visibilitychange',wake)
+document.addEventListener('visibilitychange',resumeClock)
 matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',wake)
-new MutationObserver(wake).observe(dialog,{attributes:true,attributeFilter:['open']})
+new MutationObserver(resumeClock).observe(dialog,{attributes:true,attributeFilter:['open']})
 // Clean up hidden canvases promptly even when motion is disabled.
 new MutationObserver(records=>{
-  if(records.some(r=>r.removedNodes.length))for(const el of jobs.keys())if(!el.isConnected)stop(el)
+  if(!records.some(r=>r.removedNodes.length))return
+  if(expanded&&!expanded.isConnected)focusSurface(null)
+  for(const el of jobs.keys())if(!el.isConnected)stop(el)
 }).observe(document.body,{subtree:true,childList:true})
 
 export function surface(canvas,draw,cap=1.5){

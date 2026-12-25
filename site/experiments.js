@@ -8,6 +8,13 @@ export const catalog={cyber:security,net:networks,trade:finance,ai:learning,musi
 const machines=new Map()
 const display=x=>typeof x==='number'?String(+x.toFixed(3)):String(x)
 export function simulate(id,values){
+  // Built clients receive precomputed lessons and never run experiment()
+  // at startup. Register the requested engine on its first simulation.
+  if(!machines.has(id)){
+    const track=id.split('-')[0]
+    const record=catalog[track].find(([,slug])=>track+'-'+slug===id)
+    machines.set(id,record[7])
+  }
   const output=machines.get(id)(...values)
   const [result,detail='',series,velocity]=Array.isArray(output)?output:[output]
   return {value:display(result),detail,series,velocity}

@@ -56,7 +56,7 @@ function lights(el,time,still,width,hiRes,ratio){
  // The eight centers span 8–68% horizontally and 10–67% vertically.
  // Match .spark-batch, allowing the full flight path and 20px halo.
  const w=width*.60+68,h=width*.8*.57+70
- const scale=Math.min(4,ratio*(hiRes?2:1.25))
+ const scale=ratio*(hiRes?1.25:1)
  if(el.width!==Math.round(w*scale)||el.height!==Math.round(h*scale)){
   el.width=Math.round(w*scale);el.height=Math.round(h*scale)
  }
@@ -119,8 +119,12 @@ export function waterMotion(view,plane,islands){
   const tile=night?(moon??=crest(true)):(day??=crest(false))
   const w=z*size,top=center+y-.4*w
   for(const g of groups){
+   if(g.land.classList.contains('offstage')){
+    if(g.glints&&g.glints.width!==1)g.glints.width=g.glints.height=1
+    continue
+   }
    const left=width/2+x+w*(g.tier*spacing/100-.5)
-   const visible=left+w*1.4>=0&&left-w*.4<=width&&!g.land.classList.contains('offstage')
+   const visible=left+w*1.4>=0&&left-w*.4<=width
    const f=g.glints
    if(f){
     if(visible&&night&&weather!=='calm')lights(f,g.elapsed,still,size,hiRes,ratio)
