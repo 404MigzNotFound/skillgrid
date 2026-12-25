@@ -121,11 +121,13 @@ export function mapView({tiers,selected,done,status,number,list,world}){
     </div></div>`
 }
 
-let camera={x:0,y:0,z:1},key='',sizing,visible,prior
+let details,sizing,visible,prior
+let camera={x:0,y:0,z:1},key=''
 export function wireMap(root,id,focus=false){
+  details?.disconnect()
   sizing?.disconnect()
   visible?.disconnect()
-  sizing=visible=null
+  sizing=visible=details=null
   const view=root.querySelector('.map-window')
   horizon(view?id:null)
   if(!view)return
@@ -152,6 +154,12 @@ export function wireMap(root,id,focus=false){
     refresh(view)
   },{root:view,rootMargin:'0px 16%'})
   for(const district of plane.children)visible.observe(district)
+  // A glimpse of the neighboring bridge can activate an entire district.
+  // Pause far decorations individually, with room to drift back into view.
+  details=new IntersectionObserver(entries=>{
+    for(const {target,isIntersecting} of entries)target.classList.toggle('out-of-view',!isIntersecting)
+  },{root:view,rootMargin:'48px'})
+  for(const el of plane.querySelectorAll('.swell,.climate i,.mist i,.gulls,.jetty,.skiff,.aerostat,.sonde,.pebble,.dock-drone'))details.observe(el)
   const nodes=[...plane.querySelectorAll('.node,.satellite')]
   const focusTier=()=>-index*step
   const target=nodes.find(n=>n.classList.contains('node')&&n.getAttribute('aria-pressed')==='true')

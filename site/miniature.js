@@ -19,11 +19,18 @@ export function miniature(canvas,portrait=false){
  const W=canvas.width,H=canvas.height,scale=W/2.14,floor=H*.842
  const bitmap=ctx.createImageData(W,H),colors=new Uint32Array(bitmap.data.buffer)
  const depth=new Float32Array(W*H),elevation=portrait?.17:.46,s=sin(elevation),c=cos(elevation)
- let angle=0
- function vertex(p){
-  const [x,y,z]=rot(p,angle)
-  return [W*.5+x*scale,floor+(s*z-c*y)*scale,(c*z+s*y)*scale,
-   W*.5+(x+y*.362)*scale,floor+(z-y*.29)*s*scale]
+ // Keep just the two rows shared by adjacent strips. Projections retain
+ // double precision so edge coverage and depth ties stay deterministic.
+ let si=0,co=1
+ const rowsA=[],rowsB=[]
+ function vertex(out,px,y,pz){
+  const x=co*px+si*pz,z=co*pz-si*px
+  out[0]=W*.5+x*scale
+  out[1]=floor+(s*z-c*y)*scale
+  out[2]=(c*z+s*y)*scale
+  out[3]=W*.5+(x+y*.362)*scale
+  out[4]=floor+(z-y*.29)*s*scale
+  return out
  }
  function raster(a,b,d,tint,shade=false){
   const k=shade?3:0,x=a[k],y=a[k+1],u=b[k]-x,v=b[k+1]-y,h=d[k]-x,j=d[k+1]-y
@@ -58,35 +65,45 @@ export function miniature(canvas,portrait=false){
   if(!portrait)raster(a,b,d,tint,true)
  }
  function mesh(rows,n,tint,point){
-  let prior
+  let prior=rowsA,pts=rowsB
   const ring=circle(n)
+  while(pts.length<n){
+   pts.push([0,0,0,0,0])
+   prior.push([0,0,0,0,0])
+  }
   for(let l=0;l<rows.length;l++){
-   const pts=ring.map(([x,z])=>vertex(point(rows[l],x,z)))
-   if(prior)for(let i=0;i<n;i++){
+   for(let i=0;i<n;i++)point(pts[i],rows[l],ring[i][0],ring[i][1])
+   if(l)for(let i=0;i<n;i++){
     const j=(i+1)%n
-    triangle(prior[i],pts[i],pts[j],tint)
-    triangle(prior[i],pts[j],prior[j],tint)
+    // All lofts end at poles. The duplicate triangle at each tip has zero area.
+    if(l<rows.length-1)triangle(prior[i],pts[i],pts[j],tint)
+    if(l>1)triangle(prior[i],pts[j],prior[j],tint)
    }
-   prior=pts
+   const swap=prior;prior=pts;pts=swap
   }
  }
  // Ellipsoids and tapered lofts are attached to local bone frames.
  const lat=[[-1,0],[-.823,.568],[-.44,.898],[0,1],[.44,.898],[.823,.568],[1,0]]
  function oval(p,rx,ry,rz,tint,turn=0,tilt=0,n=10){
   const a=cos(tilt),b=sin(tilt),co=cos(turn),si=sin(turn)
-  mesh(lat,n,tint,([y,r],x,z)=>{
+  mesh(lat,n,tint,(out,row,x,z)=>{
+   const y=row[0],r=row[1]
    const xx=rx*r*x*a-ry*y*b,zz=rz*r*z
-   return [p[0]+xx*co+zz*si,p[1]+ry*y*a+rx*r*x*b,p[2]+zz*co-xx*si]
+   vertex(out,p[0]+xx*co+zz*si,p[1]+ry*y*a+rx*r*x*b,p[2]+zz*co-xx*si)
   })
  }
  function segment(a,b,w,w2,tint,n=9){
   const line=sub(b,a),axis=unit(line)
   const side=unit(cross(axis,abs(axis[2])<.8?[0,0,1]:[1,0,0])),front=cross(side,axis)
-  mesh([[-.04,0],[0,w],[.9,w2],[1,w2*.92],[1.035,0]],n,tint,([u,r],x,z)=>[
-   a[0]+u*line[0]+r*(side[0]*x+front[0]*z),a[1]+u*line[1]+r*(side[1]*x+front[1]*z),a[2]+u*line[2]+r*(side[2]*x+front[2]*z)])
+  mesh([[-.04,0],[0,w],[.9,w2],[1,w2*.92],[1.035,0]],n,tint,(out,row,x,z)=>{
+   const u=row[0],r=row[1]
+   vertex(out,a[0]+u*line[0]+r*(side[0]*x+front[0]*z),
+    a[1]+u*line[1]+r*(side[1]*x+front[1]*z),
+    a[2]+u*line[2]+r*(side[2]*x+front[2]*z))
+  })
  }
  function contact(p,r){
-  const [x,y]=vertex([p[0],0,p[2]])
+  const [x,y]=vertex([],p[0],0,p[2])
   const radius=r*scale
   for(let k=max(0,Math.floor(y-radius));k<min(H,y+radius);k++)for(let i=max(0,Math.floor(x-radius));i<min(W,x+radius);i++){
    const d=((k-y)**2*4+(i-x)**2)/(radius*radius),index=k*W+i
@@ -95,7 +112,7 @@ export function miniature(canvas,portrait=false){
  }
  const skin=0xe3a275,hair=0x30251f,linen=0xfff0cf,trim=0xe8d9b7,slate=0x313d3d,leather=0x663e28,sage=0x496d59,rust=0xc5542d
  return function pose({key,time:t=0,heading=-.45,phase=0,walk=0,mood='idle',gesture=0}={}){
-  depth.fill(-1e6);colors.fill(0);angle=heading
+  depth.fill(-1e6);colors.fill(0);si=sin(heading);co=cos(heading)
   const cycle=2*PI*phase,pace=sin(cycle),rest=1-walk
   const cheer=mood==='cheer'?gesture:0,think=mood==='think'?gesture:0,point=mood==='point'?gesture:0
   const wave=mood==='wave'?gesture:0
@@ -127,7 +144,10 @@ export function miniature(canvas,portrait=false){
   }
   oval(hip,.195,.117,.127,slate,torsion)
   const trunk=[[-.415,0,0],[-.41,.177,.124],[-.33,.169,.123],[-.27,.181,.136],[-.1,.214,.156],[.046,.228,.136],[.103,.132,.103],[.11,0,0]]
-  mesh(trunk,14,linen,([y,w,d],x,z)=>local(w*x,y,d*z+y*walk*.15))
+  mesh(trunk,14,linen,(out,[y,w,d],x,z)=>{
+   const p=local(w*x,y,d*z+y*walk*.15)
+   vertex(out,p[0],p[1],p[2])
+  })
   segment(local(0,-.405,0),local(0,-.355,0),.166,.17,leather,12)
   segment(local(0,-.384,.148),local(0,-.349,.148),.032,.03,0xe7b455,6)
   segment(local(0,.031,0),local(0,.214,0),.096,.081,skin)

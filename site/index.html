@@ -6,6 +6,20 @@
   <meta name="theme-color" content="#9bcac1">
   <meta name="description" content="Explore eight interactive skill trees. Practice networking, cybersecurity, trading, AI, music, software, game development and cloud in guided lessons and labs.">
   <title>Skillgrid • Skill tree</title>
+  <link rel="preload" href="./data/roadmap.json" as="fetch" crossorigin>
+  <link rel="modulepreload" href="./app.js">
+  <script>
+    // Resolve the same local preference as the HUD before the first paint.
+    {
+      let light
+      try{light=localStorage.getItem('skillgrid.lighting')}catch{}
+      const hour=new Date().getHours()
+      if(light==='moon'||(light!=='sun'&&(hour>=18||hour<6))){
+        document.documentElement.dataset.theme='night'
+        document.querySelector('meta[name=theme-color]').content='#0F1E26'
+      }
+    }
+  </script>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./tailwind.css">
   <link rel="stylesheet" href="./style.css">
@@ -14,13 +28,157 @@
   <link rel="stylesheet" href="./bench.css">
   <link rel="stylesheet" href="./garden.css">
   <link rel="stylesheet" href="./climate.css">
-  <script type="module" src="./app.js"></script>
+  <link rel="stylesheet" href="./boot.css">
+  <noscript><style>#boot{display:none}</style></noscript>
 </head>
 <body>
+  <div id="boot" role="status" aria-live="polite" aria-atomic="true">
+    <svg class="boot-sea" width="100%" height="100%" aria-hidden="true">
+      <defs>
+        <pattern id="boot-tide" width="307" height="213" patternUnits="userSpaceOnUse" patternTransform="rotate(-3)">
+          <path d="M12 18q13-3 29 0m4-1h4M96 112h8m3 2h16m-8 4h4M201 49q22-4 44 1m-54 1h5M174 187h15m4-3h16M42 172h13m193-42h23m6 3h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          <path d="M2 93h19m9 0h4M113 25h15m7 3h3M219 73h8M265 182h16m-9 3h5M140 149h21" fill="none" stroke="#184b65" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/>
+          <g fill="currentColor"><circle cx="69" cy="44" r="1.8"/><circle cx="173" cy="81" r="1.1"/><circle cx="223" cy="128" r="1.6"/><circle cx="92" cy="201" r="1.2"/></g>
+        </pattern>
+      </defs>
+      <rect width="100%" height="100%" fill="url(#boot-tide)"/>
+    </svg>
+    <svg class="boot-isle" viewBox="0 0 480 300" aria-hidden="true" fill="none" stroke-linejoin="round" stroke-linecap="round">
+      <defs>
+        <linearGradient id="boot-grass" x2=".78" y2="1">
+          <stop stop-color="#d6eb7c"/><stop offset="1" stop-color="#82bd57"/>
+        </linearGradient>
+        <radialGradient id="boot-flame">
+          <stop stop-color="#ffef94"/><stop offset="1" stop-color="#ffbc46" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="boot-ray">
+          <stop stop-color="#fff09c" stop-opacity=".9"/><stop offset="1" stop-color="#fff6af" stop-opacity="0"/>
+        </linearGradient>
+        <g id="boot-pine">
+          <ellipse cy="1" rx="16" ry="7" fill="#29554e" opacity=".29"/>
+          <path d="M-4 0v-21h8V0L0 2Z" fill="#874936"/>
+          <path d="M0-74 22-19 2-10l-22-8Z" fill="#105955"/>
+          <path d="M0-74 2-10l-22-8Z" fill="#298563"/>
+          <path d="M-17-34 0-80l17 47L1-26Z" fill="#11725e"/>
+          <path d="M-17-34 0-80l1 54Z" fill="#43a05d"/>
+          <path d="M-13-49 0-84l14 35-14 6Z" fill="#148361"/>
+          <path d="M-13-49 0-84v41Z" fill="#7bc35d"/>
+        </g>
+        <g id="boot-rock">
+          <path d="m-13 0 6-10 12-2 9 7v6L3 6l-12-2Z" fill="#627682"/>
+          <path d="m-13 0 6-10 12-2 9 7-12 4-8-1Z" fill="#bec5ad"/>
+          <path d="m-13 0 7-2 8 1 1 7-12-2Z" fill="#889a99"/>
+        </g>
+        <path id="boot-glint" d="M0-9Q1-1 7 0 1 1 0 9-1 1-7 0-1-1 0-9" fill="#fff9c1"/>
+        <path id="boot-gull" d="M-13-4Q-4-6 0 1 4-6 13-5" stroke="currentColor" stroke-width="3.5"/>
+      </defs>
+      <!-- Tidal shelf and glints -->
+      <path d="M66 176 212 107Q227 100 247 108L409 181Q438 196 399 213L257 282Q241 289 218 278L61 210Q23 194 66 176Z" fill="#65e7d9" opacity=".45"/>
+      <path d="M66 186 200 124 387 180 393 207 244 275 210 267 66 204Z" fill="#226784" opacity=".46"/>
+      <g class="boot-foam" stroke="#ecffec" stroke-width="3">
+        <path d="m75 165 66-30m-90 67q-13-8-1-16l15-8m9 38 64 29 11-1 38 19m14 8 21 10q15 7 30 1l38-18m65-33 27-12m25-14 8-4q14-8-6-17l-28-13"/>
+        <path d="M24 221h29m7 3h6m24 15h18m-12 5h6m252 10h27m49-68h18m-140 83h16M73 151h17m331 4h12"/>
+      </g>
+      <g class="boot-glints">
+        <use href="#boot-glint" x="108" y="87"/><use href="#boot-glint" transform="translate(397 134) scale(.78)"/>
+        <use href="#boot-glint" transform="translate(73 242) scale(.67)"/><use href="#boot-glint" x="336" y="265"/>
+        <use href="#boot-glint" transform="translate(429 90) scale(.5)"/>
+      </g>
+      <g class="boot-birds">
+        <use href="#boot-gull" x="136" y="58"/><use href="#boot-gull" transform="translate(168 37) scale(.75)"/>
+        <use href="#boot-gull" transform="translate(185 68) scale(.55)"/>
+      </g>
+      <g class="boot-land">
+        <!-- Sandstone ledges, grassy top and path -->
+        <path d="M79 172 226 111 393 176v20l-18 12-23 3-32 18-14 1-54 30-20 4-37-14-11-9-33-10-72-37Z" fill="#a96643"/>
+        <path d="M79 172 236 231v32l-41-13-11-9-33-10-72-37Z" fill="#e59658"/>
+        <path d="m108 192 12 5v18l-12-6Zm45 24 18 7v13l-18-5Zm56 20 7 3v19l-7-3Z" fill="#c4804d"/>
+        <path d="M281 223v21l-14 8v-22Zm51-21 12-6v19l-12 7Zm33-13 10-4v23l-10 1Z" fill="#854937"/>
+        <path d="m79 173 151 55 163-51v10l-26 14-17 1-37 19-10 1-51 28-19 3-37-14-14-9-31-9-72-36Z" fill="#ffd785"/>
+        <path d="M79 172 222 104l33 2 138 70-25 15-21 3-36 18-13 1-48 27-17 3-35-14-15-8-32-10Z" fill="#ffea9a"/>
+        <path d="M96 167 232 112 372 170v8l-74 31-15-2-42 25-16-2-47-23-23-3-59-30Z" fill="#478658"/>
+        <path d="m96 167 124-59 29 2 123 60-71 31-20-1-41 24-14-2-46-23-25-3Z" fill="url(#boot-grass)"/>
+        <path d="m168 183 34 17 29-2 42 21 14-8-38-19 31-19-18-8-39 23-19-1-23-10Z" fill="#f4dc8e"/>
+        <path d="m227 203 11 5 5-3-11-5Zm13-11 8-5 5 2-9 5Zm-40 5 9 4 6-4-9-3Zm48 14 12 6 5-2-12-6Z" fill="#fff7bc"/>
+        <path d="m185 140 51-25 63 30 20 26-57 12-61-3Z" fill="#305a43" opacity=".2"/>
+        <use href="#boot-pine" transform="translate(207 141) scale(.87)"/>
+        <use href="#boot-pine" transform="translate(181 143) scale(.6)"/>
+        <use href="#boot-pine" transform="translate(309 161) scale(1.05)"/>
+        <use href="#boot-pine" transform="translate(339 168) scale(.74)"/>
+        <use href="#boot-pine" transform="translate(122 164) scale(.62)"/>
+        <!-- Keeper's cottage -->
+        <path d="m149 172 47-20 29 21-40 20Z" fill="#25674a" opacity=".42"/>
+        <path d="m150 173 1-29 32-16 35 17v28l-36 16Z" fill="#e18c45"/>
+        <path d="M150 173v-29l16-20 18 33v32Z" fill="#fff2c5"/>
+        <path d="m155 176 1-18 9 4v18Zm16-15 8 4v9l-8-4Z" fill="#574238"/>
+        <path d="m191 167 8-4v10l-8 4Zm13-6 8-4v10l-8 4Z" fill="#32494a"/>
+        <path d="m193 168 4-2v6l-4 2Zm13-6 4-2v6l-4 2Zm-33 2 4 2v5l-4-2Z" fill="#ffef7a"/>
+        <path d="m140 144 24-26 37-17 26 44-43 19-19-34-20 18Z" fill="#a73523"/>
+        <path d="m140 144 23-29 39-17 24 42-42 19-21-37-19 24Z" fill="#fd673c"/>
+        <path d="m163 115 39-17 4 6-40 17Z" fill="#ffab57"/>
+        <path d="m171 130 39-17m-32 28 38-17m-31 28 37-17" stroke="#dd4529" stroke-width="2.6"/>
+        <path d="m142 145 21-26 21 39" stroke="#ffcf74" stroke-width="4"/>
+        <path d="m186 124 1-17 10-4v16l-6 8Z" fill="#773d2e"/>
+        <path d="m186 124 1-17 5 3-1 17Z" fill="#d58148"/>
+        <!-- Lighthouse -->
+        <ellipse cx="265" cy="167" rx="39" ry="15" fill="#30594f" opacity=".42"/>
+        <path d="M224 160h66v8q-32 22-66 0Z" fill="#354b55"/>
+        <ellipse cx="257" cy="160" rx="33" ry="12" fill="#829194"/>
+        <path d="m240 76 34 1 10 82q-27 19-54 0Z" fill="#fff5d3"/>
+        <path d="m259 78 15-1 10 82-10 6-12 3Z" fill="#d5c5a5"/>
+        <path d="M275 89q-18 11-37 0l-2 18q21 13 41 0Zm4 37q-22 13-45 0l-2 19q25 13 49 0Z" fill="#ef5031"/>
+        <path d="m259 94 16-5 2 18-17 6Zm2 38 18-6 2 19-19 6Z" fill="#b6342b"/>
+        <path d="M245 166v-13q5-7 10 0v15Zm-1-42v-8q3-4 6 0v10Zm19-23v-9q3-5 6-1v9Z" fill="#30434a"/>
+        <path d="M227 70h60v7q-30 19-60 0Z" fill="#213d4a"/>
+        <ellipse cx="257" cy="70" rx="30" ry="10" fill="#70929a"/>
+        <path d="M240 46h34v24q-17 10-34 0Z" fill="#ffc548" stroke="#263d4b" stroke-width="4"/>
+        <path d="M250 49v23m14-23v23m-7-41V10" stroke="#254450" stroke-width="3"/>
+        <path d="M258 10q14 8 26 1l-5 7 5 5q-17 5-26-1Z" fill="#f75d35"/>
+        <path d="M233 46v5q24 12 48 0v-5Z" fill="#293847"/>
+        <path d="M232 46q24 13 50 0l-23-18h-5Z" fill="#d64027"/>
+        <path d="m232 46 22-18h5l-10 23Z" fill="#ff7d39"/>
+        <circle cx="257" cy="29" r="4" fill="#ffba42"/>
+        <path d="M227 69v-8q31 19 60 0v9m-48-4v10m37-10v10m-19-6v10" stroke="#293e49" stroke-width="2.6"/>
+        <use href="#boot-rock" transform="translate(95 190) scale(.82)"/>
+        <use href="#boot-rock" transform="translate(84 198) scale(.48)"/>
+        <use href="#boot-rock" transform="translate(327 187) scale(.83)"/>
+        <use href="#boot-rock" transform="translate(340 184) scale(.47)"/>
+        <path d="M129 181v-7l5 6 4-8 1 11m65 23-2-9 7 6 3-4 1 9m78-23-1-9 6 6 6-9v11" fill="#318158"/>
+        <g stroke="#fff8ca" stroke-width="5">
+          <path d="M139 173h.1m55 30h.1m21 1h.1m82-25h.1m11 6h.1"/>
+        </g>
+        <!-- Jetty -->
+        <path d="m268 223 13-10 56 26v6l-20 10-51-27Z" fill="#7e4336"/>
+        <path d="m265 221 19-11 54 28-21 11Z" fill="#efac59"/>
+        <path d="m276 225 18-9m-9 14 17-9m-8 14 17-9m-8 14 17-9m-8 14 17-9" stroke="#a06137" stroke-width="2"/>
+        <path d="M315 259v-17m19 7v-17m-56 7v-16m19 7v-16" stroke="#674131" stroke-width="6"/>
+        <path d="M315 242h.1m19-10h.1m-56-9h.1m19-9h.1" stroke="#ffdb8a" stroke-width="6"/>
+      </g>
+      <g class="boot-beacon">
+        <path d="M257 58 464 10v89L257 65Z" fill="url(#boot-ray)"/>
+        <circle cx="257" cy="61" r="30" fill="url(#boot-flame)"/>
+      </g>
+      <circle cx="257" cy="61" r="5" fill="#ffffca"/>
+      <g transform="translate(22 5)"><g class="boot-boat">
+        <path d="M368 237q20 6 49-1" stroke="#ebffff" stroke-width="3"/>
+        <path d="M380 226h35l-9 9h-19Z" fill="#b4432d"/>
+        <path d="M396 226v-32" stroke="#3f4a56" stroke-width="2.4"/>
+        <path d="M398 196q13 11 14 26h-14Zm-5 6-13 20h13Z" fill="#fff6d8"/>
+        <path d="M396 194v7l-13-4Z" fill="#ff693c"/>
+      </g></g>
+    </svg>
+    <strong>Skillgrid</strong>
+    <div class="boot-meter" aria-hidden="true"><i></i></div>
+    <span>Loading paths…</span>
+    <div class="boot-retry">Could not load learning paths. <button type="button" onclick="location.reload()">Try again</button>
+      <small>Check your connection or serve the site over HTTP with data/roadmap.json available.</small>
+    </div>
+  </div>
   <div class="sea" aria-hidden="true"><canvas id="sky"></canvas><i></i><i></i><i></i><i></i></div>
   <header id="header"></header>
-  <main id="app" class="workbench"><p role="status">Loading paths…</p></main>
+  <main id="app" class="workbench"></main>
   <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
   <noscript>Turn on JavaScript to use the interactive labs.</noscript>
+  <script type="module" src="./app.js" onerror="document.getElementById('boot').dataset.stage='error'"></script>
 </body>
 </html>

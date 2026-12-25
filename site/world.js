@@ -100,6 +100,7 @@ const moonPath=document.createElement('div')
 moonPath.className='reflection-path'
 sky.after(surf,moonPath)
 let chartScale
+const chartURLs=new Map()
 function charts(scale){
  if(chartScale===scale)return
  chartScale=scale
@@ -137,10 +138,24 @@ function charts(scale){
     c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)
    }
   }
-  return 'url('+el.toDataURL()+')'
+  // Encode the two seamless PNGs asynchronously. A DPR change may
+  // finish before an older request, so publish only the current scale.
+  const target=exposure==='moon'?sky.parentElement:surf
+  const key='--'+exposure+'-chart'
+  function publish(blob){
+   if(chartScale!==scale)return
+   const prior=chartURLs.get(key)
+   const url=blob?URL.createObjectURL(blob):el.toDataURL()
+   target.style.setProperty(key,'url('+url+')')
+   if(prior)URL.revokeObjectURL(prior)
+   if(blob)chartURLs.set(key,url)
+   else chartURLs.delete(key)
+  }
+  if(el.toBlob)el.toBlob(publish)
+  else publish(null)
  }
- surf.style.setProperty('--day-chart',tile('day'))
- sky.parentElement.style.setProperty('--moon-chart',tile('moon'))
+ tile('day')
+ tile('moon')
 }
 // Reuse a small grain tile when the mobile address bar or viewport changes size.
 let grain,grainScale
@@ -149,6 +164,7 @@ function tides(){
   if(!ctx)return
   const w=sky.clientWidth,h=sky.clientHeight
   const scale=Math.min(window.devicePixelRatio||1,2)
+  if(chartScale===scale&&sky.width===Math.floor(w*scale)&&sky.height===Math.floor(h*scale))return
   charts(scale)
   sky.width=w*scale;sky.height=h*scale
   ctx.scale(scale,scale)
@@ -215,7 +231,7 @@ function point(){
 }
 document.addEventListener('pointermove',e=>{
   move=e
-  if(!raf)raf=requestAnimationFrame(point)
+  if(!raf&&(hover||!e.buttons||!e.target.closest('.map-window')))raf=requestAnimationFrame(point)
 },{passive:true})
 
 // Visual feedback only. The lab retains pointer capture, answer checking and
