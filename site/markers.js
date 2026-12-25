@@ -5,6 +5,8 @@ import {project} from './walkways.js'
 // for wrapped titles, a selected mobile title and multi-lesson clusters.
 const cache=new WeakMap()
 export function markers(plan,counts){
+ const baked=typeof __SG_LABELS__==='undefined'?null:__SG_LABELS__[plan.id+plan.tier]
+ if(baked?.counts===counts.join())return baked.pins
  const saved=cache.get(plan)
  if(saved?.key===counts.join())return saved.pins
  const sites=plan.sites.map(site=>project(...site))

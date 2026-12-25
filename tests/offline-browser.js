@@ -5,7 +5,7 @@ import {createServer} from 'node:http'
 import {once} from 'node:events'
 import {tmpdir} from 'node:os'
 import {extname,join,resolve,sep} from 'node:path'
-import {cpSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
+import {cpSync,mkdtempSync,readdirSync,readFileSync,rmSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {buildOffline} from '../offline-build.js'
 
@@ -29,7 +29,12 @@ try{
   for(const f of ['islands','data'])cpSync(join('dist',f),join(dir,f),{recursive:true})
   cpSync('dist',dir,{recursive:true,filter:src=>src==='dist'||!!mime[extname(src)]})
   writeFileSync(join(dir,'config.js'),"export const SUPABASE_URL='',SUPABASE_ANON_KEY=''")
-  buildOffline(dir)
+  // Rebuild with test credentials and exactly the production offline graph.
+  const manifest=JSON.parse(readFileSync('dist/sw.js','utf8').split('\n',1)[0].slice('const assets='.length))
+  const omitted=new Set(readdirSync(dir).filter(name=>!Object.hasOwn(manifest,name)))
+  assert.ok(manifest['skillgrid.css']&&manifest['island-worker.js'])
+  assert.ok(!manifest['style.css']&&!manifest['archipelago.js'])
+  buildOffline(dir,omitted)
   server.listen(0,'127.0.0.1')
   await once(server,'listening')
   const root='http://127.0.0.1:'+server.address().port+'/skillgrid/'
@@ -58,7 +63,7 @@ try{
 
   // An incomplete download may never displace a known-good version.
   writeFileSync(join(dir,'update.js'),'export const changed=true')
-  buildOffline(dir)
+  buildOffline(dir,omitted)
   broken=true
   const update=async()=>p.evaluate(async()=>{
     const reg=await navigator.serviceWorker.ready

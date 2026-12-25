@@ -246,7 +246,7 @@ function switchUser(id){
   incomingGuest=guest&&id?{progress:previous.read(),world:world.export()}:null
   activeUser=id||null
   store=journal(data,storage,undefined,id?SUPABASE_URL+'.'+id:'')
-  p=guest&&id?moveGuest(previous,store):store.read()
+  p=guest&&id?moveGuest(previous,store):store.current
   world.switchTo(id,store.epoch,SUPABASE_URL)
   if(dialog.open)dialog.close()
   dialog.replaceChildren()
@@ -718,7 +718,7 @@ async function boot(){
   for(const s of data.paths)s.color=s.ink=colors[s.id]
   try{storage=localStorage}catch{}
   store=journal(data,storage)
-  p=store.read()
+  p=store.current
   world=journal4(storage,diff=>{if(diff&&!dialog.open)render();panel?.status()})
   world.switchTo(null,store.epoch)
   window.addEventListener('storage',e=>world.storageEvent(e))

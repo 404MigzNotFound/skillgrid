@@ -11,7 +11,11 @@ export function prepare(data) {
       id:n.id, title:n.title, level:n.level, icon:n.icon, lessons:[n]
     })
     if(data.paths.length===8)extend(s,data)
-    s.nodes=s.modules.flatMap(m=>m.lessons.map(n=>({...n,level:m.level,module:m.id,certifications:m.certifications||[]})))
+    s.nodes=s.modules.flatMap(m=>m.lessons.map(n=>{
+      // Preserve lazy assessment getters when projecting the flat course.
+      const copy=n.drill?.kind==='experiment'?Object.defineProperties({},Object.getOwnPropertyDescriptors(n)):{...n}
+      return Object.assign(copy,{level:m.level,module:m.id,certifications:m.certifications||[]})
+    }))
   }
   return data
 }
