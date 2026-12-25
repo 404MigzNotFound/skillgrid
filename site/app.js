@@ -195,18 +195,26 @@ function positionMarker(moved){
   const index=sites.findIndex(el=>el.dataset.site===node.module)
   if(index<0)return
   const site=sites[index]
-  let pin=region.querySelector('.quest-marker')
+  let pin=region.querySelector('.path-guide')
+  if(pin?.dataset.post===String(index))return
+  const origin=pin&&{left:pin.style.left,top:pin.style.top}
   if(!pin){
     pin=document.createElement('div')
-    pin.className='quest-marker'
+    pin.className='path-guide'
     pin.setAttribute('aria-hidden','true')
-    pin.style.cssText='position:absolute;width:clamp(18px,4.5%,30px);pointer-events:none;translate:-50% -90%;z-index:2'
+    pin.style.cssText='position:absolute;width:clamp(18px,4.5%,30px);height:auto;pointer-events:none;translate:-50% -90%;z-index:2'
     pin.innerHTML='<svg viewBox="0 0 32 40" width="100%"><ellipse cx="16" cy="37" rx="11" ry="2.6" fill="#28463855"/><path d="M16 36Q2 23 2 15a14 14 0 1 1 28 0q0 8-14 21Z" fill="#ffe198" stroke="#443525" stroke-width="2"/><path fill="#286456" d="M16 4l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z"/></svg>'
     region.append(pin)
   }
-  pin.style.left=site.style.left
-  pin.style.top=site.style.top
-  if(moved&&!reduced())pin.animate([{translate:'-50% -125%',opacity:0},{translate:'-50% -90%',opacity:1}],{duration:225,easing:'ease-out'})
+  pin.dataset.post=String(index)
+  pin.style.left=(parseFloat(site.style.left)+(parseFloat(site.style.left)>50?-6:6))+'%'
+  pin.style.top=(parseFloat(site.style.top)+5)+'%'
+  if(moved&&!reduced()){
+    for(const animation of pin.getAnimations())animation.cancel()
+    pin.animate([origin||{opacity:0},{translate:'-50% -125%',offset:.55},
+      {left:pin.style.left,top:pin.style.top,translate:'-50% -90%',opacity:1}],
+      {duration:480,easing:'ease-in-out'})
+  }
 }
 function roadmap(){
   // Disable the retired overlay even for imported saves with visibility on.
