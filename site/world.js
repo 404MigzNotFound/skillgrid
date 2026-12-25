@@ -3,6 +3,24 @@
 import {reduced} from './game.js'
 import {random,tau} from './drawing.js'
 
+const wide=matchMedia('(min-width: 768px)')
+export const touchTablet=()=>wide.matches&&navigator.maxTouchPoints>0
+export const pixelRatio=(cap=2)=>Math.min(window.devicePixelRatio||1,cap,touchTablet()?1.5:2)
+
+let gestureView
+export const mapBusy=()=>!!gestureView?.isConnected
+export function mapGesture(view,active){
+  if(active){
+    if(gestureView===view)return
+    gestureView=view
+    cancelAnimationFrame(raf)
+    move=null;raf=0
+    clear(hover);hover=null
+  }else if(gestureView===view){
+    gestureView=null
+    refresh(view)
+  }
+}
 const jobs=new Map(),visibility=new IntersectionObserver(entries=>{
   for(const {target,isIntersecting} of entries){
     const job=jobs.get(target)
@@ -39,6 +57,7 @@ function tick(now){
   for(const [el,job] of jobs){
     if(!el.isConnected){stop(el);continue}
     if(!job.visible||job.paused||dialog.open&&!job.modal)continue
+    if(gestureView===el)continue
     if(expanded&&(!dialog.open||dialog.contains(expanded))&&!expanded.contains(el))continue
     if(reduced()&&!job.manual){
       if(job.dirty)job.draw(job.elapsed,0)
@@ -72,6 +91,7 @@ new MutationObserver(resumeClock).observe(dialog,{attributes:true,attributeFilte
 // Clean up hidden canvases promptly even when motion is disabled.
 new MutationObserver(records=>{
   if(!records.some(r=>r.removedNodes.length))return
+  if(gestureView&&!gestureView.isConnected)gestureView=null
   if(expanded&&!expanded.isConnected)focusSurface(null)
   for(const el of jobs.keys())if(!el.isConnected)stop(el)
 }).observe(document.body,{subtree:true,childList:true})
@@ -81,7 +101,7 @@ export function surface(canvas,draw,cap=1.5){
   if(!c)return
   let w,h
   const resize=new ResizeObserver(([entry])=>{
-    const d=Math.min(cap,window.devicePixelRatio||1,2)
+    const d=pixelRatio(cap)
     w=entry.contentRect.width;h=entry.contentRect.height
     canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)
     c.setTransform(d,0,0,d,0,0)
@@ -185,7 +205,7 @@ function tides(){
   const ctx=sky.getContext('2d')
   if(!ctx)return
   const w=sky.clientWidth,h=sky.clientHeight
-  const scale=Math.min(window.devicePixelRatio||1,2)
+  const scale=pixelRatio()
   if(chartScale===scale&&sky.width===Math.floor(w*scale)&&sky.height===Math.floor(h*scale))return
   charts(scale)
   sky.width=w*scale;sky.height=h*scale
@@ -236,7 +256,7 @@ function point(){
   raf=0
   const {clientX:x,clientY:y,target,pointerType,buttons}=move
   move=null
-  if(!target.isConnected||reduced())return
+  if(mapBusy()||!target.isConnected||reduced())return
   const tile=target.closest('[data-tilt]')
   if(tile!==hover){clear(hover);hover=tile}
   if(tile&&pointerType==='mouse'){
@@ -254,7 +274,7 @@ function point(){
 }
 document.addEventListener('pointermove',e=>{
   // Only retain an event for a queued frame. Its target can own an entire map.
-  if(!raf&&!hover&&e.buttons&&e.target.closest('.map-window'))return
+  if(mapBusy()||e.pointerType==='touch'||e.buttons)return
   move=e
   if(!raf)raf=requestAnimationFrame(point)
 },{passive:true})
@@ -262,6 +282,7 @@ document.addEventListener('pointermove',e=>{
 // Visual feedback only. The lab retains pointer capture, answer checking and
 // tap support. Keep the prompt just above the finger and inside its sandbox.
 document.addEventListener('pointerdown',e=>{
+  if(mapBusy())return
   const card=e.target.closest('.decisions .drag-card')
   if(!card||!card.hasPointerCapture(e.pointerId))return
   const area=card.closest('.figure'),bins=card.parentElement.querySelectorAll('[data-bin]')

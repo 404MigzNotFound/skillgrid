@@ -15,7 +15,15 @@ body{
 }
 #boot{padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left)}
 .workspace{min-height:calc(var(--screen) - var(--hud) - var(--safe-top) - var(--safe-bottom) - var(--dock))}
-.map-window,.map-window.magnified{touch-action:none;overscroll-behavior:none;-webkit-touch-callout:none}
+.map-window,.map-window.magnified{touch-action:auto}
+.map-window .canvas{touch-action:none;-webkit-touch-callout:none;user-select:none}
+.map-window .pan-cache{position:absolute;left:-10%;top:0;width:120%;height:100%;pointer-events:none}
+.map-window[data-gesturing] .canvas{will-change:transform}
+.map-window[data-gesturing] :is(.scene,.mist,.breeze,.gulls,.skiff,.jetty,.town-life) *,
+.map-window[data-gesturing] :is(.scene,.mist,.breeze,.gulls,.skiff,.jetty,.town-life){
+  animation-play-state:paused!important
+}
+.map-window[data-gesturing] .satellite em{visibility:hidden}
 html:has(dialog[open],.stage.expanded){overflow:hidden;overscroll-behavior:none}
 #dialog{
   inset:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
@@ -140,6 +148,8 @@ input,select,textarea{max-width:100%}
   .quest .parts button{max-width:100%}
   .mission-layout>aside,.task,.stage .figure{max-width:100%}
   .modal-head h2{min-width:0}
+}
+@media(width < 768px),(pointer:coarse) and (max-width:1280px){
   #dialog[open]{
     position:fixed;inset:auto var(--safe-right) 0 var(--safe-left);margin:0 auto;
     width:calc(100% - var(--safe-left) - var(--safe-right));max-width:none;
@@ -153,21 +163,14 @@ input,select,textarea{max-width:100%}
     max-height:calc(var(--screen) - var(--safe-top) - 8px);overflow:auto;
     padding:12px 10px calc(var(--safe-bottom) + 12px);
     border-radius:20px 20px 0 0;box-shadow:0 0 0 100vmax #182f3459;
-    z-index:11;overscroll-behavior:none;animation:sheet-in .2s ease-out
+    z-index:11;animation:sheet-in .2s ease-out
   }
   .tree-head:has(.tier[open]),.lab-index:has(.tier[open]){z-index:11}
-  .map-window .canvas .node{padding:4px}
-  .canvas .node-name{display:none}
-  .canvas .node[aria-pressed=true] .node-name{display:block;max-width:78px}
-  .map-window .canvas .node[aria-pressed=true]{max-width:104px}
-  .map-window .canvas .node[aria-pressed=true] .node-name{min-width:0;overflow-wrap:anywhere}
-  .canvas .node-name strong{font-size:11.5px}
-  .map-window .node-name{line-height:1.05}
   .lab-index .lab-book[open]{
     position:fixed;z-index:12;inset:auto var(--safe-right) 0 var(--safe-left);
     max-height:calc(var(--screen) * .78 - var(--safe-top));overflow-y:auto;
     padding:0 12px calc(12px + var(--safe-bottom));background:var(--panel);
-    overscroll-behavior:none;border-radius:22px 22px 0 0;box-shadow:0 0 0 100vmax #182f3459
+    border-radius:22px 22px 0 0;box-shadow:0 0 0 100vmax #182f3459
   }
   .lab-index .lab-book summary{display:flex;align-items:center;min-height:44px}
   .lab-index .lab-book[open] summary{
@@ -176,6 +179,24 @@ input,select,textarea{max-width:100%}
   .lab-index .lab-book[open] summary:after{content:'×';font-size:21px;margin-inline-start:8px}
   .lab-index .lab-book[open] summary svg{display:none}
   html:has(.lab-book[open],.tier[open]){overflow:hidden;overscroll-behavior:none}
+  #dialog.drawer[open],.tree .tier-menu,.lab-index .tier-menu,.lab-index .lab-book[open],
+  .stage.expanded,.listing,.briefing{
+    overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch
+  }
+  .tier-menu button,.lab-index .lab-choice,.quest .parts button{min-height:48px!important}
+  .lab-index:has(.lab-book[open]){z-index:12}
+}
+@media(pointer:coarse) and (min-width:861px) and (max-width:1280px){
+  .detail{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+}
+@media(width < 768px){
+  .map-window .canvas .node{padding:4px}
+  .canvas .node-name{display:none}
+  .canvas .node[aria-pressed=true] .node-name{display:block;max-width:78px}
+  .map-window .canvas .node[aria-pressed=true]{max-width:104px}
+  .map-window .canvas .node[aria-pressed=true] .node-name{min-width:0;overflow-wrap:anywhere}
+  .canvas .node-name strong{font-size:11.5px}
+  .map-window .node-name{line-height:1.05}
   .stops{gap:0}
   .bins,.trace>div,.actions,.garden-bar{flex-wrap:wrap}
   .dial{grid-template-columns:minmax(62px,1fr) minmax(48px,1.35fr) minmax(40px,auto);gap:6px}
