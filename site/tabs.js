@@ -74,10 +74,11 @@ export function prepareTabs(app,screen,path,action){
   if(!old)return
   const from=marker(old,kind)
   const rail=kind==='page'&&app.querySelector('.paths')?.getBoundingClientRect()
-  return ()=>{
+  let measured
+  function animate(){
     const selected=document.querySelector(active[kind])
     if(!selected)return
-    const to=marker(selected,kind)
+    const to=measured||marker(selected,kind)
     const sign=Math.sign(to.index-from.index)
     if(!sign)return
     if(kind!=='lab')slide(selected,kind,from,to)
@@ -104,4 +105,6 @@ export function prepareTabs(app,screen,path,action){
       }
     }
   }
+  animate.measurePath=button=>{if(kind==='path')measured=marker(button,kind)}
+  return animate
 }

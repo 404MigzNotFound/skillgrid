@@ -228,7 +228,7 @@ export function furnish(plan,place,prop){
    d.drum(0,-9,5,3,33,ink)
    d.drum(0,-42,6,6,10,space?rose:gold)
    d.drum(0,-51,7,4,4,metal)
-  },'beacon')
+  },'beacon',undefined,'beacon')
  })
  place(17,.56,p=>p.clearance>1.05,({u,v},i)=>{
   prop(u,v,56,55,22,d=>{
@@ -242,7 +242,7 @@ export function furnish(plan,place,prop){
    }else{
     for(const [x,y,r] of [[-9,-7,7],[9,-7,8],[0,-16,13]])crystal(d,x,y,r,i%3?'#29dfcf':'#ffb934')
    }
-  },'mineral')
+  },'mineral',undefined,i%3?'mineral':'rare')
  })
  prop(plan.u,plan.v,110,110,43,d=>socket(d,41,space),plan.center)
 }

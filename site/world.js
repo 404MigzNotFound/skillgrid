@@ -92,6 +92,9 @@ export function atmosphere(id){
     const fade=tide.animate({opacity:[1,0]},{duration:370,easing:'ease-out',fill:'both'})
     fade.onfinish=fade.oncancel=()=>tide.remove()
   }
+  // Keep the previous water exposure until a full sky can replace it.
+  if(id!=='cloud'&&id!=='game')delete sea.dataset.coast
+  else if(previous&&previous!=='game'&&previous!=='cloud')sea.dataset.coast=previous
   document.body.dataset.region=id
 }
 const surf=document.createElement('div')
@@ -212,7 +215,8 @@ const clear=el=>{
 }
 function point(){
   raf=0
-  const {clientX:x,clientY:y,target,pointerType}=move
+  const {clientX:x,clientY:y,target,pointerType,buttons}=move
+  move=null
   if(!target.isConnected||reduced())return
   const tile=target.closest('[data-tilt]')
   if(tile!==hover){clear(hover);hover=tile}
@@ -223,15 +227,17 @@ function point(){
     tile.style.setProperty('--ry',(u-0.5)*gain+'deg')
     tile.style.setProperty('--gx',u*100+'%')
     tile.style.setProperty('--gy',v*100+'%')
-  }else if(target.closest('.map-window')&&performance.now()-last>420&&!move.buttons){
+  }else if(target.closest('.map-window')&&performance.now()-last>420&&!buttons){
     last=performance.now()
     ripple.animate([{transform:`translate3d(${x}px,${y}px,0) scale(.2)`,opacity:.8},
       {transform:`translate3d(${x}px,${y}px,0) scale(1.4)`,opacity:0}],{duration:950,easing:'ease-out'})
   }
 }
 document.addEventListener('pointermove',e=>{
+  // Only retain an event for a queued frame. Its target can own an entire map.
+  if(!raf&&!hover&&e.buttons&&e.target.closest('.map-window'))return
   move=e
-  if(!raf&&(hover||!e.buttons||!e.target.closest('.map-window')))raf=requestAnimationFrame(point)
+  if(!raf)raf=requestAnimationFrame(point)
 },{passive:true})
 
 // Visual feedback only. The lab retains pointer capture, answer checking and

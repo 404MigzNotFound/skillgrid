@@ -10,6 +10,14 @@
     "test:browser": "node tests/browser.js && node tests/living-browser.js && node tests/profile-browser.js && node tests/climate-browser.js && node tests/mobile-browser.js && node tests/offline-browser.js",
     "test:living": "node tests/living-browser.js",
     "test:frames": "node tests/frames.js",
+    "perf:run": "node tests/perf/run.mjs",
+    "perf:compare": "node tests/perf/compare.mjs",
+    "perf:components": "node tests/perf/components.mjs",
+    "perf:parity": "node tests/perf/parity.mjs",
+    "perf:soak": "node tests/perf/soak.mjs",
+    "perf:worker": "node tests/perf/worker.mjs",
+    "perf:handoff": "node tests/perf/handoff.mjs",
+    "perf:retention": "node tests/perf/retention.mjs",
     "install:sdk": "npm install --prefix sdk --ignore-scripts --no-fund --no-audit --no-package-lock"
   },
   "devDependencies": {

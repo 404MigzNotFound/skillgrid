@@ -42,7 +42,16 @@ export function nightLayer(scene,scale){
   }
   rail.dark=strip.canvas
  }
+ // Match day-sprite identity. Every lamp still contributes both of its
+ // light pools to the floor, even when its night sprite is shared.
+ const shaded=new Map()
  for(const o of scene.objects){
+  if(o.kind==='lamp'){
+   const cold=scene.id==='ai'
+   d.glow(o.x,o.y,68,32,cold?'#3879e292':'#ffa83992')
+   d.glow(o.x,o.y,33,15,cold?'#90fff7ad':'#ffe395ad')
+  }
+  if(shaded.has(o.bitmap)){o.dark=shaded.get(o.bitmap);continue}
   const c=shade(o.bitmap,scale,realm?'#19194975':o.kind==='tree'?'#0e2447a8':'#192b4a96')
   c.translate(o.w/2,o.y-o.top)
   if(o.size)c.scale(...o.size)
@@ -66,12 +75,8 @@ export function nightLayer(scene,scale){
    pen.glow(-38,-40,66,55,'#ffb34042')
    d.glow(o.x-33,o.y+26,72,33,'#f09a383b')
   }
-  if(o.kind==='lamp'){
-   const cold=scene.id==='ai'
-   d.glow(o.x,o.y,68,32,cold?'#3879e292':'#ffa83992')
-   d.glow(o.x,o.y,33,15,cold?'#90fff7ad':'#ffe395ad')
-  }
   o.dark=c.canvas
+  shaded.set(o.bitmap,o.dark)
  }
  scene.dark=base.canvas
 }

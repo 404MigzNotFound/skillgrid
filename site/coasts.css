@@ -1,25 +1,25 @@
 /* Map-only water. The ocean has its own exposure, independent of UI colors. */
-body[data-region=cyber] .sea{
+body[data-region=cyber] .sea,body .sea[data-coast=cyber]{
  --shelf:#235aa1;--deep:#07183e;--glint:#68eaff;
  --shallows:radial-gradient(ellipse at 29% 51%,#aff0ff,transparent 56%),linear-gradient(146deg,#5789c2,#8ed1e6 65%,#758ed3)}
-body[data-region=net] .sea{
+body[data-region=net] .sea,body .sea[data-coast=net]{
  --shelf:#116594;--deep:#06173e;--glint:#52e9ff;
  --shallows:radial-gradient(ellipse at 31% 58%,#acffed,transparent 51%),linear-gradient(152deg,#2097c2,#56dcd9 62%,#278fca)}
-body[data-region=trade] .sea{
+body[data-region=trade] .sea,body .sea[data-coast=trade]{
  --shelf:#345685;--deep:#0f1a42;--glint:#ffb879;
  --shallows:radial-gradient(ellipse at 18% 72%,#ffc08669,transparent 50%),linear-gradient(143deg,#4e97cb,#74b8dd 68%,#b88e9c)}
-body[data-region=ai] .sea{
+body[data-region=ai] .sea,body .sea[data-coast=ai]{
  --shelf:#424788;--deep:#0b1437;--glint:#96aeff;
  --shallows:radial-gradient(ellipse at 34% 57%,#79d1ff,transparent 55%),linear-gradient(148deg,#8388c8,#a6d3e5 62%,#8a9ed3)}
-body[data-region=music] .sea{
+body[data-region=music] .sea,body .sea[data-coast=music]{
  --shelf:#684588;--deep:#141641;--glint:#ff94c5;
  --shallows:radial-gradient(ellipse at 30% 42%,#ffdfc1,transparent 57%),linear-gradient(137deg,#eb92a6,#d3abd8 64%,#736fbb)}
-body[data-region=software] .sea{
+body[data-region=software] .sea,body .sea[data-coast=software]{
  --shelf:#294672;--deep:#090f2b;--glint:#ffa06c;
  --shallows:radial-gradient(ellipse at 32% 48%,#c4d1de,transparent 58%),linear-gradient(132deg,#6b87a8,#94b8cc 67%,#826b81)}
-body:not([data-region=game],[data-region=cloud]):has(.map-window) .sea{
+body:has(.map-window):not([data-region=game],[data-region=cloud]) .sea,body:has(.map-window) .sea[data-coast]{
  background:var(--shallows)}
-body:not([data-region=game],[data-region=cloud]):has(.map-window) .sea:before{
+body:has(.map-window):not([data-region=game],[data-region=cloud]) .sea:before,body:has(.map-window) .sea[data-coast]:before{
  background:radial-gradient(ellipse 44% 63% at 21% 35%,var(--shelf),transparent 89%),
  radial-gradient(ellipse at 82% 92%,#233865,transparent 64%),var(--deep)}
 .seascape{background-image:var(--day-chart)}
@@ -30,7 +30,7 @@ body:not([data-region=game],[data-region=cloud]):has(.map-window) .sea:before{
 .sea .reflection-path{position:absolute;inset:0 auto 0 1%;width:26%;pointer-events:none;opacity:0;transition:opacity .8s;
  background:radial-gradient(ellipse 31% 72% at 48% 56%,var(--glint),transparent);
  mask-image:var(--moon-chart);mask-size:610px 400px}
-[data-theme=night] body:has(.map-window):not([data-region=cloud],[data-region=game]) .reflection-path{opacity:.7}
+[data-theme=night] body:has(.map-window):not([data-region=cloud],[data-region=game]) .reflection-path,[data-theme=night] body:has(.map-window) .sea[data-coast] .reflection-path{opacity:.7}
 .coast-air{position:absolute;pointer-events:none;inset:0;overflow:visible}
 .coast-air:before,.coast-air:after{content:"";position:absolute;transition:opacity 1.5s;opacity:.45}
 .coast-air:before{left:0;top:4%;width:80%;height:33%}

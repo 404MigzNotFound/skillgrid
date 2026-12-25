@@ -55,8 +55,6 @@ const meta=n=>`<div class="meta flex items-center gap-4"><span>${icon('clock',16
 function select(s,n=current(s)){
   path=s;node=n;p.last=s.id
   try{localStorage.setItem(TRACK,s.id)}catch{}
-  document.documentElement.style.cssText=theme(s)
-  atmosphere(s.id)
 }
 function soundAndStats(){
   const {xp,streak,level,remaining}=progress(data,view())
@@ -99,6 +97,10 @@ function updateSelection(action,focus){
 let previousStats
 function render(focus=false,action){
   const animateTabs=prepareTabs(app,screen,path.id,action)
+  // Measure the outgoing tab before changing inherited colors. Applying the
+  // theme earlier forces the outgoing island through a full restyle.
+  const changeTheme=app.dataset.track!==path.id
+  if(changeTheme)atmosphere(path.id)
   app.querySelector('.expanded [data-expand]')?.click()
   if(updateSelection(action,focus)){animateTabs?.();return}
   const tabs=[['map','map','Map'],['flask','flask','Labs'],['trophy','trophy','Vault']]
@@ -135,7 +137,15 @@ function render(focus=false,action){
   app.dataset.track=path.id
   app.innerHTML=`${store.available?'':'<p role="status">Storage unavailable. Progress lasts until this tab reloads.</p>'}
     ${screen==='trophy'?awards():screen==='map'?roadmap():paths()+directory()}`
-  centerTrack()
+  // Apply inherited properties only after the old map has detached.
+  if(changeTheme)document.documentElement.style.cssText=theme(path)
+  const pill=centerTrack()
+  if(action==='path'&&pill){
+    // Read the destination marker and restore keyboard focus while layout
+    // is current, before camera writes and animation start styles.
+    animateTabs?.measurePath(pill)
+    pill.focus({preventScroll:true})
+  }
   wireMap(app,path.id,focus)
   if(screen==='flask'&&compactLabs.matches)app.querySelector('.lab-book').open=false
   if(screen==='flask')for(const key of new Set(path.nodes.map(n=>labKey(path.id,n))))warm(key)
@@ -145,6 +155,7 @@ function render(focus=false,action){
 function centerTrack(){
   const strip=app.querySelector('.paths'),pill=strip?.querySelector('[aria-pressed=true]')
   if(pill)strip.scrollLeft=pill.offsetLeft-(strip.clientWidth-pill.offsetWidth)/2
+  return pill
 }
 window.addEventListener('resize',centerTrack)
 function paths(){
@@ -589,7 +600,7 @@ document.addEventListener('click',e=>{
     if(k==='part'||k==='side')node=path.nodes.find(n=>n.id===d[k])
     render(['path','tier','fly'].includes(k)?'tier':k==='node'||k==='side',k);route(k==='path')
     const nextControl=k==='tier'?'.tier summary':`[data-${k}="${d[k]}"]`
-    app.querySelector(nextControl)?.focus({preventScroll:true})
+    if(k!=='path')app.querySelector(nextControl)?.focus({preventScroll:true})
     if(k==='node'&&list&&matchMedia('(max-width: 860px)').matches)app.querySelector('aside').scrollIntoView({block:'start'})
   }
   if('brief' in d)briefing(el)

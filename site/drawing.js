@@ -11,7 +11,18 @@ export function tone(hex,value){
 export function random(seed){
  return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 }
-export function drawing(c){
+export function drawing(c,live=false){
+ // CanvasGradient is evaluated in the transform at fill time. Share the
+ // unit-space shader without quantizing subpixel centers, opacity or scale.
+ // No cache for one-shot bakes, sweeps, or time-varying endpoints.
+ const paints=live?new Map():null
+ const capacity=live&&navigator.deviceMemory<=4?16:32
+ function keep(key,g){
+  if(!paints)return
+  if(paints.size>=capacity)paints.delete(paints.keys().next().value)
+  paints.set(key,g)
+ }
+ function clearPaints(){paints?.clear()}
  function local(x,y,draw){
   c.save();c.translate(x,y);draw();c.restore()
  }
@@ -41,16 +52,25 @@ export function drawing(c){
  function glow(x,y,w,h,color){
   local(x,y,()=>{
    c.scale(w,h)
-   const g=c.createRadialGradient(0,0,0,0,0,1)
-   g.addColorStop(0,color);g.addColorStop(.52,color.slice(0,7)+'30');g.addColorStop(1,color.slice(0,7)+'00')
+   let g=paints?.get(color)
+   if(!g){
+    g=c.createRadialGradient(0,0,0,0,0,1)
+    g.addColorStop(0,color);g.addColorStop(.52,color.slice(0,7)+'30');g.addColorStop(1,color.slice(0,7)+'00')
+    keep(color,g)
+   }
    ellipse(0,0,1,1,g)
   })
  }
  function orb(x,y,w,h,color){
   local(x,y,()=>{
    c.scale(w,h)
-   const g=c.createRadialGradient(-.46,-.55,.08,-.2,-.24,1.28)
-   for(const [t,l] of [[0,1.23],[.38,1.06],[.72,.89],[.88,.72],[1,.77]])g.addColorStop(t,tone(color,l))
+   const key=paints&&'orb'+color
+   let g=paints?.get(key)
+   if(!g){
+    g=c.createRadialGradient(-.46,-.55,.08,-.2,-.24,1.28)
+    for(const [t,l] of [[0,1.23],[.38,1.06],[.72,.89],[.88,.72],[1,.77]])g.addColorStop(t,tone(color,l))
+    keep(key,g)
+   }
    ellipse(0,0,1,1,g)
   })
  }
@@ -89,5 +109,5 @@ export function drawing(c){
   line([a,b.map((v,i)=>v-(i?1:0))],color,w-1)
   line([a,b].map(([x,y])=>[x-w*.3,y-w*.2]),tone(color,1.28),w*.18)
  }
- return {c,local,line,face,ellipse,gradient,glow,orb,plane,box,drum,wall,beam}
+ return {c,clearPaints,local,line,face,ellipse,gradient,glow,orb,plane,box,drum,wall,beam}
 }

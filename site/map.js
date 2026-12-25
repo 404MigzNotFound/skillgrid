@@ -141,7 +141,7 @@ export function wireMap(root,id,focus=false){
   const zoomOut=view.querySelector('[data-zoom=out]'),zoomIn=view.querySelector('[data-zoom=in]')
   const index=Number(view.dataset.region),overview=view.querySelector('.minimap i')
   const count=plane.children.length
-  let step,follow,terrain,width,height,isletWidth,originX,originY
+  let step,follow,terrain,width,height,isletWidth,originX,originY,initial
   function layout(){
     width=plane.clientWidth;height=plane.clientHeight
     originX=width/2
@@ -149,6 +149,10 @@ export function wireMap(root,id,focus=false){
     const islet=plane.querySelector('.islet')
     isletWidth=islet.clientWidth
     step=parseFloat(getComputedStyle(islet).width)*spacing/100
+    // Read initial scenery metrics with the map layout, before writing
+    // positions, transforms or canvas sizes that invalidate it.
+    initial??={width:view.clientWidth,height:view.clientHeight,isletWidth,originY,
+      accents:Array.from(plane.children,land=>getComputedStyle(land).getPropertyValue('--deep').trim()||'#a76540')}
     for(const [i,district] of [...plane.children].entries())district.style.left=i*step+'px'
   }
   layout()
@@ -233,7 +237,7 @@ export function wireMap(root,id,focus=false){
     camera={z,x:follow.x*(1-blend)+blend*(track+(focusTier()-track)*end*end*(3-2*end)),y:follow.y*(1-blend)}
     if(progress>=1)follow=null
     paint()
-  })
+  },initial)
   view.selectPost=(pin,post,move)=>{
     target=pin
     focus=move
