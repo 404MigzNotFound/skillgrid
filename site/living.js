@@ -242,7 +242,6 @@ export function arrive(view,id,focus,camera,follow,initial){
   frozen=true
   clearTimeout(settle);settle=0
   view.setAttribute('data-gesturing','')
-  if(!touchTablet())return
   const width=Math.round(measuredWidth*1.2*pixelRatio(1.25))
   for(const layer of layers){
    const {source,land}=layer
@@ -270,14 +269,14 @@ export function arrive(view,id,focus,camera,follow,initial){
   view.removeAttribute('data-gesturing')
   refresh(view)
  }
- function measure(z,pan,viewport,isletWidth,y){
+ function measure(z,pan,viewport,isletWidth,y,pinching){
   if(frozen&&!restore)restore=setTimeout(thaw,120)
   islands.measure(z,pan,viewport,isletWidth,y)
   measuredWidth=isletWidth
-  if(settle&&z!==lastZoom){clearTimeout(settle);settle=0}
+  if(settle&&(pinching||z!==lastZoom)){clearTimeout(settle);settle=0}
   lastZoom=z
   if(z>1.25)hiRes=true
-  else if(hiRes&&!settle)settle=setTimeout(()=>{
+  else if(hiRes&&!pinching&&!settle)settle=setTimeout(()=>{
    settle=0
    if(!view.isConnected)return
    hiRes=false
@@ -293,7 +292,8 @@ export function arrive(view,id,focus,camera,follow,initial){
   elapsed+=dt
   // Keep walking and travel responsive. Sample ambient passes at half
   // rate when animation frames are already taking over 16 ms.
-  if(!still&&dt>.016&&elapsed<.032&&painted&&!walker?.a.route.length&&!walker?.a.walk)return
+  // Smaller surfaces keep their regional scene updates while zooming.
+  if(!still&&(mapBusy()||dt>.016)&&elapsed<.032&&painted&&!walker?.a.route.length&&!walker?.a.walk)return
   dt=elapsed;elapsed=0
   walker?.frame(t,dt)
   painted=true

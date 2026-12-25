@@ -102,12 +102,13 @@ export function waterMotion(view,plane,islands){
   if(e.target===plane&&e.propertyName==='transform'){easing=false;glide=null}
  })
  return (dt,still,night,weather,width,height,ratio,center,size,x,y,z,hiRes)=>{
-  if(mapBusy())return
+  const active=mapBusy()
+  if(active&&touchTablet())return
   ratio=Math.min(ratio,pixelRatio())
   const wPixels=Math.round(width*ratio),hPixels=Math.round(height*ratio)
   const resize=el.width!==wPixels||el.height!==hPixels
   elapsed+=dt
-  if(!still&&!easing&&!resize&&dt>.016&&elapsed<.032)return
+  if(!still&&!easing&&!resize&&(active||dt>.016)&&elapsed<.032)return
   dt=elapsed;elapsed=0
   if(easing&&!still){
    const t=glide?.effect.getComputedTiming().progress

@@ -57,7 +57,7 @@ function tick(now){
   for(const [el,job] of jobs){
     if(!el.isConnected){stop(el);continue}
     if(!job.visible||job.paused||dialog.open&&!job.modal)continue
-    if(gestureView===el)continue
+    if(gestureView===el&&touchTablet())continue
     if(expanded&&(!dialog.open||dialog.contains(expanded))&&!expanded.contains(el))continue
     if(reduced()&&!job.manual){
       if(job.dirty)job.draw(job.elapsed,0)
