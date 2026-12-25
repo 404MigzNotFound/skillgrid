@@ -225,7 +225,7 @@ function detail(){
     </div>
     <div class="garden-bar" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr))">
       <button data-g="next">Recommended next</button><button data-g="daily">Daily challenges</button>
-      <button data-g="phoenix">Project Phoenix</button><button data-g="island">Personal HQ</button>
+      <button data-g="phoenix">Project Phoenix</button><button data-g="hq">Personal HQ</button>
     </div>
   </div>`
 }
