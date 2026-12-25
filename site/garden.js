@@ -558,7 +558,8 @@ function mountGarden(c,root,state,seeds,lots,level){
  }
  picker.onchange=()=>{if(active())choose(picker.selectedIndex)}
  host.onclick=e=>{
-   const b=e.target.closest('button')
+   // The global mute control replaces its SVG during event capture.
+   const b=e.composedPath().find(el=>el instanceof HTMLButtonElement)
    if(!active()||!b)return
    updateDay()
    if(b.dataset.pot!=null)return care(+b.dataset.pot)
