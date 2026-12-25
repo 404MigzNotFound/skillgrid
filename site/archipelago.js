@@ -1,3 +1,4 @@
+import {waterMotion} from './water-motion.js'
 import {drawing,random,iso,tone,tau,slope} from './drawing.js'
 import {layout,footprint,ground,closest,onLand} from './layout.js'
 import {details,wind,monument} from './idle.js'
@@ -587,7 +588,10 @@ function release(scene){
 let previousMount
 export function archipelago(view,id,reduced,refresh){
  const previous=previousMount?.take(id)
- let worker=previous?.worker,busy=previous?.busy||false,initial=true
+ let worker=previous?.worker,busy=previous?.busy,deadline,waiting=true,lastFrame
+ let complete
+ view.mapReady=new Promise(resolve=>{complete=resolve})
+ const snapshots=previous?.snapshots||[]
  const islands=Array.from(view.querySelectorAll('.district'),(land,tier)=>{
   const el=land.querySelector('canvas.island')
   const source={
@@ -596,7 +600,7 @@ export function archipelago(view,id,reduced,refresh){
    accent:getComputedStyle(land).getPropertyValue('--deep').trim()||'#a76540',
    growth:Number(land.dataset.growth)
   }
-  const cached=previous?.islands[tier]
+  const cached=previous?.islands?.[tier]
   const item={el,land,tier,source,d:drawing(el.getContext('2d')),clip:{}}
   if(cached&&JSON.stringify(cached.source)===JSON.stringify(source)){
    item.ready=cached.ready
@@ -613,20 +617,55 @@ export function archipelago(view,id,reduced,refresh){
  let height=view.clientHeight,owner=true
  const compact=navigator.deviceMemory<=4||navigator.hardwareConcurrency<=4
  const plane=view.querySelector('.canvas')
+ const waves=id==='game'||id==='cloud'?null:waterMotion(view,plane,islands)
  let planeCenter=plane.offsetTop+plane.clientHeight/2
+ // Retain only the last visible output while the worker paints the next
+ // world. Moving the old canvases avoids both a screen read and a GPU copy.
+ function show(){
+  if(!waiting)return
+  waiting=false
+  for(const el of snapshots){el.remove();el.width=el.height=1}
+  snapshots.length=0
+  plane.style.opacity=''
+  delete view.dataset.baking
+  complete()
+ }
+ function hold(){
+  if(snapshots.length)return snapshots
+  const unit=width*zoom/1000
+  for(const {visible,el,tier,scene} of islands){
+   if(!visible||!scene||el.width<=1)continue
+   const x=viewport/2+pan+(tier*spacing*10-600)*unit
+   const y=planeCenter+panY-400*unit
+   el.className='terrain-snapshot'
+   el.style.cssText='position:absolute;pointer-events:none;left:'+x+'px;top:'+y+'px;width:'+1200*unit+'px;height:'+800*unit+'px'
+   snapshots.push(el)
+  }
+  return snapshots
+ }
  previousMount={take(track){
-  if(track!==id){dispose();return}
+  clearTimeout(deadline)
+  const snapshot=hold()
   owner=false
-  // In Chromium a transferred GPU bitmap can go blank when its worker
-  // exits. Keep it with the baked textures across all same-track hops.
-  return {islands,worker,busy}
+  complete()
+  if(track!==id){
+   for(const item of islands){release(item.scene);release(item.ready?.scene)}
+  }
+  // Preserve the worker across track switches. Never reuse geometry from
+  // another track, or a bake with different quest progress.
+  return {islands:track===id?islands:null,worker,busy,snapshots:snapshot}
  }}
+ for(const el of snapshots)view.insertBefore(el,plane)
+ if(snapshots.length)plane.style.opacity='0'
+ view.dataset.baking=''
  function dispose(){
   resize.disconnect()
   for(const {el} of islands)if(!el.isConnected&&el.width>1)el.width=el.height=1
   if(!owner)return
   owner=false
   previousMount=null
+  clearTimeout(deadline)
+  show()
   worker?.terminate()
   worker=null
   for(const item of islands){
@@ -634,26 +673,41 @@ export function archipelago(view,id,reduced,refresh){
    item.scene=item.ready=null
   }
  }
+ function resume(){
+  if(!owner||!view.isConnected)return
+  // The shared animation clock may be asleep behind a modal, in a
+  // background tab or in reduced-motion mode.
+  if(waiting&&lastFrame)paint(lastFrame.actor,0,lastFrame.time,lastFrame.light)
+  refresh(view)
+ }
+ function watchdog(){
+  clearTimeout(deadline)
+  deadline=setTimeout(fail,10000)
+ }
  function fail(){
+  if(!owner)return
+  clearTimeout(deadline)
   worker?.terminate()
   worker=null
-  busy=false
-  refresh(view)
+  busy=null
+  queueMicrotask(resume)
  }
  if(typeof Worker!=='undefined'&&typeof OffscreenCanvas!=='undefined'&&OffscreenCanvas.prototype.transferToImageBitmap){
   try{
-   let stale=busy
    worker??=new Worker(new URL('./island-worker.js',import.meta.url),{type:'module'})
    worker.onerror=worker.onmessageerror=fail
+   if(busy)watchdog()
    worker.onmessage=({data})=>{
-    busy=false
-    const item=islands[data.tier]
-    if(!view.isConnected||!worker){release(data.scene);return}
-    // A job queued before the mount may have different progress dashes.
-    if(stale){stale=false;release(data.scene);refresh(view);return}
+    clearTimeout(deadline)
+    const job=busy,item=islands[data.tier]
+    busy=null
+    if(!view.isConnected||!worker||!owner){release(data.scene);return}
+    if(job?.id!==id||!item||job.tier!==data.tier||JSON.stringify(job.source)!==JSON.stringify(item.source)){
+     release(data.scene);resume();return
+    }
     release(item.ready?.scene)
     item.ready=data
-    refresh(view)
+    resume()
    }
   }catch{fail()}
  }
@@ -669,15 +723,17 @@ export function archipelago(view,id,reduced,refresh){
  resize.observe(view)
  function paint(a,dt,time,light){
   if(!owner)return
+  if(waiting)lastFrame={actor:a,time,light}
   if(!width||ratio!==Math.min(window.devicePixelRatio||1,2))measure(zoom)
-  if(!width)return
+  if(!width){show();return}
   // Budget for maximum optical zoom up front. Neither the bake key nor
   // the character's world footprint depends on a camera gesture.
   const density=Math.max(2.5,ratio*2)
   const resolution=Math.min(3200,Math.max(1000,Math.ceil(width*density/100)*100))
   const scale=resolution/1000
   const still=reduced(),unit=width*zoom/1000
-  let candidate,priority=Infinity
+  waves?.(dt,still,light.night>=.5,light.condition,viewport,height,ratio,planeCenter,width,pan,panY,zoom)
+  let candidate,priority=Infinity,nearest=Infinity,painted=false
   for(const item of islands){
    const {el,tier,d,source,clip}=item
    const center=pan+tier*spacing*10*unit
@@ -704,9 +760,9 @@ export function archipelago(view,id,reduced,refresh){
    }
    let full=false
    if(!item.scene||item.scale!==scale){
-    // Only a cold first frame or a browser without OffscreenCanvas needs
-    // a synchronous bake. Never duplicate a pending worker job on a drag.
-    if(visible&&(item.ready||!worker||initial)){
+    // The main thread is a fallback only. Even a cold first island goes
+    // to the worker, prioritized ahead of speculative neighboring tiers.
+    if(visible&&(item.ready||!worker)){
      const next=item.ready?.scene??model(source,tier,id,scale)
      item.ready=null
      if(item.scene)next.objects.forEach((o,i)=>{
@@ -734,13 +790,15 @@ export function archipelago(view,id,reduced,refresh){
     }
     composite(item.scene,d,output/1000,a,tier*spacing*10,dt,full||!item.visible,time,still,light,clip)
    }
+   if(visible&&distance<nearest){nearest=distance;painted=!!item.scene}
    item.visible=visible
   }
-  initial=false
+  if(waiting&&(painted||nearest===Infinity)){show();lastFrame=null}
   if(candidate){
-   busy=true
    const {source,tier}=candidate
-   worker.postMessage({source,tier,id,scale,night:!!light.night})
+   busy={source,tier,id,scale,night:!!light.night}
+   watchdog()
+   try{worker.postMessage(busy)}catch{fail()}
   }
  }
  // A painted pixel is a hit even outside a landmark's accessible button.

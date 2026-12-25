@@ -30,6 +30,7 @@ try{
   await p.mouse.click(box.x+box.width*x,box.y+box.height*y)
  }
  await actor.waitFor()
+ await p.waitForSelector('.map-window:not([data-baking]) .active .island')
  const start=await feet()
  await walk(.45,.51)
  await p.waitForSelector('.active .walk-ring:visible')

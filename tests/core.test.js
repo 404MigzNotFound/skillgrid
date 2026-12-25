@@ -3,6 +3,7 @@ import {journal,TRACK,RESET} from '../site/storage.js'
 import {assessment} from '../site/assessment.js'
 import { exercise } from '../site/exercises.js'
 import { simulations } from '../site/simulators.js'
+import { identify,registers,natural } from '../site/harmony.js'
 import { solve } from './scenarios.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -13,6 +14,26 @@ import { network } from '../site/network.js'
 import { trading } from '../site/trading.js'
 import { ai } from '../site/ai.js'
 import { escapeText } from '../site/widgets.js'
+test('chords require complete tones, account for doublings, bass and reentrant strings',()=>{
+  assert.equal(identify([]),null)
+  assert.equal(identify([60,64,72]),null)
+  assert.equal(identify([60,64,67,68]),null)
+  assert.deepEqual(identify([60,64,67,72]),{symbol:'C',name:'C major'})
+  assert.equal(identify([67,64,72]).symbol,'C/E')
+  assert.equal(identify([67,60,64,72]).symbol,'C')
+  assert.equal(identify([57,60,64,67]).symbol,'Am7')
+  assert.equal(identify([60,64,67,69]).symbol,'C6')
+  assert.equal(identify([62,67,69]).symbol,'Dsus4')
+  assert.equal(identify([48,52,55,59]).symbol,'Cmaj7')
+})
+test('all 88 piano pitches are playable with 15 natural keys per window',()=>{
+  const windows=registers.map(m=>Array.from({length:25},(_,i)=>m+i))
+  for(const keys of windows){
+    assert.equal(keys.filter(natural).length,15)
+    assert.ok(natural(keys[0])&&natural(keys.at(-1)))
+  }
+  assert.deepEqual([...new Set(windows.flat())],Array.from({length:88},(_,i)=>i+21))
+})
 const data=prepare(JSON.parse(readFileSync('site/data/roadmap.json','utf8')))
 const nodes=data.paths.flatMap(s=>s.nodes)
 const labs={...security,...network,...trading,...ai}

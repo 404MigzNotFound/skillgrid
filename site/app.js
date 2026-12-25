@@ -1,11 +1,10 @@
-import {studioShortcut} from './studio.js'
+import {studioShortcut,labKey,warm,usePart,setupLab} from './parts.js'
 import {portrait} from './avatars.js'
 import {wireClimate} from './climate.js'
 import {atmosphere} from './world.js'
 import {prepareTabs} from './tabs.js'
 import {board,records,budget,seconds,stopwatch} from './arcade.js'
 import {trophies,vault,inspect} from './vault.js'
-import { exercise } from './exercises.js'
 import { accessible,progress } from './core.js'
 import {profilePanel} from './profile.js'
 import {SUPABASE_URL} from './config.js'
@@ -17,16 +16,11 @@ import {icon} from './art.js'
 import {clearCombo,nextCombo,colors,milestones,soundButton,rank,crest,ring,celebrate,correct,retry,reduced} from './game.js'
 import {mapView,wireMap} from './map.js'
 import {mountFigure} from './figures.js'
-import { security } from './security.js'
-import { network } from './network.js'
-import { trading } from './trading.js'
-import { ai } from './ai.js'
 import {journal4,project,admitted,study,resetNumber} from './journey.js'
 import {dayNumber} from './core.js'
 import {sprig} from './living.js'
 let world,help=0,wrong=0
 const view=()=>project(data,p,world)
-const labs={...security,...network,...trading,...ai}
 const header=document.querySelector('#header'),app=document.querySelector('#app'),dialog=document.querySelector('dialog')
 let panel,storage,activeUser=null,misses=0
 let data,p,path,node,screen='map',list=false,store,attempt,stage='',labPassed=false,casePassed=false,trial,practiceOnly=false
@@ -107,6 +101,7 @@ function render(focus=false,action){
   centerTrack()
   wireMap(app,path.id,focus)
   if(screen==='flask'&&compactLabs.matches)app.querySelector('.lab-book').open=false
+  if(screen==='flask')for(const key of new Set(path.nodes.map(n=>labKey(path.id,n))))warm(key)
   if(screen!=='trophy')mountFigure(app.querySelector('.stage'),node)
   animateTabs?.()
 }
@@ -172,14 +167,14 @@ function directory(){
 function awards(){
   return vault(data,view(),collection())
 }
-function modal(title,inner){
+function modal(title,inner,after){
   if(!dialog.open)returnTarget=document.activeElement
   const lesson=stage==='predict'||stage==='practice'
   dialog.classList.toggle('mission',lesson)
   dialog.innerHTML=`<div class="modal-head"><h2 id="dialog-title">${title}</h2><button data-action="close" aria-label="Close">${icon('x',22)}</button></div>
     ${lesson?`<div class="mission-layout ${solo?'arcade-run':''}"><aside>${figure()}${watch()}</aside>${inner}</div>`:inner}`
-  if(lesson)mountFigure(dialog.querySelector('.stage'),node)
   if(!dialog.open)dialog.showModal()
+  if(lesson)mountFigure(dialog.querySelector('.stage'),node,after)
   dialog.scrollTop=0
   dialog.querySelector('[data-action="close"]').focus()
 }
@@ -307,6 +302,7 @@ function options(q,key){
   return `<div class="stack answers">${q.choices.map((choice,i)=>`<button class="chip" data-tilt data-${key}="${i}">${String.fromCharCode(65+i)} · ${esc(choice)}</button>`).join('')}</div><p role="status"></p><div class="guide-tip"></div><button class="help-step" data-clue="0">Need a clue?</button><p class="clue-text" aria-live="polite"></p>`
 }
 function predict(){
+  warm(labKey(path.id,node))
   const n=node,q=n.quizzes[0]
   stage='predict';route()
   modal(n.title,`<div class="modal-body">${phase(0)}
@@ -365,7 +361,8 @@ function practice(){
   const n=node
   stage='practice';route()
   labPassed=casePassed=false
-  const timed=solo?.mode==='timed'
+  const timed=solo?.mode==='timed',run=solo,key=labKey(path.id,n)
+  if(timed)solo.clock?.cancel()
   const banner=timed?'':solo?'<div class="free">Quick play · No XP</div>':phase(1)
   modal(n.title,`<div class="modal-body">${banner}
     <section class="task"><h3>${icon('flask',18)} ${practiceOnly?'Practice only':'Lab challenge'}</h3><p>${n.task}</p>
@@ -373,17 +370,25 @@ function practice(){
     <details class="hint"><summary>Worked example</summary><p>${n.example}</p></details>
     <div id="lab"></div></section>
     <div id="continue" aria-live="polite"><button class="primary" disabled>Complete the lab to continue</button></div>
-    <button class="text-link" data-action="restart">Restart exercise</button></div>`)
+    <button class="text-link" data-action="restart">Restart exercise</button></div>`,()=>{
+    if(stage!=='practice'||n!==node||solo!==run||!dialog.open)return
+    const host=dialog.querySelector('#lab')
+    usePart(key,host,part=>{
+      if(stage!=='practice'||n!==node||solo!==run||!dialog.open)return
+      mountPractice(n,timed,host,setupLab(key,n,part))
+    })
+  })
+}
+function mountPractice(n,timed,host,setup){
   const next=dialog.querySelector('#continue')
   if(timed){
     clearCombo()
     dialog.querySelector('.modal-head').insertAdjacentHTML('beforeend',
       `<div class="countdown" role="timer"><span>${icon('timer',17)} Timed challenge</span><strong class="combo">1× combo</strong><b>${budget(n)}s</b></div>`)
-    solo.clock?.cancel()
     solo.clock=stopwatch(dialog.querySelector('.countdown'),n,()=>finishRun(true))
   }
   if(solo)next.innerHTML=''
-  mount(dialog.querySelector('#lab'),n.drill?exercise(n):labs[n.lab],()=>{
+  mount(host,setup,()=>{
     if(labPassed)return
     if(solo){finishRun();return}
     labPassed=true
@@ -685,6 +690,10 @@ async function boot(){
   panel=profilePanel({generation,advance,settled:()=>{incomingGuest=null},world,view,dialog,modal,data,read:()=>p,apply,switchUser,hasStorage:()=>store.available})
   panel.start()
   loadRoute()
+  window.addEventListener('hashchange',loadRoute)
+  window.addEventListener('storage',e=>{if(e.key===null||e.key===RESET||e.key?.startsWith(ROOT))sync()})
+  window.addEventListener('pageshow',e=>{if(e.persisted)sync()})
+  await app.querySelector('.map-window')?.mapReady
   splash.dataset.stage='ready'
   splash.style.pointerEvents='none'
   if(reduced()||!splash.animate)splash.remove()
@@ -693,9 +702,6 @@ async function boot(){
     const fade=splash.animate([{opacity:1},{opacity:0}],{duration:240,easing:'ease-in',fill:'forwards'})
     fade.onfinish=fade.oncancel=()=>splash.remove()
   }
-  window.addEventListener('hashchange',loadRoute)
-  window.addEventListener('storage',e=>{if(e.key===null||e.key===RESET||e.key?.startsWith(ROOT))sync()})
-  window.addEventListener('pageshow',e=>{if(e.persisted)sync()})
 }
 boot().catch(err=>{
   console.error(err)

@@ -40,9 +40,8 @@
 [data-theme=night] #sky{opacity:.35}
 [data-theme=night] .seascape,[data-theme=night] .canvas:before{opacity:.44}
 [data-theme=night] .waterline{opacity:.57}
-[data-theme=night] .map-window .swell{stroke:#80b8bf}
 [data-theme=night] .map-window .mist{opacity:.18}
-.map-window .district.offstage :is(.mist,.swell,.climate,.waterline){visibility:hidden}
+.map-window .district.offstage :is(.mist,.climate,.waterline){visibility:hidden}
 .seascape:before,.seascape:after{content:"";position:absolute;pointer-events:none;opacity:0}
 .seascape:before{width:47%;height:35%;left:-8%;top:16%;background:radial-gradient(ellipse at 31% 54%,#21494e27,transparent 43%),radial-gradient(ellipse at 60% 36%,#21494e22,transparent 45%);transition:opacity 1.4s}
 [data-theme=day][data-weather=clear] .seascape:before{opacity:1;animation:cloud-shadow 52s linear infinite alternate}
@@ -59,9 +58,6 @@
 .map-window .islet:after{content:"";pointer-events:none;position:absolute;left:83%;top:30%;width:43%;height:23%;opacity:0;transition:opacity 1.6s;background:radial-gradient(ellipse at 51% 60%,#eef9ff7d,transparent 56%),radial-gradient(ellipse at 28% 39%,#e2edf663,transparent 40%)}
 [data-weather=mist] .district:not(:last-child) .islet:after{opacity:.85;animation:bridge-mist 14s ease-in-out infinite alternate}
 @keyframes bridge-mist{from{transform:translate3d(-12%,13%,0)}to{transform:translate3d(11%,-13%,0)}}
-.fireflies i{opacity:0;transition:opacity .6s}
-[data-theme=night]:not([data-weather=calm]) .fireflies i{opacity:1;width:3px;height:3px;background:#fff8b6;box-shadow:0 0 4px 1px #ffdd65,0 0 10px 4px #fad54c70;animation:glimmer 6s ease-in-out alternate infinite}
-@keyframes glimmer{0%,100%{opacity:0}20%{opacity:.77;transform:translate3d(8px,-13px,0)}55%{opacity:.18;transform:translate3d(-5px,-9px,0)}78%{opacity:.91;transform:translate3d(-14px,-25px,0)}}
 .map-window .offstage .islet:after,body:has(dialog[open]) .islet:after,body:has(dialog[open]) .seascape:before,body:has(dialog[open]) .seascape:after{animation-play-state:paused}
 
 /* Use the track hue for controls and a lighter mix for small type. */
