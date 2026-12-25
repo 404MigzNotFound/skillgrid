@@ -50,16 +50,27 @@ export function markers(plan,counts){
  const pins=used.map(([x,y])=>({x,y}))
  for(const [i,pin] of pins.entries()){
   const [cx,cy]=sites[i]
-  const half=counts[i]*5.2+.5
+  // Half a 44px stop in a 360px-wide phone viewport, including a gap.
+  const half=counts[i]*6.2+.25
   let best=Infinity
-  for(const dy of [7,10,3,-4,14,-10,18,-17,22,-22])for(const dx of [-8,8,0,-13,13,-18,18,-23,23]){
+  for(const dy of [7,10,3,-4,14,-10,18,-17,22,-22,-29,29,-34,34])for(const dx of [-8,8,0,-13,13,-18,18,-23,23,-28,28]){
    const sx=clamp(cx+dx,half+1,99-half),sy=clamp(cy+dy,8,90)
-   const rect=[sx,sy,half,7]
+   const rect=[sx,sy,half,7.8]
    if(used.some(b=>overlaps(rect,b)))continue
    const cost=score(rect)+2.6*Math.hypot(sx-cx,(sy-cy-6)*1.25)+Math.max(0,Math.abs(sx-cx)-14)*5
    if(cost<best){Object.assign(pin,{sx,sy});best=cost}
   }
-  used.push([pin.sx,pin.sy,half,7])
+  // A crowded branch can exhaust the preferred offsets. Pick the closest
+  // unoccupied row, keeping the exact same order and lesson identities.
+  if(!Number.isFinite(best)){
+   for(let sy=8;sy<=92;sy+=2)for(let sx=half;sx<=100-half;sx+=2){
+    const rect=[sx,sy,half,7.8]
+    if(used.some(b=>overlaps(rect,b)))continue
+    const cost=score(rect)+Math.hypot(sx-cx,sy-cy)
+    if(cost<best){Object.assign(pin,{sx,sy});best=cost}
+   }
+  }
+  used.push([pin.sx,pin.sy,half,7.8])
  }
  cache.set(plan,{key:counts.join(),pins})
  return pins

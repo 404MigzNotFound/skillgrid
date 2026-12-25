@@ -180,6 +180,20 @@ export function celebrate(result,xp,boss,award='',beam=false){
   setTimeout(()=>burst.remove(),1500)
 }
 
+// Each drum strike needs a fresh source, but the two noise samples are
+// immutable. Generate each once, on the first audible hit in this context.
+let percussion
+function noiseSample(mode){
+  percussion??=new Map()
+  if(!percussion.has(mode)){
+    const length=mode==='hat'?.105:.21
+    const buffer=audio.createBuffer(1,Math.round(audio.sampleRate*length),audio.sampleRate)
+    const wave=buffer.getChannelData(0)
+    for(let i=0;i<wave.length;i++)wave[i]=(Math.random()-.5)*.4*Math.exp(-6*i/wave.length)
+    percussion.set(mode,buffer)
+  }
+  return percussion.get(mode)
+}
 export const soundEnabled=()=>enabled
 // User-triggered, isolated notes, simultaneities and percussion only.
 // Each voice has a finite release, including on navigation or a lost keyup.
@@ -201,9 +215,7 @@ export function instrument(pitches,mode='keys',duration=1,strum=0,volume=1){
   if(!pitches.length){
     if(mode==='kick'||mode==='tom')voice(mode==='kick'?150:245,t,.24,.45,'sine',mode==='kick'?42:110)
     if(mode==='hat'||mode==='snare'){
-      const noise=audio.createBufferSource(),length=mode==='hat'?.105:.21
-      const buffer=audio.createBuffer(1,Math.round(audio.sampleRate*length),audio.sampleRate),wave=buffer.getChannelData(0)
-      for(let i=0;i<wave.length;i++)wave[i]=(Math.random()-.5)*.4*Math.exp(-6*i/wave.length)
+      const noise=audio.createBufferSource(),buffer=noiseSample(mode)
       const filter=audio.createBiquadFilter()
       filter.type='highpass';filter.frequency.value=mode==='hat'?7400:1900
       noise.buffer=buffer;noise.connect(filter).connect(bus);noise.start(t)

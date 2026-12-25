@@ -173,7 +173,7 @@ export function wireMap(root,id,focus=false){
   const nodes=[...plane.querySelectorAll('.node,.satellite')]
   const focusTier=()=>-index*step
   let target=nodes.find(n=>n.classList.contains('node')&&n.getAttribute('aria-pressed')==='true')
-  let drag,frame,skipClick=false
+  let drag,frame,skipClick=false,lastTarget
   const fingers=new Map()
   let pinch
   function samplePinch(){
@@ -191,7 +191,12 @@ export function wireMap(root,id,focus=false){
   function paint(animate=false){
     const {z}=camera
     const w=width,h=height
-    const dx=w*(z*.5-.12),dy=small.matches?h*Math.max(0,z-1)*.5:h*(z*.5-.14)
+    const dx=w*(z*.5-.12),dy=h*(small.matches?Math.max(.16,(z-.75)*.5):z*.5-.14)
+    const target=z<1?Math.ceil(44/z):44
+    if(lastTarget!==target){
+      lastTarget=target
+      plane.style.setProperty('--tap',target+'px')
+    }
     view.classList.toggle('magnified',z>1)
     camera.x=clamp(camera.x,-dx-step*z*(count-1),dx)
     camera.y=clamp(camera.y,-dy,dy)
@@ -280,7 +285,7 @@ export function wireMap(root,id,focus=false){
     queue()
   },{passive:false})
   view.onpointerdown=e=>{
-    if(e.button||e.target.closest('.map-foot'))return
+    if(e.button||fingers.size>=2||e.target.closest('.map-foot'))return
     fingers.set(e.pointerId,e)
     if(fingers.size===2){
       const [a,b]=fingers.values()
@@ -288,6 +293,10 @@ export function wireMap(root,id,focus=false){
       pinch={ox,oy,distance:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)),z:camera.z,
         anchorX:((a.clientX+b.clientX)/2-ox-camera.x)/camera.z,
         anchorY:((a.clientY+b.clientY)/2-oy-camera.y)/camera.z}
+      // Capture both contacts even when the gesture starts on a label.
+      for(const pointer of fingers.values()){
+        if(pointer.isTrusted)view.setPointerCapture(pointer.pointerId)
+      }
       drag=null;skipClick=true;queue();return
     }
     if(!e.isPrimary)return
@@ -304,7 +313,7 @@ export function wireMap(root,id,focus=false){
     if(!drag||drag.id!==e.pointerId)return
     const x=e.clientX-drag.sx,y=e.clientY-drag.sy
     if(!skipClick&&Math.hypot(x,y)<5)return
-    if(!skipClick)view.setPointerCapture(e.pointerId)
+    if(!skipClick&&e.isTrusted)view.setPointerCapture(e.pointerId)
     skipClick=true
     follow=null
     camera.x=drag.x+x;camera.y=drag.y+y
@@ -321,10 +330,19 @@ export function wireMap(root,id,focus=false){
     if(e.type==='lostpointercapture'&&e.target!==view&&view.hasPointerCapture(e.pointerId))return
     samplePinch()
     fingers.delete(e.pointerId)
-    if(pinch){pinch=null;queue()}
     drag=null
+    if(pinch){
+      pinch=null
+      const remaining=fingers.values().next().value
+      if(remaining&&e.type==='pointerup'){
+        drag={id:remaining.pointerId,sx:remaining.clientX,sy:remaining.clientY,x:camera.x,y:camera.y}
+      }
+      queue()
+    }
   }
-  view.onpointerleave=()=>{if(!skipClick){drag=null;fingers.clear()}}
+  view.onpointerleave=e=>{
+    if(!skipClick&&e.pointerType==='mouse'){drag=null;fingers.delete(e.pointerId)}
+  }
   for(const node of nodes){
     node.onpointerenter=e=>{
       if(drag||e.pointerType!=='mouse'||reduced())return

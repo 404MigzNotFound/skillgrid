@@ -1,3 +1,4 @@
+import {needsContent,withContent} from './catalog.js'
 import {dayNumber} from './core.js'
 import {escapeText as esc} from './widgets.js'
 import {mastery,study} from './journey.js'
@@ -39,7 +40,11 @@ function radar(c,s){
  return `<div class="trail-row"><span><b>${esc(n.title)}</b><br><small>${m.count?m.state+' · '+m.accuracy+'% independent · '+m.miss+' misses · '+m.hints+' hints · '+m.practice+' practical':done(n)?'Completed · review to measure':'Unfamiliar'}</small></span>${button('review',done(n)?'Review':'Practice',n.id)}</div>`}).join('')}</div>`,{
  track:id=>radar(c,data.paths.find(p=>p.id===id)),place:()=>placement(c,s),next:()=>next(c,s),review:id=>go(s,s.nodes.find(n=>n.id===id))})
 }
+function loadReview(c,n,show){
+ c.page(n.title,'<div role="status"></div>',{},root=>withContent(n,root.querySelector('[role=status]'),show))
+}
 function placement(c,s){
+ if(needsContent(s.nodes[0]))return loadReview(c,s.nodes[0],()=>placement(c,s))
  const {data,j,page,button,go}=c
  const samples=data.levels.flatMap(l=>{
   const ns=s.nodes.filter(n=>n.level===l)
@@ -93,7 +98,9 @@ function daily(c){
  const earned=i=>j.get('daily.'+d+'.'+i,0)
  const open=id=>{if(dayNumber()!==d)return daily(c);if(+id===1)return play(c,cases[+mission]||cases[0],{daily:d});quiz(+id)}
  function quiz(i){
-  const n=find(i?personal:review),q=n.quizzes[i?1:0]
+  const n=find(i?personal:review)
+  if(needsContent(n))return loadReview(c,n,()=>dayNumber()===d?quiz(i):daily(c))
+  const q=n.quizzes[i?1:0]
   page(i?'Your challenge':'Quick review',`<h3>${esc(q.question)}</h3>${q.choices.map((x,k)=>button('pick',x,k)).join('')}<p role="status"></p>`,{
    pick:(v,el,root)=>{
     if(d!==dayNumber())return daily(c)

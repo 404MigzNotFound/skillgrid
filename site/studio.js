@@ -33,6 +33,7 @@ function drawStaff(note,accidentals=0,value=1,conceal=false){
     <path d="M15 25V159M426 25V159" stroke="currentColor" stroke-width="2"/>${lines}${clefs}
     <g class="lit-note" data-hear="${note}" role="button" tabindex="0" aria-label="Hear note" transform="translate(253 ${cy})">
       ${mark?'<text x="-26" y="8" font-size="26" fill="currentColor">'+mark+'</text>':''}
+      <circle r="39" fill="transparent"/>
       <circle r="21" fill="currentColor" opacity=".1"/>
       ${active===60?'<path d="M-16 0H16" stroke="currentColor" stroke-width="1.7"/>':''}
       <ellipse rx="8" ry="5.4" transform="rotate(-19)" fill="${value>=2?'#fffaf0':'currentColor'}" stroke="currentColor" stroke-width="2.5"/>
@@ -102,7 +103,7 @@ export function mountStudio(root,tell,n){
       </div>
       ${onStaff?'<div class="score"></div>':''}
       ${mode==='keys'&&!guided?keyboardControls():''}
-      ${strings?fretboard(mode,guided):mode==='pads'?drumPads():piano(registers[register])}
+      ${mode==='pads'?drumPads():'<div class="key-strip">'+(strings?fretboard(mode,guided):piano(registers[register]))+'</div>'}
       <div class="heard" aria-live="polite" aria-atomic="true"></div></section>`
     if(musicianship[mode]){
       const section=root.querySelector('.studio')
@@ -212,6 +213,9 @@ export function mountStudio(root,tell,n){
     const piece=e.target.closest('.drums [data-piece]')
     const el=piece?root.querySelector('[data-play="'+piece.dataset.piece+'"]'):e.target.closest('[data-play]')
     if(!el||e.button!==0)return
+    // A swipe across the keyboard should scroll without playing the
+    // initial note. A native scroll generates pointercancel instead of up.
+    if(e.pointerType==='touch'&&el.closest('.key-strip'))return
     el.focus({preventScroll:true})
     play(el.dataset.play,piece)
   }
@@ -229,6 +233,11 @@ export function mountStudio(root,tell,n){
     }
   }
   root.onpointerdown=down
+  root.onpointerup=e=>{
+    if(e.pointerType!=='touch')return
+    const key=e.target.closest('.key-strip [data-play]')
+    if(key)play(key.dataset.play)
+  }
   root.onclick=e=>{
     const b=e.target.closest('button,[data-hear]')
     if(!b)return

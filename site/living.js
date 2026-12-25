@@ -60,6 +60,7 @@ function mountPortraits(){
  for(const el of document.querySelectorAll('dialog .sprig')){
   if(portraits.has(el))continue
   portraits.add(el)
+  el.width=114;el.height=133
   const paint=miniature(el,true)
   let last=-1
   const pose={heading:.26,mood:el.dataset.pose,gesture:1}
@@ -98,8 +99,8 @@ function traveler(view,el,key,earned,focus,follow,islands){
  function measure(hiRes,width=el.parentElement.clientWidth){
   if(!width)return
   a.width=limit(100000/width,85,117)
-  const pixels=Math.min(600,Math.ceil(a.width*width/1000*(hiRes?2:1.25)*2/6)*6)
-  if(!paint||canvas.width<pixels||canvas.width>pixels*1.45){
+  const pixels=Math.min(600,Math.ceil(a.width*width/1000*(hiRes?1.25:1)*Math.min(2,window.devicePixelRatio||1)/6)*6)
+  if(!paint||canvas.width<pixels||canvas.width>pixels*1.1){
    canvas.width=pixels;canvas.height=pixels*7/6
    paint=miniature(canvas);lastPaint=-1
   }

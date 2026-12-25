@@ -5,6 +5,7 @@ import {fixture} from './fixture.js'
 import {prepare} from '../site/course.js'
 import {prepare as prepareBuilt} from '../dist/course.js'
 import {layout} from '../site/layout.js'
+import {unpack} from '../site/catalog.js'
 import {markers} from '../site/markers.js'
 
 const data=prepare(JSON.parse(readFileSync('site/data/roadmap.json')))
@@ -14,6 +15,42 @@ const expectedLessons=flatten(data),liveLessons=flatten(built)
 assert.equal(liveLessons.length,expectedLessons.length)
 for(const [i,n] of expectedLessons.entries()){
  assert.equal(JSON.stringify(liveLessons[i]),JSON.stringify(n),'Compiled lesson mismatch '+n.id)
+}
+// The production graph is deliberately smaller than the authoring format.
+// Reconstruct every track and compare progress, prerequisites and all quizzes.
+const index=unpack(JSON.parse(readFileSync('dist/data/catalog.json')))
+for(const [i,path] of index.paths.entries()){
+ const cards=JSON.parse(readFileSync('dist/data/track-'+path.id+'.json'))
+ assert.deepEqual(cards.map(n=>n.id),path.nodes.map(n=>n.id))
+ assert.deepEqual(path.nodes.map((n,i)=>({...n,...cards[i]})),JSON.parse(JSON.stringify(data.paths[i].nodes)))
+}
+function checkLayout(){
+ const visible=selector=>[...document.querySelectorAll(selector)].filter(b=>b.offsetWidth&&!b.closest('.offstage'))
+ if(document.documentElement.scrollWidth>innerWidth)throw Error('Page overflow at '+innerWidth)
+ const controls=visible('button,summary,input,select,textarea')
+ for(const el of controls){
+  const r=el.getBoundingClientRect(),style=getComputedStyle(el)
+  if(r.width<43.95||r.height<43.95||style.touchAction!=='manipulation'){
+   throw Error('Small touch control '+el.outerHTML.slice(0,100)+' '+r.width+' × '+r.height)
+  }
+  if(el.matches('input,textarea,select')&&parseFloat(style.fontSize)<16)throw Error('Input zoom risk')
+ }
+ const hud=visible('.top button,.tree-head,.paths,.minimap,.zoom')
+ const pins=visible('.active .node,.active .satellite')
+ const rects=[...hud,...pins].map(b=>b.getBoundingClientRect())
+ rects.forEach((a,i)=>{
+  if(i<hud.length&&(a.left<-.1||a.right>innerWidth+.1||a.top<-.1||a.bottom>innerHeight+.1))throw Error('HUD clipped '+i)
+  for(const b of rects.slice(i+1)){
+   if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>.5&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>.5){
+    throw Error('Overlapping controls at '+innerWidth+' '+i+'/'+rects.indexOf(b))
+   }
+  }
+ })
+}
+function isSheet(el){
+ const r=el.getBoundingClientRect()
+ return el.scrollWidth===el.clientWidth&&r.top>=47&&Math.abs(r.bottom-innerHeight)<1&&
+   Math.abs(r.width-innerWidth)<1&&parseFloat(getComputedStyle(el).paddingBottom)>=34
 }
 const browser=await chromium.launch(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{channel:'chrome'})
 const errors=[]
@@ -35,9 +72,14 @@ try{
    return get.call(this,key)
   }
  })
+ const loaded=[]
+ page.on('request',r=>loaded.push(new URL(r.url()).pathname))
  await page.goto('http://127.0.0.1:4173/')
  const ready='.map-window:not([data-baking]) .active .island'
  await page.waitForSelector(ready)
+ await page.waitForSelector('.quest .figure:not([aria-busy]) > *')
+ assert.deepEqual(loaded.filter(p=>p.includes('track-')),['/data/track-cyber.json'])
+ assert.ok(!loaded.some(p=>/\/(studio|course|drills|trading|security|bench)\.js|roadmap\.json/.test(p)))
  assert.ok(await page.evaluate(()=>window.progressReads<10),'Empty journal scanned every lesson')
  // Check the real split build against the native, unbundled marker solver.
  for(const path of data.paths){
@@ -55,6 +97,44 @@ try{
     lessons:modules.flatMap(m=>m.lessons.slice(m.lessons.length>1?1:0).map(n=>n.id))}
   })
   assert.deepEqual(actual,expected,path.id)
+ }
+ for(const [width,height] of [[390,844],[360,800]]){
+  await page.setViewportSize({width,height})
+  await page.evaluate(()=>document.fonts.ready)
+  for(const path of data.paths){
+   await page.evaluate(id=>document.querySelector('[data-path="'+id+'"]').click(),path.id)
+   for(const i of data.levels.keys()){
+    await page.evaluate(i=>document.querySelectorAll('[data-tier]')[i].click(),i)
+    await page.waitForSelector('.quest .figure:not([aria-busy]) > *')
+    await page.evaluate(checkLayout)
+   }
+  }
+  await page.evaluate(()=>document.querySelector('[data-path=music]').click())
+  await page.waitForSelector('.piano')
+  await page.evaluate(checkLayout)
+  const safe=await page.addStyleTag({content:':root{--safe-top:47px;--safe-bottom:34px}'})
+  await page.evaluate(checkLayout)
+  await page.locator('.tier summary').tap()
+  assert.ok(await page.locator('.tier[open] .tier-menu').evaluate(isSheet),'Tier sheet bounds')
+  await page.keyboard.press('Escape')
+  await page.locator('button.profile').tap()
+  await page.waitForSelector('dialog[open]')
+  assert.ok(await page.locator('dialog').evaluate(isSheet),'Profile sheet bounds')
+  await page.evaluate(checkLayout)
+  await page.locator('dialog [data-action=close]').tap()
+  await page.locator('nav [data-page=flask]').tap()
+  await page.locator('.lab-book summary').tap()
+  assert.ok(await page.locator('.lab-book[open]').evaluate(isSheet),'Lab picker bounds')
+  await page.locator('.lab-choice').first().tap()
+  assert.equal(await page.locator('.lab-book[open]').count(),0)
+  const key=page.locator('.piano .ebony').first()
+  await key.tap()
+  assert.equal(await page.locator('.grand [data-hear]').getAttribute('data-hear'),await key.getAttribute('data-play'))
+  await safe.evaluate(el=>el.remove())
+  await page.locator('nav [data-page=map]').tap()
+  await page.evaluate(()=>{scrollTo(0,0);document.querySelector('[data-path=cloud]').click()})
+  await page.waitForSelector(ready)
+  console.log('PASS HUD, touch targets, input sizes and sheets at',width,height)
  }
  console.log('PASS all 32 compiled island marker layouts, all stops and sparse journal reads')
  await page.evaluate(async()=>{
@@ -77,6 +157,16 @@ try{
   const back=new DOMMatrix(plane.style.transform)
   if(back.a!==1||Math.abs(back.e)>.1||!canvas.isConnected)throw Error('Pinch drift or terrain replacement')
   observe.disconnect()
+  const initialY=scrollY
+  fire('down',1,-50);fire('down',2,50);fire('move',2,85);fire('up',2,85)
+  await frame();await frame()
+  const start=new DOMMatrix(plane.style.transform)
+  fire('move',1,-80);fire('up',1,-80)
+  await frame();await frame()
+  const end=new DOMMatrix(plane.style.transform)
+  if(Math.abs(end.e-start.e+30)>.1||scrollY!==initialY)throw Error('Lost remaining touch or leaked scroll')
+  view.querySelector('[data-zoom=reset]').click()
+  await frame()
  })
  // Browser touch input, unlike dispatched DOM events, implicitly captures
  // a finger on the first element it hits. Pan from a real map button.
