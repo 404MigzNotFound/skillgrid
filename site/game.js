@@ -292,3 +292,74 @@ function cheer(target){
   }
   setTimeout(()=>tag.remove(),1050)
 }
+
+// Care uses idempotent, world-scoped SG4 date records. A second tab or
+// an imported save can replay a reward, but cannot mint another copy.
+export const canSize=4,bugXP=5
+export function wateringCan(j,day){
+  const used=j.keys('date.zen-water-'+day+'-').length
+  const refill=j.keys('date.zen-refill-'+day+'-').reduce((last,k)=>Math.max(last,Number(k.split('-').at(-1))||0),0)
+  return {used,left:Math.max(0,canSize-used+Math.min(used,refill))}
+}
+export function reviewRefill(j,day){
+  const {used,left}=wateringCan(j,day)
+  if(left===canSize)return false
+  j.set('date.zen-refill-'+day+'-'+used,day)
+  return true
+}
+export const gardenXP=j=>j.keys('date.zen-bug-').length*bugXP
+export function gardenEarnings(j){
+  const bugs=j.keys('date.zen-bug-').length
+  const credit=j.keys('date.zen-coin-').length*2+bugs*4
+  const spent=j.keys('date.zen-feed-').length*4
+  return {credit,spent}
+}
+export function gardenSound(action){
+  if(action==='water'){
+    play([720,925,1180],.036,.128,1.58)
+    play([496,675],.023,.17,1.4,.18)
+  }else if(action==='feed')play([415,624,1050,1248],.029,.31)
+  else if(action==='bug')play([265,524,790],.042,.125,1.6)
+  else if(action==='coin')play([1430,1910],.027,.225)
+}
+// An original, quiet two-voice music box. Schedule against the audio clock
+// with a short lookahead and release the whole group on pause or navigation.
+export function windMusicBox(){
+  if(!enabled||!window.AudioContext)return
+  play([])
+  if(!audio||!bus)return
+  const ctx=audio,output=ctx.createGain()
+  output.connect(bus)
+  const phrase=[76,79,83,0,81,76,0,74,72,79,0,76,74,71,0,0,
+                72,76,81,79,0,76,74,0,71,74,79,0,78,74,0,0]
+  const bass=[48,53,52,55,45,50,55,47]
+  const chime=(pitch,time,amp)=>{
+    const hz=440*2**((pitch-69)/12)
+    for(const overtone of [1,2.002]){
+      const tone=ctx.createOscillator(),env=ctx.createGain()
+      tone.frequency.value=hz*overtone
+      env.gain.setValueAtTime(.0001,time)
+      env.gain.exponentialRampToValueAtTime(amp/(overtone**3),time+.016)
+      env.gain.exponentialRampToValueAtTime(.0001,time+1.38/overtone)
+      tone.connect(env).connect(output)
+      tone.start(time);tone.stop(time+1.4)
+    }
+  }
+  let step=0,at=ctx.currentTime+.03
+  function fill(){
+    at=Math.max(at,ctx.currentTime)
+    while(at<ctx.currentTime+.26){
+      if(step%4===0)chime(bass[step/4],at,.045)
+      if(phrase[step])chime(phrase[step],at,.029)
+      step=(step+1)%phrase.length
+      at+=.39
+    }
+  }
+  fill()
+  const timer=setInterval(fill,145)
+  return ()=>{
+    clearInterval(timer)
+    output.gain.setTargetAtTime(0,ctx.currentTime,.012)
+    setTimeout(()=>output.disconnect(),90)
+  }
+}

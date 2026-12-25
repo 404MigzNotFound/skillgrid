@@ -43,7 +43,7 @@ export function trophies(data,p,done){
     ['Grid master',`Finish every lesson for ${total(all).toLocaleString()} XP.`,p.done.length,all.length,'trophy',3]
   ].map(([name,detail,count,total,glyph,grade,path])=>({name,detail,count,total,glyph,grade,path,earned:count===total}))
   return items.concat(milestones(data,done).map(b=>({...b,glyph:b.boss.icon,grade:data.levels.indexOf(b.level),
-    detail:`${b.path.title} · ${b.level}. Complete every lesson in this tier to earn its study badge.`})))
+    detail:`${b.path.title} · ${b.level}. Complete every lesson in this tier to earn its study badge.`}))).map(b=>({...b,seed:badgeSeed(b)}))
 }
 function meter(b){
   return `<div class="meter"><i style="width:${100*b.count/b.total}%"></i></div>
@@ -70,6 +70,43 @@ export function inspect(b,tags){
   return `<div class="modal-body exhibit ${b.earned?'':'sealed'}" style="--accent:${b.path?.color||'#ecbc62'}">
     <div class="plinth" data-tilt>${medal(b)}</div><div>${meter(b)}</div>
     <p>${b.detail}</p>${b.tags?tags({certifications:b.tags}):''}
+    <p>${b.earned?'Seed unlocked':'Seed reward'} · ${b.seed.name}</p>
+    ${b.earned?'<button class="chip" data-g="hq" data-seed="'+b.seed.id+'">See in Zen Garden</button>':''}
     ${b.path?`<button class="primary" data-visit="${b.path.id}" data-level="${b.level||''}">Open skill tree ${icon('right',17)}</button>`:''}
   </div>`
+}
+
+// Ownership comes from the same achievements as the vault, including imported
+// completions. Keep plant identities independent of the translated badge text.
+const species={
+  cyber:'Firewall Flytrap',net:'Fiber-Optic Fern',trade:'Candlestick Cactus',ai:'Synapse Bonsai',
+  music:'Metronome Sunflower',software:'Blueprint Bamboo',game:'Nebula Orchid',cloud:'Cloud Lotus',
+  clover:'Sprig’s Star Clover'
+}
+function seed(id,kind,source,prefix='',variant='classic'){
+  return {id,kind,source,variant,name:(prefix?prefix+' ':'')+species[kind]}
+}
+function badgeSeed(b){
+  if(b.boss){
+    const prefix=['Amber','Copper','Golden','Golden Crown'][b.grade]
+    return seed('tier-'+b.path.id+'-'+b.grade,b.path.id,b.name,prefix,b.grade>=2?'gold':'crown')
+  }
+  if(b.path)return seed('master-'+b.path.id,b.path.id,b.name,'Heritage','heritage')
+  const [kind,name]=({bolt:['music','Morning'],flame:['trade','Ember'],map:['net','Voyager'],trophy:['clover','Golden']})[b.glyph]
+  return seed('badge-'+b.glyph,kind,b.name,name,b.grade===3?'gold':'classic')
+}
+export const trackSeed=path=>seed('first-'+path.id,path.id,path.title+' · First lesson')
+export function gardenSeeds(c,tracks,phases){
+  const seeds=[seed('welcome','clover','Welcome gift')]
+  for(const path of c.data.paths){
+    if(path.nodes.some(c.done))seeds.push(trackSeed(path))
+  }
+  for(const b of c.collection())if(b.earned)seeds.push(b.seed)
+  tracks.forEach((id,i)=>{
+    if(c.j.get('boss.'+i))seeds.push(seed('boss-'+id,id,'Capstone · '+c.data.paths.find(p=>p.id===id).title,'Golden Guardian','gold'))
+  })
+  for(const {index,title,kind} of phases){
+    seeds.push(seed('phoenix-'+index,kind,'Project Phoenix · '+title,'Night-Blooming','night'))
+  }
+  return seeds
 }

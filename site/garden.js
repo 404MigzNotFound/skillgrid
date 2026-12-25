@@ -8,9 +8,11 @@ import {missionList,play,bosses,career,paths} from './missions.js'
 import {island} from './island.js'
 import {portfolio} from './portfolio.js'
 import {sandbox} from './free.js'
-import {graphics,setGraphics} from './world.js'
+import {graphics,setGraphics,terraceArt,plantArt,plotPoint,careIcon} from './world.js'
+import {gardenSeeds} from './vault.js'
 import {campus,raiseBuilding} from './scenery.js'
-import {equipment,outfit,rank} from './game.js'
+import {equipment,outfit,rank,particles,reduced,soundButton,soundEnabled,windMusicBox,
+  gardenSound,gardenEarnings,wateringCan,canSize,bugXP} from './game.js'
 
 const events=['Cyber Defense Week','Network Recovery Week','Market Simulation Week','AI Research Week','Music Theory Challenge','Debugging Festival','Physics Playground','Cloud Rescue Challenge']
 export const week=d=>Math.floor((d-4)/7)
@@ -260,18 +262,30 @@ function headquarters(c){
   return `${j.get('sprig','always')==='always'?`<div class="field-note"><div style="position:relative;flex:none;width:58px;aspect-ratio:6/7">${sprig('wave')}${outfit(level,j)}</div><span>Sprig · ${gear.label}<br><small>${rank(level)}${gear.next?' · '+gear.next+' at level '+gear.nextLevel:' · Full kit earned'}</small></span></div>`:''}
    ${gear.earned?`<div class="garden-controls">${['Wear latest rank','Scarf','Satchel','Goggles'].slice(0,gear.earned+1).map((name,i)=>`<button type="button" data-gear="${i}" aria-pressed="${j.get('step.sprig-kit',0)===i}">${name}</button>`).join('')}</div>`:''}`
  }
- const summary=`<div class="garden-card">
+ const phases=phoenixProgress(j).phases.filter(p=>p.complete).map(p=>({...p,kind:cases[p.ids[0]].track}))
+ const seeds=gardenSeeds(c,tracks,phases)
+ const garden={selected:seeds.find(s=>s.id===c.seed)||seeds[0],tool:'water',music:false}
+ const summary=`<section class="zen" aria-label="Zen Garden"></section><div class="garden-card">
    <div class="eyeline">Personal Headquarters · ${completed}/8 wings · ${j.keys('date.relic-').length}/32 compasses</div>
-   ${campus(lots,'Headquarters, '+completed+' of 8 wings built')}
-   <details><summary>Wings and upgrades</summary><p>Complete two lessons in a track to open its wing. It grows at halfway and again when you finish the track.</p>
+   <details><summary>Wings and upgrades</summary>${campus(lots,'Headquarters, '+completed+' of 8 wings built')}<p>Complete two lessons in a track to open its wing. It grows at halfway and again when you finish the track.</p>
    ${lots.map(([id,name,tier,count,total])=>`<div class="trail-row"><span><b>${name}</b><br><small>${data.paths.find(s=>s.id===id).title} · ${count}/${total}</small></span>${['Planned','Open','Expanded','Complete'][tier]}</div>`).join('')}
    <p>One landmark in each tier hides a compass. Look for a glint near a building and tap it.</p></details>
    <div data-wardrobe>${wardrobe()}</div>
   </div><h3>Island grounds</h3><p>Earn 3 Skill Coins per new lesson. Choose a cosmetic from Inventory, then tap a free plot.</p>`
  // Keep the existing editor, inventory ledger, undo stack and layout encoding.
- island({...c,page(title,body,actions,init){
+ // Only the editor's wallet reads this count. Its daily unit is worth two
+ // coins. Apply the signed garden balance here without issuing daily XP,
+ // changing item ownership, or writing synthetic challenges to the journal.
+ const wallet={...j,keys(prefix){
+   const keys=j.keys(prefix)
+   if(prefix!=='daily.')return keys
+   const {credit,spent}=gardenEarnings(j)
+   return credit===spent?keys:{length:keys.length+(credit-spent)/2}
+ }}
+ island({...c,j:wallet,page(title,body,actions,init){
   c.page(title,summary+body,actions,root=>{
    init?.(root)
+   mountGarden(c,root,garden,seeds,lots,level)
    const rack=root.querySelector('[data-wardrobe]')
    rack.onclick=e=>{
     const b=e.target.closest('[data-gear]')
@@ -281,6 +295,8 @@ function headquarters(c){
     if(v>equipment(level,j).earned)return
     j.set('step.sprig-kit',v)
     rack.innerHTML=wardrobe()
+    const kit=root.querySelector('.zen-walker .sprig-kit')
+    if(kit)kit.outerHTML=outfit(level,j)
     rack.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})
    }
   })
@@ -294,6 +310,7 @@ function city(c,latest=-1){
  lots.push(['software','Planning office',count>=3?1:0],['music','Music hall',count===6?2:0])
  page('Project Phoenix — Rebuild a Digital City',`<div class="eyeline">Global Expedition · ${count}/6 phases</div>
  ${campus(lots,'Project Phoenix, '+count+' phases restored',latest)}
+ ${latest>=0?'<button class="chip" data-g="hq" data-seed="phoenix-'+latest+'">Night-Blooming seed earned · Visit Zen Garden</button>':''}
  ${active?`<div class="garden-card"><small>Phase ${active.index+1}</small><h3>${active.title}</h3><p>${active.story}</p>
  ${button('launch','Begin · '+cases[active.remaining[0]].title)}</div>`:guideCard(c,'Every district is running. The dispatch office, cloud service and music hall are back online!','cheer')}
  ${phases.map(p=>`<div class="trail-row"><span>${p.index+1} · ${p.title}</span><small>${p.complete?'Restored':p===active?(p.ids.length-p.remaining.length)+' / '+p.ids.length+' missions':'Locked'}</small></div>`).join('')}
@@ -327,4 +344,264 @@ function mission(c){
    if(el.nextElementSibling)el.nextElementSibling.textContent=el.value
   }
  })
+}
+
+
+const growth=['Sprout','Bud','Full Bloom','Radiant Masterwork']
+const toolNames={water:'Water',feed:'Fertilizer',music:'Music Box',bug:'Catcher'}
+const toolTips={
+ water:'Water a thirsty plant once a day to grow it. The can refills daily and after a scheduled review.',
+ feed:'Choose a growing plant to advance one stage for 4 Skill Coins.',
+ bug:'Look for a little purple beetle. Tap it or use the net on its plant.'
+}
+function plantStatus(j,seeds,day){
+ const stages=new Map()
+ for(const key of j.keys('date.zen-')){
+   const id=key.match(/^date\.zen-water-\d+-(.+)$/)?.[1]||key.match(/^date\.zen-feed-(.+)-[012]$/)?.[1]
+   if(id)stages.set(id,(stages.get(id)||0)+1)
+ }
+ return seeds.map(seed=>({
+   seed,stage:Math.min(3,stages.get(seed.id)||0),
+   watered:!!j.get('date.zen-water-'+day+'-'+seed.id)
+ }))
+}
+function mountGarden(c,root,state,seeds,lots,level){
+ const {j,dialog}=c,scope=j.scope
+ const host=root.querySelector('.zen'),purse=root.querySelector(':scope>.trail-row strong')
+ const sprigOn=j.get('sprig','always')==='always'
+ const pose=face=>sprig(face)+outfit(level,j)
+ const gift=seeds.length===1?'Finish a lesson to earn more seeds.':'Choose a seed to find its plot.'
+ const toolTitles={water:'Watering Can',feed:'Fertilizer · 4 Skill Coins',music:'Cozy Music Box',bug:'Glitch-Bug Catcher'}
+ const tools=Object.keys(toolNames)
+ host.innerHTML=`<div class="zen-line"><h3>Zen Garden</h3>
+   <span class="zen-purse">${careIcon('coin')}<span data-funds></span></span></div>
+   <div class="zen-choose">
+     <button data-zen="prev" aria-label="Previous plant">‹</button>
+     <select aria-label="My seeds">${seeds.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select>
+     <button data-zen="next" aria-label="Next plant">›</button>${soundButton()}
+   </div>
+   <div class="zen-album"><small data-zen-stage></small><progress max="3" aria-label="Plant growth"></progress></div>
+   <div class="zen-scene">${terraceArt(lots)}<div class="zen-bed"></div>
+     ${sprigOn?`<div class="zen-walker" aria-hidden="true" style="left:35%;top:78%">${pose('wave')}</div>`:''}
+   </div>
+   <div class="zen-caption"><small data-zen-source></small><div class="zen-hint" role="status" aria-live="polite"></div></div>
+   <div class="zen-tools" role="group" aria-label="Garden tools">
+     ${tools.map(tool=>`<button type="button" title="${toolTitles[tool]}" data-zen="${tool}" aria-pressed="false">${careIcon(tool)}${toolNames[tool]}<small></small></button>`).join('')}
+   </div>
+   <details class="zen-help"><summary>Garden guide · ${seeds.length} ${seeds.length===1?'seed':'seeds'}</summary>
+   <p>${gift} Achievements, first lessons and tier crowns plant new seeds automatically. Bosses yield golden varieties. Rebuild Project Phoenix for night blooms.</p>
+   <p>Sprout → Bud → Full Bloom → Radiant Masterwork. Choose a tool, then tap a pot. Water once daily or use fertilizer to grow immediately. The can holds ${canSize} servings. A due knowledge review refills it.</p>
+   <p>Watered plants are happy. The music box makes every plant happy and doubles the drop rate. Collect up to six coins and catch two harmless beetles a day. Tap the speaker to change sound effects.</p></details>`
+ const find=selector=>host.querySelector(selector)
+ const bed=find('.zen-bed'),scene=find('.zen-scene'),picker=find('select'),walker=find('.zen-walker')
+ const hint=find('.zen-hint')
+ const active=()=>dialog.open&&host.isConnected&&scope===j.scope
+ const selected=()=>seeds.indexOf(state.selected)
+ const pageStart=()=>Math.floor(selected()/9)*9
+ const point=i=>{const [x,y]=plotPoint(i);return `left:${x/6.2}%;top:${y/4}%`}
+ const plot=i=>find('[data-pot="'+i+'"]')
+ const notice=message=>{hint.textContent=message}
+ const message=()=>state.music?'Happy plants · Double coin rate'+(soundEnabled()?'':' · Tap the speaker to hear music.'):toolTips[state.tool]
+ let day=dayNumber(),plants,can,coin=null,beetle=null,coinTime=0,bugTime=0,walkTime=0,walkAt=-1,stopMusic
+ let nextBug=12+Math.random()*8
+ let balance=parseInt(purse.textContent,10)||0
+ const funds=()=>Math.max(0,balance)
+ let prior=gardenEarnings(j)
+ let income=(Number(purse.textContent.match(/(\d+) earned/)?.[1])||0)+prior.spent
+ function refreshWallet(){
+   const current=gardenEarnings(j)
+   income+=current.credit-prior.credit
+   balance+=current.credit-prior.credit-(current.spent-prior.spent)
+   prior=current
+   purse.textContent=funds()+' Skill Coins · '+income+' earned'
+ }
+ refreshWallet()
+ function label(i){
+   // Refresh the journal before paying in case another tab just tended this pot.
+   refreshWallet()
+   plants=plantStatus(j,seeds,day)
+   can=wateringCan(j,day)
+   caption()
+   const {seed,stage,watered}=plants[i]
+   return seed.name+' · '+growth[stage]+' · '+(watered?'Watered':'Thirsty')
+ }
+ function caption(){
+   const i=selected(),p=plants[i]
+   picker.value=p.seed.id
+   find('[data-zen-stage]').textContent=growth[p.stage]+' · '+(p.watered?'Watered':'Thirsty')+(p.watered||state.music?' · Happy':'')
+   find('progress').value=p.stage
+   find('[data-zen-source]').textContent=(i+1)+' / '+seeds.length+(seeds.length===1?' seed · ':' seeds · ')+p.seed.source
+   find('[data-funds]').textContent=funds()+' Skill Coins'
+   const tags={water:can.left+' / '+canSize,feed:'4 coins',music:state.music?(soundEnabled()?'Playing':'Muted'):'Off',bug:'+'+bugXP+' XP'}
+   for(const tool of tools){
+     const b=find('[data-zen="'+tool+'"]')
+     b.setAttribute('aria-pressed',String(tool==='music'?state.music:state.tool===tool))
+     b.querySelector('small').textContent=tags[tool]
+   }
+   for(const b of bed.querySelectorAll('button')){
+     const k=+b.dataset.pot
+     b.setAttribute('aria-pressed',String(i===k))
+     b.classList.toggle('zen-happy',state.music||plants[k].watered)
+   }
+ }
+ function showBed(){
+   plants=plantStatus(j,seeds,day)
+   can=wateringCan(j,day)
+   const at=pageStart()
+   const visible=plants.slice(at,at+9)
+   // A lone plant starts in the centre of the terrace.
+   const order=[4,0,2,6,8,1,7,3,5]
+   bed.innerHTML=visible.map(({seed,stage,watered},n)=>
+     `<button type="button" class="zen-slot" data-pot="${at+n}" data-zen-plot="${order[n]}" style="${point(order[n])}" aria-label="${esc(label(at+n))}">
+       ${plantArt(seed,stage)}${watered?'':'<span class="zen-thirst" aria-hidden="true"></span>'}</button>`).join('')
+   for(const drop of [coin,beetle])if(drop&&!plot(drop.i))drop.el.remove()
+   if(!coin?.el.isConnected)coin=null
+   if(!beetle?.el.isConnected)beetle=null
+   caption()
+ }
+ function choose(index){
+   const was=pageStart()
+   state.selected=seeds[(index+seeds.length)%seeds.length]
+   if(was!==pageStart())showBed()
+   else caption()
+   notice(message())
+ }
+ function burst(i,tool){
+   const b=plot(i)
+   gardenSound(tool)
+   if(!b||reduced())return
+   const [x,y]=plotPoint(+b.dataset.zenPlot),n=particles(tool==='feed'?19:10)
+   b.animate([{scale:'.8'},{scale:'1.09',offset:.55},{scale:'1'}],{duration:390,easing:'ease-out'})
+   for(let k=0;k<n;k++){
+     const p=document.createElement('i'),a=k*Math.PI*2/n,r=25+Math.random()*40
+     p.className='zen-spark'
+     p.style.left=x/6.2+'%';p.style.top=(y-28)/4+'%'
+     if(tool==='water')p.style.background='#7cdeff'
+     else p.style.clipPath='polygon(50% 0,65% 35%,100% 50%,65% 65%,50% 100%,35% 65%,0 50%,35% 35%)'
+     scene.append(p)
+     const fx=p.animate([{transform:'scale(.4)'},{opacity:1,offset:.58},{opacity:0,transform:`translate(${Math.cos(a)*r}px,${Math.sin(a)*r-16}px) scale(1.6)`}],{duration:540+Math.random()*350,easing:'ease-out'})
+     fx.onfinish=fx.oncancel=()=>p.remove()
+   }
+ }
+ function walk(i,cheer=false){
+   const pot=plot(i)
+   if(!walker||!pot||reduced())return
+   const [x,y]=plotPoint(+pot.dataset.zenPlot)
+   walker.style.left=(x+(x>310?-41:41))/6.2+'%'
+   walker.style.top=(y+18)/4+'%'
+   walker.innerHTML=pose(cheer?'cheer':'think')
+   walker.classList.toggle('zen-cheer',cheer)
+   walkTime=0
+ }
+ function care(i){
+   choose(i)
+   if(state.tool==='bug')return beetle?.i===i?claim('bug'):notice('No beetle here. Watch for purple wings.')
+   const {seed,stage,watered}=plants[i]
+   if(state.tool==='water'){
+     if(watered)return notice('Already watered. Come back tomorrow or use fertilizer.')
+     if(!can.left)return notice('The can is empty. Finish a scheduled knowledge review or return tomorrow.')
+     j.set('date.zen-water-'+day+'-'+seed.id,day)
+   }else{
+     if(stage>=3)return notice('This plant is already a Radiant Masterwork.')
+     if(funds()<4)return notice('Fertilizer costs 4 Skill Coins. Collect a floating coin or complete a lesson.')
+     j.set('date.zen-feed-'+seed.id+'-'+stage,day)
+     refreshWallet()
+   }
+   const keyboard=plot(i)===document.activeElement
+   showBed()
+   if(keyboard)plot(i).focus({preventScroll:true})
+   burst(i,state.tool);walk(i,true)
+   notice(stage<3?seed.name+' grew into '+growth[stage+1]+'!':'Refreshed! This masterwork is happy.')
+ }
+
+ const dropKey=kind=>'date.zen-'+kind+'-'+day+'-'
+ function spawn(kind){
+   const bug=kind==='bug',count=j.keys(dropKey(kind)).length
+   if(count>=(bug?2:6))return
+   const available=Array.from(bed.querySelectorAll('[data-pot]')).filter(b=>
+     bug||state.music||plants[+b.dataset.pot].watered)
+   if(!available.length)return
+   const b=available[Math.floor(Math.random()*available.length)]
+   const [x,y]=plotPoint(+b.dataset.zenPlot)
+   const el=document.createElement('button')
+   el.type='button';el.className='zen-drop';el.dataset.zen=kind==='bug'?'catch':'coin'
+   el.setAttribute('aria-label',bug?'Catch glitch beetle · 5 XP and 4 Skill Coins':'Collect 2 Skill Coins')
+   el.style.left=(x+(bug?-40:40))/6.2+'%';el.style.top=(y-50)/4+'%'
+   el.innerHTML=careIcon(bug?'pest':'coin')
+   scene.append(el)
+   const drop={i:+b.dataset.pot,key:dropKey(kind)+count,el}
+   if(bug)beetle=drop
+   else coin=drop
+ }
+ function claim(kind){
+   const bug=kind==='bug',drop=bug?beetle:coin
+   if(!drop)return
+   drop.el.remove()
+   if(bug){beetle=null;bugTime=0;nextBug=35+Math.random()*45}
+   else{coin=null;coinTime=0}
+   if(j.get(drop.key))return notice('Already collected.')
+   j.set(drop.key,day)
+   refreshWallet()
+   burst(drop.i,kind);walk(drop.i,true);caption()
+   notice(bug?'Beetle rescued! +'+bugXP+' XP · +4 Skill Coins':'Collected 2 Skill Coins!')
+ }
+ function sound(){
+   stopMusic?.()
+   stopMusic=state.music&&active()&&!document.hidden?windMusicBox():null
+ }
+ function updateDay(){
+   if(day===dayNumber())return
+   day=dayNumber()
+   coin?.el.remove();beetle?.el.remove()
+   coin=beetle=null;coinTime=bugTime=0
+   showBed();notice('New day! The watering can is full.')
+ }
+ picker.onchange=()=>{if(active())choose(picker.selectedIndex)}
+ host.onclick=e=>{
+   const b=e.target.closest('button')
+   if(!active()||!b)return
+   updateDay()
+   if(b.dataset.pot!=null)return care(+b.dataset.pot)
+   if(b.hasAttribute('data-sound')){sound();caption();notice(message());return}
+   const action=b.dataset.zen
+   if(action==='next'||action==='prev')return choose(selected()+(action==='next'?1:-1))
+   if(action==='coin'||action==='catch')return claim(action==='coin'?'coin':'bug')
+   if(action==='music'){
+     state.music=!state.music
+     sound();caption()
+     notice(state.music?message():'Music box closed. Watered plants stay happy.')
+   }else if(tools.includes(action)){
+     state.tool=action;caption();notice(toolTips[action])
+   }
+ }
+ showBed()
+ notice(gift+' Tap a pot to water it.')
+ sound()
+ let visible=true
+ const visibility=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting})
+ visibility.observe(scene)
+ const timer=setInterval(()=>{
+   if(!active())return dispose()
+   if(document.hidden||!visible)return
+   updateDay()
+   if(++walkTime>=5){
+     const count=bed.children.length
+     walkAt=(walkAt+1)%count
+     walk(pageStart()+walkAt,walkAt%2===1)
+     walkTime=0
+   }
+   if(!coin&&(state.music||bed.querySelector('.zen-happy'))){
+     coinTime+=state.music?2:1
+     if(coinTime>=16){spawn('coin');coinTime=0}
+   }
+   if(!beetle&&++bugTime>=nextBug){spawn('bug');bugTime=0}
+ },1000)
+ const observer=new MutationObserver(()=>{if(!active())dispose()})
+ observer.observe(dialog,{childList:true,attributes:true,attributeFilter:['open']})
+ document.addEventListener('visibilitychange',sound)
+ function dispose(){
+   clearInterval(timer);stopMusic?.();stopMusic=null
+   observer.disconnect();visibility.disconnect()
+   document.removeEventListener('visibilitychange',sound)
+ }
 }
