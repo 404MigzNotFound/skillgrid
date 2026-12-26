@@ -587,37 +587,24 @@ const nozzle={u:-.307,v:.203,z:.79,du:.265,dv:.041,run:.52}
 const project=([u,v,h])=>[(u-v)*X,(u+v)*Y-h*Z]
 const potHeight=[.39,.31,.52,.19]
 export const gardenPot=index=>[2,2,1,0,3,1,0,3][index%8]
-// Project onto the frontmost tile, including its vertical riser. Testing the
-// same height field as the mesh avoids pixel reads and rounding to tile centres.
+// Invert the same level plane used by the clay mesh. A missing row or
+// column is outside the garden. Free drops retain sub-tile precision.
 function surfaceAt(plan,x,y,site={}){
  if(!Number.isFinite(x)||!Number.isFinite(y))return null
- const side=(x-plan.cx)/(2*X),forward=(y-plan.cy)/(2*Y)
- const a=forward+side,b=forward-side
- if(Math.max(Math.abs(a),Math.abs(b))>Number.MAX_SAFE_INTEGER-8)return null
- let depth=-Infinity,code,step,heightAt
- // The tallest central tile is 1.46 units high. Outer courses are lower.
- for(let u=Math.round(a);u<=a+2;u++)for(let v=Math.round(b);v<=b+2;v++){
-   const near=Math.min(u+.5-a,v+.5-b)
-   if(near<=depth||near<Math.max(u-.5-a,v-.5-b))continue
-   const t=plan.rows.get(v)?.get(u)
-   if(!t)continue
-   const h=t.h
-   const height=h*Z/(2*Y),hit=Math.min(near,height)
-   if(hit<=depth||hit<Math.max(u-.5-a,v-.5-b))continue
-   depth=hit
-   code=hit===height?t.code:null
-   step=v===plan.n-3&&(u===plan.n-1||u===plan.n)
-   heightAt=h
+ const side=(x-plan.cx)/(2*X),forward=(y-plan.cy+floorHeight*Z)/(2*Y)
+ const u=forward+side,v=forward-side
+ const tile=plan.rows.get(Math.round(v))?.get(Math.round(u))
+ if(!tile||!'psdme'.includes(tile.code))return null
+ for(const tree of plan.trees){
+   if(Math.abs(x-tree.x)<92&&y<tree.y+38&&y>tree.y-310)return null
  }
- if(step||code!=='p'&&code!=='d')return null
  for(let k=0;k<plan.targets.length;k++){
    const t=plan.targets[k]
-   if(((x-t[2][0])/(t[3]*.52+10))**2+((y-t[2][1])/(t[4]*.54+7))**2<1)return null
+   const dx=Math.abs(x-t[2][0]),dy=y-t[2][1]
+   if((dx/(t[3]*.52+10))**2+(dy/(t[4]*.54+7))**2<1)return null
+   if(dx<70&&dy>-36&&dy<152)return null
  }
- // Reserve the lantern's glass and the space a plant's canopy would cover.
- for(const [lx,ly] of plan.lamps)
-   if(Math.abs(x-lx)<70&&ly>y-152&&ly<y+36)return null
- site.x=x;site.y=y;site.h=heightAt;site.u=a+depth;site.v=b+depth
+ site.x=x;site.y=y;site.h=floorHeight;site.u=u;site.v=v
  return site
 }
 function spaced(plots,x,y,ignore){
@@ -646,8 +633,8 @@ export function movePlant(plan,index,to){
  return [index,other]
 }
 
-// Keep legacy coordinates relative to the central terrace. Place each
-// displaced seed on the closest available paving, without rewriting saves.
+// Keep saved garden coordinates. When a pot lands on a prop or pool,
+// find the nearest open paving without rewriting the saved layout.
 function populate(plan,count,saved){
  const plots=plan.plots
  const put=(i,site)=>{plots[i]=planted(site,gardenPot(i),1.28)}
@@ -663,21 +650,18 @@ function populate(plan,count,saved){
  }
  const places=[]
  for(const tile of plan.tiles){
-   // Preserve saved and manual placements on timber, but keep the
-   // bridge decks clear when assigning new achievement plants.
-   if(tile.code!=='p'&&(tile.code!=='d'||tile.outer||tile.v===plan.n-1))continue
    const site=surfaceAt(plan,tile.x,tile.y)
    if(site)places.push(site)
  }
- // Fill the central patio first, then alternate courts from the bridges
- // outward. Prefer a little breathing room before using adjacent stones.
- const center=[[3,3],[1,3],[4,2],[1,1],[3,4]]
+ // Start near the fountain and grow outwards, leaving the timber paths
+ // open until the beds are occupied.
+ const center=[[3,3],[1,3],[4,2],[2,4],[3,4]]
  const rank=p=>{
    const u=Math.round(p.u),v=Math.round(p.v)
    const priority=center.findIndex(([a,b])=>u===a&&v===b)
    if(priority>=0)return priority
-   const t=plan.rows.get(v).get(u)
-   return t.outer?20+t.row*40+Math.abs(t.lane-2.5)*8+t.court:10
+   const path=plan.rows.get(v).get(u).code==='d'
+   return 10+(u-2.5)**2+(v-2.5)**2+((u+v)&1)*12+(path?100:0)
  }
  places.sort((a,b)=>rank(a)-rank(b))
  function vacant(i,old){
@@ -703,125 +687,92 @@ function populate(plan,count,saved){
  return true
 }
 
-// Four distinct court plans, each read from the channel to the rim.
-// A space cuts away a corner. Each bridge spans two rows of water.
-const courts=[
- ['wwddww','gwddwg','lppppl','ppprpp','pppppp','gppppg',' fppg '],
- ['wwddww','gwddwg','lppppl','pprppp','gppppp','pppppg',' gppf '],
- ['wwddww','gwddwg','lppppl','pppppp','ppprpp','gppppg',' fppg '],
- ['wwddww','gwddwg','lppppl','pppppp','pprppp','gppppg',' gppf ']
+// One continuous slab. Stone, terracotta, timber and water meet at the
+// same height. The central six tiles on each axis retain the old origin.
+const floorHeight=.44
+const gardenFloor=[
+ 'fgmmgbmmgmfmgf',
+ 'gmempmemmppmmg',
+ 'mmrwssddpeermm',
+ 'memwmmdwwwwmem',
+ 'gppwopvptswppm',
+ 'bmmwpspspswmeg',
+ 'medmhmpppppmrm',
+ 'mmdddppppdddmm',
+ 'gmmwppppmmpeeg',
+ 'mppwqwwdpmwppm',
+ 'fmssmmpdwwwmme',
+ 'mmremmedpmmseg',
+ 'gmmmpmrmmpemmg',
+ 'fgmmmgmegmmegr'
+]
+// Indices are the persisted switch order, independent of drawing order.
+const lampSites=[
+ [0,1],[4,1],[1,2],[1,4],[4,4],[6,2],[6,4],
+ [-3,0],[-3,5],[0,-3],[5,-3],[8,0],[8,5],[0,8],[5,8]
 ]
 export function gardenPlan(count,saved=[]){
- // Freehand placements can occupy several tile centres per pot.
- // Add planting space inside the four rims only when needed, keeping
- // every bridge and beacon fixed. Panning never generates terrain.
- let extra=Math.max(0,Math.ceil((count-72)/16))
+ // Allocate the whole garden once. Large collections can need additional
+ // paving around the perimeter, but moving the camera never changes it.
+ let margin=4
  let plan
  do{
-   plan=sanctuary(extra++)
+   plan=sanctuary(margin++)
  }while(!populate(plan,count,saved))
  return plan
 }
-function sanctuary(extra){
- const n=6,mid=3,courtDepth=courts[0].length+extra
- const tiles=[],plots=[],lights=[],pools=[]
- const layout=[
-   'tsgftr',
-   'cdgwjs',
-   'tlpppg',
-   'gppppd',
-   'gjwpld',
-   'wbbdag'
- ]
- for(let v=0;v<n;v++)for(let u=0;u<n;u++){
-   const code=layout[v][u]
-   const kind=({c:'s',t:'g',f:'g',r:'s',l:'d',b:'g',a:'g',j:'g'})[code]||code
-   let h=.44+Math.max(0,Math.floor((n-1-u-v)/3))*.23
-   if(code==='t')h+=.31
-   if(code==='w')h=.22
-   if(u===2&&v===0)h+=.56
-   if(u===1&&v===1)h+=.2
-   if(u===mid&&v===mid)h+=.28
-   if(u===n-1&&v===n-3)h=.44
-   const tile={u,v,h,code,kind}
-   tiles.push(tile)
-   if('ljc'.includes(code))lights.push([u,v,h+(code==='l' ? .47 : .35)])
-   if(code==='w')pools.push([u,v,h])
+function sanctuary(margin){
+ const n=6,mid=3,lo=-margin,hi=n-1+margin
+ const cx=n*X+12,cy=210+.98*Z
+ const tiles=[],rows=new Map(),pools=[],circuits=[],trees=[],marks={}
+ const place=(u,v,rise=0)=>{
+   const [x,y]=project([u,v,floorHeight+rise])
+   return [cx+x,cy+y]
  }
- const cell=(u,v)=>tiles[v*n+u]
- // Keep the moving mechanisms on reserved tiles, independent of seed order.
- const stairs=cell(n-1,n-3)
- const beacons=[-.41,.41].map(side=>[stairs.u+.36,stairs.v+side,stairs.h])
- for(const [u,v,h] of beacons)lights.push([u,v,h+.35])
- const left=-n*X-12
- const top=Math.min(...tiles.map(t=>project([t.u,t.v,t.h])[1]-(t.code==='t'?204:92)))-6
- const place=point=>{const [x,y]=project(point);return [x-left,y-top]}
- // Old layouts used tile keys relative to the two ends of each axis.
  const axis=k=>k>=n-3?k-n:k
- for(const site of tiles){
-   const {u,v,h}=site
-   const [x,y]=place([u,v,h])
-   Object.assign(site,{x,y,key:axis(u)+','+axis(v)})
- }
- const anchor=(u,v,dz,du=0,dv=0)=>place([u+du,v+dv,cell(u,v).h+dz])
- const orrery=anchor(0,0,1.39),rotor=anchor(n-2,0,1.46,.1,.1)
- const vane=anchor(2,0,.82),chime=anchor(0,2,1.04,.08,.08)
- const outlet=(t,z)=>anchor(0,n-1,z,nozzle.u+t*nozzle.du,nozzle.v+t*nozzle.dv)
- const spout=outlet(1,nozzle.z),splash=outlet(1+nozzle.run,0)
- const circuits=tiles.filter(t=>!((t.u===0&&t.v===0)||(t.u===n-2&&t.v===0)||(t.u===2&&t.v===0)||(t.u===0&&t.v===2)||'ljcb'.includes(t.code))
-   &&('artf'.includes(t.code)||t.kind==='g'&&(t.u+t.v)%3===0)).map(t=>anchor(t.u,t.v,.016))
- const rows=new Map()
- const index=t=>{
-   let row=rows.get(t.v)
-   if(!row)rows.set(t.v,row=new Map())
-   row.set(t.u,t)
- }
- tiles.forEach(index)
- // Each court rises away from its threshold. The two rear terraces
- // meet the higher, sunlit side of the sanctuary.
- courts.forEach((course,court)=>{
-   for(let k=0;k<courtDepth;k++){
-     const line=k===courtDepth-1?course.at(-1):k<course.length-1?course[k]:
-       (k+court)%2?'gppppp':'pppppg'
-     for(let lane=0;lane<n;lane++){
-       const code=line[lane]
-       if(code===' ')continue
-       const axis=court<2?-1-k:n+k
-       const u=court%2?lane:axis,v=court%2?axis:lane
-       const base=[.69,.66,.35,.42][court]
-       const h=code==='w'?.16:base+(k>=3?.15:0)+(k>=5?.18:0)+(code==='f'?.13:0)
-       const kind=code==='l'||code==='r'?'p':code==='f'?'g':code
-       const [x,y]=place([u,v,h])
-       const t={u,v,x,y,h,code,kind,outer:true,court,row:k+1,lane}
-       tiles.push(t)
-       index(t)
-       if(code==='l')lights.push([u,v,h+.35])
-       if(code==='w')pools.push([u,v,h])
-     }
+ for(let v=lo;v<=hi;v++){
+   const row=new Map()
+   rows.set(v,row)
+   for(let u=lo;u<=hi;u++){
+     const code=gardenFloor[v+4]?.[u+4]??'m'
+     const [x,y]=place(u,v)
+     const tile={u,v,x,y,h:floorHeight,code}
+     if(u>=0&&u<n&&v>=0&&v<n)tile.key=axis(u)+','+axis(v)
+     if('otvhq'.includes(code))marks[code]=tile
+     if(code==='f'||code==='b')trees.push(tile)
+     if(code==='w'||code==='q')pools.push([x,y])
+     if(code==='r')circuits.push(place(u,v,.016))
+     tiles.push(tile)
+     row.set(u,tile)
    }
+ }
+ const lamps=lampSites.map(([u,v],i)=>{
+   const tall=i===2||i===4
+   rows.get(v).get(u).code=tall?'L':'l'
+   return place(u,v,tall?.47:.35)
  })
+ const anchor=(tile,dz,du=0,dv=0)=>place(tile.u+du,tile.v+dv,dz)
+ const orrery=anchor(marks.o,1.39),rotor=anchor(marks.t,1.46,.1,.1)
+ const vane=anchor(marks.v,.82),chime=anchor(marks.h,1.04,.08,.08)
+ const outlet=(t,z)=>anchor(marks.q,z,nozzle.u+t*nozzle.du,nozzle.v+t*nozzle.dv)
+ const spout=outlet(1,nozzle.z),splash=outlet(1+nozzle.run,0)
+ const halfWidth=(hi-lo+1)*X+28
  const bounds={
-   left:Math.floor(Math.min(...tiles.map(t=>t.x))-X-18),
-   right:Math.ceil(Math.max(...tiles.map(t=>t.x))+X+18),
-   top:Math.floor(Math.min(...tiles.map(t=>t.y))-172),
-   bottom:Math.ceil(Math.max(...tiles.map(t=>t.y+t.h*Z))+Y+22)
+   left:cx-halfWidth,right:cx+halfWidth,
+   top:Math.floor(Math.min(place(lo,lo)[1]-190,...trees.map(t=>t.y-338))),
+   bottom:Math.ceil(cy+(2*hi+1)*Y)+22
  }
- // Inverse projection lets the camera clamp to the union of the two
- // intersecting courtyard axes without visiting any tiles during a pan.
- const far=t=>Math.max(-courtDepth,Math.min(n+courtDepth-1,t))
- const core=t=>Math.max(0,Math.min(n-1,t))
+ // Clamp both isometric axes. The rectangular canvas also contains four
+ // empty corners outside the diamond, which must never become pan targets.
+ const clamp=value=>Math.max(lo,Math.min(hi,value))
  function groundAt(px,py,out){
-   const side=(px+left)/(2*X),forward=(py+top+.5*Z)/(2*Y)
-   const u=forward+side,v=forward-side
-   const along=Math.abs(u-mid+.5)>Math.abs(v-mid+.5)
-   const a=along?far(u):core(u),b=along?core(v):far(v)
-   out.x=(a-b)*X-left
-   out.y=(a+b)*Y-.5*Z-top
+   const side=(px-cx)/(2*X),forward=(py-cy+floorHeight*Z)/(2*Y)
+   const u=clamp(forward+side),v=clamp(forward-side)
+   out.x=cx+(u-v)*X
+   out.y=cy+(u+v)*Y-floorHeight*Z
  }
- const plan={n,mid,courtDepth,tiles,rows,plots,beacons,orrery,rotor,vane,chime,spout,splash,circuits,bounds,
-   groundAt,
-   cx:-left,cy:-top,width:bounds.right-bounds.left,height:bounds.bottom-bounds.top,
-   pools:pools.map(place),lamps:lights.map(place)}
+ const plan={n,mid,margin,tiles,rows,trees,plots:[],orrery,rotor,vane,chime,spout,splash,circuits,bounds,
+   groundAt,cx,cy,width:bounds.right-bounds.left,height:bounds.bottom-bounds.top,pools,lamps}
  plan.targets=mechanismTargets(plan)
  return plan
 }
@@ -1158,67 +1109,65 @@ function sculpture(plan){
    pipe(.69,.985,.093,.091,gilt)
    pipe(.985,1,.059,.059,teal)
  }
- function rail(x,y,z){
-   brick(x,y,z,.999,.232,.102,rock)
-   for(let i=0;i<3;i++)turn(x-.333+i/3,y,z+.1,8,
-     [[0,.119],[.052,.125,stone],[.155,.063,stone],[.247,.11,stone],[.33,.06,stone],[.405,.112,stone]])
-   brick(x,y,z+.486,1,.238,.11,stone)
-   if(x===1||x===2){
-     const u=x===1?x-.4:x+.4
-     brick(u,y,z,.261,.277,.612,rock)
-     brick(u,y,z+.556,.32,.32,.112,stone)
-     brick(u,y,z,.32,.32,.099,stone)
-   }
- }
  function deck(x,y,z,across){
    for(let j=0;j<4;j++){
      const d=-.375+j*.25
      brick(x+(across?d:0),y+(across?0:d),z-.128,across?.247:.998,across?.998:.247,.128,oak,.012,j%2?honey:0xedb457)
    }
  }
- function bridge(x,y,z,across,lane){
-   // The water continues underneath the lifted planks and cross beams.
-   brick(x,y,0,1,1,.16,0x78aca2,.003,0x83bdb6)
-   for(const sign of [-1,1]){
-     brick(x+(across?0:sign*.4),y+(across?sign*.4:0),z-.19,across?.98:.1,across?.1:.98,.074,wood)
-     for(const end of [-1,1])turn(x+sign*.404,y+end*.404,z,8,[[0,.025],[.016,.019,gilt]])
+ // The trees and meadow details live in the static mesh, so even a full
+ // garden adds no extra animated elements or per-frame draw calls.
+ function tree(x,y,z,conifer){
+   const bark=0x805033
+   turn(x,y,z,12,[[0,.21],[.17,.147,bark],[1.1,.099,0x9a613b],[1.8,.06,bark]])
+   for(let i=0;i<5;i++){
+     const a=i*1.257
+     shoot(x,y,z+.16,.33*Math.cos(a),.33*Math.sin(a),-.15,.082,.025,bark)
    }
-   // The joined halves share an open walkway. Only the channel-facing
-   // edges get a raised oak rail and brass-capped timber posts.
-   const side=lane===2?-.45:.45
-   const u=x+(across?0:side),v=y+(across?side:0)
-   brick(u,v,z+.145,across?1:.075,across?.075:1,.065,wood,.012,honey)
-   for(const d of [-.25,.25]){
-     const a=u+(across?d:0),b=v+(across?0:d)
-     brick(a,b,z-.04,.088,.088,.29,wood)
-     brick(a,b,z+.244,.103,.103,.038,brass,.009,gilt)
+   if(conifer){
+     const scale=x===y?1.06:.94+rand()*.08
+     const needles=[0x27654b,0x327d50,0x529251,0x76a74d]
+     for(let i=0;i<4;i++){
+       const r=.75-i*.105,c=needles[i],h=(i===3?1.14:1.01)*scale
+       turn(x,y,z+(.48+i*.58)*scale,18,[
+         [0,r*.67],[.07,r*.94,0x235642],[.15,r,c],[.25,r*.96,c],
+         [h*.57,r*.64,c],[h*.90,r*.23,c],[h,.048,c],[h+.014,.013,c]])
+     }
+   }else{
+     // Overlapping round crowns on forked branches, with sunlit top growth.
+     for(const s of [-1,1]){
+       shoot(x,y,z+.65,.38*s,-.38*s,.89,.092,.052,bark)
+       ball(x+.32*s,y-.32*s,z+1.75,.48,.49,.63,s<0?0x568c44:0x4a813c,16)
+     }
+     ball(x-.17,y-.17,z+2.05,.74,.72,.78,0x5d9345,18)
+     ball(x+.16,y+.19,z+2.02,.58,.6,.58,0x78a846,16)
+     ball(x-.12,y+.08,z+2.57,.56,.55,.61,0x91b94d,18)
    }
  }
- function borderGarden(x,y,z,court,tall){
-   const bloom=[0xf2a44f,0xf09388,0xc299dd,0xffcf68][court]
-   if(tall){
-     // Tiered clipped cypress at the far corner of each court.
-     turn(x,y,z,10,[[0,.076],[.35,.068,wood]])
-     for(let i=0;i<3;i++)turn(x,y,z+.19+i*.29,11,[
-       [0,.27-i*.048],[.055,.31-i*.048,0x416c53],[.48,.043,0x64935a+i*0x060904],[.525,.015,0xabc964]])
+ function groundCover(x,y,z,earth){
+   for(let i=0;i<3;i++){
+     const a=i*2.09+rand(),r=.29+rand()*.13
+     const u=x+Math.cos(a)*r,v=y+Math.sin(a)*r
+     if(earth){
+       turn(u,v,z,7,[[0,.047],[.022,.038,i?0xb58454:0xd9b47b],[.03,.02,0xdab787]])
+     }else{
+       const c=pick([0x548338,0x81ad43,0xa2c955])
+       for(let j=-1;j<=1;j++)shoot(u+j*.013,v-j*.013,z,j*.044,-j*.033,.07+rand()*.085,.02,.003,c,5)
+     }
    }
+ }
+ function borderGarden(x,y,z,code){
+   const bloom=[0xf2a44f,0xf09388,0xc299dd,0xffcf68][(x+2*y)&3]
+   if(code!=='g')tree(x,y,z,code==='f')
    for(let i=0;i<6;i++){
      const a=i*2.4,r=.22+rand()*.14,u=x+r*Math.cos(a),v=y+r*Math.sin(a)
      const h=.073+rand()*.096
      ball(u,v,z+.035,.115,.11,h,i%2?0x73a74f:0x9dbe56,6)
-     if(!tall&&i%2===0){
+     if(code==='g'&&i%2===0){
        for(let k=0;k<5;k++)ball(u+.047*Math.cos(k*1.257),v+.047*Math.sin(k*1.257),z+h+.048,.043,.043,.035,bloom,5)
        ball(u,v,z+h+.077,.041,.041,.039,0xffdc74,6)
      }
    }
- }
- function steps(x,y,z){
-   for(let i=0;i<3;i++){
-     const u=x+.662+.29*i,h=.42-.024*i
-     brick(u,y,0,.293,.956,h,oak,.018,honey)
-     brick(u+.1,y,h-.008,.026,.918,.013,brass,.003,gilt)
-   }
-   for(const [u,v,h] of plan.beacons)lamp(u,v,h,true)
  }
  function planter(x,y,z,type,{clay,rim,base}){
    if(type===0){
@@ -1244,13 +1193,15 @@ function sculpture(plan){
      shoot(x+Math.cos(a)*r,y+Math.sin(a)*r,z+potHeight[type],0,0,.025,.031,.01,i%2?loam:soil,5)
    }
  }
- function pond(x,y,z,outer){
+ function pond(x,y,z,code){
    brick(x,y,0,1,1,z,0x78aca2,.003,0x83bdb6)
-   for(const [a,b] of [[-.471,0],[0,-.471]]){
-      if(outer&&plan.rows.get(y+Math.sign(b))?.get(x+Math.sign(a))?.kind==='w')continue
-      brick(x+a,y+b,z-.01,a?.058:.998,b?.058:.998,.16,0xa9b3a3,.008,stone)
+   // A thin flush limestone coping outlines connected water tiles.
+   for(const [a,b] of [[-1,0],[0,-1],[1,0],[0,1]]){
+     const next=plan.rows.get(y+b)?.get(x+a)
+     if(next?.code==='w'||next?.code==='q')continue
+     brick(x+a*.478,y+b*.478,z-.04,a?.044:1,b?.044:1,.042,rock,.005,stone)
    }
-   if(!outer&&x===0&&y===plan.n-1)fountain(x,y,z)
+   if(code==='q')fountain(x,y,z)
  }
  // One transparent sheet contains the four vessel profiles in every
  // glaze. A move changes only the sprite position, never the ground mesh.
@@ -1262,34 +1213,34 @@ function sculpture(plan){
    })
    return mesh
  }
- for(const {u:x,v:y,h:z,kind,code,outer,court,row,lane} of plan.tiles){
-   if(outer)state=19937+(x+8)*7883+(y+8)*137
-   if(kind==='w'){pond(x,y,z,outer);continue}
-   if(kind==='d'){
-     if(outer&&row<=2)bridge(x,y,z,court%2===0,lane)
-     else brick(x,y,0,1,1,z-.121,wood)
-     deck(x,y,z,outer&&court%2===0)
-   }else if(kind==='g'){
+ for(const {u:x,v:y,h:z,code} of plan.tiles){
+   state=19937+(x+8)*7883+(y+8)*137
+   if(code==='w'||code==='q'){pond(x,y,z,code);continue}
+   if(code==='d'){
+     brick(x,y,0,1,1,z-.121,wood)
+     deck(x,y,z,y===3)
+   }else if('mgfbe'.includes(code)){
+     const earth=code==='e'
+     const cap=earth?pick([0xaa7047,0xb57b4e]):pick([0x78a649,0x83ac51,0x8db352])
+     brick(x,y,0,1,1,z-.08,0x82563d,.012,loam)
+     brick(x,y,z-.082,1,1,.082,earth?loam:0x547b36,.009,cap)
+     if(code==='m'||earth)groundCover(x,y,z,earth)
+   }else if('ovht'.includes(code)){
      brick(x,y,0,1,1,z-.069,0x558d82,.016,teal)
      brick(x,y,z-.07,.996,.996,.07,0x78ac95,.024,pick([0x9cc6aa,0x94bea5,0xa7c9af]))
-   }else if(kind==='s'){
+   }else if(code==='s'){
      brick(x,y,0,1,1,z,0x95563d,.018,pick([0xcb8764,0xd29368,0xc9855d]))
    }else{
      brick(x,y,0,1,1,z-.062,0x92684f)
      brick(x,y,z-.063,.995,.995,.063,rock,.012,pick([0xe4d2ba,0xe8d7c0,0xe7d4be,0xe3cdb6]))
    }
-   if(outer){
-     if(code==='l')lamp(x,y,z,true)
-     else if(code==='r')inlay(x,y,z)
-     else if(kind==='g')borderGarden(x,y,z,court,code==='f')
-   }else if(x===0&&y===0)orrery(x,y,z)
-   else if(x===plan.n-2&&y===0)turbine(x,y,z)
-   else if(x===2&&y===0)solarVane(x,y,z)
-   else if(x===0&&y===2)chimes(x,y,z)
-   else if('ljc'.includes(code))lamp(x,y,z,code!=='l')
-   else if(code==='b')rail(x,y+.24,z)
-   else if(x===plan.n-1&&y===plan.n-3)steps(x,y,z)
-   else if('artf'.includes(code)||kind==='g'&&(x+y)%3===0)inlay(x,y,z)
+   if(code==='l'||code==='L')lamp(x,y,z,code==='l')
+   else if(code==='r')inlay(x,y,z)
+   else if('gfb'.includes(code))borderGarden(x,y,z,code)
+   else if(code==='o')orrery(x,y,z)
+   else if(code==='t')turbine(x,y,z)
+   else if(code==='v')solarVane(x,y,z)
+   else if(code==='h')chimes(x,y,z)
  }
  return mesh
 }
@@ -1322,7 +1273,8 @@ const material=new Map()
 for(const [name,colors] of Object.entries({
  glass:[0xffdaa0],
  stone:[0xebd9b9,0xc7b69d,0xe4d2ba,0xe8d7c0,0xe7d4be,0xe3cdb6,0xa9b3a3],
- soil:[0x684231,0xad6742,0x4e3226,0x8b5036,0x92684f],
+ soil:[0x684231,0xad6742,0x4e3226,0x8b5036,0x92684f,0x82563d,0xaa7047,0xb57b4e],
+ turf:[0x78a649,0x83ac51,0x8db352],
  ceramic:[0x558d82,0x78ac95,0x9cc6aa,0x94bea5,0xa7c9af,0x32847c,0x21575b],
  wood:[0x985631,0xd38a40,0xe7ad57,0xedb457,0xa96131,0xbf7c41,0x975334,0xb26a38],
  water:[0x83bdb6,0x78aca2]
@@ -1352,6 +1304,7 @@ function patina(kind,u,v,z){
    const fleck=brush(47*x,72*y)
    return wash*14+vein*8+fleck*4+(fleck>.69?7:0)
  }
+ if(kind==='turf')return wash*16+brush(13*x,16*y)*8+brush(43*x,53*y)*5
  if(kind==='soil')return wash*14+brush(21*x,25*y)*18+brush(59*x,77*y)*8
  if(kind==='wood')return wash*6+brush(4*x,65*y+wash*2)*11
  if(kind==='ceramic')
@@ -1397,7 +1350,7 @@ function clayImage(plan,night,scale,region,low){
  const stride=Math.ceil(plan.width*scale),origin=Math.round(y*scale)*stride+Math.round(x*scale)
  const pixels=new Uint8ClampedArray(w*h*4)
  const depth=new Float32Array(w*h).fill(-1),ids=new Uint32Array(w*h)
- const pad=plan.vessels?6:plan.courtDepth+3
+ const pad=plan.vessels?6:plan.margin+3
  const spanTiles=n+2*pad
  const res=Math.min(130,Math.round((low?880:1440)/spanTiles)),span=res*spanTiles
  const sun=night?null:new Float32Array(span*span).fill(-1)
@@ -1468,7 +1421,7 @@ function clayImage(plan,night,scale,region,low){
      const offset=Math.floor((v+sunY*z+pad)*res)*span+Math.floor((u+sunX*z+pad)*res)
      const bias=z+.029
      // A small central kernel keeps contacts crisp. Distant casters
-     // get a wider penumbra on the walks and lower terraces.
+     // get a wider penumbra on the walks and lawns.
      let shadow=0
      const spread=sun[offset]-z>.25?3:1
      for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
@@ -1569,7 +1522,7 @@ if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope&&se
  }
 }
 
-// This small shadow mask follows the cut corners and bridge landings.
+// A single contact shadow follows the base of the entire garden.
 function groundShadow(plan){
  const canvas=document.createElement('canvas')
  const {left,top}=plan.bounds
@@ -1580,11 +1533,10 @@ function groundShadow(plan){
    ctx.translate(-left,-top)
    ctx.fillStyle='#382519'
    ctx.beginPath()
-   for(const t of plan.tiles){
-     const x=t.x,y=t.y+t.h*Z
-     ctx.moveTo(x-X,y);ctx.lineTo(x,y-Y);ctx.lineTo(x+X,y);ctx.lineTo(x,y+Y)
-     ctx.closePath()
-   }
+   const side=plan.n+2*plan.margin,x=plan.cx,y=plan.cy+(plan.n-1)*Y
+   ctx.moveTo(x-side*X,y);ctx.lineTo(x,y-side*Y)
+   ctx.lineTo(x+side*X,y);ctx.lineTo(x,y+side*Y)
+   ctx.closePath()
    ctx.fill()
  })
  return 'url("'+canvas.toDataURL()+'")'
@@ -1599,7 +1551,7 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
  const {left,top}=plan.bounds
  const region={x:left,y:top,width:plan.width,height:plan.height}
  const shadow=layer.querySelector('.garden-shadow')
- if(footprint?.depth!==plan.courtDepth)footprint={depth:plan.courtDepth,image:groundShadow(plan)}
+ if(footprint?.margin!==plan.margin)footprint={margin:plan.margin,image:groundShadow(plan)}
  Object.assign(shadow.style,{backgroundImage:footprint.image,left:left+'px',top:top+'px'})
  host.dataset.gardenQuality=quality
  let paced=false,night=false
@@ -1821,8 +1773,8 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
  // shade only the visible area at the higher sample rate, with an apron
  // for smooth pans and edge shading. Keep one detail surface at a time.
  const surfaces=new Map(),padded={}
- const geometry={n:plan.n,courtDepth:plan.courtDepth,cx:plan.cx,cy:plan.cy,width:plan.width,height:plan.height,
-   tiles:plan.tiles,rows:plan.rows,beacons:plan.beacons}
+ const geometry={n:plan.n,margin:plan.margin,cx:plan.cx,cy:plan.cy,width:plan.width,height:plan.height,
+   tiles:plan.tiles,rows:plan.rows}
  let worker,disposed=false,active,timer,atlasURL,currentSurface,patch
  let view,zoom,targetSize,atlasScale=0
  const tier=new MutationObserver(()=>{
@@ -2250,7 +2202,7 @@ function waves(){
  return repeat(3,i=>actionGroup('ring',oval(0,-37,44,21,'none','#ffdf81',2.4),i*163)+
    at(i%2?39:-39,-40,actionGroup('note',at(0,0,musicNote,12*i,1.5),i*160)))
 }
-// This layer shares the plant's viewBox. Zoom, terrace height and stage changes
+// This layer shares the plant's viewBox. Zoom, pot position and stage changes
 // never require pointer coordinates or per-frame layout measurements.
 export function careEffect(tool){
  const ripples=()=>repeat(3,i=>actionGroup('ring',oval(0,-4,33,9,'none','#bafcff',1.65),490+i*124))

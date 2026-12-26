@@ -462,7 +462,7 @@ body:has(.map-window) .sea>i:not(.ripple){display:none}
 @media(max-width:1340px){
  #header [data-weather-pill] span{display:none}
 }
-/* A single stepped sanctuary on the warm day or charcoal night backdrop. */
+/* A single level garden on the warm day or charcoal night backdrop. */
 body:has(#app[data-view=garden]) .sea{display:none}
 body:has(#app[data-view=garden]) #header{position:relative;z-index:6}
 body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:background-color .55s}
@@ -481,7 +481,7 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
 :root[data-theme=night] .conservatory{--sheet:#f7eacb}
 .garden-shadow,.clay-terrain,.clay-detail,.garden-ground i{position:absolute;pointer-events:none}
 .garden-shadow{width:100%;height:100%;background:no-repeat center/100% 100%;opacity:.24;
- translate:6px 21px;filter:blur(16px);transition:opacity .5s}
+ translate:4px 14px;filter:blur(14px);transition:opacity .5s}
 :root[data-theme=night] .garden-shadow{opacity:.58;filter:brightness(.25) blur(18px)}
 .clay-terrain,.clay-detail{display:block;max-width:none;max-height:none}
 .zen-bed :is(canvas,.zen-planter,.basin-waves,.lantern-glow){image-rendering:auto}
