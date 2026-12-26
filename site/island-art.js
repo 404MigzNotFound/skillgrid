@@ -1500,12 +1500,14 @@ function bake({plan,night,scale,low,region,vessels}){
 // full opacity. A light wash must never carry into the next sprite.
 function paintLayer(canvas,draw){
  const ctx=canvas.getContext('2d')
+ // Smoothing belongs to the backing store and resets on every resize.
+ // Keep it as the baseline when the temporary paint state is restored.
+ ctx.imageSmoothingEnabled=true
+ ctx.imageSmoothingQuality='high'
  ctx.save()
  try{
    ctx.globalAlpha=1
    ctx.globalCompositeOperation='source-over'
-   ctx.imageSmoothingEnabled=true
-   ctx.imageSmoothingQuality='high'
    draw(ctx)
  }finally{
    ctx.restore()
