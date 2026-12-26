@@ -23,7 +23,10 @@ const oval=(x,y,a,b,fill,stroke='#321b293b',w=.94)=>`<ellipse cx="${x}" cy="${y}
 const dot=(x,y,r,color,edge='#38203536')=>oval(x,y,r,r,color,edge)
 const box=(x,y,w,h,color,r=2)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${color}"/>`
 const at=(x,y,art,a=0,s=1)=>`<g transform="translate(${x} ${y}) rotate(${a}) scale(${s})">${art}</g>`
-const motion=(type,art,delay=0)=>`<g class="petal-${type}" style="animation-delay:${-delay}s">${art}</g>`
+const layer=(name,art)=>`<g class="${name}">${art}</g>`
+const motion=(type,art,delay=0)=>delay?
+  `<g class="petal-${type}" style="animation-delay:calc(var(--phase) - ${delay}s)">${art}</g>`:
+  layer('petal-'+type,art)
 const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('')
 const mirror=art=>art+'<g transform="scale(-1 1)">'+art+'</g>'
 const radial=(n,art,offset=0)=>repeat(n,i=>at(0,0,art,offset+360*i/n))
@@ -312,17 +315,26 @@ const characters=[
  [[0,0,'9ee239',-7,-25],[6,4,'c682f0',-10,-20],[2,2,'ff8130',7,-20],[7,1,'ef8063',4,-19],[8,0,'78b868',-5,-19],[3,5,'ecbc4c',-5,-18]],
  [[2,5,'68cde2',-6,-18],[5,2,'8485f8',0,-21],[3,3,'98a5f8',3,-19],[6,4,'76ded2',-5,-22],[4,0,'9c93e9',4,-18],[1,2,'ff8b39',-4,-21]]
 ]
-function expression(mood,shape){
+function expression(mood,shape,skin){
  const eyes=[-1,1].map(side=>{
-   const wink=mood===1&&side===-1
    const iris=['#398485','#805227','#42713e','#655397','#128279','#a05c35'][mood]
    const brow=['M-6-9Q-2-14 4-11','M-5-9Q-1-13 4-11','M-6-8Q-2-7 5-12','M-6-12Q0-9 5-11','M-5-11Q-1-15 5-12','M-5-9Q1-15 6-10'][mood]
-   const eye=wink?line('M-5 2Q0-6 5 2','#492939',2.4):
+   const eye=
     oval(0,.1,6.35,8.35,'#482c34','none')+
     oval(0,.7,5.95,7.68,'#fffef5','none')+
     oval(.65,.75,4.95,6.83,iris,'none')+oval(.8,-.27,4.04,5.76,'#1b1c32','none')+
     line('M-1 6Q2 7 3.5 4.5','#89e8cb',1.1)+oval(-.9,-3,2.04,2.45,'white','none')+dot(3.2,.81,.87,'#fff','none')
-   return at(side*(shape===4?7.1:8.2),-.8,motion('eyes',eye)+`<g transform="scale(${side} 1)">${line(brow,'#472735',1.95)}</g>`,side*(mood===2?-11:6),mood===3?.81:mood===5?.88:1)
+   const flip=art=>`<g transform="scale(${side} 1)">${art}</g>`
+   const lid=path('M-6.6 0C-6-13 6-12 6.6 0Q1-1-6.6 0',skin,'none')+
+     line('M-6.3 0Q1-1 6.3 0','#402538',1.6)+dot(-1.6,2.4,1.16,'white','none')
+   const brows=flip(layer('face-content',line(brow,'#472735',1.95))+
+     layer('face-thirsty',line('M-5-10Q-2-6 4-6','#603646',1.8))+
+     layer('face-bug',line('M-6-4Q-1-4 6-10','#462237',2.7))+
+     layer('face-happy',line('M-4-8Q0-13 4-9','#6c3630',1.6)))
+   return at(side*(shape===4?7.1:8.2),-.8,
+     layer('bot-open',layer('bot-blink',eye+layer('face-thirsty',flip(lid))))+
+     layer('face-happy',line('M-5 1Q0-8 5 1','#401d35',2.8))+brows,
+     side*(mood===2?-7:5),mood===3?.86:mood===5?.91:1)
  }).join('')
  const mouth=[
   path('M-4 8Q-1 9 4.6 7Q3 14-1 13Q-4 13-4 8','#592538')+oval(.1,11.6,2.6,1.25,'#fc7976','none'),
@@ -332,7 +344,11 @@ function expression(mood,shape){
   oval(1,10,2.9,3.6,'#522334','none')+oval(1,12,2,1.1,rose,'none'),
   line('M-4 7Q-3 11 0 8Q3 11 5 7','#532934',1.5)
  ][mood]
- return eyes+mouth
+ return eyes+layer('face-content',mouth)+
+   layer('face-thirsty',oval(0,10,2.6,1.9,'#502536','none')+line('M-1 12Q0 13 2 12','#fff7af',.9))+
+   layer('face-bug',line('M-4 10Q0 6 4 10','#4e2133',2)+at(16,-9,star(0,0,.4,'#ff655c')))+
+   layer('face-happy',mirror(oval(13,4,5,3,'#ff6277aa','none')+dot(13,3,1,'#ffefc7','none'))+
+     path('M-5 6Q0 8 5 6Q4 13 0 13Q-4 13-5 6','#55213a')+oval(0,11,2.8,1.6,'#fc7676','none'))
 }
 function budFace([shape,mood,hex,angle],stage,profile,trim){
  const motif=[
@@ -351,7 +367,7 @@ function budFace([shape,mood,hex,angle],stage,profile,trim){
  const blush=oval(14,5,4.8,2.8,'#ff7b6977','none')+line('M13 5l1-1M16 5l1-1','#ffe5b8aa',1.1)
  return at(0,0,path(heads[shape],skin)+
    motion('glint',path('M-15-8Q-12-16 -4-15Q-11-12-15-8','#fff9cc99','none'))+
-   mark+mirror(blush)+at(1,0,expression(mood,shape),-angle*.32,stage===0?1:.92),angle)
+   layer('bot-charm',mark)+mirror(blush)+at(1,0,expression(mood,shape,skin),-angle*.32,stage===0?1:.92),angle)
 }
 // Turn each local material into a lit volume, with cooler occlusion on
 // the lower right and a thin band of reflected light along the edge.
@@ -396,13 +412,15 @@ export function plantArt({id},stage){
  const character=night?characters[9][profile]:characters[profile][trim]
  const [,mood,hex,,y]=character
  const leafTone=night?'#659ae5':rare?'#ffa529':['#369f6b','#39bcab','#91ba39','#64c986','#77bf38','#3fbf9a','#8380da','#44bcab','#63b943'][profile]
- const collar=mirror(leaf(2,-5,64,.94,leafTone)+leaf(0,-10,42,.83,night?lilac:grass))
+ const collar=leaf(2,-5,64,.94,leafTone)+leaf(0,-10,42,.83,night?lilac:grass)
  const crownScale=[.61,.78,.96,1][stage]
  const size=[.8,.91,1,1.07][stage]
  const top=[-65,-76,-87,-92][stage]
  const spread=stage===0?.87:stage===1?.94:1
- const leaves=stage<2?mirror(leaf(0,-4,stage===0?76:42,stage===0?.88:1.02,leafTone)):
+ const blade=stage<2?leaf(0,-4,stage===0?76:42,stage===0?.88:1.02,leafTone):
    at(0,-1,collar,mood-2,stage===3?1.13:1)
+ const leaves=layer('bot-foliage',layer('bot-leaf',blade)+
+    `<g transform="scale(-1 1)">${layer('bot-leaf bot-far',blade)}</g>`)
  const bud=stage===1?mirror(path('M4-12Q45-17 28-53Q28-35 4-32Z',leafTone)+line('M19-23Q27-31 28-43','#ecffc177',1.2)):''
  const body=at(0,stage===0?-16:stage===1?-19:y,budFace(character,stage,profile,trim),0,size)
  const crest=at(0,-6,'<g transform="scale('+spread+' 1)">'+designs[id]()+'</g>',0,crownScale)
@@ -410,10 +428,15 @@ export function plantArt({id},stage){
  const radiance=stage===3?motion('rays',at(0,-47,radial(14,path('M0-56L3-42 0-30-3-42Z','#ffe091aa','none'))))+
    mirror(leaf(17,-8,55,.93,night?ice:gold)+motion('spark',star(43,-61,.76,night?ice:gold))):''
  const shimmer=stage>=2?motion('glint',star(mood%2?-26:25,-48,.51,'#fffff0')):''
- const art=pot+radiance+'<g class="bot-shoot">'+leaves+'<g class="bot-fan">'+crest+bud+jewels+'</g>'+body+shimmer+'</g>'
+ const stem=layer('bot-stem',layer('bot-fan',layer('bot-flutter',crest+bud+jewels)))
+ const shoot=layer('bot-shoot',leaves+stem+layer('bot-face',body)+shimmer)
+ const song=layer('bot-song',at(30,-49,layer('note-a',musicNote))+
+   at(-37,-40,layer('note-b',at(0,0,musicNote,-22,.86))))
+ const art=layer('bot-pot',pot)+radiance+layer('bot-spring',shoot)+song
+ const phase=-((profile*17+trim*31)%49)/11
  const tempo=(2.64+profile*.19+trim*.087).toFixed(3)
  return `<svg class="botanical${night?' nocturne':rare?' gilt':''}" data-stage="${stage}" data-species="${id}"
-    viewBox="-59 -115 118 147" aria-hidden="true" style="--cycle:${tempo}s;--bio:#${hex}" stroke-linejoin="round" stroke-linecap="round">
+    viewBox="-59 -115 118 147" aria-hidden="true" style="--cycle:${tempo}s;--phase:${phase}s;--bio:#${hex}" stroke-linejoin="round" stroke-linecap="round">
    ${paintSvg(art,sid)}</svg>`
 }
 
@@ -421,7 +444,7 @@ export function plantArt({id},stage){
 // never moves with the flower. Pauses and pivots follow the plant's form.
 const movements={
   glint:'opacity:.3;transform:translate(3px,-1px) scale(.74)',
-  light:'opacity:.58;transform:scale(.77)',eyes:'transform:scaleY(.1)',rays:'transform:rotate(13deg);opacity:.65',
+  light:'opacity:.58;transform:scale(.77)',rays:'transform:rotate(13deg);opacity:.65',
   twinkle:'transform:translateY(-5px);opacity:.56',bow:'transform:rotate(-8deg)',
   unfold:'transform:scaleX(1.1) scaleY(.96)',spark:'transform:translateY(-4px) scale(1.09)',
   flame:'transform:scale(.86,1.09) skewX(-5deg)',compass:'transform:rotate(26deg)',
@@ -462,15 +485,15 @@ const movements={
 export function botanicalStyles(){
   const parts=Object.entries(movements).map(([name,to])=>{
     const cycle=['orbit','wind','tick','turbine','rain','fiber','convey','packet'].includes(name)
-    const skip=name==='eyes'?94:name==='snap'?78:0
+    const skip=name==='snap'?84:0
     const origin=['bell','pendulum','swing','trail','lantern'].includes(name)?'center top':
       ['bow','chime','wings','fan','wheat','flame','beam','flag'].includes(name)?'left bottom':'center'
-    const time=({orbit:2,wind:2.4,turbine:1.5,tick:3,beat:.25,pendulum:.25,blink:.2,fiber:.62,light:.4,drum:.23,tune:.28,eyes:1.26})[name]||.71
+    const time=({orbit:2,wind:2.4,turbine:1.5,tick:3,beat:.25,pendulum:.25,blink:.2,fiber:.62,light:.4,drum:.23,tune:.28})[name]||.71
     const ease=name==='tick'?'steps(12)':cycle?'linear':'ease-in-out'
-    return `.botanical .petal-${name}{transform-box:fill-box;transform-origin:${origin};animation:bot-${name} calc(var(--cycle)*${time}) ${ease} infinite ${cycle?'normal':'alternate'}}
+    return `.botanical .petal-${name}{transform-box:fill-box;transform-origin:${origin};animation:bot-${name} calc(var(--cycle)*${time}) ${ease} infinite ${cycle?'normal':'alternate'};animation-delay:var(--phase)}
       @keyframes bot-${name}{${skip}%{transform:none}100%{${to}}}`
   }).join('')
-  return parts
+  return parts+plantMotion+toolMotion
 }
 
 // The glass wall, brasswork and outside view use a common horizon. Paint
@@ -497,6 +520,7 @@ function trailing(){
 }
 function fittings(){
  return `<defs>
+  ${careFinishes()}
   ${wash('sky',['var(--azure)','var(--haze)','var(--horizon)'])}
   ${wash('sea',['var(--sea-top)','var(--sea-mid)','var(--sea-base)'])}
   ${wash('iron',['#1c4542','#458476','#8ab799','#376b60','#224a45'],'across')}
@@ -664,3 +688,211 @@ export function workbench(k,solo){
   </svg>
   ${solo?`<svg class="shelf-supplies" viewBox="0 0 900 230" aria-hidden="true">${use('kit',116,214,1.11)+use('can',798,222,1.33)}</svg>`:''}`
 }
+
+// Each joint pivots around a local attachment point. The simulation changes
+// mood only at care events, never on animation frames.
+const plantMotion=`
+.botanical :is(.face-thirsty,.face-bug,.face-happy),
+:is([data-mood=thirsty],[data-mood=happy],[data-mood=bug]) .face-content,
+[data-mood=happy] .bot-open{display:none}
+[data-mood=thirsty] .botanical .face-thirsty,
+[data-mood=bug] .botanical .face-bug,
+[data-mood=happy] .botanical .face-happy{display:inline}
+[data-mood=thirsty] .bot-foliage{filter:saturate(.46)}
+[data-mood=thirsty] .bot-stem{filter:saturate(.74)}
+.botanical :is(.bot-pot,.bot-shoot,.bot-stem,.bot-leaf,.bot-face,.bot-charm,.bot-spring,.bot-flutter,.bot-blink){
+ transform-box:fill-box;transform-origin:50% 100%
+}
+.botanical :is(.bot-pot,.bot-shoot,.bot-stem,.bot-leaf,.bot-face,.bot-charm,.bot-fan,.petal-glint){
+ animation-delay:var(--phase);animation-timing-function:ease-in-out;animation-iteration-count:infinite
+}
+.botanical .bot-pot{animation-name:ceramic-rock;animation-duration:calc(var(--cycle)*1.72)}
+.botanical .bot-shoot{animation-name:stem-breathe;animation-duration:var(--cycle);animation-direction:normal}
+.botanical .bot-stem{animation-name:stem-flex;animation-duration:calc(var(--cycle)*1.54)}
+.botanical .bot-fan{animation-delay:calc(var(--phase) - .43s)}
+.botanical .bot-leaf{transform-origin:0 100%;animation-name:leaf-lift;animation-duration:calc(var(--cycle)*.87)}
+.botanical .bot-far{animation-delay:calc(var(--phase) - .66s);animation-direction:reverse}
+.botanical .bot-face{animation-name:head-nod;animation-duration:calc(var(--cycle)*1.16)}
+.botanical .bot-charm{animation-name:charm-bob;animation-duration:calc(var(--cycle)*.69)}
+.botanical .bot-blink{transform-origin:center;animation:eye-blink calc(var(--cycle)*1.57) var(--phase) ease-in-out infinite}
+.botanical .petal-glint{animation-name:leaf-sheen;animation-direction:normal;animation-duration:calc(var(--cycle)*1.2)}
+.botanical .petal-snap{transform-origin:50% 90%}
+.botanical .petal-orbit{transform-origin:50% 64%}
+.botanical .petal-fiber{animation-name:fiber-rise}
+.botanical .petal-beat{animation-name:vinyl-beat;animation-duration:1.05s;animation-direction:normal}
+[data-mood=bug] .botanical .bot-shoot{animation:beetle-shudder 1.48s var(--phase) ease-in-out infinite}
+[data-mood=happy] .botanical .bot-shoot{animation:music-sway 1.32s var(--phase) ease-in-out infinite}
+[data-mood=happy] .botanical .bot-leaf{animation-duration:.66s}
+[data-mood=happy] .botanical .bot-face{animation-duration:1.32s}
+@keyframes ceramic-rock{0%,100%{transform:rotate(-.32deg)}50%{transform:rotate(.36deg) scaleY(.994)}}
+@keyframes stem-breathe{0%,100%{transform:scale(1.012,.977)}47%{transform:scale(.986,1.032)}}
+@keyframes stem-flex{0%,100%{transform:rotate(-2deg)}55%{transform:rotate(2.6deg)}}
+@keyframes leaf-lift{0%,100%{transform:rotate(4deg)}49%{transform:rotate(-10deg) scale(1.04,.96)}}
+@keyframes head-nod{0%,100%{transform:rotate(-2.4deg)}52%{transform:translateY(-3%) rotate(2.7deg)}}
+@keyframes charm-bob{0%,100%{transform:translateY(0)}45%{transform:translateY(-1.1px) rotate(-2deg)}}
+@keyframes eye-blink{0%,34%,38%,91%,95%,100%{transform:scaleY(1)}36%,93%{transform:scaleY(.07)}}
+@keyframes leaf-sheen{0%,45%,100%{opacity:.14;transform:translateX(-2px) scale(.65)}66%{opacity:1;transform:translateX(1px) scale(1.1)}81%{opacity:.2;transform:translateX(4px) scale(.74)}}
+@keyframes vinyl-beat{0%,50%,100%{transform:rotate(-4deg)}22%,76%{transform:translateY(4px) rotate(4deg) scaleY(.96)}}
+@keyframes fiber-rise{0%{opacity:0}15%,72%{opacity:1}100%{opacity:0;transform:translateY(-54px)}}
+@keyframes beetle-shudder{0%,20%,44%,100%{transform:rotate(0)}24%,32%,40%{transform:translateX(-1.3px) rotate(-3deg)}28%,36%{transform:translateX(1.4px) rotate(3deg)}}
+@keyframes music-sway{0%,100%{transform:rotate(-8deg)}25%,75%{transform:scale(1.06,.92)}50%{transform:rotate(8deg) scale(.98,1.04)}}
+.conservatory .zen-slot .zen-thirst{
+ position:absolute;right:9%;top:29%;bottom:auto;rotate:0deg;width:clamp(23px,19%,42px);aspect-ratio:1;
+ background:radial-gradient(at 30% 23%,#fff,#e5fcff 55%,#b0e3fc);border:1.5px solid white;border-radius:50%;
+ box-shadow:0 2px 3px #20465778;animation:want-water 2.65s ease-in-out infinite
+}
+.zen-thirst:before,.zen-thirst:after{content:"";position:absolute}
+.zen-thirst:before{inset:21% 25% 19%;border-radius:2px 78% 78% 78%;rotate:45deg;background:radial-gradient(at 34% 51%,white 9%,#52e9ff 15%,#2c9cdc 60%,#185283)}
+.zen-thirst:after{width:22%;height:22%;top:89%;left:0;border-radius:50%;background:white;box-shadow:-.32em .32em 0 -1px #fff}
+.zen-slot:is([data-mood=happy],[data-mood=bug]) .zen-thirst{display:none}
+@keyframes want-water{0%,100%{transform:scale(.94)}50%{transform:translateY(-10%) scale(1.06)}}
+.conservatory .zen-drop:is([data-zen=catch],.pest-pop){top:auto;bottom:18%;left:9%;animation:none;max-width:64px}
+.conservatory .zen-drop:is([data-zen=catch],.pest-pop) svg{animation:beetle-walk 3.25s ease-in-out infinite;filter:drop-shadow(1px 3px 2px #3f204775)}
+@keyframes beetle-walk{0%,100%{transform:translate(1%,-4%) rotate(36deg)}32%,42%{transform:translate(18%,6%) rotate(62deg)}65%,83%{transform:translate(-6%,10%) rotate(-20deg)}}
+.conservatory .zen-drop.pest-pop{pointer-events:none}
+.conservatory .zen-drop[data-zen=coin] svg{animation:coin-arrive .65s cubic-bezier(.18,.74,.42,1.25)}
+@keyframes coin-arrive{0%{transform:translate(-70%,50%) scale(.1)}45%{transform:translateY(-42%) scale(1.22)}75%{transform:scaleX(.46)}}
+`
+
+// Shared metal and enamel finishes live once in the conservatory's SVG defs.
+function careFinishes(){
+ return wash('teal',['#164956','#59c8bc','#a6eee1','#2fa296','#1f636b'],'across')+
+   wash('enamel',['#cdfff0','#54c5b1','#237071','#144959'])+
+   wash('sack',['#823929','#e4843d','#ffcc77','#da763b','#883d23'],'across')+
+   wash('fold',['#fff3ae','#ec9f48','#8c3924'])+
+   wash('horn',['#ffe780','#ffc03f','#b55d21','#654120'],'angle')+
+   wash('bell',['#5f2c1c','#b05e25','#e99c25','#ffef9b'],'halo')+
+   wash('spray',['#fffdef','#76ebd7','#2dba9b','#07556a'],'halo')+
+   wash('water',['#efffff','#30d9ff','#1281d1'],'halo')+
+   wash('gem',['#f9caff','#b66cf9','#562497','#321651'],'halo')+
+   wash('vinyl',['#637288','#151929','#404861','#121222'],'angle')
+}
+const metal='#694029',ivory='#fff6bf'
+const musicNote=path('M-2 1V-11L6-9V-5L1-7V3C0 8-8 8-8 4Q-8 1-2 1',stain('horn'),'#fff7b8',1.3)
+const careTools={
+ water:line('M25 24C21 6 49 3 49 24M52 30C73 15 73 50 50 52',metal,7)+
+   line('M25 24C21 6 49 3 49 24M52 30C73 15 73 50 50 52',brass,4.4)+
+   path('M25 43L8 23 4 27 22 59 31 56Z',stain('enamel'),'#224648',2)+
+   line('M10 29L22 44','#acfffb',2)+at(8,25,oval(0,0,11,5,brass,metal,1.8)+
+     oval(0,-1,8,2.5,'#5f4535','none')+repeat(4,i=>dot(-5+i*3.3,-1,1,ivory,'none')),-35)+
+   path('M19 24H55L57 57Q57 67 24 63Q18 62 18 56Z',stain('teal'),'#225456',2)+
+   oval(37,24,19,5,brass,metal,1.7)+oval(37,24,15,3,'#17454b','none')+
+   line('M20 55Q36 61 55 56',ivory,2)+line('M24 32V45','#e6ffebaa',3)+
+   path('M38 33Q23 50 38 53Q54 50 38 33',stain('water'),'#fffbd8',1.7)+dot(35,45,2,'#fff','none'),
+ feed:path('M26 21L17 6Q24 3 31 9L38 4 45 9 56 6 46 24Z',stain('fold'),metal,2)+
+   path('M27 20C4 39 3 65 22 65H53C70 64 65 39 44 20Z',stain('sack'),metal,2.2)+
+   line('M18 54Q16 43 27 33','#ffe4a6',3)+line('M26 25L19 34M44 25L50 32','#9c461f',2.5)+
+   box(23,18,26,7,stain('brass'),3)+line('M25 20H46','#fffacf',1.6)+
+   oval(37,45,16,15,'#fff0be','#a04722',1.8)+
+   path('M36 53Q22 50 25 39Q37 40 36 53M37 52Q34 37 49 36Q51 49 37 52',stain('fern'),'#42763c',1.35)+
+   line('M37 56V49L44 42','#235d41',2)+star(54,33,.56),
+ music:path('M6 46L44 40 64 46V62L22 68 6 60Z',stain('grain'),metal,2)+
+   path('M7 46L44 39 64 46 22 53Z','#ecaf68',metal,1.6)+line('M24 54L62 48M25 65L62 60',brass,2)+
+   dot(42,57,4,brass,metal)+line('M12 53L17 56',ivory,2)+
+   '<g transform="translate(30 45) scale(1 .3)">'+layer('gram-disc',dot(0,0,22,stain('vinyl'),ink)+
+     dot(0,0,13,'none','#aa935d')+dot(0,0,7,brass)+path('M0 0L-18-10 -8-18Z','#ece7f494','none')+
+     dot(16,6,3,ivory,'none'))+'</g>'+
+   line('M33 44L53 43Q64 31 46 27',metal,6)+line('M33 43L53 42Q64 32 46 27',brass,3.5)+
+   layer('gram-horn',path('M49 33Q24 30 9 34L36 5Q39 18 54 26Z',stain('horn'),metal,1.8)+
+     at(23,19,oval(0,0,22,11,stain('bell'),metal,1.8)+oval(-2,2,16,6,'#94471b77','none')+
+       oval(-1,2,8,3,'#652e18','none')+line('M-17-4Q-3-13 13-6',ivory,2.4),-43)+line('M34 21L48 27',ivory,2))+
+   layer('gram-note',at(55,12,musicNote,13,.83)),
+ bug:line('M32 19Q54 15 53 32','#234951',6)+line('M32 19Q54 15 53 32',brass,3)+
+   oval(57,36,10,13,stain('spray'),'#235855',2)+line('M54 29Q58 27 60 30','#edfff5',2.4)+
+   path('M27 25C-3 33 6 66 31 66C57 66 61 35 36 25Z',stain('spray'),'#1a5959',2.3)+
+   path('M13 45Q21 48 31 43T51 45Q48 65 32 64Q16 64 13 45',stain('teal'),'none')+
+   line('M17 47Q14 39 25 34','#eefff7',3.6)+dot(36,53,3,'#e4ffff','none')+
+   dot(29,48,2,'#c3fff6','none')+line('M22 60Q33 65 43 59',ivory,1.7)+
+   path('M23 28V14L35 12 40 28Z',brass,metal,2)+box(20,23,23,7,stain('horn'),2)+
+   path('M29 12L5 7V20L30 17Z',brass,metal,2)+box(25,6,12,10,stain('teal'))+box(22,4,18,6,brass)
+}
+export const toolIcon=tool=>`<svg class="care-icon" viewBox="0 0 72 72" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">${careTools[tool]}</svg>`
+
+const actionGroup=(name,art,delay=0)=>`<g class="fx-${name}" style="animation-delay:${delay}ms">${art}</g>`
+function pour(){
+ const drops=repeat(10,i=>actionGroup('pour',
+   at(17+i%3*2,-63,dot(0,0,2.35,stain('water'),'#dbfffb')+dot(-.6,-.7,.73,'#fff','none')),195+i*38))
+ const ripples=repeat(3,i=>actionGroup('ring',oval(0,-4,33,9,'none','#bafcff',1.65),490+i*124))
+ return actionGroup('stream',line('M19-63Q1-54 2-32','#96f4ffb8',2.5),210)+drops+ripples
+}
+function sprinkle(){
+ return repeat(15,i=>at(16+i%4*2,-61,actionGroup(i%2?'spiral':'tumble',
+   i%3===0?star(0,0,.35):dot(0,0,1.8,stain('horn'),'#fffaaf'),250+i*28)))
+}
+function mist(){
+ const vapor=repeat(8,i=>at(19,-48+i%3*5,actionGroup('cloud',dot(0,0,6+i%3*2,stain('spray'),'none'),125+i*34)))
+ return vapor+actionGroup('zap',path('M-28-46L-40-28-31-29-36-16-21-34-30-33Z',mint,ivory,1.5),320)
+}
+// This layer shares the plant's viewBox. Zoom, shelf height and stage changes
+// never require pointer coordinates or per-frame layout measurements.
+export function careEffect(tool,growth,count){
+ const spray=tool==='bug',offset=spray?340:tool==='coin'?0:480
+ const prop=careTools[tool]?at(36,spray?-38:-75,actionGroup(tool,at(-36,-36,careTools[tool])),0,.75):''
+ const art=tool==='water'?pour():tool==='feed'?sprinkle():spray?mist():''
+ const burst=repeat(count,i=>{
+   const leaflet=path('M0 0Q-9-5 0-13Q9-4 0 0',stain('horn'),'#ffffac',.9)
+   const particle=growth&&i%2?leaflet:star(0,0,.3+i%3*.1,spray?mint:gold)
+   return at(0,0,actionGroup('burst',particle,offset+i%3*40),i*360/count,i%2?.8:1)
+ })
+ return `<svg class="care-fx" data-effect="${tool}" viewBox="-59 -115 118 147" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
+  ${prop+art+at(spray?-29:0,spray?-24:-33,burst)}
+ </svg>`
+}
+
+const toolMotion=`
+.zen-tools .care-icon{overflow:visible;pointer-events:none}
+.gram-disc,.gram-horn,.gram-note{transform-box:fill-box;transform-origin:center}
+.gram-horn{transform-origin:right bottom}
+.gram-note,.bot-song{display:none}
+[data-mood=happy] .bot-song,.zen-tools [aria-pressed=true] .gram-note{display:inline}
+.zen-tools [aria-pressed=true] .gram-disc{animation:gram-spin 1.15s linear infinite}
+.zen-tools [aria-pressed=true] .gram-horn{animation:gram-play .33s ease-in-out infinite alternate}
+.zen-tools [aria-pressed=true] .gram-note{animation:horn-song 1.32s ease-out infinite}
+.bot-song .note-a,.bot-song .note-b{animation:float-song 2.64s var(--phase) ease-out infinite}
+.bot-song .note-b{animation-delay:calc(var(--phase) - 1.32s)}
+@keyframes gram-spin{to{transform:rotate(360deg)}}
+@keyframes gram-play{to{transform:rotate(5deg) scale(1.08)}}
+@keyframes horn-song{0%{opacity:0;transform:translate(-22px,10px) scale(.6)}30%{opacity:1}100%{transform:translateY(-21px) rotate(17deg);opacity:0}}
+@keyframes float-song{0%{opacity:0;transform:translate(0,0)}25%,64%{opacity:1}55%{transform:translate(12px,-24px)}100%{transform:translate(-2px,-57px);opacity:0}}
+.zen-tier:has(.care-fx),.zen-position:has(.care-fx){z-index:2}
+.conservatory .care-fx{
+ position:absolute;left:0;bottom:min(6.8cqh,22px);width:100%;height:min(100%,calc(122cqw / var(--slots)));
+ overflow:visible;pointer-events:none;z-index:4
+}
+.zen-tier:has(.shelf-supplies) .care-fx{height:100%}
+.care-fx [class^="fx-"]{animation-fill-mode:both;animation-timing-function:ease-in-out}
+.care-fx :is(.fx-water,.fx-feed,.fx-bug){transform-box:fill-box;transform-origin:center;animation-duration:1.05s}
+.fx-water{animation-name:water-tip}
+.fx-feed{animation-name:bag-tip}
+.fx-bug{animation-name:spray-pump}
+.fx-stream{animation-name:mist-flash;animation-duration:.52s}
+.fx-pour{animation-name:rain-drop;animation-duration:.38s}
+.fx-ring,.fx-zap{transform-box:fill-box;transform-origin:center;animation-name:splash;animation-duration:.49s}
+.fx-spiral,.fx-tumble{animation-name:granule;animation-duration:.51s}
+.fx-tumble{animation-name:granule-back}
+.fx-cloud{animation-name:mist-puff;animation-duration:.56s}
+.fx-burst{animation-name:petal-pop;animation-duration:.65s}
+@keyframes water-tip{
+ 0%,100%{opacity:0;transform:translate(14px,-13px) scale(.65)}
+ 18%,62%{opacity:1;transform:rotate(-45deg)}80%{opacity:1;transform:rotate(-6deg)}
+}
+@keyframes bag-tip{
+ 0%,100%{opacity:0;transform:translateY(-12px) scale(.6)}
+ 24%,44%,64%{opacity:1;transform:rotate(-136deg)}
+ 34%,54%{transform:translateY(4px) rotate(-111deg)}
+}
+@keyframes spray-pump{
+ 0%,100%{opacity:0;transform:translateX(16px)}
+ 12%,45%,74%{opacity:1;transform:none}25%,55%{transform:translateX(4px) scaleX(.91)}
+}
+@keyframes mist-flash{0%,100%{opacity:0}25%,65%{opacity:1}}
+@keyframes rain-drop{0%{opacity:0}18%{opacity:1;transform:translate(-10px,4px)}85%{opacity:1}100%{transform:translate(-23px,58px);opacity:0}}
+@keyframes splash{0%{opacity:0;transform:scale(.25)}24%{opacity:1}100%{opacity:0;transform:scale(1.28)}}
+@keyframes granule{0%{opacity:0}25%{opacity:1;transform:translate(-30px,11px)}66%{transform:translate(3px,32px)}100%{transform:translate(-30px,58px);opacity:0}}
+@keyframes granule-back{0%{opacity:0}25%{opacity:1;transform:translate(7px,12px)}66%{transform:translate(-40px,37px)}100%{transform:translate(-8px,58px);opacity:0}}
+@keyframes mist-puff{0%{opacity:0;transform:scale(.2)}32%{opacity:.81}100%{opacity:0;transform:translate(-52px,22px) scale(1.65)}}
+@keyframes petal-pop{0%{opacity:0;transform:scale(.5)}24%{opacity:1}100%{opacity:0;transform:translateY(-54px) rotate(128deg) scale(1.4)}}
+@media(prefers-reduced-motion:reduce){
+ .conservatory :is(.botanical,.zen-tools,.zen-drop,.zen-thirst) *,.conservatory .zen-thirst{animation:none!important}
+}
+`

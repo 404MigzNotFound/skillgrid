@@ -120,7 +120,7 @@ document.addEventListener('click',e=>{
       toggle.innerHTML=icon(enabled?'sound':'mute',20)
     }
   }
-  if(b.closest('.studio,[data-prop]'))return
+  if(b.closest('.studio,[data-prop],.zen-slot,.plant-portrait,.zen-drop'))return
   play([172],.063,.106,.34)
   play([826],.016,.042,.45)
 },true)
@@ -315,7 +315,10 @@ export function gardenEarnings(j){
   return {credit,spent}
 }
 export function gardenSound(action){
-  if(action==='water'){
+  if(action==='poke'){
+    play([784],.023,.32)
+    play([1175],.014,.37,1,.048)
+  }else if(action==='water'){
     play([720,925,1180],.036,.128,1.58)
     play([496,675],.023,.17,1.4,.18)
   }else if(action==='feed')play([415,624,1050,1248],.029,.31)

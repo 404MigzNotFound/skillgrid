@@ -2,7 +2,7 @@ import {needsContent,withContent} from './catalog.js'
 import {dayNumber} from './core.js'
 import {escapeText as esc} from './widgets.js'
 import {mastery,study,careerMap,careers,nextQuest,reviewDate,markerPreference} from './journey.js'
-import {plantArt,botanicalStyles,glasshouse,workbench} from './island-art.js'
+import {plantArt,botanicalStyles,glasshouse,workbench,toolIcon,careEffect} from './island-art.js'
 import {cases,tracks,phoenixProgress,restoreDistrict,defaults} from './cases.js'
 import {missionList,play,bosses,career,paths} from './missions.js'
 import {portfolio} from './portfolio.js'
@@ -367,7 +367,7 @@ export function mountGarden(c,host,state){
      <div class="zen-hint" role="status"></div>
      <div class="zen-tools" role="group" aria-label="Garden tools">
        ${tools.map(tool=>`<button type="button" data-zen="${tool}" aria-pressed="false">
-          ${careIcon(tool)}<span>${toolNames[tool]}<small></small></span></button>`).join('')}
+          ${toolIcon(tool)}<span>${toolNames[tool]}<small></small></span></button>`).join('')}
      </div>
    </div>`
  const find=selector=>host.querySelector(selector)
@@ -390,9 +390,17 @@ export function mountGarden(c,host,state){
    find('.zen-guide').setAttribute('aria-expanded',String(mode==='help'))
    state.inspect=mode
  }
+ // Keep hydration in the journal. Music and beetles are temporary overlays.
+ function mood(i){
+   return beetle?.i===i?'bug':state.music?'happy':plants[i].watered?'content':'thirsty'
+ }
+ function condition(i){
+   const hydration=plants[i].watered?'Watered':'Thirsty'
+   return hydration+({bug:' · Glitch beetle',happy:' · Happy',content:' · Content',thirsty:''})[mood(i)]
+ }
  function label(i){
-   const {seed,stage,watered}=plants[i]
-   return seed.name+' · '+seed.tag+' · '+growth[stage]+' · '+(watered?'Watered':'Thirsty')+' · '+seed.source
+   const {seed,stage}=plants[i]
+   return seed.name+' · '+seed.tag+' · '+growth[stage]+' · '+condition(i)+' · '+seed.source
  }
  let shown
  function caption(){
@@ -408,7 +416,8 @@ export function mountGarden(c,host,state){
      find('[data-lore]').textContent=p.seed.lore
      find('[data-zen-source]').textContent='Unlocked by '+p.seed.source
    }
-   find('[data-zen-stage]').textContent=growth[p.stage]+' · '+(p.watered?'Watered':'Thirsty')+(p.watered||state.music?' · Happy':'')
+   find('.plant-portrait').dataset.mood=mood(i)
+   find('[data-zen-stage]').textContent=growth[p.stage]+' · '+condition(i)
    find('progress').value=p.stage
    find('[data-funds]').textContent=funds.toLocaleString()
    find('.zen-purse').setAttribute('aria-label',funds+' Skill Coins')
@@ -421,12 +430,18 @@ export function mountGarden(c,host,state){
    for(const b of bed.querySelectorAll('[data-pot]')){
      const k=+b.dataset.pot
      b.setAttribute('aria-pressed',String(i===k))
-     b.classList.toggle('zen-happy',state.music||plants[k].watered)
+     const face=mood(k)
+     if(b.dataset.mood!==face){
+       b.dataset.mood=face
+       b.setAttribute('aria-label',label(k))
+     }
+     b.classList.toggle('zen-happy',face==='content'||face==='happy')
    }
  }
 
  function paint(i){
    const {seed,stage,watered}=plants[i],b=plot(i)
+   b.dataset.mood=mood(i)
    b.setAttribute('aria-label',label(i))
    b.innerHTML=plantArt(seed,stage)+(watered?'':'<span class="zen-thirst" aria-hidden="true"></span>')
  }
@@ -472,33 +487,48 @@ export function mountGarden(c,host,state){
    else caption()
    notice(message())
  }
- function bounce(i){
-   const b=plot(i)?.querySelector('.botanical')
-   if(b&&!reduced())b.animate([{transform:'scale(1)'},{transform:'scale(1.08,.88)',offset:.23},
-     {transform:'translateY(-6%) scale(.95,1.1)',offset:.6},{transform:'scale(1)'}],{duration:480,easing:'ease-out'})
+ // Play on nested groups, leaving the idle joints and the tap target alone.
+ function react(root,growing=false,delay=0){
+   if(!root||reduced())return
+   const spring=(selector,poses,duration)=>{
+     const joint=root.querySelector(selector)
+     for(const a of joint.getAnimations())if(a.id==='garden-reaction')a.cancel()
+     joint.animate(poses.map(transform=>({transform})),{
+       duration,delay,id:'garden-reaction',fill:'backwards',easing:'ease-out'
+     })
+   }
+   spring('.bot-spring',growing?
+     ['scale(.83,.75)','scale(1.09,1.24)','scale(1.12,.91)','scale(.97,1.09)','scale(1.03,.98)','none']:
+     ['none','rotate(-10deg) scale(1.11,.87)','rotate(9deg) scale(.94,1.13)','rotate(-5deg)','rotate(2deg)','none'],620)
+   spring('.bot-flutter',['none','rotate(16deg)','rotate(-14deg)','rotate(9deg)','rotate(-5deg)','none'],540)
+   spring('.bot-pot',['none','rotate(2deg) scaleY(.97)','rotate(-1.6deg)','none'],470)
  }
- function burst(i,tool){
+ function poke(i){
+   gardenSound('poke')
+   inspect('plant')
+   react(plot(i))
+   react(find('.plant-portrait'))
+ }
+ function burst(i,tool,growing=false){
    const b=plot(i)
    gardenSound(tool)
    if(!b||reduced())return
-   const n=particles(tool==='feed'?19:10)
-   bounce(i)
-   for(let k=0;k<n;k++){
-     const p=document.createElement('i'),a=k*Math.PI*2/n,r=25+Math.random()*40
-     p.className='zen-spark'
-     if(tool==='water')p.style.background='#7cdeff'
-     else p.style.clipPath='polygon(50% 0,65% 35%,100% 50%,65% 65%,50% 100%,35% 65%,0 50%,35% 35%)'
-     b.parentNode.append(p)
-     const fx=p.animate([{transform:'scale(.4)'},{opacity:1,offset:.58},{opacity:0,transform:`translate(${Math.cos(a)*r}px,${Math.sin(a)*r-16}px) scale(1.6)`}],{duration:540+Math.random()*350,easing:'ease-out'})
-     fx.onfinish=fx.oncancel=()=>p.remove()
-   }
+   const parent=b.parentElement
+   parent.querySelector('.care-fx')?.remove()
+   parent.insertAdjacentHTML('beforeend',careEffect(tool,growing,particles(growing?16:9)))
+   const fx=parent.lastElementChild
+   const fade=fx.animate([{opacity:1,offset:.88},{opacity:0}],tool==='coin'?820:1290)
+   fade.onfinish=fade.oncancel=()=>fx.remove()
+   const delay=growing?400:tool==='bug'?310:0
+   react(b,growing,delay)
+   if(!card.hidden&&i===selected())react(find('.plant-portrait'),growing,delay)
  }
  function care(i){
    funds=coinBalance(c)
    plants=plantStatus(j,seeds,day)
    can=wateringCan(j,day)
    choose(i)
-   if(!state.tool){bounce(i);inspect('plant');return}
+   if(!state.tool)return poke(i)
    if(state.tool==='bug')return beetle?.i===i?claim('bug'):notice('No beetle here. Watch for purple wings.')
    const {seed,stage,watered}=plants[i]
    if(state.tool==='water'){
@@ -515,7 +545,7 @@ export function mountGarden(c,host,state){
    can=wateringCan(j,day)
    paint(i)
    caption()
-   burst(i,state.tool)
+   burst(i,state.tool,stage<3)
    notice(stage<3?seed.name+' grew into '+growth[stage+1]+'!':'Refreshed! This masterwork is happy.')
  }
 
@@ -524,7 +554,7 @@ export function mountGarden(c,host,state){
    const bug=kind==='bug',count=j.keys(dropKey(kind)).length
    if(count>=(bug?2:6))return
    const available=Array.from(bed.querySelectorAll('[data-pot]')).filter(b=>
-     bug||state.music||plants[+b.dataset.pot].watered)
+     bug||b.classList.contains('zen-happy'))
    if(!available.length)return
    const b=available[Math.floor(Math.random()*available.length)]
    const el=document.createElement('button')
@@ -533,16 +563,27 @@ export function mountGarden(c,host,state){
    el.innerHTML=careIcon(bug?'pest':'coin')
    b.parentNode.append(el)
    const drop={i:+b.dataset.pot,key:dropKey(kind)+count,el}
-   if(bug)beetle=drop
+   if(bug){beetle=drop;caption()}
    else coin=drop
  }
  function claim(kind){
    const bug=kind==='bug',drop=bug?beetle:coin
    if(!drop)return
-   drop.el.remove()
+   if(bug&&!reduced()){
+     // Retire the target immediately, then let the spray carry the beetle away.
+     drop.el.disabled=true
+     drop.el.removeAttribute('data-zen')
+     drop.el.classList.add('pest-pop')
+     const pop=drop.el.animate([
+       {transform:'scale(1)',opacity:1},
+       {transform:'scale(1.24) rotate(-16deg)',offset:.38},
+       {transform:'translateY(-40%) scale(.12) rotate(32deg)',opacity:0}
+     ],{delay:250,duration:280,fill:'both'})
+     pop.onfinish=pop.oncancel=()=>drop.el.remove()
+   }else drop.el.remove()
    if(bug){beetle=null;bugTime=0;nextBug=35+Math.random()*45}
    else{coin=null;coinTime=0}
-   if(j.get(drop.key))return notice('Already collected.')
+   if(j.get(drop.key)){caption();return notice('Already collected.')}
    j.set(drop.key,day)
    funds=coinBalance(c)
    if(bug)c.updateXP()
