@@ -423,8 +423,7 @@ document.head.append(effects)
 
 
 
-// The HUD resolves both local and timed weather on the document element.
-// Watch the effective state so auto mode and manual switches behave alike.
+// Scheduled events and manual pill clicks share the same HUD state.
 export function gardenWeather(host,j,change){
   const root=document.documentElement
   let last
@@ -451,19 +450,35 @@ export function gardenCamera(view,scene,room,detail){
   const fingers=new Map(),events=new AbortController()
   const listen=(name,fn)=>view.addEventListener(name,fn,{signal:events.signal,passive:false})
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
-  let settled,renderScale
+  let settled,raster=1
   let w,h,left,top,cx,cy,scale,fit,min,max,x,y,frame,idle,moved=false
+  function transform(){
+    scene.style.transform=`translate3d(${x/raster}px,${y/raster}px,0) scale(${scale/raster})`
+  }
+  function refine(){
+    // Lay out the SVG plants at their displayed size once the gesture ends.
+    // The inverse transform keeps their anchors and hit targets in world space.
+    const quality=document.documentElement.dataset.quality
+    const dpr=Math.min(window.devicePixelRatio||1,2)
+    const density=quality==='low'?1:quality==='balanced'?1.5:Math.max(1.5,dpr)
+    const next='zoom' in scene.style?Math.max(1,scale,scale*density/dpr):1
+    if(next!==raster){
+      raster=next
+      scene.style.zoom=raster
+      transform()
+    }
+    scene.style.setProperty('--hit',Math.min(112,44/scale)+'px')
+    const rect=view.getBoundingClientRect()
+    detail?.(scale,{
+      left:-x/scale,top:(-rect.top-y)/scale,
+      right:(rect.width-x)/scale,bottom:(window.innerHeight-rect.top-y)/scale
+    },density)
+  }
   function paint(){
     frame=0
-    scene.style.transform=`translate3d(${x}px,${y}px,0) scale(${scale})`
-    if(renderScale!==scale){
-      renderScale=scale
-      clearTimeout(settled)
-      settled=setTimeout(()=>{
-        scene.style.setProperty('--hit',Math.min(112,44/scale)+'px')
-        detail?.(scale)
-      },210)
-    }
+    transform()
+    clearTimeout(settled)
+    settled=setTimeout(refine,180)
   }
   function request(){
     const dx=room.width*scale*.5,dy=room.height*scale*.5
@@ -573,10 +588,13 @@ export function gardenCamera(view,scene,room,detail){
   })
   const observer=new ResizeObserver(resize)
   observer.observe(bounds)
+  const qualityObserver=new MutationObserver(refine)
+  qualityObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-quality']})
+  window.addEventListener('resize',resize,{signal:events.signal})
   resize()
-  detail?.(scale)
+  refine()
   return {reset,zoomBy,focus,dispose(){
-    observer.disconnect();events.abort()
+    observer.disconnect();qualityObserver.disconnect();events.abort()
     cancelAnimationFrame(frame);clearTimeout(idle);clearTimeout(settled)
   }}
 }

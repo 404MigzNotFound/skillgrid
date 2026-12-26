@@ -87,10 +87,12 @@ try{
  await profile(p)
  await click(p,'[data-sync-action=github]');await synced(p)
  await dialog(p,'close')
- // Manual watering should persist across sync even on a rainy test day.
- await click(p,'[data-weather-pill]')
- await p.selectOption('dialog [data-setting=weather]','clear')
- await p.click('dialog [data-action=close]')
+ // Cycle to clear skies without changing the saved weather preference.
+ for(let i=0;i<4;i++){
+  await p.locator('[data-weather-pill]').evaluate(el=>el.click())
+  if(await p.evaluate(()=>document.documentElement.dataset.weather==='clear'))break
+ }
+ assert.equal(await p.evaluate(()=>document.documentElement.dataset.weather),'clear')
  await click(p,'nav [data-page=garden]')
  const garden=p.locator('#app[data-view=garden] .conservatory')
  const starter=garden.locator('[data-pot]:has([data-species=welcome])')

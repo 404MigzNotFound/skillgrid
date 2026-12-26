@@ -397,6 +397,10 @@ body:has(.map-window) .sea>i:not(.ripple){display:none}
 .map-window .offstage *{animation-play-state:paused!important}
 .map-window .out-of-view:not(.awake),.map-window .out-of-view:not(.awake) *{animation-play-state:paused!important}
 
+/* Keep long event names from crowding the navigation at tablet widths. */
+@media(max-width:1340px){
+ #header [data-weather-pill] span{display:none}
+}
 /* The garden is a finite model. Keep the surrounding paper clear. */
 body:has(#app[data-view=garden]) .sea{display:none}
 body:has(#app[data-view=garden]) #header{position:relative;z-index:6}
@@ -414,11 +418,11 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
  width:100%;height:100%;overflow:visible
 }
 :root[data-theme=night] .conservatory{--sheet:#f7eacb}
-.garden-shadow,.clay-terrain,.garden-ground i{position:absolute;pointer-events:none}
+.garden-shadow,.clay-terrain,.clay-overview,.garden-ground i{position:absolute;pointer-events:none}
 .garden-shadow{left:4%;width:95%;bottom:-1%;filter:blur(21px);transform:translateY(2%) rotate(-1deg)}
 .garden-shadow:after{content:"";position:absolute;inset:0;background:#67442756;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
 :root[data-theme=night] .garden-shadow:after{background:#0b1514c2}
-.clay-terrain{display:block;inset:0;width:100%;height:100%;max-width:none}
+.clay-terrain,.clay-overview{display:block;inset:0;width:100%;height:100%;max-width:none}
 .garden-ground i{display:block;translate:-50% -50%}
 .lantern-glow{width:115px;height:115px;background:radial-gradient(#fff9acdb 0%,#ffbf4169 19%,#ff8f101a 54%,transparent 70%);opacity:.36}
 :root[data-theme=night] .lantern-glow{animation:lantern-warmth 1.83s ease-in-out infinite alternate}
@@ -444,17 +448,48 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
  5%{opacity:.9}
  57%,100%{transform:scale(1.12);opacity:0}
 }
-.zen-rain{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2;opacity:0;transition:opacity .35s}
-[data-raining] .zen-rain{opacity:1}
+.zen-rain,.garden-breeze,.garden-vapour{
+ position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2;
+ opacity:0;visibility:hidden;transition:opacity .8s,visibility 0s .8s
+}
+[data-raining] .zen-rain,[data-climate=leaves] .garden-breeze,[data-climate=mist] .garden-vapour{
+ opacity:1;visibility:visible;transition-delay:0s
+}
+/* Keep wisps on the paper behind the terraces, never over the artwork. */
+.garden-vapour{z-index:-1;--vapour:#a6beb74a}
+:root[data-theme=night] .garden-vapour{--vapour:#95c6bb27}
+.garden-vapour:before,.garden-vapour:after{
+ content:"";position:absolute;width:75%;height:30%;left:-22%;top:19%;
+ background:radial-gradient(ellipse,var(--vapour),transparent 68%);
+ animation:garden-mist 17s ease-in-out infinite alternate
+}
+.garden-vapour:after{left:46%;top:53%;animation-delay:-11s}
+@keyframes garden-mist{to{transform:translate(20%,17%) scaleY(.72)}}
+.garden-breeze i{
+ position:absolute;left:-24px;width:15px;height:8px;border-radius:100% 0;
+ background:linear-gradient(154deg,#fff8ad,#eeb342 55%,#b97c2f 59%,#ffce50);
+ animation:garden-leaf linear infinite
+}
+@keyframes garden-leaf{
+ 0%{transform:translate(0,0) rotate(-35deg);opacity:0}
+ 22%{transform:translate(23vw,6vh) rotate(142deg) scaleY(.6);opacity:.94}
+ 54%{transform:translate(56vw,-4vh) rotate(302deg);opacity:.73}
+ 79%{transform:translate(82vw,7vh) rotate(442deg) scaleY(-.55);opacity:.96}
+ 100%{transform:translate(105vw,2vh) rotate(675deg);opacity:0}
+}
 [data-climate=drizzle] .zen-rain{opacity:.71}
-[data-raining] .zen-rain:before,[data-raining] .zen-rain:after{
+.zen-rain:before,.zen-rain:after{
  content:"";position:absolute;inset:-360px -50px 0;background-image:var(--rain-sheet);
  transform-origin:50% 0;animation:garden-rain .74s linear infinite;opacity:.72
 }
-[data-raining] .zen-rain:after{background-position:83px 123px;opacity:.39;animation-duration:1.14s}
+.zen-rain:after{background-position:83px 123px;opacity:.39;animation-duration:1.14s}
 [data-climate=drizzle] .zen-rain:before{display:none}
+.conservatory:not([data-raining]) .zen-rain:before,.conservatory:not([data-raining]) .zen-rain:after{animation-play-state:paused}
+.conservatory:not([data-climate=leaves]) .garden-breeze i,
+.conservatory:not([data-climate=mist]) .garden-vapour:before,
+.conservatory:not([data-climate=mist]) .garden-vapour:after{animation-play-state:paused}
 @keyframes garden-rain{from{transform:skewX(6deg)}to{transform:skewX(6deg) translateY(360px)}}
-.zen-slot .botanical{transition:filter .55s}
+.zen-slot .botanical{shape-rendering:geometricPrecision;transition:filter .55s}
 .conservatory .zen-drop:before,.zen-slot:before{
  content:"";position:absolute;inset:50% auto auto 50%;translate:-50% -50%;
  width:var(--hit);height:var(--hit)
@@ -509,7 +544,7 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
 /* Keep the pot anchored. Only the shoot sways on distant specimens. */
 .crowded .zen-slot[aria-pressed=false]:not(:hover) .botanical g{animation:none;filter:none}
 .crowded .zen-slot[aria-pressed=false]:not(:hover) .botanical{
- transform-origin:50% 73%;will-change:transform;
+ transform-origin:50% 73%;
  animation:bed-sway var(--cycle) var(--phase) ease-in-out infinite alternate
 }
 .crowded [data-mood=happy][aria-pressed=false]:not(:hover) .botanical{animation-duration:.66s}
@@ -671,5 +706,7 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
 }
 :root[data-quality=low] .conservatory :is(.botanical g:not(.bot-shoot),.garden-firefly:nth-child(even)){animation:none}
 @media(prefers-reduced-motion:reduce){
- .conservatory *{animation:none!important;transition:none!important}
+ .conservatory *,.conservatory ::before,.conservatory ::after{animation:none!important;transition:none!important}
+ .garden-breeze i{left:15%}
+ .garden-breeze i:nth-child(even){left:85%}
 }

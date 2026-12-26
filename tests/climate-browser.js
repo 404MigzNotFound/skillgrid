@@ -1,5 +1,5 @@
 // Standalone, network-free browser regression. Uses the production map with
-// a simulated local clock, browser permission and Open-Meteo responses.
+// a simulated local clock. Weather must never request a location or forecast.
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import {fixture} from './fixture.js'
@@ -8,23 +8,21 @@ const browser=await chromium.launch(process.env.CHROME_BIN?{executablePath:proce
 const errors=[]
 const base='http://127.0.0.1:4173/'
 const at=time=>new Date('2026-05-20T'+time+':00Z')
-async function visit(permission,code,dpr=1){
+async function visit(dpr=1){
  const page=await browser.newPage({timezoneId:'UTC',viewport:{width:dpr>2?390:1280,height:800},
   deviceScaleFactor:dpr,reducedMotion:'reduce'})
  page.setDefaultTimeout(9000)
  page.on('pageerror',err=>errors.push(err.message))
  await fixture(page,'site')
  await page.clock.setFixedTime(at('17:59'))
- await page.addInitScript(granted=>{
-  Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition(ok,fail){
-   if(granted)ok({coords:{latitude:12.345678,longitude:45.654321}})
-   else fail({code:1})
-  }}})
- },permission)
  const calls=[]
+ await page.exposeFunction('reportLocationRequest',()=>calls.push('location'))
+ await page.addInitScript(()=>{
+  Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition(){window.reportLocationRequest()}}})
+ })
  await page.route('https://api.open-meteo.com/**',route=>{
-  calls.push(new URL(route.request().url()))
-  return code===null?route.abort():route.fulfill({json:{current:{weather_code:code}}})
+  calls.push(route.request().url())
+  return route.abort()
  })
  await page.goto(base)
  await page.waitForSelector('.active .island')
@@ -221,13 +219,12 @@ try{
  await checkStartup()
  await checkDeferred(8,true)
  await checkDeferred(2,false)
- const {page,calls}=await visit(true,61)
- await page.waitForSelector('[data-source=local]')
- assert.deepEqual(await state(page),['day','rain','local'])
- assert.equal(calls.length,1)
- assert.equal(calls[0].searchParams.get('latitude'),'12.3')
- assert.equal(calls[0].searchParams.get('longitude'),'45.7')
- assert.equal(calls[0].searchParams.get('current'),'weather_code')
+ const {page,calls}=await visit()
+ await page.waitForSelector('[data-source=cycle]')
+ assert.deepEqual(await state(page),['day','clear','cycle'])
+ assert.deepEqual(calls,[])
+ await page.click('[data-weather-pill]')
+ assert.deepEqual(await state(page),['day','rain','manual'])
  const day=await pixels(page)
  assert.equal(day[3],255)
  await time(page,'18:00')
@@ -249,11 +246,13 @@ try{
  assert.equal((await state(page))[0],'day')
  await time(page,'05:59')
  assert.equal((await state(page))[0],'night')
- const mapping=await page.evaluate(async()=>{
-  const {conditions}=await import('./climate.js')
-  return [0,3,48,51,65,71,86,97,200,null].map(conditions)
- })
- assert.deepEqual(mapping,['clear','mist','mist','drizzle','rain','snow','snow','rain',null,null])
+ const pill=page.locator('[data-weather-pill]')
+ for(const [event,label] of [['rain','Rain Shower'],['mist','Light Mist'],['leaves','Golden Breeze'],['clear','Clear'],['rain','Rain Shower']]){
+  await pill.click()
+  assert.deepEqual(await state(page),['night',event,'manual'])
+  assert.equal(await pill.locator('span').textContent(),label)
+  assert.equal(await page.locator('dialog[open]').count(),0)
+ }
  // The camera must keep the same canvas, avoid new silhouette reads
  // and apply a burst of wheel events with one compositor update.
  await page.evaluate(async()=>{
@@ -330,31 +329,43 @@ try{
    assert.equal(await page.locator(effect).evaluate(el=>getComputedStyle(el).animationName),animation)
    assert.equal(await page.locator('.precipitation').evaluate(el=>el.width),1)
   }else await page.waitForFunction(()=>document.querySelector('.precipitation').width>1)
-  assert.deepEqual((await state(page)).slice(1),['rain','local'])
+  assert.deepEqual((await state(page)).slice(1),['rain','manual'])
   await page.emulateMedia({reducedMotion:'reduce'})
  }
  assert.equal(boats.size,6)
  assert.equal(waters.size,6)
+ assert.deepEqual(calls,[])
  await page.close()
- const denied=await visit(false,0)
- const before=await state(denied.page)
- assert.equal(before[2],'cycle')
- await time(denied.page,'18:03')
- assert.notEqual((await state(denied.page))[1],before[1])
- assert.equal(denied.calls.length,0)
- await denied.page.click('[data-weather-pill]')
- await denied.page.selectOption('[data-setting=weather]','snow')
- await denied.page.click('dialog [data-action=close]')
- assert.deepEqual(await state(denied.page),['night','snow','manual'])
- await denied.page.emulateMedia({reducedMotion:'no-preference'})
- await denied.page.waitForFunction(()=>document.querySelector('.precipitation').width>1)
- await denied.page.emulateMedia({reducedMotion:'reduce'})
- await denied.page.waitForFunction(()=>document.querySelector('.precipitation').width===1)
- await denied.page.close()
- const offline=await visit(true,null,4)
- assert.equal(offline.calls.length,1)
+ const timed=await visit()
+ const p=timed.page
+ await time(p,'18:00')
+ assert.deepEqual(await state(p),['night','clear','cycle'])
+ await time(p,'18:03')
+ const rolled=await state(p)
+ assert(['rain','mist','leaves'].includes(rolled[1]))
+ assert.equal(rolled[2],'cycle')
+ // Manual steps must renew the clock, without locking out future events.
+ for(let i=0;i<4;i++){
+  await p.click('[data-weather-pill]')
+  if((await state(p))[1]==='rain')break
+ }
+ assert.deepEqual(await state(p),['night','rain','manual'])
+ await time(p,'18:04')
+ assert.deepEqual(await state(p),['night','rain','manual'])
+ await p.emulateMedia({reducedMotion:'no-preference'})
+ await p.waitForFunction(()=>document.querySelector('.precipitation').width>1)
+ await p.emulateMedia({reducedMotion:'reduce'})
+ await p.waitForFunction(()=>document.querySelector('.precipitation').width===1)
+ await time(p,'18:07')
+ const next=await state(p)
+ assert(['clear','mist','leaves'].includes(next[1]))
+ assert.equal(next[2],'cycle')
+ assert.deepEqual(timed.calls,[])
+ await p.close()
+ const offline=await visit(4)
+ assert.deepEqual(offline.calls,[])
  assert.equal((await state(offline.page))[2],'cycle')
  assert(await offline.page.evaluate(()=>document.querySelector('#sky').width===innerWidth*2))
  assert.deepEqual(errors,[])
- console.log('PASS lighting boundaries, persistence, weather, permission fallback, motion, all 32 tiers, six coast palettes and boats, HUD')
+ console.log('PASS lighting boundaries, persistence, weather timing, no location requests, motion, all 32 tiers, six coast palettes and boats, HUD')
 }finally{await browser.close()}
