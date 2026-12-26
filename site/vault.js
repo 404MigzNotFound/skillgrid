@@ -1,4 +1,5 @@
 import {icon} from './art.js'
+import {plantSprite,gardenPot} from './island-art.js'
 import {progress} from './core.js'
 import {total} from './catalog.js'
 import {milestones,crest,rank} from './game.js'
@@ -42,23 +43,188 @@ export function trophies(data,p,done){
     ...paths.map(s=>[s.title,`Finish all ${s.modules.length} modules for ${total(s.nodes).toLocaleString()} XP.`,s.nodes.filter(done).length,s.nodes.length,s.icon,2,s]),
     ['Grid master',`Finish every lesson for ${total(all).toLocaleString()} XP.`,p.done.length,all.length,'trophy',3]
   ].map(([name,detail,count,total,glyph,grade,path])=>({name,detail,count,total,glyph,grade,path,earned:count===total}))
+  // Match gardenSeeds' welcome plant and first-lesson rewards without
+  // constructing the whole diorama or reading the care ledger.
+  let plot=1+items.filter(b=>b.path&&b.count>0).length
   return items.concat(milestones(data,done).map(b=>({...b,glyph:b.boss.icon,grade:data.levels.indexOf(b.level),
     detail:`${b.path.title} · ${b.level}. Complete every lesson in this tier to earn its study badge.`}))).map(b=>{
     const id=b.boss?'tier-'+b.path.id+'-'+b.grade:b.path?'master-'+b.path.id:'badge-'+b.glyph
-    return {...b,id,seed:seed(id,b.name)}
+    return {...b,id,seed:seed(id,b.name),pot:b.earned?gardenPot(plot++):2}
   })
 }
 function meter(b){
   return `<div class="meter"><i style="width:${100*b.count/b.total}%"></i></div>
     <small>${b.earned?icon('check',13)+' Unlocked':icon('lock',13)+' '+b.count+' / '+b.total}</small>`
 }
+// The Garden reads this once, on arrival. No navigation or preview state
+// belongs in the player's care history.
+let requestedSeed
+export function takeVaultSeed(){
+  const id=requestedSeed
+  requestedSeed=undefined
+  return id
+}
+
+function rewardPrint({earned,seed,pot=2},detail=false){
+  const {id,name}=seed
+  const flower=earned?'<span class="bloom-tag">'+icon('star',12,true)+'Bloom</span>':'<span class="unlock-tag">Unlocks:</span>'
+  const caption=`<span class="specimen-label">${flower}<b>${name}</b>${earned&&detail?'<span>See in Garden</span>':''}</span>`
+  const image='<span class="specimen-frame" aria-hidden="true"><span class="specimen-pot"><span></span></span></span>'
+  const content=image+caption+(earned?icon('right',16):'')
+  const label=`aria-label="${detail?'See in Garden':'View '+name+' in Garden'}" title="${name} · Bloom preview · See in Garden"`
+  const action=detail?
+    `<button type="button" data-page="garden" data-seed="${id}" ${label}>${content}</button>`:
+    `<a href="#/garden" data-seed="${id}" ${label}>${content}</a>`
+  return `<sg-specimen data-species="${id}" data-stage="${earned?2:0}" data-planter="${pot}">${earned?action:'<span>'+content+'</span>'}</sg-specimen>`
+}
+
+// One small raster surface and one lazy queue for the whole album. Every
+// strip contains a fixed pot, the shoot and its softly lit edge.
+function createAlbum(){
+  const visible=new Set(),moving=new Set(),cache=new Map()
+  const surface=document.createElement('canvas')
+  const ctx=surface.getContext('2d')
+  const motion=matchMedia('(prefers-reduced-motion: reduce)')
+  const root=document.documentElement
+  const ratio=Math.min(window.devicePixelRatio||1,1.5)
+  const w=Math.round(72*ratio),h=Math.round(90*ratio)
+  surface.width=w*3
+  surface.height=h
+  const sheen=ctx.createRadialGradient(w*2.32,h*.24,0,w*2.32,h*.24,h*.43)
+  sheen.addColorStop(0,'#fffbe6')
+  sheen.addColorStop(1,'#fffbe600')
+  let count=0,busy=false,frame=0,last=0
+  const frameTime=1000/30
+
+  async function snapshot(el){
+    const {species:id,stage,planter}=el.dataset
+    const source=plantSprite({id},+stage,+planter,w,h)
+    const image=new Image()
+    image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(source)
+    await image.decode()
+    ctx.clearRect(0,0,3*w,h)
+    ctx.drawImage(image,0,0)
+    if(stage!=='0'){
+      ctx.drawImage(image,w,0,w,h,2*w,0,w,h)
+      ctx.globalCompositeOperation='source-atop'
+      ctx.fillStyle=sheen
+      ctx.fillRect(w*2,0,w,h)
+      ctx.globalCompositeOperation='source-over'
+    }
+    return surface.toDataURL()
+  }
+
+  async function populate(){
+    if(busy)return
+    busy=true
+    // Recheck visibility between decodes so fast scrolling skips stale work.
+    for(;;){
+      const el=Array.from(visible).find(item=>!item.ready)
+      if(!el||document.hidden)break
+      const {species,stage,planter}=el.dataset
+      const key=species+':'+stage+':'+planter
+      if(!cache.has(key)){
+        try{cache.set(key,await snapshot(el))}
+        catch{cache.set(key,null)}
+      }
+      if(!visible.has(el))continue
+      const url=cache.get(key)
+      el.ready=true
+      if(!url)continue
+      const base=el.querySelector('.specimen-pot')
+      base.style.backgroundImage='url('+url+')'
+      if(stage!=='0'){
+        el.shoot=base.firstElementChild
+        el.phase=(species.length*1.47+species.charCodeAt(species.length-1))%6.28
+        moving.add(el)
+      }
+    }
+    busy=false
+    schedule()
+  }
+
+  function animate(now){
+    frame=0
+    if(now-last>=frameTime-.1){
+      const dt=Math.min(now-last,50)/1000
+      last=now
+      for(const item of moving){
+        item.phase+=dt*1.52
+        const t=item.phase
+        item.shoot.style.transform='rotate('+(2.7*Math.sin(t)+.55*Math.sin(t*2.1)).toFixed(2)+'deg)'
+        item.shoot.style.setProperty('--glint',(.18*Math.max(0,Math.cos(t*.64))**4).toFixed(3))
+      }
+    }
+    frame=requestAnimationFrame(animate)
+  }
+  function schedule(){
+    const still=motion.matches||root.dataset.quality==='low'
+    if(document.hidden||still||!moving.size){
+      cancelAnimationFrame(frame)
+      frame=0
+      if(still)for(const item of moving)item.shoot.removeAttribute('style')
+    }else if(!frame){
+      last=performance.now()
+      frame=requestAnimationFrame(animate)
+    }
+  }
+  const observer=new IntersectionObserver(entries=>{
+    for(const {target:el,isIntersecting,intersectionRatio} of entries){
+      if(isIntersecting&&intersectionRatio>0&&el.isConnected){
+        visible.add(el)
+        if(el.shoot)moving.add(el)
+      }else{
+        visible.delete(el)
+        moving.delete(el)
+      }
+    }
+    schedule()
+    populate()
+  },{threshold:.001})
+  const settings=new MutationObserver(schedule)
+  settings.observe(root,{attributes:true,attributeFilter:['data-quality']})
+  function visibility(){schedule();populate()}
+  document.addEventListener('visibilitychange',visibility)
+  motion.addEventListener('change',schedule)
+  return {
+    add(el){count++;observer.observe(el)},
+    remove(el){
+      observer.unobserve(el)
+      moving.delete(el)
+      visible.delete(el)
+      schedule()
+      if(--count)return
+      observer.disconnect()
+      settings.disconnect()
+      motion.removeEventListener('change',schedule)
+      document.removeEventListener('visibilitychange',visibility)
+      album=null
+    }
+  }
+}
+
+let album
+if(typeof customElements!=='undefined'&&!customElements.get('sg-specimen')){
+  customElements.define('sg-specimen',class extends HTMLElement{
+    connectedCallback(){
+      if(!album)album=createAlbum()
+      album.add(this)
+      this.onclick=e=>{
+        if(this.dataset.stage!=='0'&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey)
+          requestedSeed=this.dataset.species
+      }
+    }
+    disconnectedCallback(){album.remove(this)}
+  })
+}
+
 export function vault(data,p,items){
   const {level,xp}=progress(data,p)
   const tile=(b,i)=>`<article class="collectible ${b.earned?b.boss?'unlocked':'earned':'sealed'}" style="--accent:${b.path?.color||'#ecbc62'}">
     <button data-tilt data-inspect="${i}" aria-label="Inspect ${b.name} · ${b.count} of ${b.total}">
       <span class="plinth">${medal(b)}</span>
       <strong>${b.name}</strong>${b.level?`<span class="grade">${b.level}</span>`:''}${meter(b)}
-    </button></article>`
+    </button>${rewardPrint(b)}</article>`
   const split=items.findIndex(i=>i.boss)
   return `<section class="vault">
     <div class="garden-bar"><button data-g="radar">Knowledge Radar</button><button data-g="career">Careers</button><button data-g="bosses">Capstones</button><button data-g="portfolio">Portfolio</button></div>
@@ -73,8 +239,7 @@ export function inspect(b,tags){
   return `<div class="modal-body exhibit ${b.earned?'':'sealed'}" style="--accent:${b.path?.color||'#ecbc62'}">
     <div class="plinth" data-tilt>${medal(b)}</div><div>${meter(b)}</div>
     <p>${b.detail}</p>${b.tags?tags({certifications:b.tags}):''}
-    <p>${b.earned?'Seed unlocked':'Seed reward'} · ${b.seed.name}</p>
-    ${b.earned?'<button class="chip" data-page="garden" data-seed="'+b.seed.id+'">See in Garden</button>':''}
+    ${rewardPrint(b,true)}
     ${b.path?`<button class="primary" data-visit="${b.path.id}" data-level="${b.level||''}">Open skill tree ${icon('right',17)}</button>`:''}
   </div>`
 }

@@ -342,7 +342,7 @@ function clayFinish(art,prefix){
    </radialGradient>`).join('')
  return '<defs>'+defs+'</defs>'+body
 }
-export function plantArt({id},stage,pot=2,field=false){
+function specimen({id},stage,pot,field){
  const [type,family,tier]=id.split('-'),rare=type==='boss',night=type==='phoenix'
  const profile=night?+family:families.includes(family)?families.indexOf(family):8
  const trim=night?7:rare?6:({first:0,tier:1+Number(tier),master:5})[type]??specials.indexOf(id)
@@ -364,12 +364,28 @@ export function plantArt({id},stage,pot=2,field=false){
  const song=layer('bot-song',at(30,-49,layer('note-a',musicNote))+
    at(-37,-40,layer('note-b',at(0,0,musicNote,-22,.86)))+
    motion('spark',star(37,-33,.47)+star(-27,-63,.55)))
- const art=layer('bot-pot',soilLine(pot,field))+radiance+layer('bot-spring',at(0,-4,shoot+dew))+song
+ return {profile,trim,rare,night,radiance,shoot,dew,song,planter:layer('bot-pot',soilLine(pot,field))}
+}
+
+export function plantArt(seed,stage,pot=2,field=false){
+ const {id}=seed
+ const {profile,trim,rare,night,radiance,shoot,dew,song,planter}=specimen(seed,stage,pot,field)
+ const art=planter+radiance+layer('bot-spring',at(0,-4,shoot+dew))+song
  const phase=-((profile*17+trim*31)%49)/11
  const tempo=(2.64+profile*.19+trim*.087).toFixed(3)
  return `<svg class="botanical${night?' nocturne':rare?' gilt':''}" data-stage="${stage}" data-species="${id}" data-planter="${pot}"
     viewBox="-59 -115 118 147" aria-hidden="true" style="--cycle:${tempo}s;--phase:${phase}s" stroke-linejoin="round" stroke-linecap="round">
    ${clayFinish(art,'clay-'+id+(field?'-bed':'-guide'))}</svg>`
+}
+
+// Two frames of the same portrait, separated at the root for the Vault.
+export function plantSprite(seed,stage,pot,width,height){
+ const {planter,radiance,shoot}=specimen(seed,stage,pot,false)
+ const art=planter+at(118,0,radiance+at(0,-4,shoot))
+ return `<svg xmlns="http://www.w3.org/2000/svg" class="botanical" width="${2*width}" height="${height}"
+   viewBox="-59 -115 236 147" stroke-linejoin="round" stroke-linecap="round">
+   <style>${portraitLighting}.moist-soil{opacity:0}</style>
+   ${clayFinish(art,'preview')}</svg>`
 }
 
 // Motion is attached to individual parts, so a mite, pot or tap target
@@ -413,12 +429,14 @@ const movements={
   lift:'transform:translateY(-7px) scale(.97)',ribbon:'transform:skewY(9deg) translateY(-2px)',
   moon:'transform:translate(5px,-5px) rotate(-8deg)',wings:'transform:rotate(-7deg) scaleY(1.12)'
 }
-const gardenLighting=`
-.botanical stop{transition:stop-color .48s}
+const portraitLighting=`
 .botanical .bud-glint{stop-color:color-mix(in srgb,currentColor,#fff4b9 var(--sun-kiss,49%))}
 .botanical .bud-light{stop-color:color-mix(in srgb,currentColor,#ffda69 19%)}
 .botanical .bud-shade{stop-color:color-mix(in srgb,currentColor,#35283b 45%)}
 .botanical .bud-bounce{stop-color:color-mix(in srgb,currentColor,#c3db9e 19%)}
+`
+const gardenLighting=portraitLighting+`
+.botanical stop{transition:stop-color .48s}
 [data-raining] .botanical .bud-glint{stop-color:color-mix(in srgb,currentColor,#d7f8ee 36%)}
 :root[data-theme=night] .botanical .bud-glint{stop-color:color-mix(in srgb,currentColor,#ffdb7b var(--lamp-kiss,36%))}
 :root[data-theme=night] .botanical .bud-light{stop-color:color-mix(in srgb,currentColor,#ffae4e calc(var(--lamp-kiss,36%)*.54))}
@@ -454,6 +472,7 @@ export function botanicalStyles(){
 const X=78,Y=48,Z=87
 const project=([u,v,h])=>[(u-v)*X,(u+v)*Y-h*Z]
 const potHeight=[.39,.31,.52,.19]
+export const gardenPot=index=>[2,2,1,0,3,1,0,3][index%8]
 export function gardenPlan(count){
  const n=count<=8?6:Math.max(7,Math.ceil(Math.sqrt(count*1.75+23)))
  const tiles=[],plots=[],lights=[],pools=[]
@@ -493,7 +512,7 @@ export function gardenPlan(count){
  const order=preferred.map(([u,v])=>cell(u,v))
  const size=n===6?1.28:n<=8?1.15:1.02
  for(let k=0;k<count;k++){
-   const pot=[2,2,1,0,3,1,0,3][k%8]
+   const pot=gardenPot(k)
    const position=t=>{
      const [x,y]=project([t.u,t.v,t.h+potHeight[pot]])
      return {x,y:y+32*size,size,pot}
