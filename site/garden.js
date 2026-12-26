@@ -2,7 +2,7 @@ import {needsContent,withContent} from './catalog.js'
 import {dayNumber} from './core.js'
 import {escapeText as esc} from './widgets.js'
 import {mastery,study,careerMap,careers,nextQuest,reviewDate,markerPreference} from './journey.js'
-import {plantArt,plantLight,botanicalStyles,outdoorGarden,renderGarden,gardenPlan,movePlant,toolIcon,pottingShelf,careEffect} from './island-art.js'
+import {glazes,plantArt,plantLight,botanicalStyles,outdoorGarden,renderGarden,gardenPlan,movePlant,toolIcon,pottingShelf,careEffect} from './island-art.js'
 import {cases,tracks,phoenixProgress,restoreDistrict,defaults} from './cases.js'
 import {missionList,play,bosses,career,paths} from './missions.js'
 import {portfolio} from './portfolio.js'
@@ -10,7 +10,7 @@ import {sandbox} from './free.js'
 import {graphics,setGraphics,careIcon,gardenWeather} from './world.js'
 import {gardenSeeds,takeVaultSeed} from './vault.js'
 import {campus,raiseBuilding} from './scenery.js'
-import {particles,reduced,soundEnabled,windMusicBox,
+import {reduced,soundEnabled,windMusicBox,
   gardenSound,gardenEarnings,wateringCan,canSize,bugXP} from './game.js'
 
 const events=['Cyber Defense Week','Network Recovery Week','Market Simulation Week','AI Research Week','Music Theory Challenge','Debugging Festival','Physics Playground','Cloud Rescue Challenge']
@@ -312,6 +312,37 @@ function gardenLayout(scope,seeds,room){
    catch{return false}
  }
 }
+// Cosmetics and discovery bonuses are scoped to the active profile and
+// reset epoch. The SG1/SG4 progress ledger keeps its existing record types.
+function gardenCollection(scope){
+ const key='skillgrid.garden.collection.'+scope
+ let data={}
+ try{data=JSON.parse(localStorage.getItem(key))||{}}catch{}
+ const unlocked=new Set([0])
+ if(Array.isArray(data.unlocked))for(const i of data.unlocked)if(Number.isInteger(i)&&glazes[i])unlocked.add(i)
+ const selected=new Map(Object.entries(data.pots||{}))
+ let spun=data.spun===true
+ let prizes=Number.isSafeInteger(data.prizes)&&data.prizes>0?data.prizes:0
+ function save(){
+   try{
+     localStorage.setItem(key,JSON.stringify({spun,prizes,unlocked:[...unlocked],pots:Object.fromEntries(selected)}))
+     return true
+   }catch{return false}
+ }
+ return {
+   unlocked,
+   glaze(id){const i=selected.get(id);return unlocked.has(i)?i:0},
+   apply(id,i){unlocked.add(i);selected.set(id,i);return save()},
+   balance(c){
+     const cost=[...unlocked].reduce((total,i)=>total+glazes[i].cost,0)
+     return Math.max(0,coinBalance(c)+prizes+(spun?2:0)-cost)
+   },
+   get discovered(){return spun},
+   discover(){if(spun)return 0;spun=true;save();return 2},
+   toss(){if(Math.random()>=.3)return 0;prizes++;save();return 1}
+ }
+}
+
 function plantStatus(j,seeds,day,raining){
  const stages=new Map()
  for(const key of j.keys('date.zen-')){
@@ -332,9 +363,9 @@ function coinBalance(c){
  const owned=[4,12,6,18].reduce((sum,cost,i)=>sum+cost*j.get('item.'+(4+i),0),0)
  const completed=c.data.paths.filter(path=>path.nodes.every(c.done)).length
  const timed=Object.values(speed||{}).filter(Boolean).length
- return Math.max(0,done.length*3+completed*40+timed*2+
+ return done.length*3+completed*40+timed*2+
    j.keys('daily.').length*2+j.keys('boss.').length*15+j.keys('mission.').length*8+
-   streak*2+credit-spent-owned)
+   streak*2+credit-spent-owned
 }
 
 // The hand lives in viewport space, outside the panned and zoomed bed.
@@ -430,8 +461,8 @@ function windChimes(host){
    context=null
    last=-Infinity
  }
- function play(){
-   if(!reduced())host.querySelectorAll('.chime-pipe').forEach((pipe,i)=>{
+ function play(kind='chime'){
+   if(kind==='chime'&&!reduced())host.querySelectorAll('.chime-pipe').forEach((pipe,i)=>{
      pipe.animate([{rotate:'0deg'},{rotate:'17deg'},{rotate:'-11deg'},{rotate:'6deg'},{rotate:'0deg'}],
        {duration:940+i*74,delay:i*39,easing:'ease-in-out'})
    })
@@ -442,9 +473,27 @@ function windChimes(host){
      context??=new Audio()
      if(context.state==='suspended')context.resume().catch(()=>{})
      const now=context.currentTime
-     if(now-last<.28)return
+     if(kind!=='chime'){
+       const splash=kind==='splash'
+       const length=splash?.28:.14,start=now+(splash&&!reduced()?.55:0)
+       const buffer=context.createBuffer(1,Math.floor(context.sampleRate*length),context.sampleRate)
+       const samples=buffer.getChannelData(0)
+       for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1
+       const source=context.createBufferSource(),band=context.createBiquadFilter(),volume=context.createGain()
+       source.buffer=buffer
+       band.type='bandpass'
+       band.frequency.setValueAtTime(splash?650:3300,start)
+       band.frequency.exponentialRampToValueAtTime(splash?2700:1250,start+length)
+       volume.gain.setValueAtTime(.0001,start)
+       volume.gain.linearRampToValueAtTime(splash?.115:.05,start+.018)
+       volume.gain.exponentialRampToValueAtTime(.0001,start+length)
+       source.connect(band).connect(volume).connect(context.destination)
+       source.start(start)
+       return
+     }
+     if(now-last<.065)return
      last=now
-     for(const [i,hz] of [659.25,880,987.77,1318.51].entries()){
+     for(const [i,hz] of [523.25,587.33,659.25,783.99,880].entries()){
        const start=now+i*.098
        for(const [ratio,volume,duration] of [[1,.034,1.65],[2.71,.006,.43]]){
          const tone=context.createOscillator(),gain=context.createGain()
@@ -465,12 +514,14 @@ function windChimes(host){
 let gardenStyle
 // Keep gesture math in viewport coordinates. A burst of moves or wheel events
 // changes only numbers until the next frame, including a two-finger handoff.
-function landscapeCamera(viewport,bed,plan,terrain,auto){
+function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
+ let drag
  const frame=viewport.querySelector('.zen-frame')
  const controller=new AbortController()
  const listen=(target,name,fn,options={})=>target.addEventListener(name,fn,{...options,signal:controller.signal})
  const pointers=new Map()
  let area,box,fit,x=0,y=0,zoom=0,raf=0,last=-Infinity,suppress=false,gesture,slow=0
+ let wheelDelta=0,wheelAt
  const clamp=(n,min,max)=>Math.min(max,Math.max(min,n))
  function render(time){
    const elapsed=time-last
@@ -482,7 +533,22 @@ function landscapeCamera(viewport,bed,plan,terrain,auto){
      if(slow>=12)terrain.throttle()
    }
    last=time
+   if(wheelDelta){
+     // Combine a trackpad burst into a single anchored scale operation.
+     scaleAt(Math.exp(-wheelDelta*.002),wheelAt)
+     wheelDelta=0
+   }
    raf=0
+   if(drag?.moving){
+     const {start,point}=drag
+     if(!drag.started){
+       drag.started=true
+       arrange.start(drag.index,drag.event)
+     }
+     arrange.move((point.x-x)/zoom,(point.y-y)/zoom,(point.x-start.x)/zoom,(point.y-start.y)/zoom)
+     if(drag.done){arrange.finish();drag=null}
+     return
+   }
    // Retain a path back to the sanctuary even at the outer pan limits.
    const reach=Math.min(540*zoom,Math.max(area.width,area.height)*.72)
    x=clamp(x,box.x-plan.width*zoom-reach,box.x+reach)
@@ -496,6 +562,7 @@ function landscapeCamera(viewport,bed,plan,terrain,auto){
  }
  function draw(){if(!raf)raf=requestAnimationFrame(render)}
  function reset(){
+   wheelDelta=0
    zoom=fit
    x=box.x-plan.width*zoom/2
    y=box.y-plan.height*zoom/2
@@ -537,7 +604,13 @@ function landscapeCamera(viewport,bed,plan,terrain,auto){
  const point=e=>({x:e.clientX-area.left,y:e.clientY-area.top})
  listen(viewport,'pointerdown',e=>{
    if(e.button!==0||!area||pointers.size>=2)return
-   if(!pointers.size)suppress=false
+   if(!pointers.size){
+     suppress=false
+     const slot=e.target.closest('[data-pot]')
+     if(slot&&arrange.canDrag(e,+slot.dataset.pot)){
+       drag={index:+slot.dataset.pot,event:e,start:point(e)}
+     }
+   }else cancelDrag()
    pointers.set(e.pointerId,point(e))
    gesture=anchor()
    if(pointers.size===2)suppress=true
@@ -548,23 +621,43 @@ function landscapeCamera(viewport,bed,plan,terrain,auto){
    const next=anchor()
    if(!suppress&&Math.hypot(next.x-gesture.x,next.y-gesture.y)<5)return
    suppress=true
+   if(drag){
+     drag.moving=true
+     drag.point=next
+     if(!viewport.hasPointerCapture(e.pointerId))viewport.setPointerCapture(e.pointerId)
+     return draw()
+   }
    scaleAt(next.span?next.span/gesture.span:1,gesture,next)
    gesture=next
  })
+ function cancelDrag(){
+   if(drag?.started)arrange.finish(true)
+   drag=null
+ }
  function end(e){
    if(!pointers.delete(e.pointerId))return
+   if(drag?.moving&&e.type==='pointerup'){
+     drag.done=true
+     drag.point=point(e)
+     draw()
+   }else cancelDrag()
    gesture=anchor()
  }
  listen(window,'pointerup',end)
  listen(window,'pointercancel',end)
- listen(window,'blur',()=>pointers.clear())
+ listen(window,'blur',()=>{pointers.clear();cancelDrag()})
+ listen(window,'keydown',e=>{if(e.key==='Escape')cancelDrag()})
+ listen(window,'contextmenu',cancelDrag)
  listen(viewport,'click',e=>{
    if(suppress&&e.detail){e.stopPropagation();e.preventDefault()}
  },{capture:true})
  listen(viewport,'wheel',e=>{
    e.preventDefault()
+   if(drag)return
    const dy=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?area.height:1)
-   scaleAt(Math.exp(-clamp(dy,-240,240)*.002),point(e))
+   wheelDelta+=clamp(dy,-240,240)
+   wheelAt=point(e)
+   draw()
  },{passive:false})
  listen(viewport,'keydown',e=>{
    const delta={ArrowLeft:[64,0],ArrowRight:[-64,0],ArrowUp:[0,64],ArrowDown:[0,-64]}[e.key]
@@ -599,7 +692,8 @@ export function mountGarden(c,host,state){
  const tools=Object.keys(toolNames)
  const room=gardenPlan(seeds.length)
  const saveLayout=gardenLayout(scope,seeds,room)
- const position=p=>`left:${p.x}px;top:${p.y}px;width:${118*p.size}px;--depth:${Math.round(p.y)};${plantLight(room,p)}`
+ const collection=gardenCollection(scope)
+ const position=p=>`--pot-y:${-112*p.pot}px;--base:${p.site.y-p.y-80}px;left:${p.x}px;top:${p.y}px;width:${118*p.size}px;--depth:${Math.round(p.y)};${plantLight(room,p)}`
  const toolButton=tool=>`<button type="button" data-zen="${tool}" aria-pressed="false">
    <span class="tool-rest">${toolIcon(tool)}</span><span class="tool-label">${toolNames[tool]}<small></small></span></button>`
  host.innerHTML=`
@@ -618,12 +712,13 @@ export function mountGarden(c,host,state){
    <div class="zen-viewport" role="region" aria-label="Garden beds. Drag to pan, pinch or scroll to zoom." tabindex="0">
      <div class="zen-frame"></div>
      <div class="garden-vapour" aria-hidden="true"></div>
-     <div class="garden-breeze" aria-hidden="true">${Array.from({length:10},(_,i)=>
-       `<i style="top:${6+i*8.6}%;animation-delay:-${i*5.37}s;animation-duration:${11+i%4*2}s"></i>`).join('')}</div>
+     <div class="garden-breeze" aria-hidden="true">${Array.from({length:6},(_,i)=>
+       `<i style="top:${6+i*15}%;animation-delay:-${i*5.37}s;animation-duration:${11+i%4*2}s"></i>`).join('')}</div>
      <div class="zen-rain" aria-hidden="true"></div>
      <div class="zen-bed${seeds.length>6?' crowded':''}" style="width:${room.width}px;height:${room.height}px">
        ${outdoorGarden(room)}
        ${room.plots.map((p,i)=>`<div class="zen-position" style="${position(p)}">
+         <i class="zen-planter" style="margin-top:var(--base)" aria-hidden="true"></i>
          <button type="button" class="zen-slot" data-pot="${i}"></button>
        </div>`).join('')}
      </div>
@@ -641,9 +736,11 @@ export function mountGarden(c,host,state){
        <h2>Garden guide</h2>
        <p>Each achievement grows a different plant. First lessons, capstones and Project Phoenix also earn seeds.</p>
        <p>Drag to pan. Pinch or scroll to zoom. Use the center view button to see all your plants.</p>
-       <p>Tap the hanging brass chimes to ring them. Enable sound in the top bar to hear them.</p>
+       <p>Spin the orrery for a discovery bonus. Tap the solar vane or turbine to call rain, breeze, mist or clear skies.</p>
+       <p>Ring the chimes three times for a Harmonic Bloom. Tap each lantern to switch it, or toss a coin at the fountain for a chance at a bonus. Enable sound in the top bar.</p>
+       <p>Tap a plant to collect its coins and clear mites. Unlock a glaze once to use it on any pot. Glazes and landmark bonuses stay on this device.</p>
        <p>Tap a pot to inspect it. Pick up a tool and tap a plant to use it. To put it back, tap its shelf spot, right-click or press Escape.</p>
-       <p>Pick up the gloves and tap a plant. Tap a + to move it or another plant to swap pots. Tap the same plant to cancel. Layouts stay on this device.</p>
+       <p>Drag a plant with the mouse, or pick up the gloves and tap a plant. Tap a + to move it or another plant to swap pots. Tap the same plant to cancel. Layouts stay on this device.</p>
        <p>Your ${canSize} drops refill daily and after a scheduled review. Rain showers and drizzle water every plant for free. Tap the weather pill to switch events. Watered plants drop coins. The music box doubles the rate for all plants.</p>
        <p>Use the Bug Net on amber Glitch-Mites. Catch up to two and collect six floating coins each day.</p>
      </div>
@@ -653,6 +750,12 @@ export function mountGarden(c,host,state){
          <span class="plant-tag"></span><h2 data-plant-name></h2>
          <small data-zen-stage></small><progress max="3" aria-label="Growth"></progress>
          <p data-lore></p><small data-zen-source></small>
+       </div>
+       <div class="glaze-picker" role="group" aria-label="Pot glaze">
+         <span class="glaze-title"></span>
+         ${glazes.map(({clay,rim},i)=>`<button type="button" data-glaze="${i}">
+           <i aria-hidden="true" style="--body:#${clay.toString(16)};--lip:#${rim.toString(16)}"></i>
+           ${['Terracotta','Sage','Cobalt','Ivory'][i]}<small></small></button>`).join('')}
        </div>
      </div>
    </aside>
@@ -670,20 +773,49 @@ export function mountGarden(c,host,state){
  const selected=()=>seeds.indexOf(state.selected)
  const plot=i=>find('[data-pot="'+i+'"]')
  const notice=message=>{find('.zen-hint').textContent=message}
- const inspectTip=seeds.length===1?'Complete a lesson to grow your collection.':'Tap a plant to inspect it.'
+ const inspectTip=()=>!collection.discovered?'Tap the brass orrery for a discovery bonus.':
+   seeds.length===1?'Complete a lesson to grow your collection.':'Tap a plant to inspect it.'
  let lifted=null
  const message=()=>lifted!==null?(seeds.length>1?'Tap + to move or another plant to swap.':'Tap + to move. Tap the plant to cancel.'):
-   toolTips[state.tool]||(state.music?'Happy plants · Double coin rate'+(soundEnabled()?'':' · Sound muted'):inspectTip)
+   toolTips[state.tool]||(state.music?'Happy plants · Double coin rate'+(soundEnabled()?'':' · Sound muted'):inspectTip())
  let day=dayNumber(),plants,can,coin=null,mite=null,coinTime=0,bugTime=0,stopMusic
  let nextBug=12+Math.random()*8
- let funds=coinBalance(c)
+ let funds=collection.balance(c)
  const hand=gardenHand(host,state,()=>{caption();notice(message())},clearMove)
  const {preference,quality}=graphics()
  const weak=preference==='auto'&&(navigator.hardwareConcurrency<=4||navigator.deviceMemory<=4)
  const preset=weak?'low':quality
  const terrain=renderGarden(bed,room,preset,updatePot)
  const chimes=windChimes(host)
- const camera=landscapeCamera(find('.zen-viewport'),bed,room,terrain,preference==='auto')
+ let destination,highlight
+ const camera=landscapeCamera(find('.zen-viewport'),bed,room,terrain,preference==='auto',{
+   canDrag:(e,i)=>active()&&(!state.tool&&e.pointerType==='mouse'||
+     state.tool==='move'&&(lifted===null||lifted===i)),
+   start(i,e){
+     if(!state.tool)hand.pick('move',e)
+     if(lifted===null)lift(i)
+     plot(i).parentElement.classList.add('drag-pot')
+   },
+   move(x,y,dx,dy){
+     if(lifted===null)return
+     plot(lifted).parentElement.style.transform='translate3d('+dx+'px,'+dy+'px,0)'
+     // Use the same projected coordinates as the camera. No layout reads.
+     let best=1,site=null
+     for(const t of room.sites){
+       if(t.plot===lifted)continue
+       const p=room.plots[t.plot]
+       const dist=p?((x-p.x)/65)**2+((y-p.y+58*p.size)/(69*p.size))**2:
+         Math.abs(x-t.x)/78+Math.abs(y-t.y)/48
+       if(dist<best){site=t;best=dist}
+     }
+     if(destination===site)return
+     destination=site
+     highlight?.classList.remove('is-over')
+     highlight=site&&(site.plot==null?find('[data-site="'+room.sites.indexOf(site)+'"]'):plot(site.plot))
+     highlight?.classList.add('is-over')
+   },
+   finish(cancel){if(lifted!==null)place(cancel?null:destination)}
+ })
  let raining=false
  function inspect(mode){
    card.hidden=!mode
@@ -705,15 +837,99 @@ export function mountGarden(c,host,state){
    const {seed,stage}=plants[i]
    return seed.name+' · '+seed.tag+' · '+growth[stage]+' · '+condition(i)+' · '+seed.source
  }
+ const glazebuttons=Array.from(card.querySelectorAll('[data-glaze]'))
+ function glazeControls(i){
+   const current=collection.glaze(seeds[i].id)
+   for(const [index,b] of glazebuttons.entries()){
+     const {name,cost}=glazes[index],owned=collection.unlocked.has(index)
+     const active=index===current
+     const text=active?'Applied':owned?'Apply':cost+' coins'
+     b.setAttribute('aria-pressed',String(active))
+     b.setAttribute('aria-label',name+' · '+text)
+     b.title=name+' · '+text
+     b.querySelector('small').textContent=text
+   }
+   find('.glaze-title').textContent=glazes[current].name
+ }
+ function chooseGlaze(index){
+   const i=selected(),seed=seeds[i],glaze=glazes[index]
+   if(!glaze||collection.glaze(seed.id)===index)return
+   const cost=collection.unlocked.has(index)?0:glaze.cost
+   funds=collection.balance(c)
+   if(funds<cost){
+     find('.glaze-title').textContent='Need '+(cost-funds)+' more Skill Coins'
+     return notice('Collect coins from plants, the orrery or fountain.')
+   }
+   const saved=collection.apply(seed.id,index)
+   funds=collection.balance(c)
+   caption()
+   react(plot(i));react(find('.plant-portrait'))
+   const p=room.plots[i]
+   terrain.scatter([p.x,p.y-26],'gold',6)
+   notice(glaze.name+(saved?' applied.':' applied for this session.'))
+ }
+ function reward(amount){
+   if(!amount)return
+   funds=collection.balance(c)
+   caption()
+ }
+ let chimeCount=0,lastToss=-Infinity
+ function playLandmark(action,button){
+   if(action==='lantern'){
+     const lit=terrain.beacon(+button.dataset.lamp)
+     notice('Beacon '+(+button.dataset.lamp+1)+(lit?' lit':' dimmed')+' · Circuit pulse')
+   }else if(action==='orrery'){
+     terrain.action('orrery')
+     const bonus=collection.discover()
+     reward(bonus)
+     notice(bonus?'First orbit · +2 Skill Coins':'Constellation traced')
+   }else if(action==='turbine'||action==='vane'){
+     // Use the same climate controller as the HUD, including automatic
+     // watering and expiry. Its default order puts mist ahead of breeze.
+     const sequence=['clear','rain','leaves','mist']
+     const next=sequence[(sequence.indexOf(host.dataset.climate)+1)%sequence.length]
+     for(let step=0;step<4&&host.dataset.climate!==next;step++){
+       document.querySelector('[data-weather-pill]')?.click()
+       weather.read()
+     }
+     terrain.action('gust')
+     notice(({clear:'Clear skies',rain:'Rain shower · All plants watered',leaves:'Golden breeze',mist:'Evening mist'})[host.dataset.climate]||'Wind rising')
+   }else if(action==='chime'){
+     chimes.play()
+     if(++chimeCount===3){
+       chimeCount=0
+       terrain.action('bloom')
+       const [x,y]=room.chime
+       for(const [i,p] of room.plots.entries()){
+         const d=Math.hypot(p.x-x,(p.y-y)*1.5)
+         const b=plot(i)
+         if(d<650&&!b.parentElement.hasAttribute('data-culled'))react(b,true,Math.round(d*1.2))
+       }
+       notice('Harmonic Bloom · The garden is singing!')
+     }else notice('Wind chimes · '+chimeCount+' / 3'+(soundEnabled()?'':' · Turn on sound to hear them.'))
+   }else if(action==='fountain'){
+     const now=performance.now()
+     if(now-lastToss<950)return
+     lastToss=now
+     terrain.action('fountain')
+     chimes.play('splash')
+     const bonus=collection.toss()
+     reward(bonus)
+     if(bonus)terrain.scatter(room.spout,'coin',5,670)
+     notice(bonus?'Lucky splash · +1 Skill Coin!':'Make a wish · Try another toss')
+   }
+ }
  let shown
  function caption(){
    const i=selected(),p=plants[i]
    picker.value=p.seed.id
-   const key=p.seed.id+'-'+p.stage
+   glazeControls(i)
+   const glaze=collection.glaze(p.seed.id)
+   const key=p.seed.id+'-'+p.stage+'-'+glaze
    if(key!==shown){
      shown=key
      find('[data-collection]').textContent=(i+1)+' / '+seeds.length
-     find('.plant-portrait').innerHTML=plantArt(p.seed,p.stage,room.plots[i].pot)
+     find('.plant-portrait').innerHTML=plantArt(p.seed,p.stage,room.plots[i].pot,false,glazes[glaze])
      find('[data-plant-name]').textContent=p.seed.name
      find('.plant-tag').textContent=p.seed.tag
      find('[data-lore]').textContent=p.seed.lore
@@ -738,6 +954,7 @@ export function mountGarden(c,host,state){
    if(!plants)return
    if(b.dataset.stage!==String(plants[k].stage))paint(k)
    b.setAttribute('aria-pressed',String(selected()===k))
+   b.parentElement.style.setProperty('--glaze-x',-128*collection.glaze(seeds[k].id)+'px')
    const posture=mood(k)
    b.dataset.mood=posture
    b.toggleAttribute('data-watered',plants[k].watered)
@@ -763,7 +980,12 @@ export function mountGarden(c,host,state){
  }
  function clearMove(){
    if(lifted===null)return
-   plot(lifted).removeAttribute('data-lifted')
+   highlight?.classList.remove('is-over')
+   destination=highlight=null
+   const el=plot(lifted)
+   el.removeAttribute('data-lifted')
+   el.parentElement.classList.remove('drag-pot')
+   el.parentElement.style.transform=''
    bed.querySelectorAll('.zen-landing').forEach(el=>el.remove())
    lifted=null
  }
@@ -775,12 +997,13 @@ export function mountGarden(c,host,state){
    const spots=document.createDocumentFragment()
    room.sites.forEach(({x,y,u,v,plot:occupant},index)=>{
      if(occupant!=null)return
-     // Leave the pot tappable for cancel/swap. Skip directly occluded tiles.
-     if(room.plots.some(p=>p.x===x&&y<p.site.y&&p.site.y-y<135))return
+     // Keep obscured plots keyboard- and drag-accessible behind a pot.
+     const behind=room.plots.some(p=>p.x===x&&y<p.site.y&&p.site.y-y<135)
      const target=document.createElement('button')
      target.type='button'
      target.className='zen-landing'
      target.dataset.site=index
+     if(behind)target.style.zIndex=2
      target.style.left=x+'px'
      target.style.top=y+'px'
      target.setAttribute('aria-label',`Move ${seeds[i].name} to row ${v+1}, column ${u+1}`)
@@ -795,16 +1018,13 @@ export function mountGarden(c,host,state){
    caption()
    plot(i).focus({preventScroll:true})
    if(!changed.length)return notice('Move cancelled.')
-   const gloves=find('[data-zen="move"]')
-   gloves.disabled=true
-   terrain.replant(()=>{
-     for(const k of changed){
-       const b=plot(k)
-       b.parentElement.style.cssText=position(room.plots[k])
-       react(b)
-     }
-     gloves.disabled=false
-   })
+   for(const k of changed){
+     const b=plot(k)
+     b.parentElement.style.cssText=position(room.plots[k])
+     updatePot(k,b)
+     react(b)
+   }
+   terrain.replant()
    const moved=changed.length===2?'Plants swapped.':seeds[i].name+' moved.'
    notice(saveLayout()?moved:moved+' Storage unavailable. This layout is temporary.')
  }
@@ -824,8 +1044,10 @@ export function mountGarden(c,host,state){
    spring('.bot-flutter',['none','rotate(16deg)','rotate(-14deg)','rotate(9deg)','rotate(-5deg)','none'],540)
    spring('.bot-pot',['none','rotate(2deg) scaleY(.97)','rotate(-1.6deg)','none'],470)
  }
- function poke(i){
-   gardenSound('poke')
+ function poke(i,event){
+   if(coin?.i===i)claim('coin',event)
+   if(mite?.i===i)claim('bug',event)
+   chimes.play('rustle')
    inspect('plant')
    if(state.music)burst(i,'music')
    else{
@@ -837,9 +1059,11 @@ export function mountGarden(c,host,state){
    const b=plot(i)
    if(tool!=='music')gardenSound(tool)
    if(!b||reduced()||b.parentElement.hasAttribute('data-culled'))return
+   const p=room.plots[i]
+   terrain.scatter([p.x,p.y-46],tool,growing?12:7,tool==='coin'?0:300)
    const parent=b.parentElement
    parent.querySelector('.care-fx')?.remove()
-   parent.insertAdjacentHTML('beforeend',careEffect(tool,growing,particles(growing?16:9)))
+   parent.insertAdjacentHTML('beforeend',careEffect(tool))
    const fx=parent.lastElementChild
    const fade=fx.animate([{opacity:1,offset:.88},{opacity:0}],tool==='coin'?820:1290)
    fade.onfinish=fade.oncancel=()=>fx.remove()
@@ -849,11 +1073,11 @@ export function mountGarden(c,host,state){
  }
  function care(i,event){
    if(state.tool==='move')return lifted===null?lift(i):place(room.plots[i].site)
-   funds=coinBalance(c)
+   funds=collection.balance(c)
    plants=plantStatus(j,seeds,day,raining)
    can=wateringCan(j,day)
    choose(i)
-   if(!state.tool)return poke(i)
+   if(!state.tool)return poke(i,event)
    const tool=state.tool
    if(tool==='bug'){
      if(mite?.i===i)return claim('bug',event)
@@ -874,7 +1098,7 @@ export function mountGarden(c,host,state){
      if(stage>=3)return notice('This plant is already a Radiant Masterwork.')
      if(funds<4)return notice('Fertilizer costs 4 Skill Coins. Collect a floating coin or complete a lesson.')
      j.set('date.zen-feed-'+seed.id+'-'+stage,day)
-     funds=coinBalance(c)
+     funds=collection.balance(c)
    }
    plants=plantStatus(j,seeds,day,raining)
    can=wateringCan(j,day)
@@ -930,7 +1154,7 @@ export function mountGarden(c,host,state){
    else{coin=null;coinTime=0}
    if(j.get(drop.key)){caption();return notice('Already collected.')}
    j.set(drop.key,day)
-   funds=coinBalance(c)
+   funds=collection.balance(c)
    if(bug)c.updateXP()
    burst(drop.i,kind);caption()
    notice(bug?'Glitch-Mite cleared! +'+bugXP+' XP · +4 Skill Coins':'Collected 2 Skill Coins!')
@@ -971,11 +1195,8 @@ export function mountGarden(c,host,state){
    if(b.dataset.site!=null)return place(room.sites[+b.dataset.site])
    if(b.dataset.pot!=null)return care(+b.dataset.pot,e)
    const action=b.dataset.zen
-   if(action==='chime'){
-     chimes.play()
-     if(!soundEnabled()&&!state.tool)notice('Wind chimes · Turn on sound to hear them.')
-     return
-   }
+   if(b.dataset.glaze!=null)return chooseGlaze(+b.dataset.glaze)
+   if(b.classList.contains('landmark'))return playLandmark(action,b)
    if(action==='water'&&raining)return
    if(action==='close'||action==='help'){
      const help=action==='help'&&state.inspect!=='help'
@@ -998,7 +1219,7 @@ export function mountGarden(c,host,state){
    }else if(tools.includes(action)){
      inspect(null)
      hand.pick(action,e)
-     caption();notice(toolTips[state.tool]||inspectTip)
+     caption();notice(message())
    }
  }
  const weather=gardenWeather(host,j,(night,rain)=>{
