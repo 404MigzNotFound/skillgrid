@@ -1472,13 +1472,18 @@ function bake({plan,night,scale,low,region,vessels}){
  }
  return image
 }
+// Bitmap transfers and buffer resizes do not preserve the source context.
+function gardenContext(canvas){
+ const ctx=canvas.getContext('2d')
+ ctx.imageSmoothingEnabled=true
+ ctx.imageSmoothingQuality='high'
+ return ctx
+}
 // Composite the carved surface and the fixed amber pools together once.
 // The fallback uses the same pass on a detached HTML canvas.
 function paintChunk(canvas,image,night,region){
  const {w,h,pixels,glows}=image
- const ctx=canvas.getContext('2d')
- ctx.imageSmoothingEnabled=true
- ctx.imageSmoothingQuality='high'
+ const ctx=gardenContext(canvas)
  ctx.putImageData(new ImageData(pixels,w,h),0,0)
  if(!glows.length)return
  const rect=region||{x:0,y:0,width:spanX,height:spanY}
@@ -1767,8 +1772,7 @@ export function renderGarden(bed,plan,quality,enter,dprCap=2){
    canvas.width=data.w
    canvas.height=data.h
    if(data.bitmap){
-     const ctx=canvas.getContext('2d')
-     ctx.drawImage(data.bitmap,0,0)
+     gardenContext(canvas).drawImage(data.bitmap,0,0)
      data.bitmap.close()
    }else paintChunk(canvas,data,job?.night,job?.outer?null:region)
    return canvas
@@ -1778,10 +1782,10 @@ export function renderGarden(bed,plan,quality,enter,dprCap=2){
    const copy=document.createElement('canvas')
    copy.width=region.width
    copy.height=region.height
-   copy.getContext('2d').drawImage(canvas,0,0,copy.width,copy.height)
+   gardenContext(copy).drawImage(canvas,0,0,copy.width,copy.height)
    canvas.width=copy.width
    canvas.height=copy.height
-   canvas.getContext('2d').drawImage(copy,0,0)
+   gardenContext(canvas).drawImage(copy,0,0)
  }
  function finish(data){
    if(disposed){data.bitmap?.close();return}
