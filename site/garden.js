@@ -400,6 +400,47 @@ function gardenHand(host,state,update){
  return {pick,apply,putBack,dispose(){events.abort();putBack()}}
 }
 
+// Create audio only on an unmuted user gesture. A short, inharmonic
+// overtone fades before the softer fundamental, like a struck brass tube.
+function windChimes(host){
+ let context,last=-Infinity
+ function stop(){
+   context?.close().catch(()=>{})
+   context=null
+   last=-Infinity
+ }
+ function play(){
+   if(!reduced())host.querySelectorAll('.chime-pipe').forEach((pipe,i)=>{
+     pipe.animate([{rotate:'0deg'},{rotate:'17deg'},{rotate:'-11deg'},{rotate:'6deg'},{rotate:'0deg'}],
+       {duration:940+i*74,delay:i*39,easing:'ease-in-out'})
+   })
+   if(!soundEnabled()||document.hidden)return
+   const Audio=window.AudioContext||window.webkitAudioContext
+   if(!Audio)return
+   try{
+     context??=new Audio()
+     if(context.state==='suspended')context.resume().catch(()=>{})
+     const now=context.currentTime
+     if(now-last<.28)return
+     last=now
+     for(const [i,hz] of [659.25,880,987.77,1318.51].entries()){
+       const start=now+i*.098
+       for(const [ratio,volume,duration] of [[1,.034,1.65],[2.71,.006,.43]]){
+         const tone=context.createOscillator(),gain=context.createGain()
+         tone.frequency.value=hz*ratio
+         gain.gain.setValueAtTime(0,start)
+         gain.gain.linearRampToValueAtTime(volume,start+.012)
+         gain.gain.exponentialRampToValueAtTime(.0001,start+duration)
+         tone.connect(gain).connect(context.destination)
+         tone.start(start)
+         tone.stop(start+duration+.02)
+       }
+     }
+   }catch{stop()}
+ }
+ return {play,stop}
+}
+
 let gardenStyle
 export function mountGarden(c,host,state){
  if(!gardenStyle){
@@ -454,6 +495,7 @@ export function mountGarden(c,host,state){
        <h2>Garden guide</h2>
        <p>Each achievement grows a different plant. First lessons, capstones and Project Phoenix also earn seeds.</p>
        <p>Drag to pan. Pinch or scroll to zoom. Use the center view button to see all your plants.</p>
+       <p>Tap the hanging brass chimes to ring them. Enable sound in the top bar to hear them.</p>
        <p>Tap a pot to inspect it. Pick up a tool and tap a plant to use it. To put it back, tap its shelf spot, right-click or press Escape.</p>
        <p>Your ${canSize} drops refill daily and after a scheduled review. Rain showers and drizzle water every plant for free. Tap the weather pill to switch events. Watered plants drop coins. The music box doubles the rate for all plants.</p>
        <p>Use the Bug Net on amber Glitch-Mites. Catch up to two and collect six floating coins each day.</p>
@@ -488,6 +530,7 @@ export function mountGarden(c,host,state){
  let funds=coinBalance(c)
  const hand=gardenHand(host,state,()=>{caption();notice(message())})
  const terrain=renderGarden(bed,room)
+ const chimes=windChimes(host)
  const camera=gardenCamera(find('.zen-viewport'),bed,room,terrain.detail)
  let raining=false
  function inspect(mode){
@@ -685,6 +728,7 @@ export function mountGarden(c,host,state){
    notice(bug?'Glitch-Mite cleared! +'+bugXP+' XP · +4 Skill Coins':'Collected 2 Skill Coins!')
  }
  function sound(){
+   if(document.hidden||!soundEnabled())chimes.stop()
    stopMusic?.()
    stopMusic=state.music&&active()&&!document.hidden?windMusicBox():null
  }
@@ -712,6 +756,11 @@ export function mountGarden(c,host,state){
    updateDay()
    if(b.dataset.pot!=null)return care(+b.dataset.pot,e)
    const action=b.dataset.zen
+   if(action==='chime'){
+     chimes.play()
+     if(!soundEnabled()&&!state.tool)notice('Wind chimes · Turn on sound to hear them.')
+     return
+   }
    if(action==='water'&&raining)return
    if(action==='close'||action==='help'){
      const help=action==='help'&&state.inspect!=='help'
@@ -772,6 +821,7 @@ export function mountGarden(c,host,state){
    clearInterval(timer);stopMusic?.();stopMusic=null
    weather.dispose()
    hand.dispose()
+   chimes.stop()
    terrain.dispose()
    camera.dispose()
    document.removeEventListener('visibilitychange',sound)

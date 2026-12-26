@@ -442,14 +442,46 @@ const gardenLighting=portraitLighting+`
 :root[data-theme=night] .botanical .bud-light{stop-color:color-mix(in srgb,currentColor,#ffae4e calc(var(--lamp-kiss,36%)*.54))}
 :root[data-theme=night] .botanical .bud-shade{stop-color:color-mix(in srgb,currentColor,#142945 57%)}
 :root[data-theme=night] .botanical .bud-bounce{stop-color:color-mix(in srgb,currentColor,#82bdde 36%)}
-.conservatory:not([data-raining]) .basin-ring{
- animation:pond-glint 4.7s ease-out infinite;
- width:34px;height:16px;border:1.5px solid #d9fffa;border-left-color:transparent;border-right-color:transparent
+.garden-ground .sanctuary-part,.garden-ground .basin-surface{
+ position:absolute;display:block;overflow:visible;pointer-events:none;transform:translate(-50%,-50%)
 }
-@keyframes pond-glint{
- 0%{transform:scale(.14);opacity:0}
- 16%{opacity:.64}
- 68%,100%{transform:scale(1.23);opacity:0}
+.zen-bed:not([data-ready]) :is(.sanctuary-part,.basin-surface,.chime-target){visibility:hidden}
+.garden-ground .basin-surface{overflow:hidden;mask-size:100% 100%;mask-repeat:no-repeat}
+.basin-drift{animation:basin-flow 6.8s linear infinite}
+.basin-light{animation:basin-light 5.7s ease-in-out infinite alternate}
+.basin-shore{animation:shore-light 4s ease-in-out infinite alternate}
+.conservatory:not([data-raining]) .basin-impacts{display:none}
+.basin-drop{opacity:0;transform-origin:0 0}
+.basin-waves{transition:opacity .65s}
+[data-raining] .basin-waves{opacity:.24}
+[data-raining] .basin-impacts{animation:shower-in .45s ease-out}
+[data-raining] .basin-drop{animation:drop-impact 1.9s ease-out infinite}
+@keyframes basin-flow{to{transform:translateY(36px)}}
+@keyframes basin-light{0%{transform:translate(-14px,1px);opacity:.2}100%{transform:translate(18px,8px);opacity:.64}}
+@keyframes shore-light{from{opacity:.26;stroke-dashoffset:0}to{opacity:.7;stroke-dashoffset:-45}}
+@keyframes shower-in{from{opacity:0}}
+@keyframes drop-impact{0%{opacity:.08;transform:scale(.08)}10%{opacity:.93}74%,100%{opacity:0;transform:scale(1.48)}}
+.sanctuary-part{transition:filter .48s}
+:root[data-theme=night] .sanctuary-part{filter:brightness(.77) saturate(.86)}
+:root[data-theme=night] .basin-surface{opacity:.65}
+.orrery-orbit,.wind-rotor{transform-origin:0 0;animation:sanctuary-spin 28s linear infinite}
+.orrery-inner{animation-duration:18s;animation-direction:reverse}
+.orrery-counter{animation:sanctuary-spin 28s linear infinite reverse;transform-origin:0 0}
+.orrery-inner .orrery-counter{animation-direction:normal;animation-duration:18s}
+.wind-rotor{animation-duration:5.4s}
+.chime-pipe{transform-origin:0 0;animation:brass-sway 3.7s ease-in-out infinite alternate}
+.fountain-current{animation:spout-flow 1.18s linear infinite}
+@keyframes sanctuary-spin{to{transform:rotate(360deg)}}
+@keyframes brass-sway{from{transform:rotate(-4deg)}to{transform:rotate(5deg)}}
+@keyframes spout-flow{to{stroke-dashoffset:-32}}
+.conservatory .zen-bed .chime-target{
+ position:absolute;z-index:1;transform:translate(-50%,-50%);width:max(100px,var(--chime-hit,44px));height:max(104px,var(--chime-hit,44px));
+ padding:0;border:0;border-radius:20px;box-shadow:none;background:transparent;pointer-events:auto;cursor:pointer;touch-action:manipulation
+}
+.conservatory .chime-target:focus-visible{outline:4px solid #f6bd54;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){
+ .garden-ground :is(.sanctuary-part,.basin-surface) *{animation:none!important;transition:none}
+ [data-raining] .basin-drop{opacity:.55}
 }
 `
 
@@ -468,7 +500,7 @@ export function botanicalStyles(){
 }
 
 // A tile measures one unit along each of the two diagonal axes. The camera,
-// hit targets, lanterns and water rings share this orthographic projection.
+// hit targets, lanterns and animated parts share this orthographic projection.
 const X=78,Y=48,Z=87
 const project=([u,v,h])=>[(u-v)*X,(u+v)*Y-h*Z]
 const potHeight=[.39,.31,.52,.19]
@@ -501,12 +533,16 @@ export function gardenPlan(count){
    if(u===n-1&&v===n-3)h=.44
    const tile={u,v,h,code,kind}
    tiles.push(tile)
-   if(code==='l'||code==='j'||code==='c')lights.push([u,v,h+(code==='l'?.29:code==='c'?.51:.22)])
+   if('ljc'.includes(code))lights.push([u,v,h+(code==='l' ? .47 : .35)])
    if(code==='w')pools.push([u,v,h])
  }
  const cell=(u,v)=>tiles[v*n+u]
+ // Keep the moving mechanisms on reserved tiles, independent of seed order.
+ const stairs=cell(n-1,n-3)
+ const beacons=[-.41,.41].map(side=>[stairs.u+.36,stairs.v+side,stairs.h])
+ for(const [u,v,h] of beacons)lights.push([u,v,h+.32])
  const preferred=[[mid,mid],[0,n-2],[n-2,2],[mid,n-2],[1,1],[n-1,n-2],[n-1,1],[1,mid]]
- const candidates=tiles.filter(t=>'psdg'.includes(t.code)&&!(t.u===2&&t.v===0)&&!(t.u===n-1&&t.v===n-3))
+ const candidates=tiles.filter(t=>'psdg'.includes(t.code)&&!(t.u<=2&&t.v===0)&&!(t.u===n-1&&t.v===n-3))
  // Spread large collections over successive terraces. Prefer empty sight
  // lines in screen space to prevent pots from obscuring shorter specimens.
  const order=preferred.map(([u,v])=>cell(u,v))
@@ -536,23 +572,80 @@ export function gardenPlan(count){
    ...plots.map(p=>p.y-143*p.size))-6
  const bottom=(2*n-1)*Y+18
  const place=point=>{const [x,y]=project(point);return [x-left,y-top]}
- return {n,mid,tiles,lights,cx:-left,cy:-top,width:right-left,height:Math.ceil(bottom-top),
+ const anchor=(u,v,dz,du=0,dv=0)=>place([u+du,v+dv,cell(u,v).h+dz])
+ const orrery=anchor(0,0,1.39),rotor=anchor(n-2,0,1.46,.1,.1)
+ const chime=anchor(0,2,1.04,.08,.08),spout=anchor(0,n-1,.77,.01,.11)
+ return {n,mid,tiles,lights,beacons,orrery,rotor,chime,spout,cx:-left,cy:-top,width:right-left,height:Math.ceil(bottom-top),
    plots:plots.map(p=>({...p,x:p.x-left,y:p.y-top})),pools:pools.map(place),lamps:lights.map(place)}
 }
 
+// Animate the small moving parts independently of the cached height buffer.
+function movingPart(name,[x,y],w,h,art){
+ return `<svg class="${name}" aria-hidden="true" viewBox="0 0 ${w} ${h}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" stroke-linecap="round" stroke-linejoin="round">${at(w/2,h/2,art)}</svg>`
+}
+function basinSurface(point,index){
+ const bands=repeat(5,i=>at(0,(i-3)*36,
+   path('M-62 1Q-46-4-29 0T3 0T35 0T67 0Q50 6 35 3T3 4T-29 2T-62 1','#bdffef')+
+   line('M-50 15Q-37 11-23 15T6 16M18 19Q32 14 47 18','#f5fff8',1.6)))
+ const caustics=repeat(4,i=>at((i%2)*49-27,Math.floor(i/2)*29-17,
+   path('M-24-3Q-7 0-3-8Q-6 2 15 3Q-8 1-10 11Q-10 1-24-3','#b7fff1'),i*37))
+ const shore='<path d="M-67 0L0-41L67 0L0 41Z" fill="none" stroke="#e9fff4" stroke-width="3" stroke-dasharray="20 8 6 14 28 9"/>'
+ const impacts=[[-32,-4],[16,-14],[4,12],[37,3],[-9,-8]].map(([a,b],i)=>
+   at(a,b,`<g class="basin-drop" style="animation-delay:-${(i*.71+index*.39)%1.9}s">
+     ${oval(0,0,15,9,'none','#d1fffa',1.55)+oval(0,0,8.4,5,'none','#f4ffff',1.1)}
+   </g>`)).join('')
+ const flow=`<g transform="matrix(1 .615 -1 .615 0 0)" opacity=".43"><g class="basin-drift" style="animation-delay:-${index*1.31}s">${bands}</g></g>`
+ return movingPart('basin-surface',point,X*2,Y*2,
+   layer('basin-waves',flow+layer('basin-light',caustics))+layer('basin-shore',shore)+layer('basin-impacts',impacts))
+}
+function mechanisms(plan){
+ const bead=(x,y,r,base,lit)=>dot(x,y+1,r+.8,'#754031')+dot(x,y,r,base)+dot(x-r*.22,y-r*.28,r*.63,lit)+dot(x-r*.44,y-r*.5,r*.19,ivory)
+ // Counter-rotate before undoing the projection so the planets stay round.
+ const planet=(x,r,base,lit)=>at(x,0,layer('orrery-counter',
+   `<g transform="scale(1 2.222)">${bead(0,0,r,base,lit)}</g>`))
+ const orbit=(angle,r,inner)=>at(0,0,
+   oval(0,1,r,r*.45,'none','#854828',5)+oval(0,-1,r,r*.45,'none','#ffc852',3)+
+   `<g transform="scale(1 .45)"><g class="orrery-orbit${inner?' orrery-inner':''}">
+     <circle r="${r}" fill="none" stroke="#fff3ac" stroke-width="3" stroke-dasharray="17 29 2 16"/>
+     ${planet(r,inner?7:9,inner?'#b95127':'#147171',inner?'#ff9a4a':'#55daca')+
+       planet(-r,4,'#c46a25','#ffde78')}</g></g>`,angle)
+ const blade=path('M-6-6Q-14-22-1-54Q2-62 6-54L8-20Q7-10 3-5Z','#96673c')+
+   path('M-6-6Q-13-22-1-54Q2-61 5-54L6-21L2-6Z','#fff0c2')+
+   path('M-6-6Q-12-18-4-43L5-47L5-40L-4-36L2-7Z','#6bb6a6')+
+   line('M-6-18Q-7-33 1-52','#ffffdf',1.8)
+ const pipes=repeat(5,i=>{
+   const h=[45,58,69,53,41][i]
+   return at((i-2)*16,-43,`<g class="chime-pipe" style="animation-delay:-${i*.76}s;animation-duration:${3.15+i*.26}s">`+
+     line('M0 0V16','#633e29',2.6)+box(-6,13,12,h,'#90512a',5)+box(-5,12,9,h,'#e69c39',4)+
+     box(-3,15,4,h-6,'#ffe794',2)+box(-6,17,12,3,'#297672',1)+
+     oval(0,h+11,6,3,'#ffcf65')+oval(0,h+11,4,1.6,'#81492a')+'</g>')
+ })
+ const flow='M0 1Q16 12 18 64'
+ return movingPart('sanctuary-part astrolabe',plan.orrery,146,136,orbit(34,44,true)+orbit(-24,57,false))+
+   movingPart('sanctuary-part turbine',plan.rotor,130,130,
+     layer('wind-rotor',radial(3,blade,23))+bead(0,0,10,'#a85029','#ffc14c'))+
+   movingPart('sanctuary-part wind-chimes',plan.chime,115,112,pipes)+
+   movingPart('sanctuary-part fountain-jet',[plan.spout[0]+9,plan.spout[1]+34],58,84,
+     at(-9,-34,line(flow,'#358f9e',9)+line(flow,'#77dedf',6)+
+       `<path class="fountain-current" d="${flow}" stroke="#defff9" fill="none" stroke-dasharray="9 7" stroke-width="3"/>`+
+       line('M7 64L14 66L20 63L24 65L29 62','#d4fff6',3)))
+}
+
 export function outdoorGarden(plan){
- const {width,height,pools,lamps}=plan
+ const {width,height,pools,lamps,chime}=plan
  const pin=(cls,x,y,style='')=>`<i class="${cls}" style="left:${x}px;top:${y}px;${style}"></i>`
  return `<div class="garden-ground" style="width:${width}px;height:${height}px" aria-hidden="true">
    <div class="garden-shadow" style="top:${plan.cy-46}px"></div>
    <canvas class="clay-terrain"></canvas>
-   ${pools.map(([x,y])=>repeat(3,i=>pin('basin-ring',x+[6,-26,25][i],y+[-10,3,6][i],`animation-delay:-${i*.73}s`))).join('')}
+   ${pools.map(basinSurface).join('')}
+   ${mechanisms(plan)}
    ${lamps.map(([x,y],i)=>pin('lantern-glow',x,y,`animation-delay:-${i*.34}s`)).join('')}
    ${repeat(16,i=>{
      const [x,y]=lamps[i%lamps.length]
      return pin('garden-firefly',x+Math.cos(i*2)*58,y-27+Math.sin(i*3)*62,`animation-duration:${4+i%5}s;animation-delay:-${i*1.23}s`)
    })}
- </div>`
+ </div>
+ <button type="button" class="chime-target" data-zen="chime" aria-label="Play brass wind chimes" title="Play brass wind chimes" style="left:${chime[0]}px;top:${chime[1]}px"></button>`
 }
 
 // Model the static clay once per exposure, independently of camera movement.
@@ -594,7 +687,7 @@ function sculpture(plan,wet){
    join(edge,cap,top)
    lid(cap,top)
  }
- // Tapered, oriented lengths for branches, stems and carved needles.
+ // Tapered lengths for turned metal, arms and brass trim.
  function shoot(x,y,z,dx,dy,dz,r,end,color,sides=7){
    const l=Math.hypot(dx,dy,dz),a=Math.atan2(dy,dx)
    const c=Math.cos(a),s=Math.sin(a),k=dz/l,t=Math.hypot(dx,dy)/l
@@ -618,81 +711,98 @@ function sculpture(plan,wet){
  const stone=0xebd9b9,rock=0xc7b69d,oak=0xd38a40,honey=0xe7ad57,wood=0x985631
  const ivory=0xffedc9,iron=0x423731,brass=0xb87c37
  const soil=wet?0x684231:0xad6742,loam=wet?0x4e3226:0x8b5036
- function turf(x,y,z,density){
-   for(let i=0;i<density;i++){
-     const u=x+(rand()-.5)*.94,v=y+(rand()-.5)*.94
-     if(density<54&&Math.hypot(u-x,v-y)<.33)continue
-     const h=.052+rand()**2*.089
-     shoot(u,v,z-.017,.012+rand()*.028,rand()*.03,h,.049+rand()*.036,.023,
-       pick([0xc8d54c,0xc3d14d,0xb5c540,0xd5db56,0xabbf42]),5)
-   }
+ const copper=0xbc663e,bronze=0x824533,patina=0x32847c,teal=0x21575b,gilt=0xf1b74e
+ function plinth(x,y,z,r){
+   turn(x,y,z,16,[[0,r*.89],[.052,r,rock],[.11,r,stone],[.15,r*.84,ivory],
+     [.18,r*.84,bronze],[.224,r*.88,copper],[.25,r*.86,gilt],[.28,r*.67,teal]])
  }
- function patch(x,y,z,s=1){
-   for(let i=0;i<13;i++){
-     const a=2.4*i,d=(.25-.01*i)*s,h=(.13+.022*i)*s
-     const u=Math.cos(a)*d,v=Math.sin(a)*d,r=.067*s
-     const color=pick([0x729331,0xa4bf31,0x89aa26,0xa7c136,0x608539])
-     shoot(x,y,z,u,v,h,.025,r,color)
-     shoot(x+u,y+v,z+h,.4*u,.4*v,.35*h,r,.004,color)
+ function orrery(x,y,z){
+   plinth(x,y,z,.43)
+   turn(x,y,z,16,[[.26,.27],[.39,.22,patina],[.47,.14,teal],[.53,.19,brass],
+     [.58,.18,gilt],[.67,.14,copper],[.73,.29,patina],[.79,.33,teal],[.83,.32,gilt],
+     [.87,.16,copper],[1.35,.068,brass]])
+   for(let i=0;i<12;i++){
+     const a=i*Math.PI/6
+     ball(x+.25*Math.cos(a),y+.25*Math.sin(a),z+.85,.022,.022,.027,ivory,6)
    }
- }
- function fir(x,y,z,s){
-   turn(x,y,z,9,[[0,.081*s],[1.2*s,.052*s,wood]])
-   for(let k=0;k<4;k++){
-     const radius=(.419-.057*k)*s,base=z+(.43+k*.32)*s
-     const colors=[[0x5b692e,0x55622c],[0x6b793b,0x627434],[0x7c8940,0x6d7d35],[0x85923c,0x738433]][k]
-     turn(x,y,base,10,[[0,radius*.74],[.63*s,.012,colors[1]]])
-     for(let i=0;i<7;i++){
-       const a=i*2*Math.PI/7+k*.35,u=radius*Math.cos(a),v=radius*Math.sin(a)
-       const h=.53*s
-       shoot(x,y,base+h,u*.71,v*.71,-h*.78,.036*s,.41*radius,colors[i%2])
-       shoot(x+u*.71,y+v*.71,base+h*.22,u*.27,v*.27,-s*(.24+rand()*.12),radius*.41,0,colors[i%2])
-     }
-   }
-   shoot(x,y,z+1.54*s,0,0,s*.61,s*.177,0,0x83943e,11)
- }
- function mushrooms(x,y,z,s){
-   for(const [a,b,k] of [[-.16,.08,.73],[.02,-.08,1],[.19,.12,.54]]){
-     const r=k*s
-     turn(x+a,y+b,z,9,[[0,.041*r],[.26*r,.027*r,ivory],[.26*r,.143*r,stone],[.345*r,.091*r,0xffcb7e],[.37*r,.03*r,0xffd590]])
-   }
- }
- function candle(x,y,z){
-   turn(x,y,z,12,[[0,.18],[.165,.302,0xb5471e],[.37,.267,0xde681c],[.44,.244,0xf4a128],[.44,.18,0xffc137],[.348,.156,0x953c1e]])
-   shoot(x,y,z+.35,0,0,.11,.018,.014,iron)
-   ball(x,y,z+.498,.058,.059,.099,0xffe978)
-   shoot(x,y,z+.53,.071,0,.151,.059,0,0xffe978)
-   for(let i=0;i<10;i++){
-     const a=i*.628
-     ball(x+.33*Math.cos(a),y+.33*Math.sin(a),z+.063,.086,.08,.092,i%3?ivory:stone,7)
-   }
- }
- function lamp(x,y,z,jar){
-   if(jar){
-     turn(x,y,z,14,[[0,.135],[.035,.177,stone],[.28,.177,0xffdaa0],[.345,.149,ivory],[.38,.158,brass],[.4,.138,0xe7bd74]])
-     ball(x+.121,y+.132,z+.171,.039,.039,.058,0xffe978)
-     shoot(x+.121,y+.132,z+.183,0,.024,.084,.038,0,0xffe978)
-     return
-   }
-   brick(x,y,z,.327,.327,.06,iron)
-   brick(x,y,z+.059,.246,.246,.328,0xffeb81)
-   for(const a of [-.14,.14])for(const b of [-.14,.14])brick(x+a,y+b,z+.05,.034,.034,.383,iron,.005)
-   brick(x,y,z+.397,.38,.38,.048,iron)
-   turn(x,y,z+.445,4,[[0,.267],[.164,.05,iron],[.186,.05,brass]])
-   ball(x,y,z+.67,.046,.046,.05,brass)
- }
- function gnome(x,y,z){
+   // Slender bronze cradle under the orbiting planets.
    for(const side of [-1,1]){
-     ball(x+.11+side*.109,y+.11-side*.109,z+.055,.097,.085,.062,0x724a33)
-     ball(x+side*.17,y-side*.17,z+.225,.08,.08,.141,0x6d848a)
+     let prev=[x,y,z+.8]
+     for(let j=1;j<=8;j++){
+       const a=j*Math.PI/16,u=.372*side*Math.sin(a),h=z+1.39-.59*Math.cos(a)
+       const next=[x+u,y-u,h]
+       shoot(...prev,...next.map((v,i)=>v-prev[i]),.032,.032,copper)
+       prev=next
+     }
+     ball(...prev,.061,.061,.062,gilt)
    }
-   ball(x,y,z+.23,.244,.237,.246,0x59737d)
-   ball(x+.092,y+.105,z+.302,.178,.178,.182,ivory)
-   ball(x,y,z+.43,.187,.187,.162,0xf7ba87)
-   ball(x+.15,y+.155,z+.401,.072,.072,.068,0xe99c6e)
-   turn(x,y,z+.452,14,[[0,.215],[.066,.233,0xac3427],[.265,.139,0xd64831]])
-   shoot(x,y,z+.717,-.04,.065,.218,.139,.038,0xd64831,12)
-   ball(x-.04,y+.065,z+.932,.04,.04,.04,0xe65c41)
+   ball(x,y,z+1.39,.215,.215,.259,0xf3a037,22)
+   ball(x-.08,y+.098,z+1.562,.056,.052,.043,ivory)
+ }
+ function turbine(x,y,z){
+   plinth(x,y,z,.355)
+   turn(x,y,z,16,[[.27,.205],[.51,.176,patina],[.56,.177,brass],[.6,.151,gilt],
+     [1.32,.078,ivory],[1.39,.107,teal],[1.46,.088,copper]])
+   shoot(x-.19,y-.19,z+1.46,.29,.29,0,.081,.119,teal,14)
+   ball(x-.16,y-.16,z+1.46,.113,.115,.115,copper)
+ }
+ function solarVane(x,y,z){
+   plinth(x,y,z,.284)
+   turn(x,y,z,12,[[.25,.128],[.38,.119,patina],[.47,.056,gilt],[1.2,.039,brass]])
+   // Raise the cells just above the brass backing to avoid depth flicker.
+   const panel=(a,b,rise=0)=>[x+a+b+.19,y-a+b+.19,z+.77-.91*b+rise]
+   const panelTile=(u,v,w,h,color,rise)=>quad(panel(u,v,rise),panel(u+w,v,rise),
+     panel(u+w,v+h,rise),panel(u,v+h,rise),color)
+   panelTile(-.282,-.16,.564,.36,gilt,0)
+   for(let i=0;i<4;i++)for(let j=0;j<2;j++)
+     panelTile(-.268+.136*i,-.144+.169*j,.125,.154,j?0x23536e:0x346e91,.012)
+   shoot(...panel(-.282,.2),.564,-.564,0,.023,.023,copper)
+   ball(x,y,z+1.21,.079,.079,.082,gilt)
+   shoot(x-.29,y+.29,z+1.05,.55,-.55,0,.024,.024,brass)
+   shoot(x+.16,y-.16,z+1.05,.172,-.172,0,.1,0,gilt)
+   for(const side of [-1,1])shoot(x-.16,y+.16,z+1.05,-.13,.13,.1*side,.051,.073,patina)
+ }
+ function chimes(x,y,z){
+   const u=x-.255,v=y+.415
+   plinth(u,v,z,.18)
+   turn(u,v,z,10,[[.25,.094],[.34,.098,patina],[.4,.064,gilt],[1.46,.06,wood],
+     [1.57,.072,copper],[1.63,.059,teal]])
+   ball(u,v,z+1.66,.076,.076,.087,gilt)
+   shoot(u-.06,v+.06,z+1.55,.77,-.77,0,.052,.054,copper,12)
+   shoot(u,v,z+1.19,.232,-.232,.33,.036,.036,brass)
+   for(const side of [-1,1])ball(x+.08+side*.4,y+.08-side*.4,z+1.55,.073,.073,.075,patina)
+ }
+ function lamp(x,y,z,small){
+   const r=small ? .136 : .184,h=small ? .35 : .47
+   brick(x,y,z,2.36*r,2.36*r,.112,rock,.025,stone)
+   brick(x,y,z+.11,2*r,2*r,.084,teal,.019,patina)
+   brick(x,y,z+.19,2.22*r,2.22*r,.051,bronze,.011,gilt)
+   brick(x,y,z+.24,r*1.59,r*1.59,(h-.24)*2,0xffdaa0)
+   for(const a of [-r,r])for(const b of [-r,r])
+     brick(x+a*.84,y+b*.84,z+.23,.039,.039,(h-.24)*2+.036,copper,.006)
+   const roof=z+2*h-.24
+   brick(x,y,roof,2.56*r,2.56*r,.066,teal,.015,gilt)
+   turn(x,y,roof+.064,4,[[0,1.75*r],[.122,.086,patina],[.146,.062,teal]])
+   ball(x,y,roof+.24,.044,.044,.061,gilt)
+ }
+ function inlay(x,y,z){
+   const track=(u,v,w,d)=>brick(x+u,y+v,z-.002,w,d,.013,brass,.004,gilt)
+   for(const side of [-1,1]){
+     track(-.2*side,.24*side,.6,.036)
+     track(.085*side,.152*side,.034,.2)
+     turn(x+.085*side,y+.055*side,z,10,[[0,.066],[.016,.066,gilt],[.018,.035,teal]])
+   }
+ }
+ function fountain(x,y,z){
+   const u=x-.286,v=y+.11
+   plinth(u,v,z,.212)
+   turn(u,v,z,16,[[.27,.133],[.345,.14,copper],[.41,.213,brass],[.46,.229,gilt],
+     [.49,.196,patina],[.57,.12,teal],[.634,.186,copper],[.69,.198,gilt],
+     [.701,.124,bronze],[.826,.131,copper],[.9,.157,patina],[.96,.056,teal]])
+   ball(u,v,z+.993,.069,.069,.075,gilt)
+   shoot(u,v,z+.77,.286,0,0,.075,.066,copper,14)
+   shoot(u+.22,v,z+.77,.08,0,0,.093,.091,gilt,14)
+   shoot(u+.3,v,z+.77,.005,0,0,.059,.059,teal,12)
  }
  function rail(x,y,z){
    brick(x,y,z,.999,.232,.102,rock)
@@ -709,12 +819,13 @@ function sculpture(plan,wet){
  function deck(x,y,z){
    for(let j=0;j<4;j++)brick(x,y-.375+j*.25,z-.128,.998,.247,.128,oak,.012,j%2?honey:0xedb457)
  }
- function seat(x,y,z){
-   for(const s of [-1,1])for(const t of [-1,1])brick(x+.164*s,y+.164*t,z,.072,.072,.225,wood)
-   brick(x,y,z+.202,.58,.571,.103,wood)
-   brick(x,y,z+.3,.567,.563,.141,0xedaa22,.065,0xffc339)
-   for(let i=-1;i<2;i++)brick(x+.132*i,y,z+.437,.059,.41,.011,ivory)
-   for(let i=0;i<3;i++)brick(x+.662+.29*i,y,0,.293,.956,.38-.136*i,oak,.018,honey)
+ function steps(x,y,z){
+   for(let i=0;i<3;i++){
+     const u=x+.662+.29*i,h=.38-.136*i
+     brick(u,y,0,.293,.956,h,oak,.018,honey)
+     brick(u+.1,y,h-.008,.026,.918,.013,brass,.003,gilt)
+   }
+   for(const [u,v,h] of plan.beacons)lamp(u,v,h,true)
  }
  function planter(x,y,z,type){
    if(type===0){
@@ -739,17 +850,12 @@ function sculpture(plan,wet){
      const a=i*2.4,r=.06+rand()*.18
      shoot(x+Math.cos(a)*r,y+Math.sin(a)*r,z+potHeight[type],0,0,.025,.031,.01,i%2?loam:soil,5)
    }
-   return z+potHeight[type]
- }
+   }
  function pond(x,y,z){
    brick(x,y,0,1,1,z,0x78aca2,.003,0x83bdb6)
    for(const [a,b] of [[-.471,0],[0,-.471]])
       brick(x+a,y+b,z-.01,a?.058:.998,b?.058:.998,.16,0xa9b3a3,.008,stone)
-   for(let i=0;i<4;i++){
-     const u=x-.25+rand()*.24,v=y+.2+rand()*.18
-     ball(u,v,z+.002,.045+rand()*.052,.064,.011,i%2?0x7ea437:0x99bd54,8)
-   }
-   for(let i=0;i<5;i++)brick(x+rand()*.47-.1,y+rand()*.5-.32,z,.051+rand()*.091,.013,.004,0xc3dfc9)
+   if(x===0&&y===plan.n-1)fountain(x,y,z)
  }
  for(const {u:x,v:y,h:z,kind,code,plot} of plan.tiles){
    if(kind==='w'){pond(x,y,z);continue}
@@ -757,40 +863,23 @@ function sculpture(plan,wet){
      brick(x,y,0,1,1,z-.121,wood)
      deck(x,y,z)
    }else if(kind==='g'){
-     brick(x,y,0,1,1,z,0xa1b33a,.006,pick([0xc1cf47,0xb8cb47,0xbdcc44]))
-     turf(x,y,z,plot==null?89:46)
+     brick(x,y,0,1,1,z-.069,0x558d82,.016,teal)
+     brick(x,y,z-.07,.996,.996,.07,0x78ac95,.024,pick([0x9cc6aa,0x94bea5,0xa7c9af]))
    }else if(kind==='s'){
-     brick(x,y,0,1,1,z,loam,.008,soil)
-     for(let i=0;i<28;i++)brick(x+rand()*.91-.46,y+rand()*.91-.46,z-.012,.025+rand()*.083,.07,.01+.03*rand(),i%3?soil:loam)
+     brick(x,y,0,1,1,z,0x95563d,.018,pick([0xcb8764,0xd29368,0xc9855d]))
    }else{
      brick(x,y,0,1,1,z-.062,0x92684f)
      brick(x,y,z-.063,.995,.995,.063,rock,.012,pick([0xe4d2ba,0xe8d7c0,0xe7d4be,0xe3cdb6]))
    }
-   if(plot!=null){
-     planter(x,y,z,plan.plots[plot].pot)
-   }else if(code==='t')fir(x,y,z,x===0&&y===0?1.04:.89)
-   else if(code==='c')candle(x,y,z)
-   else if(code==='l'||code==='j')lamp(x,y,z,code==='j')
+   if(plot!=null)planter(x,y,z,plan.plots[plot].pot)
+   else if(x===0&&y===0)orrery(x,y,z)
+   else if(x===plan.n-2&&y===0)turbine(x,y,z)
+   else if(x===2&&y===0)solarVane(x,y,z)
+   else if(x===0&&y===2)chimes(x,y,z)
+   else if('ljc'.includes(code))lamp(x,y,z,code!=='l')
    else if(code==='b')rail(x,y+.24,z)
-   else if(x===2&&y===0)gnome(x,y,z)
-   else if(x===plan.n-1&&y===plan.n-3)seat(x,y,z)
-   else if(x===0&&y===plan.n-2){
-     turn(x,y,z,9,[[0,.29],[.11,.32,stone],[.19,.224,rock],[.54,.213,stone],[.606,.308,stone],[.668,.31,stone]])
-     patch(x,y,planter(x,y,z+.67,2),.92)
-   }else if(x===1&&y===1)mushrooms(x,y,planter(x,y,z,1),.93)
-   else if(x===plan.n-1&&y===plan.n-2)patch(x,y,planter(x,y,z,1),.76)
-   else if(x===plan.mid&&y===plan.n-2){
-     const root=planter(x,y,z,0)
-     patch(x,y,root,.75)
-     shoot(x,y,root,0,0,.44,.033,.022,0x76972c)
-     for(let i=0;i<5;i++){
-       const a=1.257*i
-       shoot(x,y,root+.35,.105*Math.cos(a),.105*Math.sin(a),.21,.049,.068,i%2?0xe35362:0xfc8287)
-     }
-   }
-   else if(code==='s'&&x===1)mushrooms(x,y,z,1.16)
-   else if(code==='f'||code==='r'||code==='a'||code==='s')patch(x,y,z,1.08)
-   else if(code==='g'&&y!==plan.n-1)patch(x-.12,y+.12,z,.68)
+   else if(x===plan.n-1&&y===plan.n-3)steps(x,y,z)
+   else if('artf'.includes(code)||kind==='g'&&(x+y)%3===0)inlay(x,y,z)
  }
  return mesh
 }
@@ -821,14 +910,12 @@ function triangle(buffer,stride,ids,id,ax,ay,az,bx,by,bz,cx,cy,cz){
 // marks into world space at each resolution so they stay put during zoom.
 const material=new Map()
 for(const [name,colors] of Object.entries({
- flame:[0xffeb81,0xffe978],glass:[0xffdaa0],
+ glass:[0xffdaa0],
  stone:[0xebd9b9,0xc7b69d,0xe4d2ba,0xe8d7c0,0xe7d4be,0xe3cdb6,0xa9b3a3],
  soil:[0x684231,0xad6742,0x4e3226,0x8b5036,0x92684f],
- grass:[0xc8d54c,0xc3d14d,0xb5c540,0xd5db56,0xabbf42,0xc1cf47,0xb8cb47,0xbdcc44,0xa1b33a],
- leaves:[0x729331,0xa4bf31,0x89aa26,0xa7c136,0x608539,0x5b692e,0x55622c,0x6b793b,0x627434,
-   0x7c8940,0x6d7d35,0x85923c,0x738433,0x83943e,0x76972c,0x7ea437,0x99bd54],
+ ceramic:[0x558d82,0x78ac95,0x9cc6aa,0x94bea5,0xa7c9af,0x32847c,0x21575b],
  wood:[0x985631,0xd38a40,0xe7ad57,0xedb457,0xa96131,0xbf7c41,0x975334,0xb26a38],
- water:[0x83bdb6,0x78aca2,0xc3dfc9]
+ water:[0x83bdb6,0x78aca2]
 }))for(const color of colors)material.set(color,name)
 
 let pigment
@@ -857,8 +944,8 @@ function patina(kind,u,v,z){
  }
  if(kind==='soil')return wash*14+brush(21*x,25*y)*18+brush(59*x,77*y)*8
  if(kind==='wood')return wash*6+brush(4*x,65*y+wash*2)*11
- if(kind==='leaves'||kind==='grass')
-   return wash*17+brush(32*(x-y),9*z+5*y)*10+brush(x*41,y*31)*6
+ if(kind==='ceramic')
+   return wash*8+brush(32*(x-y),9*z+5*y)*5+brush(x*41,y*31)*3
  return wash*4
 }
 
@@ -884,7 +971,7 @@ export function plantLight(plan,p){
  return `--sun-kiss:${Math.round(28+light*32)}%;--lamp-kiss:${Math.round(7+glow*83)}%`
 }
 
-function clayImage(plan,night,wet,scale,region){
+function clayImage(plan,night,wet,scale,region,needMasks){
  const {n,lights}=plan
  const {x=0,y=0,width,height}=region||plan
  const cx=plan.cx-x,cy=plan.cy-y
@@ -944,12 +1031,12 @@ function clayImage(plan,night,wet,scale,region){
      const dot=du*nx+dv*ny+dz*nz
      if(dot>.002&&d2<.56)ao+=dot/(Math.sqrt(d2)*(1+10*d2))
    }
-   const kind=types[ids[index]],grass=kind==='grass',leaf=kind==='leaves'
-   const ambient=Math.max(.45,1-(grass?.055:.1)*ao)
+   const kind=types[ids[index]],ceramic=kind==='ceramic'
+   const ambient=Math.max(.45,1-(ceramic?.055:.1)*ao)
    const paint=patina(kind,u,v,z)
    const redBase=faces[k+3]+paint,greenBase=faces[k+4]+paint*.88,blueBase=faces[k+5]+paint*.66
    const facing=Math.max(0,1-(nx+ny+nz*2*Y/Z)*.558)
-   const edge=facing*facing*(leaf||grass?1:.42)
+   const edge=facing*facing*(ceramic?1:.42)
    let red,green,blue,glow=0,lit=0
    if(night){
      // Cool sky bounce remains visible between the overlapping lamp pools.
@@ -978,14 +1065,14 @@ function clayImage(plan,night,wet,scale,region){
      const beam=beams[Math.round(i/scale-.74*(j/scale)+beamOffset)]
      lit=Math.min(1,direct*(.93+.22*beam))
      const cool=(1-lit)*ambient
-     const key=(grass?.29:.545)*lit*ambient
-     const fill=(grass?.656:.467+.065*nz+.045*ny)*ambient
+     const key=(ceramic?.29:.545)*lit*ambient
+     const fill=(ceramic?.656:.467+.065*nz+.045*ny)*ambient
      const rim=edge*(.18+direct)*(wet?21:55)
      const haze=beam*(wet?.14:1)*(.45+.55*ambient)
      red=redBase*(fill+key*(wet?.9:1.11))+12+rim+37*haze
      green=greenBase*(fill+key*(wet?.93:1.01))+14+rim*.88+29*haze+5*cool
      blue=blueBase*(fill+key*(wet?.99:.63))+11+rim*.53+9*haze+29*cool
-     if(leaf||grass){
+     if(ceramic){
        red-=cool*11;green+=lit*8;blue+=cool*5
      }
      // Soft compression retains the brushwork on pale, sun-facing limestone.
@@ -998,7 +1085,7 @@ function clayImage(plan,night,wet,scale,region){
      const warp=brush(9*u+z*3,9*v-z*5)
      const shore=Math.max(0,1-distance*6+warp*.16)
      const wave=brush(16*(u+v)+warp,4*(u-v)+12*z)
-     const sparkle=Math.max(0,wave-.36)*65+(z>.221?27:0)
+     const sparkle=Math.max(0,wave-.36)*52
      const depthLight=(night?.52+glow*.21:.88+.12*lit)*(.72+.28*ambient)*(nz>.5?1:.47+z*1.18)
      const foam=shore*shore*(nz>.5?108:35)+sparkle
      red=(23+foam+21*wave)*depthLight+glow*42
@@ -1008,13 +1095,20 @@ function clayImage(plan,night,wet,scale,region){
    if(night&&kind==='glass'){
      red+=65;green+=41;blue+=8
    }
-   if(kind==='flame'){
-     red=255;green=night?234:215;blue=night?154:108
-   }
    const p=index*4,grain=((Math.imul(origin+j*stride+i,0x9e3779b1)>>>28)-7.5)*.19
    pixels[p]=red+grain;pixels[p+1]=green+grain;pixels[p+2]=blue+grain;pixels[p+3]=255
  }
- return {pixels,w,h}
+ // The waterline is partly hidden by stairs, retaining walls and the
+ // fountain. Sample the visible faces once so waves never paint over them.
+ const masks=needMasks?plan.pools.map(([x,y])=>{
+   const alpha=new Uint8ClampedArray(2*X*2*Y*4)
+   for(let j=0;j<2*Y;j++)for(let i=0;i<2*X;i++){
+     const k=Math.floor((y-Y+j+.5)*scale)*w+Math.floor((x-X+i+.5)*scale)
+     if(types[ids[k]]==='water'&&faces[ids[k]*7+2]>.98)alpha[4*(j*2*X+i)+3]=255
+   }
+   return alpha
+ }):null
+ return {pixels,w,h,masks}
 }
 
 // Keep the live canvas composited while a higher detail bake is in flight.
@@ -1027,6 +1121,20 @@ if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope&&se
 export function renderGarden(bed,plan){
  const layer=bed.querySelector('.garden-ground')
  const sheet=bed.parentElement.querySelector('.zen-rain')
+ const host=bed.closest('.conservatory')||bed.parentElement
+ // Change playback rates without restarting a turn when the weather changes.
+ const windRates={clear:.73,mist:.42,leaves:2.35,rain:1.86,drizzle:1.36,snow:1.12,flies:.59,calm:.35,off:.35}
+ const rotor=layer.querySelector('.wind-rotor')
+ const pipes=layer.querySelectorAll('.chime-pipe')
+ function wind(){
+   const speed=windRates[host.dataset.climate]??windRates.clear
+   for(const turn of rotor.getAnimations())turn.updatePlaybackRate(speed)
+   for(const pipe of pipes)for(const swing of pipe.getAnimations())
+     if(swing.animationName==='brass-sway')swing.updatePlaybackRate(.65+.44*speed)
+ }
+ const climate=new MutationObserver(wind)
+ climate.observe(host,{attributes:true,attributeFilter:['data-climate']})
+ wind()
  const streaks=repeat(18,i=>{
    const x=(i*137)%371,y=(i*87+i*i*31+17)%337
    return `<path d="M${x} ${y}v${6+i%6*2}" stroke-width="${1+i%3*.46}"/>`
@@ -1034,19 +1142,29 @@ export function renderGarden(bed,plan){
  const tile=`<svg xmlns="http://www.w3.org/2000/svg" width="375" height="360" stroke="#c5e4df" stroke-linecap="round">${streaks}</svg>`
  sheet.style.setProperty('--rain-sheet','url("data:image/svg+xml,'+encodeURIComponent(tile)+'")')
  let worker,disposed=false,active,timer,overview,detail,view,zoom=1,density=1.5
- let night=false,wet=false
+ let night=false,wet=false,masked=false
  const sameLight=job=>job&&job.night===night&&job.wet===wet
  function start(scale,region){
    active={scale,region,night,wet}
-   const args=[plan,night,wet,scale,region]
+   const args=[plan,night,wet,scale,region,!masked&&!region]
    if(worker)worker.postMessage(args)
    else timer=setTimeout(()=>finish(clayImage(...args)),0)
  }
- function finish({pixels,w,h}){
+ function finish({pixels,w,h,masks}){
    if(disposed)return
    const job=active
    active=null
    if(!sameLight(job))return refresh()
+   if(masks){
+     const mask=document.createElement('canvas')
+     mask.width=X*2;mask.height=Y*2
+     const brush=mask.getContext('2d')
+     layer.querySelectorAll('.basin-surface').forEach((surface,i)=>{
+       brush.putImageData(new ImageData(masks[i],mask.width,mask.height),0,0)
+       surface.style.maskImage='url("'+mask.toDataURL()+'")'
+     })
+     masked=true
+   }
    const next=document.createElement('canvas')
    next.className='clay-terrain'
    next.width=w;next.height=h
@@ -1115,11 +1233,12 @@ export function renderGarden(bed,plan){
    light(dark,rain){night=dark;wet=rain;refresh()},
    detail(factor,bounds,ratio){
      zoom=factor
+     bed.style.setProperty('--chime-hit',Math.ceil(44/factor)+'px')
      view=bounds
      density=ratio
      if(overview)refresh()
    },
-   dispose(){disposed=true;worker?.terminate();clearTimeout(timer)}
+   dispose(){disposed=true;climate.disconnect();worker?.terminate();clearTimeout(timer)}
  }
 }
 
