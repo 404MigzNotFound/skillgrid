@@ -285,7 +285,7 @@ function tides(){
   // Keep the static desktop backdrop at native resolution in Automatic.
   // A frame-budget change should resize moving surfaces without rebaking it.
   if(!w||!h)return
-  const scale=preference==='auto'&&!mobile()&&!constrained&&!saving?Math.min(window.devicePixelRatio||1,2):pixelRatio()
+  const scale=preference==='auto'&&!mobile()&&!saving?Math.min(window.devicePixelRatio||1,2):pixelRatio()
   if(chartScale===scale&&sky.width===Math.floor(w*scale)&&sky.height===Math.floor(h*scale))return
   charts(scale)
   sky.width=w*scale;sky.height=h*scale
