@@ -2,12 +2,12 @@ import {needsContent,withContent} from './catalog.js'
 import {dayNumber} from './core.js'
 import {escapeText as esc} from './widgets.js'
 import {mastery,study,careerMap,careers,nextQuest,reviewDate,markerPreference} from './journey.js'
-import {plantArt,botanicalStyles,outdoorGarden,gardenPlan,toolIcon,careEffect} from './island-art.js'
+import {plantArt,plantLight,botanicalStyles,outdoorGarden,renderGarden,gardenPlan,toolIcon,careEffect} from './island-art.js'
 import {cases,tracks,phoenixProgress,restoreDistrict,defaults} from './cases.js'
 import {missionList,play,bosses,career,paths} from './missions.js'
 import {portfolio} from './portfolio.js'
 import {sandbox} from './free.js'
-import {graphics,setGraphics,careIcon,gardenCamera} from './world.js'
+import {graphics,setGraphics,careIcon,gardenCamera,gardenWeather} from './world.js'
 import {gardenSeeds} from './vault.js'
 import {campus,raiseBuilding} from './scenery.js'
 import {particles,reduced,soundEnabled,windMusicBox,
@@ -292,7 +292,7 @@ const toolTips={
  feed:'Tap a plant to grow one stage for 4 coins.',
  bug:'Tap a Glitch-Mite or its plant.'
 }
-function plantStatus(j,seeds,day){
+function plantStatus(j,seeds,day,raining){
  const stages=new Map()
  for(const key of j.keys('date.zen-')){
    const id=key.match(/^date\.zen-water-\d+-(.+)$/)?.[1]||key.match(/^date\.zen-feed-(.+)-[012]$/)?.[1]
@@ -300,7 +300,7 @@ function plantStatus(j,seeds,day){
  }
  return seeds.map(seed=>({
    seed,stage:Math.min(3,stages.get(seed.id)||0),
-   watered:!!j.get('date.zen-water-'+day+'-'+seed.id)
+   watered:raining||!!j.get('date.zen-water-'+day+'-'+seed.id)
  }))
 }
 
@@ -329,9 +329,9 @@ export function mountGarden(c,host,state){
  const seeds=gardenSeeds(c,tracks,phases)
  state.selected=seeds.find(s=>s.id===state.seed)||seeds[0]
  const tools=Object.keys(toolNames)
- const room=gardenPlan(seeds.length,innerWidth/Math.max(1,innerHeight-230))
+ const room=gardenPlan(seeds.length)
  host.innerHTML=`
-   <div class="garden-sign"><h1>Outdoor Garden</h1></div>
+   <div class="garden-sign"><h1>Botanical Garden</h1></div>
    <div class="zen-catalog">
      <label title="Find a plant">
        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21Q7 17 2 18V4Q8 3 12 7Q16 3 22 4V18Q17 17 12 21V7"/></svg>
@@ -345,9 +345,10 @@ export function mountGarden(c,host,state){
    </div>
    <div class="zen-viewport" role="region" aria-label="Garden beds. Drag to pan, pinch or scroll to zoom." tabindex="0">
      <div class="zen-frame"></div>
-     <div class="zen-bed${seeds.length>8?' crowded':''}" style="width:${room.width}px;height:${room.height}px">
+     <div class="zen-rain" aria-hidden="true"></div>
+     <div class="zen-bed${seeds.length>6?' crowded':''}" style="width:${room.width}px;height:${room.height}px">
        ${outdoorGarden(room)}
-       ${room.plots.map(({x,y,size},i)=>`<div class="zen-position" style="left:${x}px;top:${y}px;width:${118*size}px;--depth:${Math.round(y)}">
+       ${room.plots.map(({x,y,size},i)=>`<div class="zen-position" style="left:${x}px;top:${y}px;width:${118*size}px;--depth:${Math.round(y)};${plantLight(room,room.plots[i])}">
          <button type="button" class="zen-slot" data-pot="${i}"></button>
        </div>`).join('')}
      </div>
@@ -366,7 +367,7 @@ export function mountGarden(c,host,state){
        <p>Each achievement grows a different plant. First lessons, capstones and Project Phoenix also earn seeds.</p>
        <p>Drag to pan. Pinch or scroll to zoom. Use the center view button to see all your plants.</p>
        <p>Tap a pot to inspect it. Choose the Watering Can or Fertilizer and tap a plant to grow it. Select the tool again to put it away.</p>
-       <p>Your ${canSize} drops refill daily and after a scheduled review. Watered plants drop coins. The music box doubles the rate for all plants.</p>
+       <p>Your ${canSize} drops refill daily and after a scheduled review. Rain and drizzle water every plant for free while they last. Watered plants drop coins. The music box doubles the rate for all plants.</p>
        <p>Use the Bug Net on amber Glitch-Mites. Catch up to two and collect six floating coins each day.</p>
      </div>
      <div class="plant-info" aria-live="polite">
@@ -396,7 +397,9 @@ export function mountGarden(c,host,state){
  let day=dayNumber(),plants,can,coin=null,mite=null,coinTime=0,bugTime=0,stopMusic
  let nextBug=12+Math.random()*8
  let funds=coinBalance(c)
- const camera=gardenCamera(find('.zen-viewport'),bed,room)
+ const terrain=renderGarden(bed,room)
+ const camera=gardenCamera(find('.zen-viewport'),bed,room,terrain.detail)
+ let raining=false
  function inspect(mode){
    card.hidden=!mode
    find('.zen-help').hidden=mode!=='help'
@@ -404,12 +407,13 @@ export function mountGarden(c,host,state){
    find('.zen-guide').setAttribute('aria-expanded',String(mode==='help'))
    state.inspect=mode
  }
- // Keep hydration in the journal. Music and Glitch-Mites are temporary overlays.
+ // Rain supplies hydration for as long as it falls. Only manual watering
+ // writes a daily growth record or consumes a drop from the can.
  function mood(i){
    return mite?.i===i?'bug':state.music?'happy':plants[i].watered?'content':'thirsty'
  }
  function condition(i){
-   const hydration=plants[i].watered?'Watered':'Thirsty'
+   const hydration=raining?'Rain-Watered':plants[i].watered?'Watered':'Thirsty'
    return hydration+({bug:' · Glitch-Mite',happy:' · Happy',content:' · Content',thirsty:''})[mood(i)]
  }
  function label(i){
@@ -424,20 +428,22 @@ export function mountGarden(c,host,state){
    if(key!==shown){
      shown=key
      find('[data-collection]').textContent=(i+1)+' / '+seeds.length
-     find('.plant-portrait').innerHTML=plantArt(p.seed,p.stage)
+     find('.plant-portrait').innerHTML=plantArt(p.seed,p.stage,room.plots[i].pot)
      find('[data-plant-name]').textContent=p.seed.name
      find('.plant-tag').textContent=p.seed.tag
      find('[data-lore]').textContent=p.seed.lore
      find('[data-zen-source]').textContent='Unlocked by '+p.seed.source
    }
    find('.plant-portrait').dataset.mood=mood(i)
+   find('.plant-portrait').toggleAttribute('data-watered',p.watered)
    find('[data-zen-stage]').textContent=growth[p.stage]+' · '+condition(i)
    find('progress').value=p.stage
    find('[data-funds]').textContent=funds.toLocaleString()
    find('.zen-purse').setAttribute('aria-label',funds+' Skill Coins')
-   const tags={water:can.left+' / '+canSize,feed:'4 coins',music:state.music?(soundEnabled()?'Playing':'Muted'):'Off',bug:'+'+bugXP+' XP'}
+   const tags={water:raining?'Rain-Watered':can.left+' / '+canSize,feed:'4 coins',music:state.music?(soundEnabled()?'Playing':'Muted'):'Off',bug:'+'+bugXP+' XP'}
    for(const tool of tools){
      const b=find('[data-zen="'+tool+'"]')
+     if(tool==='water')b.disabled=raining
      b.setAttribute('aria-pressed',String(tool==='music'?!!state.music:state.tool===tool))
      b.querySelector('small').textContent=tags[tool]
    }
@@ -445,23 +451,21 @@ export function mountGarden(c,host,state){
      const k=+b.dataset.pot
      b.setAttribute('aria-pressed',String(i===k))
      const face=mood(k)
-     if(b.dataset.mood!==face){
-       b.dataset.mood=face
-       b.setAttribute('aria-label',label(k))
-     }
+     b.dataset.mood=face
+     b.toggleAttribute('data-watered',plants[k].watered)
+     b.setAttribute('aria-label',label(k))
      b.classList.toggle('zen-happy',face==='content'||face==='happy')
    }
  }
 
  function paint(i){
-   const {seed,stage,watered}=plants[i],b=plot(i)
+   const {seed,stage}=plants[i],b=plot(i)
    b.dataset.mood=mood(i)
    b.setAttribute('aria-label',label(i))
-   b.innerHTML=plantArt(seed,stage)+(watered?'':'<span class="zen-thirst" aria-hidden="true"></span>')
-   b.parentElement.style.setProperty('--aura',b.firstElementChild.style.getPropertyValue('--bio'))
+   b.innerHTML=plantArt(seed,stage,room.plots[i].pot,true)+'<span class="zen-thirst" aria-hidden="true"></span>'
  }
  function showBed(){
-   plants=plantStatus(j,seeds,day)
+   plants=plantStatus(j,seeds,day,raining)
    can=wateringCan(j,day)
    plants.forEach((_,i)=>paint(i))
    caption()
@@ -513,7 +517,7 @@ export function mountGarden(c,host,state){
  }
  function care(i){
    funds=coinBalance(c)
-   plants=plantStatus(j,seeds,day)
+   plants=plantStatus(j,seeds,day,raining)
    can=wateringCan(j,day)
    choose(i)
    if(!state.tool)return poke(i)
@@ -524,6 +528,7 @@ export function mountGarden(c,host,state){
    }
    const {seed,stage,watered}=plants[i]
    if(state.tool==='water'){
+     if(raining)return notice('Rain-Watered · No drops needed.')
      if(watered)return notice('Already watered. Come back tomorrow or use fertilizer.')
      if(!can.left)return notice('The can is empty. Finish a scheduled knowledge review or return tomorrow.')
      j.set('date.zen-water-'+day+'-'+seed.id,day)
@@ -533,7 +538,7 @@ export function mountGarden(c,host,state){
      j.set('date.zen-feed-'+seed.id+'-'+stage,day)
      funds=coinBalance(c)
    }
-   plants=plantStatus(j,seeds,day)
+   plants=plantStatus(j,seeds,day,raining)
    can=wateringCan(j,day)
    paint(i)
    caption()
@@ -606,9 +611,11 @@ export function mountGarden(c,host,state){
      if(!e.target.closest('.plant-card,.zen-catalog'))inspect(null)
      return
    }
+   weather.read()
    updateDay()
    if(b.dataset.pot!=null)return care(+b.dataset.pot)
    const action=b.dataset.zen
+   if(action==='water'&&raining)return
    if(action==='close'||action==='help'){
      const help=action==='help'&&state.inspect!=='help'
      inspect(help?'help':null)
@@ -632,6 +639,17 @@ export function mountGarden(c,host,state){
      caption();notice(toolTips[state.tool]||inspectTip)
    }
  }
+ const weather=gardenWeather(host,j,(night,rain)=>{
+   if(scope!==j.scope)return
+   terrain.light(night,rain)
+   if(rain&&state.tool==='water')state.tool=null
+   if(plants&&raining===rain)return
+   raining=rain
+   if(!plants)return
+   plants=plantStatus(j,seeds,day,raining)
+   caption()
+   notice(message())
+ })
  showBed()
  inspect(state.inspect)
  notice(message())
@@ -639,6 +657,7 @@ export function mountGarden(c,host,state){
  const timer=setInterval(()=>{
    if(!active())return dispose()
    if(document.hidden||c.dialog.open)return
+   weather.read()
    updateDay()
    if(!coin&&(state.music||bed.querySelector('.zen-happy'))){
      coinTime+=state.music?2:1
@@ -650,6 +669,8 @@ export function mountGarden(c,host,state){
  document.addEventListener('click',speaker)
  function dispose(){
    clearInterval(timer);stopMusic?.();stopMusic=null
+   weather.dispose()
+   terrain.dispose()
    camera.dispose()
    document.removeEventListener('visibilitychange',sound)
    document.removeEventListener('click',speaker)

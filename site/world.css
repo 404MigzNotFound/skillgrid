@@ -397,11 +397,11 @@ body:has(.map-window) .sea>i:not(.ripple){display:none}
 .map-window .offstage *{animation-play-state:paused!important}
 .map-window .out-of-view:not(.awake),.map-window .out-of-view:not(.awake) *{animation-play-state:paused!important}
 
-/* Let the same moving meadow continue underneath the HUD and mobile tabs. */
+/* The garden is a finite model. Keep the surrounding paper clear. */
 body:has(#app[data-view=garden]) .sea{display:none}
 body:has(#app[data-view=garden]) #header{position:relative;z-index:6}
-body:has(#app[data-view=garden]){background:#a6c582;overflow:hidden}
-:root[data-theme=night] body:has(#app[data-view=garden]){background:#335957}
+body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:background-color .55s}
+:root[data-theme=night] body:has(#app[data-view=garden]){background:#1F2A28}
 #app[data-view=garden]{
   width:100vw;max-width:none;height:calc(var(--screen,100dvh) - var(--hud) - var(--safe-top,0px));
   min-height:0;overflow:clip visible;margin:0;padding:0;position:relative;display:block
@@ -410,39 +410,66 @@ body:has(#app[data-view=garden]){background:#a6c582;overflow:hidden}
 .conservatory{
  --edge:#714932;--label:#422f24;--sheet:#F7F3E8;--green:#1D3A3F;
  --lift:calc(var(--dock,0px) + var(--safe-bottom,0px));
- --lawn:#a6c582;--lamp:#ffe5a2;--sky-tint:#ffe8a308;
  color:var(--label);position:relative;isolation:isolate;container-type:size;
  width:100%;height:100%;overflow:visible
 }
-:root[data-theme=night] .conservatory{
- --lawn:#335957;--sheet:#f7eacb;--lamp:#ffed97;
- --lamp-halo:inline;--cast-direction:-1;--sky-tint:#10274755
+:root[data-theme=night] .conservatory{--sheet:#f7eacb}
+.garden-shadow,.clay-terrain,.garden-ground i{position:absolute;pointer-events:none}
+.garden-shadow{left:4%;width:95%;bottom:-1%;filter:blur(21px);transform:translateY(2%) rotate(-1deg)}
+.garden-shadow:after{content:"";position:absolute;inset:0;background:#67442756;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+:root[data-theme=night] .garden-shadow:after{background:#0b1514c2}
+.clay-terrain{display:block;inset:0;width:100%;height:100%;max-width:none}
+.garden-ground i{display:block;translate:-50% -50%}
+.lantern-glow{width:115px;height:115px;background:radial-gradient(#fff9acdb 0%,#ffbf4169 19%,#ff8f101a 54%,transparent 70%);opacity:.36}
+:root[data-theme=night] .lantern-glow{animation:lantern-warmth 1.83s ease-in-out infinite alternate}
+@keyframes lantern-warmth{from{opacity:.8;transform:scale(1.26)}to{opacity:1;transform:scale(1.37)}}
+.garden-firefly{width:5px;height:5px;border-radius:50%;background:#fff9c7;
+ box-shadow:0 0 5px 2px #ffd561,0 0 12px 4px #ffbd33aa,-5px 2px 2px #fff7bc80,-9px 4px 3px #ffcf5588;
+ opacity:0}
+:root[data-theme=night] .garden-firefly,.conservatory[data-climate=flies] .garden-firefly{
+ animation-name:garden-flit;animation-iteration-count:infinite;animation-timing-function:ease-in-out
 }
-.garden-halo{display:var(--lamp-halo,none)}
-.garden-shadow{transform:scaleX(var(--cast-direction,1))}
-.garden-tree,.garden-firefly{position:absolute;pointer-events:none}
-.garden-tree{
- max-width:none;max-height:none;transform-origin:50% 95%;
- animation:meadow-breeze ease-in-out infinite alternate
+@keyframes garden-flit{
+ 0%,100%{transform:translate(-44px,6px);opacity:0}
+ 26%{transform:translate(-17px,-18px);opacity:.97}
+ 48%{transform:translate(16px,-7px) rotate(47deg);opacity:.51}
+ 73%{transform:translate(46px,-39px) rotate(-21deg);opacity:1}
+ 94%{transform:translate(74px,-47px);opacity:0}
 }
-@keyframes meadow-breeze{from{transform:skewX(-1.2deg)}to{transform:skewX(1.85deg)}}
-.garden-firefly{display:none}
-:root[data-theme=night] .garden-tree{filter:brightness(.67) saturate(.8) hue-rotate(18deg)}
-:root[data-theme=night] .garden-firefly{
- display:block;width:4px;height:4px;border-radius:50%;background:#fff7ae;
- box-shadow:0 0 4px 1px #ffd657,0 0 11px 3px #f8e036af;
- animation-name:meadow-flit;animation-iteration-count:infinite;animation-timing-function:ease-in-out
+.basin-ring{width:38px;height:20px;border-radius:50%;border:1.8px solid #e0ffff;opacity:0}
+[data-raining] .basin-ring{animation:basin-drop 2.13s ease-out infinite}
+[data-climate=drizzle] .basin-ring{animation-duration:3.76s}
+@keyframes basin-drop{
+ 0%{transform:scale(.08);opacity:0}
+ 5%{opacity:.9}
+ 57%,100%{transform:scale(1.12);opacity:0}
 }
-@keyframes meadow-flit{
- 0%,100%{transform:translate(-10px,5px);opacity:0}
- 34%{transform:translate(12px,-22px);opacity:.95}
- 61%{transform:translate(33px,-11px);opacity:.32}
- 79%{transform:translate(15px,9px);opacity:.85}
+.zen-rain{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2;opacity:0;transition:opacity .35s}
+[data-raining] .zen-rain{opacity:1}
+[data-climate=drizzle] .zen-rain{opacity:.71}
+[data-raining] .zen-rain:before,[data-raining] .zen-rain:after{
+ content:"";position:absolute;inset:-360px -50px 0;background-image:var(--rain-sheet);
+ transform-origin:50% 0;animation:garden-rain .74s linear infinite;opacity:.72
 }
-:root[data-theme=night] .zen-position:before{
- content:"";position:absolute;inset:3% -10% -8%;
- background:radial-gradient(closest-side,color-mix(in srgb,var(--aura,#a3ffcd) 32%,transparent),transparent)
+[data-raining] .zen-rain:after{background-position:83px 123px;opacity:.39;animation-duration:1.14s}
+[data-climate=drizzle] .zen-rain:before{display:none}
+@keyframes garden-rain{from{transform:skewX(6deg)}to{transform:skewX(6deg) translateY(360px)}}
+.zen-slot .botanical{transition:filter .55s}
+.conservatory .zen-drop:before,.zen-slot:before{
+ content:"";position:absolute;inset:50% auto auto 50%;translate:-50% -50%;
+ width:var(--hit);height:var(--hit)
 }
+.zen-slot:before{top:65%}
+:root[data-theme=night] .zen-slot .botanical{filter:brightness(.84) saturate(.91)}
+:root[data-theme=night] .zen-slot .botanical[data-stage="3"]{filter:drop-shadow(0 -2px 6px #ffcb5375)}
+.botanical .moist-soil{opacity:0;transition:opacity .42s}
+[data-watered] .moist-soil{opacity:1}
+.conservatory [data-watered] .zen-thirst{display:none}
+.zen-tools button[data-zen=water]:disabled{
+ opacity:1;cursor:default;color:#24514d;background:#d4ebdb;
+ border-color:#88aa96;box-shadow:inset 0 2px #f2fff2,0 3px #98b99e,0 5px #53735e
+}
+.zen-tools button[data-zen=water]:disabled small{font-size:clamp(9px,2.45cqw,12px);color:#255e58}
 .conservatory [hidden]{display:none!important}
 .conservatory button{color:inherit;touch-action:manipulation;font-family:inherit;letter-spacing:inherit}
 .conservatory button:focus-visible,.zen-catalog label:focus-within{outline:3px solid #fffbc5;box-shadow:0 0 0 5px #2c5e48}
@@ -474,19 +501,20 @@ body:has(#app[data-view=garden]){background:#a6c582;overflow:hidden}
  clip-path:inset(calc(0px - var(--hud) - var(--safe-top,0px)) 0 calc(0px - var(--lift)));
  -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .zen-viewport:focus-visible{outline:3px solid var(--green);outline-offset:-3px}
-.zen-frame{position:absolute;inset:clamp(47px,7cqh,68px) 2% clamp(112px,16cqh,148px);pointer-events:none}
+.zen-frame{position:absolute;inset:clamp(57px,8cqh,78px) 2% clamp(133px,17cqh,158px);pointer-events:none}
 .zen-bed,.garden-ground{position:absolute;inset:0;transform-origin:0 0;pointer-events:none;max-width:none;max-height:none;overflow:visible}
 .zen-viewport:active{cursor:grabbing}
-.zen-bed{cursor:default}
-/* Animate distant silhouettes as a single composited unit. Tended plants
-   and the inspector keep their independent petals, stems and faces. */
-.crowded .zen-slot[aria-pressed=false]:not(:hover) .botanical g{
- animation:none;filter:none
-}
+.zen-bed{opacity:0;transition:opacity .26s}
+.zen-bed[data-ready]{opacity:1}
+/* Keep the pot anchored. Only the shoot sways on distant specimens. */
+.crowded .zen-slot[aria-pressed=false]:not(:hover) .botanical g{animation:none;filter:none}
 .crowded .zen-slot[aria-pressed=false]:not(:hover) .botanical{
- will-change:transform;animation:bed-sway var(--cycle) var(--phase) ease-in-out infinite alternate
+ transform-origin:50% 73%;will-change:transform;
+ animation:bed-sway var(--cycle) var(--phase) ease-in-out infinite alternate
 }
 .crowded [data-mood=happy][aria-pressed=false]:not(:hover) .botanical{animation-duration:.66s}
+:root[data-theme=night] .crowded .zen-slot[aria-pressed=false] .botanical{filter:none}
+.crowded .zen-slot .zen-thirst{animation:none}
 @keyframes bed-sway{
  from{transform:rotate(-1.45deg) scaleY(.99)}
  to{transform:rotate(1.45deg) scaleY(1.018)}
@@ -496,7 +524,7 @@ body:has(#app[data-view=garden]){background:#a6c582;overflow:hidden}
 .conservatory .zen-slot{padding:0;position:absolute;width:78%;height:77%;bottom:0;left:11%;
  border:0;background:none;box-shadow:none;min-width:0;min-height:0;pointer-events:auto;touch-action:none;
  overflow:visible;cursor:pointer;transition:translate .16s ease-out}
-.zen-slot:is(:focus-visible,:hover,[aria-pressed=true]):after{content:"";position:absolute;left:8%;right:8%;bottom:-5%;height:22%;
+.zen-slot:is(:focus-visible,:hover,[aria-pressed=true]):after{content:"";position:absolute;left:8%;right:8%;bottom:-8%;height:19%;
  border:2px solid #fffad0;border-radius:50%;box-shadow:0 0 0 1px #dc9d3f;z-index:-1}
 .botanical{width:100%;height:auto;max-height:100%;display:block;overflow:visible;pointer-events:none;transform-origin:center 88%}
 .zen-slot .botanical{position:absolute;bottom:0;left:50%;translate:-50%;width:128.205%;height:auto;max-width:none;max-height:none}
@@ -538,9 +566,9 @@ body:has(#app[data-view=garden]){background:#a6c582;overflow:hidden}
 .plant-card progress::-webkit-progress-bar{background:#e1cda8}
 .plant-card progress::-webkit-progress-value{background:#509260}
 @media(hover:hover){
- .zen-tools button:hover:not([aria-pressed=true]),.plant-card button[data-zen=close]:hover{background:#ffe2a7}
+ .zen-tools button:enabled:hover:not([aria-pressed=true]),.plant-card button[data-zen=close]:hover{background:#ffe2a7}
  .zen-tools button:hover svg{transform:translateY(-3px) rotate(-7deg)}
- .zen-viewport:not(:active) .zen-slot:hover{translate:0 -3%;background:none}
+ .zen-viewport:not(:active) .zen-slot:hover{background:none}
 }
 @container (max-width:1120px){
  .zen-camera{bottom:calc(var(--lift) + 137px)}
@@ -571,14 +599,15 @@ body:has(#app[data-view=garden]){background:#a6c582;overflow:hidden}
  .zen-catalog svg,.zen-purse svg{width:17px;height:17px}
  .conservatory .zen-guide{font-size:17px;width:38px;min-height:38px}
  .zen-account{align-items:center}
- .zen-frame{inset:60px 1% 205px}
+ .zen-frame{inset:60px 1% 233px}
+ .zen-dock{bottom:calc(var(--lift) + 14px)}
  .zen-tools{padding:5px 4px 10px;border-radius:18px;gap:4px}
  .zen-tools button{flex-direction:column;text-align:center;font-size:clamp(11px,3.2cqw,14px);gap:2px;line-height:1.1;
   padding:3px 0;min-width:0}
  .zen-tools small{font-size:11px}
  .zen-hint{font-size:12px;padding:4px 8px}
  .zen-tools svg{width:33px;height:33px}
- .zen-camera{bottom:calc(var(--lift) + 153px);left:50%;translate:-50%;padding:0 3px 3px}
+ .zen-camera{bottom:calc(var(--lift) + 179px);left:50%;translate:-50%;padding:0 3px 3px}
  .plant-card{padding:15px 13px}
  .plant-info{gap:9px}
  .plant-card p{font-size:14px}
@@ -640,7 +669,7 @@ body:has(#app[data-view=garden]){background:#a6c582;overflow:hidden}
  #header nav button[data-page] svg{display:none}
  #header nav button[data-page]{font-size:clamp(11px,3.35vw,13px);padding-inline:2px}
 }
-:root[data-quality=low] .conservatory :is(.botanical g,.garden-tree,.garden-firefly){animation:none}
+:root[data-quality=low] .conservatory :is(.botanical g:not(.bot-shoot),.garden-firefly:nth-child(even)){animation:none}
 @media(prefers-reduced-motion:reduce){
  .conservatory *{animation:none!important;transition:none!important}
 }
