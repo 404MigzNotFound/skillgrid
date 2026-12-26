@@ -1351,7 +1351,16 @@ export function mountGarden(c,host,state){
      inspect(null)
      return action==='fit'?camera.reset():camera.zoomBy(action==='in'?1.35:1/1.35)
    }
-   if(action==='coin'||action==='catch')return claim(action==='coin'?'coin':'bug',e)
+   if(action==='coin'){
+     // Touch hit testing can choose the floating coin over its plant.
+     // A bare-handed harvest should show the same plant in either case.
+     if(coin&&!state.tool){
+       choose(coin.i)
+       inspect('plant')
+     }
+     return claim('coin',e)
+   }
+   if(action==='catch')return claim('bug',e)
    if(action==='music'){
      hand.putBack()
      state.music=!state.music
