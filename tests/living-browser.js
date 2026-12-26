@@ -23,9 +23,17 @@ const panel=async name=>{
  await click('[data-g="'+name+'"]')
  await page.waitForSelector('dialog .grove')
 }
+const gardenReady=async()=>{
+ await page.waitForSelector('#app[data-view=garden] .conservatory [data-pot] .botanical')
+ assert.equal(new URL(page.url()).hash,'#/garden')
+ assert.equal(await first('nav [aria-current=page]').getAttribute('data-page'),'garden')
+ assert.equal(await page.locator('dialog[open], [data-piece]').count(),0)
+ assert.equal(await page.locator('.zen-tools [data-zen]').count(),4)
+}
+const openGarden=async()=>{await tab('garden');await gardenReady()}
 const snap=async name=>{if(out)await page.screenshot({path:out+'/'+name+'.png',animations:'disabled'})}
 const fit=async name=>{
- const overflow=await page.evaluate(()=>Array.from(document.querySelectorAll('html,dialog[open],.grove')).filter(el=>el.scrollWidth>el.clientWidth+2).map(el=>[el.tagName,el.scrollWidth,el.clientWidth]))
+ const overflow=await page.evaluate(()=>Array.from(document.querySelectorAll('html,dialog[open],.grove,.zen-tools')).filter(el=>el.scrollWidth>el.clientWidth+2).map(el=>[el.tagName,el.scrollWidth,el.clientWidth]))
  assert.deepEqual(overflow,[],name+' '+JSON.stringify(overflow))
 }
 async function solve(id){
@@ -50,8 +58,6 @@ try{
    if(!rejected)throw Error('Invalid experiment accepted')
   }
   if(query('select name from people where id=2')!=='Bo')throw Error('Bad query model')
-  const {place,starter}=await import('./island.js')
-  if(place(starter,1,3,3,0)||place(starter,1,9,0,0))throw Error('Bad placement')
  })
  if(!process.env.FOG_ONLY){
  await panel('next');await snap('next');await action('place')
@@ -64,13 +70,8 @@ try{
  await page.reload();await page.waitForSelector('.active .island')
  assert.equal((await first('.stats .xp').innerText()).trim(),'0 XP')
  await tab('trophy')
- for(const id of ['island','radar','career','portfolio','bosses']){
+ for(const id of ['radar','career','portfolio','bosses']){
   await panel(id);await fit(id);await snap(id)
-  if(id==='island'){
-   await action('piece',2);await action('move','-1,0');await action('place')
-   await action('undo');await action('redo')
-   assert.equal(await page.locator('[data-piece]').count(),9)
-  }
   if(id==='radar')for(const t of tracks)await action('track',t)
   if(id==='career')for(let i=1;i<8;i++)await page.selectOption('#career',{index:i})
   if(id==='portfolio'){
@@ -79,8 +80,38 @@ try{
   }
   await close()
  }
- await panel('island');assert.equal(await page.locator('[data-piece]').count(),9);await close()
- console.log('PASS placement, career routes, mastery, island undo and collision, portfolio privacy')
+ console.log('PASS placement, career routes, mastery and portfolio privacy')
+ await openGarden()
+ const firstPot='[data-pot="0"]'
+ const mood=()=>first(firstPot).getAttribute('data-mood')
+ const stage=()=>first(firstPot+' .botanical').getAttribute('data-stage')
+ assert.equal(await mood(),'thirsty')
+ assert.equal(await stage(),'0')
+ await click(firstPot)
+ await page.waitForSelector('.plant-card:not([hidden]) .plant-info')
+ assert.match(await first('[data-plant-name]').innerText(),/Starling Pea/)
+ assert.match(await first('[data-zen-source]').innerText(),/Welcome gift/)
+ await click('[data-zen=close]')
+ await click('[data-zen=water]');await click(firstPot)
+ assert.equal(await stage(),'1')
+ assert.equal(await mood(),'content')
+ const remaining=await first('[data-zen=water] small').innerText()
+ await click(firstPot)
+ assert.equal(await first('[data-zen=water] small').innerText(),remaining)
+ assert.equal(await stage(),'1')
+ assert.equal(await page.locator('.care-fx').count(),0,'Respect reduced motion')
+ await click('[data-zen=music]')
+ assert.equal(await mood(),'happy')
+ assert.equal(await first('[data-zen=music]').getAttribute('aria-pressed'),'true')
+ await click('[data-zen=music]')
+ assert.equal(await mood(),'content')
+ await page.reload()
+ await gardenReady()
+ assert.equal(await stage(),'1')
+ assert.equal(await mood(),'content')
+ assert.equal(await first('[data-zen=water] small').innerText(),remaining)
+ await snap('conservatory')
+ console.log('PASS Garden routing, inspector, moods, care limits and persistence')
  await tab('flask')
  for(const t of tracks){
   await click('[data-path='+t+']');await panel('missions')
@@ -203,7 +234,14 @@ try{
   await panel('sandbox');await fit('sandbox '+width);await close()
   await panel('missions');await fit('missions '+width);await close()
   await tab('trophy');await fit('vault '+width)
-  for(const name of ['radar','island','portfolio','career']){await panel(name);await fit(name+' '+width);await close()}
+  for(const name of ['radar','portfolio','career']){await panel(name);await fit(name+' '+width);await close()}
+  await openGarden()
+  await fit('garden '+width)
+  const clipped=await page.locator('.zen-tools button').evaluateAll(buttons=>buttons.some(b=>{
+   const {left,right,top,bottom}=b.getBoundingClientRect()
+   return left<0||right>innerWidth||top<0||bottom>innerHeight||!b.contains(document.elementFromPoint((left+right)/2,(top+bottom)/2))
+  }))
+  assert(!clipped,'Garden tools obscured at '+width)
   if(width===320)await snap('mobile')
  }
  assert.deepEqual(errors,[])
