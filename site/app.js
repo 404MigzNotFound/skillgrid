@@ -107,7 +107,24 @@ function updateSelection(action,focus){
   mountFigure(app.querySelector('.stage'),node)
   return true
 }
-let previousStats
+let previousStats,disposeGarden
+let gardenState={}
+const leafIcon='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true"><path d="M12 21v-7C4 15 3 10 3 7c6 0 9 2 9 7Zm0-2C12 11 11 4 21 3c0 7-2 10-9 10M5 21h14"/></svg>'
+function showGarden(){
+  const host=app.querySelector('.conservatory')
+  if(gardenState.scope!==world.scope)gardenState={scope:world.scope}
+  import('./garden.js').then(({mountGarden})=>{
+    if(!host.isConnected)return
+    disposeGarden=mountGarden({data,j:world,p:view,done,collection,dialog,updateXP(){
+      previousStats=soundAndStats()
+      header.querySelector('.stats').outerHTML=previousStats
+      panel.status()
+    }},host,gardenState)
+  }).catch(error=>{
+    console.error(error)
+    if(host.isConnected)host.innerHTML='<button class="chip" data-page="garden">Retry loading Garden</button>'
+  })
+}
 function render(focus=false,action){
   const animateTabs=prepareTabs(app,screen,path.id,action)
   // Measure the outgoing tab before changing inherited colors. Applying the
@@ -116,12 +133,12 @@ function render(focus=false,action){
   if(changeTheme)atmosphere(path.id)
   app.querySelector('.expanded [data-expand]')?.click()
   if(updateSelection(action,focus)){animateTabs?.();return}
-  const tabs=[['map','map','Map'],['flask','flask','Labs'],['trophy','trophy','Vault']]
+  const tabs=[['map','map','Map'],['flask','flask','Labs'],['trophy','trophy','Vault'],['garden',null,'Garden']]
   const oldBar=header.querySelector('.xp-bar i')?.style.width
   const stats=soundAndStats()
   if(!header.querySelector('.top'))header.innerHTML=`<div class="top">
     <button aria-label="Skillgrid home" class="brand" data-page="map"><img src="./mark.svg" alt="" width="32" height="34">Skillgrid</button>
-    <nav aria-label="Main">${tabs.map(([id,g,t])=>`<button data-page="${id}" ${screen===id?'aria-current="page"':''}>${icon(g,18)}${t}</button>`).join('')}</nav>
+    <nav aria-label="Main">${tabs.map(([id,g,t])=>`<button data-page="${id}" ${screen===id?'aria-current="page"':''}>${g?icon(g,18):leafIcon}${t}</button>`).join('')}</nav>
     <div class="sky-tools">
       <button type="button" data-weather-pill></button>
       <button type="button" data-lighting></button>
@@ -146,10 +163,13 @@ function render(focus=false,action){
   }
   panel.status()
   document.title=tabs.find(t=>t[0]===screen)[2]+' · Skillgrid'
+  disposeGarden?.()
+  disposeGarden=null
+  if(screen!=='garden')gardenState={}
   app.dataset.view=screen
   app.dataset.track=path.id
   app.innerHTML=`${store.available?'':'<p role="status">Storage unavailable. Progress lasts until this tab reloads.</p>'}
-    ${screen==='trophy'?awards():screen==='map'?roadmap():paths()+directory()}`
+    ${screen==='garden'?'<section class="conservatory" aria-label="Garden"></section>':screen==='trophy'?awards():screen==='map'?roadmap():paths()+directory()}`
   // Apply inherited properties only after the old map has detached.
   if(changeTheme)document.documentElement.style.cssText=theme(path)
   const pill=centerTrack()
@@ -162,7 +182,8 @@ function render(focus=false,action){
   wireMap(app,path.id,focus,world)
   if(screen==='map'&&!list)positionMarker(false)
   if(screen==='flask'&&compactLabs.matches)app.querySelector('.lab-book').open=false
-  if(screen!=='trophy')mountFigure(app.querySelector('.stage'),node)
+  if(screen==='garden')showGarden()
+  else if(screen!=='trophy')mountFigure(app.querySelector('.stage'),node)
   animateTabs?.()
 }
 function centerTrack(){
@@ -331,7 +352,7 @@ function detail(){
     </div>
     <div class="garden-bar" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr))">
       <button data-g="next">Recommended next</button><button data-g="daily">Daily challenges</button>
-      <button data-g="phoenix">Project Phoenix</button><button data-g="hq">Garden</button>
+      <button data-g="phoenix">Project Phoenix</button><button data-g="radar">Knowledge Radar</button>
     </div>
   </div>`
 }
@@ -395,7 +416,7 @@ function switchUser(id){
 function phase(active){
   return `<div class="phase">${['Predict','Practice','Apply'].map((l,i)=>`<span class="${active===i?'here':i<active?'past':''}">${active>i?icon('check',15):i+1} ${l}</span>`).join('')}</div>`
 }
-const url=()=>`#/${path.id}${stage?'/'+node.id:screen==='flask'?'/labs':screen==='trophy'?'/badges':''}`
+const url=()=>screen==='garden'?'#/garden':`#/${path.id}${stage?'/'+node.id:screen==='flask'?'/labs':screen==='trophy'?'/badges':''}`
 function route(push=false){
   window.history[push?'pushState':'replaceState']({stage,screen,list,solo:solo?.mode,selected:node.id},'',url())
 }
@@ -406,12 +427,13 @@ function loadRoute(){
   const [,id,part,extra]=window.location.hash.split('/')
   let last
   try{last=localStorage.getItem(TRACK)}catch{}
-  const s=data.paths.find(x=>x.id===(id||last))||data.paths[0]
+  const garden=location.hash==='#/garden'
+  const s=data.paths.find(x=>x.id===(garden?last:id||last))||data.paths[0]
   const found=!extra&&s.id===id&&(s.nodes.find(x=>x.id===part)||pick(s.nodes.filter(x=>x.module===part)))
   const history=window.history.state||{}
   const selected=s.nodes.find(x=>x.id===history.selected)
   select(s,found||selected||current(s))
-  screen=part==='labs'||(found&&history.screen==='flask')?'flask':part==='badges'?'trophy':'map'
+  screen=garden?'garden':part==='labs'||(found&&history.screen==='flask')?'flask':part==='badges'?'trophy':'map'
   list=!!history.list;stage=''
   render()
   if(found&&history.solo)training(found,history.solo,false)
@@ -533,7 +555,7 @@ function finishRun(expired=false){
     <div class="prize">${icon(expired?'timer':'check',38)}</div>
     <h2>${ms?seconds(ms):esc(node.title)}</h2><p>${message}</p>
     ${ms?'<strong class="prize-text">'+combo+'× combo · '+(bonus?'+'+bonus+' XP speed bonus':p.speed[node.id]?'Bonus already earned':'Finish the quest to earn speed XP')+'</strong>':''}
-    ${bonus&&firstSpeed?'<button class="chip" data-g="hq" data-seed="'+speedSeed().id+'">New seed · '+speedSeed().name+'</button>':''}
+    ${bonus&&firstSpeed?'<button class="chip" data-page="garden" data-seed="'+speedSeed().id+'">New seed · '+speedSeed().name+'</button>':''}
     <button class="primary" data-${mode}="${node.id}">Play again</button>
     ${mode==='timed'?`<button class="chip" data-quick="${node.id}">Practice without a timer</button>`:''}
     <button class="chip" data-action="close">Back to ${screen==='map'?'skill tree':'arcade'}</button></div>`)
@@ -726,7 +748,7 @@ function respond(el,key){
     <h2>${review?'Correct!':'+'+node.xp+' XP'}</h2><p>${q.explanation}</p>
     <strong>${review?'Review recorded':'Mastery demonstrated · +3 Skill Coins'}</strong>
     ${refilled?'<small>Garden · Watering can refilled</small>':''}
-    ${newSeeds.length?'<button class="chip" data-g="hq" data-seed="'+newSeeds[0].id+'">New seed · '+esc(newSeeds[0].name)+(newSeeds.length>1?' +'+(newSeeds.length-1):'')+'</button>':''}
+    ${newSeeds.length?'<button class="chip" data-page="garden" data-seed="'+newSeeds[0].id+'">New seed · '+esc(newSeeds[0].name)+(newSeeds.length>1?' +'+(newSeeds.length-1):'')+'</button>':''}
     <small>Knowledge review · ${reviewDate(knowledge.due)}</small>
     <small>Best quiz score · ${view().scores[node.id]} / 2 · Recall · ${knowledge.state}</small>
     <div class="garden-controls"><small>How did it feel?</small>${['Hard','Steady','Easy'].map((x,i)=>'<button data-feel="'+i+'">'+x+'</button>').join('')}</div>
@@ -752,11 +774,24 @@ document.addEventListener('click',e=>{
   if(d.feel!==undefined){
     world.set('confidence.'+node.id,Number(d.feel));el.parentElement.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===el)));return
   }
+  // Accept links from older profile and reward panels as well as the HUD.
+  if(d.page==='garden'||d.g==='hq'||d.g==='island'){
+    const push=screen!=='garden'||!!stage
+    stopRun()
+    dialog.close()
+    dialog.replaceChildren()
+    stage='';building=null;labPassed=casePassed=false
+    if(push||d.seed)gardenState={scope:world.scope,seed:d.seed,inspect:d.seed?'plant':null}
+    screen='garden'
+    render();route(push);window.scrollTo(0,0)
+    header.querySelector('nav [aria-current]').focus({preventScroll:true})
+    return
+  }
   if(d.g||d.weatherPill!==undefined){
     const scope=world.scope
     import('./garden.js').then(({open})=>{
       if(scope!==world.scope)return
-      open(d.g||'settings',{data,j:world,p:view,path,node,modal,dialog,done,current,collection,seed:d.seed,go:(s,n,quick=false,guided=false)=>{
+      open(d.g||'settings',{data,j:world,p:view,path,node,modal,dialog,done,current,collection,go:(s,n,quick=false,guided=false)=>{
         dialog.close();dialog.replaceChildren();screen='map';select(s,n);render('tier');route(true)
         if(n){if(quick)training(n,'quick');else start(n,true,undefined,guided)}
       }})
@@ -902,7 +937,11 @@ document.addEventListener('click',e=>{
 })
 document.addEventListener('keydown',e=>{
   if(e.altKey||e.metaKey||e.ctrlKey||e.defaultPrevented||mapBusy())return
-  if(e.key==='Escape'&&!dialog.open){dismiss();return}
+  if(e.key==='Escape'&&!dialog.open){
+    if(screen==='garden')app.querySelector('.plant-card:not([hidden]) [data-zen=close]')?.click()
+    else dismiss()
+    return
+  }
   if(e.target.closest('.grove'))return
   if(!data||e.target.matches('input,textarea,select,video,[contenteditable]')||studioShortcut(e)||app.querySelector('.expanded,.tier[open]'))return
   const direction={w:'up',a:'left',s:'down',d:'right',arrowup:'up',arrowdown:'down',arrowleft:'left',arrowright:'right'}[e.key.toLowerCase()]
