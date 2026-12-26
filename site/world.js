@@ -422,6 +422,129 @@ effects.textContent=`
 document.head.append(effects)
 
 
+
+// The whole conservatory moves as one layer. Keep the camera out of the save
+// journal and read geometry only when the available screen area changes.
+export function gardenCamera(view,scene,room){
+  const bounds=view.querySelector('.zen-frame')
+  const fingers=new Map(),events=new AbortController()
+  const listen=(name,fn)=>view.addEventListener(name,fn,{signal:events.signal,passive:false})
+  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
+  let w,h,left,top,cx,cy,scale,fit,max,x,y,frame,idle,moved=false
+  function paint(){
+    frame=0
+    scene.style.transform=`translate3d(${x}px,${y}px,0) scale(${scale})`
+  }
+  function request(){
+    const dx=room.width*scale*.5,dy=room.height*scale*.5
+    x=cx-room.width*scale/2+clamp(x+room.width*scale/2-cx,-dx,dx)
+    y=cy-room.height*scale/2+clamp(y+room.height*scale/2-cy,-dy,dy)
+    if(!frame)frame=requestAnimationFrame(paint)
+  }
+  function reset(){
+    scale=fit
+    x=cx-room.width*scale/2
+    y=cy-room.height*scale/2
+    request()
+  }
+  function resize(){
+    const rect=view.getBoundingClientRect()
+    const zoom=scale/fit,px=(cx-x)/scale,py=(cy-y)/scale
+    left=rect.left;top=rect.top
+    w=Math.max(1,bounds.clientWidth);h=Math.max(1,bounds.clientHeight)
+    cx=bounds.offsetLeft+w/2;cy=bounds.offsetTop+h/2
+    fit=Math.min(w/room.width,h/room.height)
+    max=Math.max(fit*2.5,Math.min(2.5,w/162))
+    if(!zoom)return reset()
+    scale=clamp(zoom*fit,fit,max)
+    x=cx-px*scale;y=cy-py*scale
+    request()
+  }
+  function zoomBy(by,u=cx,v=cy){
+    const next=clamp(scale*by,fit,max)
+    x=u+(x-u)*next/scale
+    y=v+(y-v)*next/scale
+    scale=next
+    request()
+  }
+  function focus(i){
+    const p=room.plots[i]
+    scale=clamp(1.12/p.size,scale,max)
+    x=cx-p.x*scale;y=cy-(p.y-60*p.size)*scale
+    request()
+  }
+  function moving(){
+    view.classList.add('panning')
+    clearTimeout(idle)
+    idle=setTimeout(()=>view.classList.remove('panning'),160)
+  }
+  function pair(){
+    const [a,b]=fingers.values()
+    return [(a.x+b.x)/2-left,(a.y+b.y)/2-top,Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))]
+  }
+  listen('pointerdown',e=>{
+    if(e.button!==0||fingers.size>=2)return
+    moved=fingers.size>0
+    fingers.set(e.pointerId,{x:e.clientX,y:e.clientY})
+    const target=e.target.closest('button')||view
+    if(e.isTrusted)target.setPointerCapture(e.pointerId)
+  })
+  function move(e){
+    const p=fingers.get(e.pointerId)
+    if(!p)return
+    const dx=e.clientX-p.x,dy=e.clientY-p.y
+    if((!dx&&!dy)||(!moved&&Math.hypot(dx,dy)<6))return
+    moved=true
+    const from=fingers.size===2&&pair()
+    p.x=e.clientX;p.y=e.clientY
+    if(from){
+      const [u,v,d]=pair()
+      x+=u-from[0];y+=v-from[1]
+      zoomBy(d/from[2],u,v)
+    }else{
+      x+=dx;y+=dy;request()
+    }
+    moving()
+    if(e.cancelable)e.preventDefault()
+  }
+  listen('pointermove',move)
+  listen('pointerup',e=>{move(e);fingers.delete(e.pointerId)})
+  for(const name of ['pointercancel','lostpointercapture'])listen(name,e=>{
+    if(fingers.delete(e.pointerId))moved=true
+  })
+  view.addEventListener('click',e=>{
+    if(moved&&e.detail){e.preventDefault();e.stopPropagation()}
+  },{capture:true,signal:events.signal})
+  listen('wheel',e=>{
+    e.preventDefault()
+    const delta=e.deltaY*(e.deltaMode===1?16:1)
+    zoomBy(Math.exp(-clamp(delta,-200,200)*.0026),e.clientX-left,e.clientY-top)
+    moving()
+  })
+  listen('keydown',e=>{
+    const shifts={ArrowLeft:[60,0],ArrowRight:[-60,0],ArrowUp:[0,60],ArrowDown:[0,-60]}
+    if(e.key==='+'||e.key==='=')zoomBy(1.35)
+    else if(e.key==='-')zoomBy(1/1.35)
+    else if(e.key==='Home'||e.key==='0')reset()
+    else if(Object.hasOwn(shifts,e.key)){
+      const [dx,dy]=shifts[e.key]
+      x+=dx;y+=dy;request()
+    }else return
+    e.preventDefault()
+  })
+  listen('focusin',e=>{
+    const pot=e.target.closest('.zen-position')?.querySelector('[data-pot]')
+    if(pot&&e.target.matches(':focus-visible'))focus(+pot.dataset.pot)
+  })
+  const observer=new ResizeObserver(resize)
+  observer.observe(bounds)
+  resize()
+  return {reset,zoomBy,focus,dispose(){
+    observer.disconnect();events.abort()
+    cancelAnimationFrame(frame);clearTimeout(idle)
+  }}
+}
+
 const careIcons={
   water:'<path fill="#6ebbbb" d="M9 14h18v16H9ZM9 18L1 10l6 15 2 1Z"/><path fill="none" d="M13 14C13 3 24 3 24 14M27 16Q39 14 34 23L27 26"/><path fill="#e5fffd" d="M18 17q-7 9 0 9t0-9Z"/>',
   feed:'<path fill="#c99358" d="M9 4H27L23 11Q37 33 23 32H11Q-1 32 12 11Z"/><path d="M11 10H25" stroke-width="4"/><circle cx="17" cy="22" r="8" fill="#ffefb5"/><path d="M17 27Q8 18 15 19L17 22Q18 16 23 16Q22 23 17 24Z" fill="#6bb664"/>',

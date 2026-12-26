@@ -2,12 +2,12 @@ import {needsContent,withContent} from './catalog.js'
 import {dayNumber} from './core.js'
 import {escapeText as esc} from './widgets.js'
 import {mastery,study,careerMap,careers,nextQuest,reviewDate,markerPreference} from './journey.js'
-import {plantArt,botanicalStyles,glasshouse,workbench,toolIcon,careEffect} from './island-art.js'
+import {plantArt,botanicalStyles,glasshouse,gardenPlan,toolIcon,careEffect} from './island-art.js'
 import {cases,tracks,phoenixProgress,restoreDistrict,defaults} from './cases.js'
 import {missionList,play,bosses,career,paths} from './missions.js'
 import {portfolio} from './portfolio.js'
 import {sandbox} from './free.js'
-import {graphics,setGraphics,careIcon} from './world.js'
+import {graphics,setGraphics,careIcon,gardenCamera} from './world.js'
 import {gardenSeeds} from './vault.js'
 import {campus,raiseBuilding} from './scenery.js'
 import {particles,reduced,soundEnabled,windMusicBox,
@@ -286,7 +286,7 @@ function mission(c){
 
 
 const growth=['Sprout','Bud','Bloom','Radiant Masterwork']
-const toolNames={water:'Water',feed:'Fertilizer',music:'Music Box',bug:'Bug Catcher'}
+const toolNames={water:'Watering Can',feed:'Fertilizer',music:'Music Box',bug:'Bug Net'}
 const toolTips={
  water:'Tap a thirsty plant. Refill daily or with a due review.',
  feed:'Tap a plant to grow one stage for 4 coins.',
@@ -329,7 +329,8 @@ export function mountGarden(c,host,state){
  const seeds=gardenSeeds(c,tracks,phases)
  state.selected=seeds.find(s=>s.id===state.seed)||seeds[0]
  const tools=Object.keys(toolNames)
- host.innerHTML=`${glasshouse()}
+ const room=gardenPlan(seeds.length)
+ host.innerHTML=`
    <div class="glass-sign"><h1>Glass Conservatory</h1></div>
    <div class="zen-catalog">
      <label title="Find a plant">
@@ -342,15 +343,29 @@ export function mountGarden(c,host,state){
      <span class="zen-purse" title="Skill Coins">${careIcon('coin')}<span data-funds></span></span>
      <button class="zen-guide" aria-label="Garden guide" data-zen="help" aria-expanded="false">?</button>
    </div>
-   <div class="zen-bed" aria-label="Potting benches"></div>
-   <button class="zen-arrow" data-zen="prev" aria-label="Previous bench">‹</button>
-   <button class="zen-arrow" data-zen="next" aria-label="Next bench">›</button>
+   <div class="zen-viewport" role="region" aria-label="Garden beds. Drag to pan, pinch or scroll to zoom." tabindex="0">
+     <div class="zen-frame"></div>
+     <div class="zen-bed${seeds.length>8?' crowded':''}" style="width:${room.width}px;height:${room.height}px">
+       ${glasshouse(room)}
+       ${room.plots.map(({x,y,size},i)=>`<div class="zen-position" style="left:${x}px;top:${y}px;width:${118*size}px;--depth:${Math.round(y)}">
+         <button type="button" class="zen-slot" data-pot="${i}"></button>
+       </div>`).join('')}
+     </div>
+   </div>
+   <div class="zen-camera" role="group" aria-label="Garden view">
+     <button type="button" data-zen="out" aria-label="Zoom out">−</button>
+     <button type="button" data-zen="fit" aria-label="Fit all plants" title="Fit all plants">
+       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/><circle cx="12" cy="12" r="3"/></svg>
+     </button>
+     <button type="button" data-zen="in" aria-label="Zoom in">+</button>
+   </div>
    <aside class="plant-card" aria-label="Plant inspector" hidden>
      <button data-zen="close" aria-label="Close inspector">×</button>
      <div class="zen-help" hidden>
        <h2>Garden guide</h2>
        <p>Each achievement grows a different plant. First lessons, capstones and Project Phoenix also earn seeds.</p>
-       <p>Tap a pot to inspect it. Choose Water or Fertilizer, then tap a plant to grow it. Select the tool again to put it away.</p>
+       <p>Drag to pan. Pinch or scroll to zoom. Use the center view button to see all your plants.</p>
+       <p>Tap a pot to inspect it. Choose the Watering Can or Fertilizer and tap a plant to grow it. Select the tool again to put it away.</p>
        <p>Your ${canSize} drops refill daily and after a scheduled review. Watered plants drop coins. The music box doubles the rate for all plants.</p>
        <p>Catch up to two beetles and collect six floating coins each day.</p>
      </div>
@@ -381,8 +396,7 @@ export function mountGarden(c,host,state){
  let day=dayNumber(),plants,can,coin=null,beetle=null,coinTime=0,bugTime=0,stopMusic
  let nextBug=12+Math.random()*8
  let funds=coinBalance(c)
- let capacity=1,columns=1,rows=1
- const pageStart=()=>Math.floor(selected()/capacity)*capacity
+ const camera=gardenCamera(find('.zen-viewport'),bed,room)
  function inspect(mode){
    card.hidden=!mode
    find('.zen-help').hidden=mode!=='help'
@@ -444,47 +458,18 @@ export function mountGarden(c,host,state){
    b.dataset.mood=mood(i)
    b.setAttribute('aria-label',label(i))
    b.innerHTML=plantArt(seed,stage)+(watered?'':'<span class="zen-thirst" aria-hidden="true"></span>')
+   b.parentElement.style.setProperty('--aura',b.firstElementChild.style.getPropertyValue('--bio'))
  }
  function showBed(){
    plants=plantStatus(j,seeds,day)
    can=wateringCan(j,day)
-   const at=pageStart(),visible=plants.slice(at,at+capacity)
-   const count=Math.ceil(visible.length/columns)
-   bed.style.setProperty('--tiers',count)
-   bed.classList.toggle('single',count===1)
-   bed.innerHTML=Array.from({length:count},(_,k)=>{
-     const n=Math.ceil(visible.length/count)
-     const group=visible.slice(k*n,(k+1)*n)
-     const items=group.map((_,i)=>`<div class="zen-position"><button type="button" class="zen-slot" data-pot="${at+k*n+i}"></button></div>`).join('')
-     const spread=Math.max(3,n)
-     return `<div class="zen-tier" style="--depth:${1-(count-k-1)*.065};--slots:${spread}">
-       ${workbench(k,count===1&&visible.length===1)}${items}</div>`
-   }).join('')
-   visible.forEach((_,i)=>paint(at+i))
-   for(const drop of [coin,beetle])if(drop){
-     const b=plot(drop.i)
-     if(b)b.parentNode.append(drop.el)
-     else if(drop===coin)coin=null
-     else beetle=null
-   }
-   for(const arrow of host.querySelectorAll('.zen-arrow'))arrow.hidden=capacity>=seeds.length
+   plants.forEach((_,i)=>paint(i))
    caption()
  }
- function fit(){
-   if(!active()||!bed.isConnected)return
-   const width=bed.clientWidth,height=bed.clientHeight
-   const across=Math.min(7,Math.max(3,Math.floor(width/143)))
-   const tiers=Math.min(3,Math.max(1,Math.floor(height/162)))
-   if(plants&&across===columns&&tiers===rows)return
-   columns=across;rows=tiers;capacity=columns*rows
-   showBed()
- }
  function choose(index){
-   const was=pageStart()
-   state.selected=seeds[(index+seeds.length)%seeds.length]
+   state.selected=seeds[index]
    state.seed=state.selected.id
-   if(was!==pageStart())showBed()
-   else caption()
+   caption()
    notice(message())
  }
  // Play on nested groups, leaving the idle joints and the tap target alone.
@@ -506,12 +491,15 @@ export function mountGarden(c,host,state){
  function poke(i){
    gardenSound('poke')
    inspect('plant')
-   react(plot(i))
-   react(find('.plant-portrait'))
+   if(state.music)burst(i,'music')
+   else{
+     react(plot(i))
+     react(find('.plant-portrait'))
+   }
  }
  function burst(i,tool,growing=false){
    const b=plot(i)
-   gardenSound(tool)
+   if(tool!=='music')gardenSound(tool)
    if(!b||reduced())return
    const parent=b.parentElement
    parent.querySelector('.care-fx')?.remove()
@@ -529,7 +517,11 @@ export function mountGarden(c,host,state){
    can=wateringCan(j,day)
    choose(i)
    if(!state.tool)return poke(i)
-   if(state.tool==='bug')return beetle?.i===i?claim('bug'):notice('No beetle here. Watch for purple wings.')
+   if(state.tool==='bug'){
+     if(beetle?.i===i)return claim('bug')
+     burst(i,'bug')
+     return notice('No beetle here. Watch for purple wings.')
+   }
    const {seed,stage,watered}=plants[i]
    if(state.tool==='water'){
      if(watered)return notice('Already watered. Come back tomorrow or use fertilizer.')
@@ -570,7 +562,7 @@ export function mountGarden(c,host,state){
    const bug=kind==='bug',drop=bug?beetle:coin
    if(!drop)return
    if(bug&&!reduced()){
-     // Retire the target immediately, then let the spray carry the beetle away.
+     // Retire the target immediately while the net carries the beetle away.
      drop.el.disabled=true
      drop.el.removeAttribute('data-zen')
      drop.el.classList.add('pest-pop')
@@ -601,7 +593,7 @@ export function mountGarden(c,host,state){
    coin=beetle=null;coinTime=bugTime=0
    showBed();notice('New day! The watering can is full.')
  }
- picker.onchange=()=>{if(active()){choose(picker.selectedIndex);inspect('plant')}}
+ picker.onchange=()=>{if(active()){choose(picker.selectedIndex);camera.focus(selected());inspect('plant')}}
  function speaker(e){
    if(e.composedPath().some(el=>el.hasAttribute?.('data-sound'))){
      sound();caption();notice(message())
@@ -624,15 +616,15 @@ export function mountGarden(c,host,state){
      return
    }
    if(action==='tend')return care(selected())
-   if(action==='next'||action==='prev'){
+   if(action==='fit'||action==='in'||action==='out'){
      inspect(null)
-     const pages=Math.ceil(seeds.length/capacity)
-     return choose(((pageStart()/capacity+(action==='next'?1:-1)+pages)%pages)*capacity)
+     return action==='fit'?camera.reset():camera.zoomBy(action==='in'?1.35:1/1.35)
    }
    if(action==='coin'||action==='catch')return claim(action==='coin'?'coin':'bug')
    if(action==='music'){
      state.music=!state.music
      sound();caption()
+     if(state.music)burst(selected(),'music')
      notice(state.music?message():'Music box closed. Watered plants stay happy.')
    }else if(tools.includes(action)){
      inspect(null)
@@ -640,12 +632,10 @@ export function mountGarden(c,host,state){
      caption();notice(toolTips[state.tool]||inspectTip)
    }
  }
- fit()
+ showBed()
  inspect(state.inspect)
  notice(message())
  sound()
- const resize=new ResizeObserver(fit)
- resize.observe(bed)
  const timer=setInterval(()=>{
    if(!active())return dispose()
    if(document.hidden||c.dialog.open)return
@@ -660,7 +650,7 @@ export function mountGarden(c,host,state){
  document.addEventListener('click',speaker)
  function dispose(){
    clearInterval(timer);stopMusic?.();stopMusic=null
-   resize.disconnect()
+   camera.dispose()
    document.removeEventListener('visibilitychange',sound)
    document.removeEventListener('click',speaker)
  }

@@ -31,12 +31,14 @@ const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('')
 const mirror=art=>art+'<g transform="scale(-1 1)">'+art+'</g>'
 const radial=(n,art,offset=0)=>repeat(n,i=>at(0,0,art,offset+360*i/n))
 const leaf=(x,y,a,size,color=grass)=>at(x,y,
- path('M0 0C-13-6-14-23 2-35C1-27 21-18 0 0',color)+
- path('M0-2Q-3-16 2-33Q16-18 0-2','#15163539','none')+
- line('M0-1Q-4-15 1-28','#f4ffa28c',1.25)+line('M-8-17Q-7-22-3-26','#efffb883',2),a,size)
+ path('M0 0L-9-9-11-20-6-29 3-36 10-23 10-12Z',color,'#2448326b',.9)+
+ path('M0 0L-1-15 3-36 10-23 10-12Z','#123e5052','none')+
+ path('M-11-20L-6-29 3-36-1-16Z','#fff99c50','none')+
+ line('M0-2L-1-15 2-30M-1-15L-7-20','#f8efadad',1.1),a,size)
 const spear=(x,y,a,size,color)=>at(x,y,path('M0 0Q-7-6-9-15L0-37 8-16Q7-7 0 0',color)+
  path('M0 0V-35L7-16Z','#3618513d','none')+line('M-6-16L-1-32','#fff4d8a5',1.5),a,size)
-const shine=(x,y,r,color)=>dot(x,y,r,color)+dot(x-r*.26,y-r*.34,r*.3,'#fff','none')
+const shine=(x,y,r,color)=>at(x,y,path('M-9-3L-3-9H4L10-2 8 5 2 9-6 7-10 2Z',color)+
+ path('M-8-3L-3-8H3L0-2-6 1Z','#fff9b99c','none')+path('M-6 7L3 2 9-2 8 5 2 9Z','#2b354b47','none'),0,r*.1)
 const light=(x,y,r=4,color=mint)=>motion('light',shine(x,y,r,color),Math.abs(x)*.09)
 const star=(x,y,s=1,color=gold)=>at(x,y,path('M0-10L3-3 9 0 3 3 0 10-3 3-9 0-3-3Z',color,'#fffbcb',1.3),0,s)
 const coin=(x,y)=>shine(x,y,8,gold)+line(`M${x} ${y-4}v8`,'#b76c22',2.6)
@@ -263,17 +265,8 @@ const designs={
 
 // Nine ceramic profiles. Each achievement gets a distinct profile and trim
 // pairing, including separate pots for the six night-blooming rewards.
-const pots=[
- 'M-32-2L-24 19Q-23 29 0 27Q23 29 24 19L32-2Z',
- 'M-27-2Q-41 24-11 22V27H11V22Q41 24 27-2Z',
- 'M-32-2L-32 13-19 25H19L32 13V-2Z',
- 'M-27-2L-34 10-24 17-25 25H25L24 17 34 10 27-2Z',
- 'M-32-2Q-28 18-12 18L-19 26H19L12 18Q28 18 32-2Z',
- 'M-32-2V18L0 28 32 18V-2Z',
- 'M-28-2L-38 12-29 21-16 19-8 27H8L16 19 29 21 38 12 28-2Z',
- 'M-30-2Q-27 15-22 16C-29 29 27 29 22 16Q27 15 30-2Z',
- 'M-32-2Q-28 23-21 24Q0 31 21 24Q28 23 32-2Z'
-]
+// Width of the foot and the chamfer of the top lip by discipline.
+const pots=[[25,14],[21,20],[26,18],[23,13],[19,19],[27,10],[20,9],[22,23],[24,16]]
 const trims=[
  line('M-22 9Q0 27 22 9',cream,3),
  repeat(5,i=>dot(8*i-16,13+3*(i%2),2.3,cream,'none')),
@@ -319,11 +312,9 @@ function expression(mood,shape,skin){
  const eyes=[-1,1].map(side=>{
    const iris=['#398485','#805227','#42713e','#655397','#128279','#a05c35'][mood]
    const brow=['M-6-9Q-2-14 4-11','M-5-9Q-1-13 4-11','M-6-8Q-2-7 5-12','M-6-12Q0-9 5-11','M-5-11Q-1-15 5-12','M-5-9Q1-15 6-10'][mood]
-   const eye=
-    oval(0,.1,6.35,8.35,'#482c34','none')+
-    oval(0,.7,5.95,7.68,'#fffef5','none')+
-    oval(.65,.75,4.95,6.83,iris,'none')+oval(.8,-.27,4.04,5.76,'#1b1c32','none')+
-    line('M-1 6Q2 7 3.5 4.5','#89e8cb',1.1)+oval(-.9,-3,2.04,2.45,'white','none')+dot(3.2,.81,.87,'#fff','none')
+   const eye=oval(0,.3,5.1,6.9,'#fffbea','#393c35',1.1)+
+     oval(.35,.75,4.3,5.75,iris,'none')+oval(.55,.2,3.55,4.85,'#203539','none')+
+     dot(-.8,-2.3,1.45,'#fff8dd','none')
    const flip=art=>`<g transform="scale(${side} 1)">${art}</g>`
    const lid=path('M-6.6 0C-6-13 6-12 6.6 0Q1-1-6.6 0',skin,'none')+
      line('M-6.3 0Q1-1 6.3 0','#402538',1.6)+dot(-1.6,2.4,1.16,'white','none')
@@ -365,56 +356,47 @@ function budFace([shape,mood,hex,angle],stage,profile,trim){
  const mark=trim===6?at(0,-15,star(0,0,.47,gold)):trim===7?mirror(dot(15,-6,2,ice,'none')):motif
  const skin='#'+hex
  const blush=oval(14,5,4.8,2.8,'#ff7b6977','none')+line('M13 5l1-1M16 5l1-1','#ffe5b8aa',1.1)
- return at(0,0,path(heads[shape],skin)+
-   motion('glint',path('M-15-8Q-12-16 -4-15Q-11-12-15-8','#fff9cc99','none'))+
-   layer('bot-charm',mark)+mirror(blush)+at(1,0,expression(mood,shape,skin),-angle*.32,stage===0?1:.92),angle)
-}
-// Turn each local material into a lit volume, with cooler occlusion on
-// the lower right and a thin band of reflected light along the edge.
-function paintSvg(parts,id){
- const defs=new Map()
- const art=parts.replace(/fill="(#[0-9a-f]{6})"/gi,(fill,color)=>{
-   if(!defs.has(color)){
-     const name=id+'-'+color.slice(1)
-     const mix=(target,t)=>'#'+[1,3,5].map(start=>Math.round(parseInt(color.slice(start,start+2),16)*(1-t)+parseInt(target.slice(start,start+2),16)*t).toString(16).padStart(2,'0')).join('')
-     const light=mix('#fff6b0',.56),dark=mix('#190d37',.58)
-     const stops=[light,mix('#ffffd1',.2),color,mix('#351739',.32),dark,mix('#fffaaa',.24)]
-     defs.set(color,{name,svg:`<radialGradient id="${name}" cx=".47" cy=".5" r=".58" fx=".21" fy=".13">
-       ${stops.map((c,i)=>`<stop offset="${[0,.21,.52,.78,.91,1][i]}" stop-color="${c}"/>`).join('')}</radialGradient>`})
-   }
-   return 'fill="url(#'+defs.get(color).name+')"'
- })
- return '<defs>'+Array.from(defs.values(),d=>d.svg).join('')+'</defs>'+art
+ const mask='shoot-'+(++specimen)
+ return at(0,0,path(heads[shape],skin,'#243d397d',1.35)+
+   `<defs><clipPath id="${mask}"><path d="${heads[shape]}"/></clipPath></defs><g clip-path="url(#${mask})">`+
+   path('M-30 2L-16-10 0-15 18-13 24-22-3-29-30-17Z','#fff5a763','none')+
+   path('M-24 7L-11 13 1 15 15 9 20-9 15-20 34-11 30 27-22 26Z','#263e5540','none')+
+   path('M-23 3L-15-9-1-15-9-22-32-17Z','#fff3bd40','none')+
+   mirror(blush)+'</g>'+layer('bot-charm',mark)+
+   at(2.4,1.3,expression(mood,shape,skin),-angle*.32,stage===0?.99:.91),angle)
 }
 let specimen=0
-function planter(id,sid){
+function planter(id){
  const [type,family,tier]=id.split('-'),rare=type==='boss',night=type==='phoenix'
  const profile=night?+family:families.includes(family)?families.indexOf(family):8
  const trim=night?7:rare?6:({first:0,tier:1+Number(tier),master:5})[type]??specials.indexOf(id)
  const band=night?ice:rare?gold:clay[profile]
- const glaze=`<defs><linearGradient id="${sid}-glaze">
-   <stop stop-color="#8f412f"/><stop offset=".13" stop-color="#e9874f"/><stop offset=".3" stop-color="#ffb06b"/>
-   <stop offset=".61" stop-color="#d96a3b"/><stop offset=".92" stop-color="#883c30"/><stop offset="1" stop-color="#c15a34"/>
- </linearGradient></defs>`
- const pot=glaze+
-   oval(4,23,33,6,'#35142b55','none')+oval(0,24,24,4,'#33112066','none')+path(pots[profile],'url(#'+sid+'-glaze)','#743524',1)+
-   path('M-30 1Q0 15 30 1L28 9Q1 21-28 9Z','#45222d66','none')+
-   line('M-24 11l1.8 5','#fff1a990',2.25)+trims[trim]+
-   path('M-35-4V3C-31 15 29 15 35 3V-4Z',band,'#743f30',1)+line('M-32 3Q0 16 32 3','#ffc378',1.5)+
-   oval(0,-4,35,9.6,'#ffc078','#944d30',1.2)+oval(0,-4,30.7,7.3,'#593330','#9b4525',1.3)+
-   line('M-31-6Q-22-11-7-11','#fff1c9',1.8)+
-   repeat(12,i=>oval(-25+i*4.4,-4+Math.sin(i*45)*3.2,2.35,1.27,i%2?'#8d5039':'#bd6b3f','none'))
+ const [foot,cut]=pots[profile]
+ const oct=(radius,y)=>[[-radius,y],[-cut*.48,y-radius*.4],[cut*.48,y-radius*.4],[radius,y],
+    [radius*.77,y+radius*.25],[cut*.63,y+radius*.41],[-cut*.63,y+radius*.41],[-radius*.77,y+radius*.25]]
+ const top=oct(33,-3),base=oct(foot,17)
+ const pot=oval(1,22,foot+5,8,'#3f2e3240','none')+
+   ['#8c4632','#b95d3a','#df8049','#f29f5d','#e58248'].map((color,i)=>{
+     const k=i+3,l=(k+1)%8
+     return polygon([top[k],top[l],base[l],base[k]],color,'#934e392e',.8)
+   }).join('')+
+   at(0,6,trims[trim],0,.76)+
+   slab(oct(37,-8),7,'#ffc483','#de7d48','#ae5437','#9b5231')+
+   rim(oct(37,-5),3,band,band)+
+   polygon(oct(32,-8),'#814732','#ffe5a5',1.45)+
+   polygon(oct(29,-7),'#5b3931')+
+   oval(2,-6,20,8,'#2a252890','none')+
+   repeat(9,i=>oval(-23+i*5.6,-5+Math.sin(i*4)*3.2,1.9,1.08,i%2?'#956148':'#bd8854','none'))
  return {pot,rare,night,profile,trim}
 }
 export function plantArt({id},stage){
- const sid='bud'+(++specimen)
- const {pot,rare,night,profile,trim}=planter(id,sid)
+ const {pot,rare,night,profile,trim}=planter(id)
  const character=night?characters[9][profile]:characters[profile][trim]
  const [,mood,hex,,y]=character
  const leafTone=night?'#659ae5':rare?'#ffa529':['#369f6b','#39bcab','#91ba39','#64c986','#77bf38','#3fbf9a','#8380da','#44bcab','#63b943'][profile]
  const collar=leaf(2,-5,64,.94,leafTone)+leaf(0,-10,42,.83,night?lilac:grass)
- const crownScale=[.61,.78,.96,1][stage]
- const size=[.8,.91,1,1.07][stage]
+ const crownScale=[.69,.83,.97,1][stage]
+ const size=[.79,.88,.94,1][stage]
  const top=[-65,-76,-87,-92][stage]
  const spread=stage===0?.87:stage===1?.94:1
  const blade=stage<2?leaf(0,-4,stage===0?76:42,stage===0?.88:1.02,leafTone):
@@ -422,22 +404,23 @@ export function plantArt({id},stage){
  const leaves=layer('bot-foliage',layer('bot-leaf',blade)+
     `<g transform="scale(-1 1)">${layer('bot-leaf bot-far',blade)}</g>`)
  const bud=stage===1?mirror(path('M4-12Q45-17 28-53Q28-35 4-32Z',leafTone)+line('M19-23Q27-31 28-43','#ecffc177',1.2)):''
- const body=at(0,stage===0?-16:stage===1?-19:y,budFace(character,stage,profile,trim),0,size)
- const crest=at(0,-6,'<g transform="scale('+spread+' 1)">'+designs[id]()+'</g>',0,crownScale)
+ const body=at(0,stage===0?-18:stage===1?-20:y-2,budFace(character,stage,profile,trim),0,size)
+ const crest=at(-2,-7,'<g transform="skewX(-4) scale('+spread+' .98)">'+designs[id]()+'</g>',0,crownScale)
  const jewels=rare||night?at(0,top,at(0,0,crown,0,stage<2?.52:.71)+motion('twinkle',star(-27,15,.68,night?ice:gold)+star(31,23,.55)+star(19,1,.42,ice))):''
  const radiance=stage===3?motion('rays',at(0,-47,radial(14,path('M0-56L3-42 0-30-3-42Z','#ffe091aa','none'))))+
    mirror(leaf(17,-8,55,.93,night?ice:gold)+motion('spark',star(43,-61,.76,night?ice:gold))):''
  const shimmer=stage>=2?motion('glint',star(mood%2?-26:25,-48,.51,'#fffff0')):''
  const stem=layer('bot-stem',layer('bot-fan',layer('bot-flutter',crest+bud+jewels)))
- const shoot=layer('bot-shoot',leaves+stem+layer('bot-face',body)+shimmer)
+ const roots=mirror(leaf(0,2,83,.69,leafTone))
+ const shoot=layer('bot-shoot',leaves+stem+roots+layer('bot-face',body)+shimmer)
  const song=layer('bot-song',at(30,-49,layer('note-a',musicNote))+
    at(-37,-40,layer('note-b',at(0,0,musicNote,-22,.86))))
- const art=layer('bot-pot',pot)+radiance+layer('bot-spring',shoot)+song
+ const art=layer('bot-pot',pot)+radiance+layer('bot-spring',at(0,-3,shoot))+song
  const phase=-((profile*17+trim*31)%49)/11
  const tempo=(2.64+profile*.19+trim*.087).toFixed(3)
  return `<svg class="botanical${night?' nocturne':rare?' gilt':''}" data-stage="${stage}" data-species="${id}"
     viewBox="-59 -115 118 147" aria-hidden="true" style="--cycle:${tempo}s;--phase:${phase}s;--bio:#${hex}" stroke-linejoin="round" stroke-linecap="round">
-   ${paintSvg(art,sid)}</svg>`
+   ${art}</svg>`
 }
 
 // Motion is attached to individual parts, so a beetle, pot or tap target
@@ -496,201 +479,200 @@ export function botanicalStyles(){
   return parts+plantMotion+toolMotion
 }
 
-// The glass wall, brasswork and outside view use a common horizon. Paint
-// is driven by the HUD theme, so changing the light never resets a plant.
-const wash=(id,colors,mode='vertical')=>{
- const radial=mode==='halo',tag=radial?'radialGradient':'linearGradient'
- const axis=radial?'':mode==='vertical'?'x2="0" y2="1"':mode==='across'?'':'x2=".8" y2=".7"'
- return `<${tag} id="gh-${id}" ${axis}>${colors.map((c,i)=>`<stop offset="${i/(colors.length-1)}" stop-color="${c}"/>`).join('')}</${tag}>`
+// A cell projects one unit east or west and half a unit toward the viewer.
+// Opposite pairs keep the terraces centred without reserving any empty pots.
+export function gardenPlan(count){
+  const grid=[],odd=count%2
+  const extent=Math.ceil(Math.sqrt(count)*1.55)
+  for(let row=0;row<=extent;row++)for(let col=-extent;col<=extent;col++){
+    if((row===0&&col<0)||(col+row+odd)%2===0)continue
+    const x=Math.abs(col)
+    grid.push({col,row,distance:Math.max(x,1.55*row,.78*(x+1.24*row))+.01*(row+x)})
+  }
+  const cells=[]
+  for(const {col,row} of grid.sort((a,b)=>a.distance-b.distance)){
+    cells.push([col,row])
+    if(col||row)cells.push([-col,-row])
+    if(cells.length>=count)break
+  }
+  const s=count===1?174:count<=3?139:count<=6?119:106
+  const r=Math.max(...cells.map(([,v])=>v))
+  const size=s/(count<6?89:95)
+  // Move the beds forward as the rear risers get taller.
+  const plots=cells.map(([u,v])=>({x:u*s,y:v*s/2+Math.min(45,19+r*9),z:23+(r-v)*14,size}))
+  const w=Math.round(Math.max(384,...plots.map(p=>Math.abs(p.x)+s+99)))
+  const h=Math.round(Math.max(132,r*s/2+s/2+77))
+  const cut=Math.min(w-99,h*2-40,Math.floor(Math.min(...plots.map(p=>
+    w+2*h-Math.abs(p.x)-Math.abs(2*(p.y-p.z))-s-92))))
+  const roof=Math.max(192,119+28*r)
+  const origin=h+roof+16
+  return {width:w*2+82,height:h+origin+104,w,h,cut,s,roof,
+    plots:plots.map(p=>({...p,x:p.x+w+41,y:p.y+origin-p.z}))}
 }
-const stain=id=>'url(#gh-'+id+')'
-const slab=(x,y,w,h,fill,r=0)=>box(x,y,w,h,fill,r)
-const iron=stain('iron'),timber=stain('timber'),brass=stain('brass')
-const use=(id,x,y,s=1,a=0)=>at(x,y,`<use href="#gh-${id}"/>`,a,s)
-const spray=(n,offset=0)=>repeat(n,i=>use('blade',Math.sin(i*6)*9,i%2*10,.55+(i*7%11)*.066,(i*143+offset)%165-82))
-function trailing(){
- const strand=repeat(3,k=>at(37*k-35,0,line('M0-3C-29 39 18 40 2 68Q-13 97 3 110','#43602f',3)+
-   repeat(7,i=>use('ivy',-4+Math.cos(i)*6,13*i,.65-i*.04,(i%2?-1:1)*(39+i*5))),k*7-6,k===1?.67:1))
- return `<g id="gh-basket">
-    ${line('M0-212V-96L-48 2M0-96L48 2M0-96V0','#463e2b',4)+line('M-1-212V-96L-49 2M-1-96L47 1','#e4c587',1.6)}
-    ${oval(0,-97,6,9,brass,'#6e471f')+path('M-48-4Q-42 54 0 48Q43 49 48-4',brass,'#804824',2.7)}
-    ${slab(-51,-6,102,13,timber,5)+line('M-44 5Q0 13 44 5M-37 22Q0 30 37 22','#fbe2a6',3)+spray(11)}
-    ${strand+at(-9,-2,flower(0,0,5,cream),0,.67)+at(23,6,flower(0,0,5,gold),0,.56)}
- </g>`
+const polygon=(pts,color,edge='none',weight=1)=>path('M'+pts.map(p=>p.join(' ')).join('L')+'Z',color,edge,weight)
+const shifted=(pts,dy,dx=0)=>pts.map(([x,y])=>[x+dx,y+dy])
+const rim=(pts,depth,left,right)=>pts.map(([x,y],i)=>{
+ const [u,v]=pts[(i+1)%pts.length]
+ if(u>=x)return ''
+ return polygon([[x,y-1],[x,y+depth],[u,v+depth],[u,v-1]],v>y?right:left)
+}).join('')
+const diamond=(x,y,r)=>[[x,y-r/2],[x+r,y],[x,y+r/2],[x-r,y]]
+const slab=(points,d,top,left,right,edge='none')=>rim(points,d,left,right)+polygon(points,top,edge,1.3)
+const jewel=path('M0-9L5-1 0 9-5-1Z','#ffda78','#775530',1)+path('M0-7V5L4-1Z','#d08a3c','none')
+const finial=oval(0,0,11,5,'#28564c')+oval(0,-3,11,5,'#efaa54')+oval(0,-5,9,4,'#ffdd91')+
+ path('M-6-6L0-23 6-6 0-3Z','#d37e37')+path('M-6-6L0-23V-3Z','#ffe097','none')
+function lantern(){
+ return line('M0-4V9','#234c46',4)+path('M-9 10H9L6 30H-6Z','var(--lamp)','#244e49',2)+
+   path('M-11 11L0 2 11 11Z','#356858')+path('M-11 11L0 2V11Z','#649779')+
+   line('M-3 11V28M-7 28H7','#9b6936',2)+dot(0,31,2.5,gold)+
+   layer('night-glass',dot(0,20,53,'url(#gh-lamp)','none'))
 }
-function fittings(){
- return `<defs>
-  ${careFinishes()}
-  ${wash('sky',['var(--azure)','var(--haze)','var(--horizon)'])}
-  ${wash('sea',['var(--sea-top)','var(--sea-mid)','var(--sea-base)'])}
-  ${wash('iron',['#1c4542','#458476','#8ab799','#376b60','#224a45'],'across')}
-  ${wash('timber',['#613322','#b75d33','#874022','#da8541','#6a331f'],'across')}
-  ${wash('plank',['#723e29','#af6335','#a5562e','#8c472e'],'across')}
-  ${wash('brass',['#6f4325','#edb155','#fff3b0','#c28c41','#734721'],'across')}
-  ${wash('wood',['#ffcb78','#e69a54','#b86035','#894424'])}
-  ${wash('bench',['#df9951','#ffd286','#f9b965','#e39851'])}
-  ${wash('grain',['#a95d2e','#ef994f','#bc6132','#814124'])}
-  ${wash('floor',['#357267','#6c9a83','#b1b47b','#7aa282'])}
-  ${wash('fern',['#c7e662','#76b535','#26804c','#195148'],'angle')}
-  ${wash('bush',['#88c956','#44954b','#116450','#0d403c'],'angle')}
-  ${wash('luster',['#ffffd9','#fff38bd9','#ffcb635c','#ffb44500'],'halo')}
-  ${wash('shade',['#031d2900','#03303503','#06312d6e'],'halo')}
-  ${wash('sun',['#fffef5','#fff7b988','#fff69300'],'halo')}
-  ${wash('ray',['#fffcdabf','#fff9bb77','#ffdc7a00'])}
-  ${wash('glass',['#d6fff835','#d9f4d908','#d5fffe2d'],'angle')}
-  <g id="gh-blade">
-    ${path('M0 0C-27-13-29-61 6-87C10-68 38-22 0 0',stain('fern'),'#0639344a',1.2)+
-      path('M1 0Q-7-34 6-83Q34-32 1 0',stain('bush'),'none')+
-      line('M0-1Q-6-43 6-79M-1-22L-13-41M0-44L13-60','#e4ff997c',1.8)}
-  </g>
-  <g id="gh-ivy">${path('M0 0Q-41-8-26 22L0 46Q4 31 24 24Q36-6 0 0',stain('fern'),'#295638',1)+line('M0 1V37M0 23L16 11M0 17L-15 6','#b4d460',2)}</g>
-  ${trailing()}
-  <g id="gh-lamp">
-    <g opacity="var(--lit)">${dot(0,2,134,stain('luster'),'none')}</g>
-    ${line('M0-240V-61','#3d4436',5)+line('M-1-240V-61','#f8d47d',1.5)+oval(0,-55,8,13,'none','#865431',5)}
-    ${path('M-27-24H27L21 27H-21Z','var(--bulb)','#664627',4)+
-      path('M-26-22H-13L-9 27H-20Z','#cf8a3f75','none')+
-      path('M-34-23L-10-43V-49H10V-43L34-23V-18H-34Z',brass)+
-      line('M-12-17L-9 28M12-17L9 28','#7b552b',3)+slab(-27,24,54,8,brass,4)+oval(0,32,9,7,brass)}
-    <g opacity="var(--lit)">${dot(0,3,33,stain('luster'),'none')+oval(0,4,7,16,'#fffad2','none')}</g>
-  </g>
-  <g id="gh-pane">
-    ${slab(-8,-12,16,583,iron,3)+line('M-7 0V575','#f4e89f88',2)+slab(-13,151,26,8,brass,3)+slab(-13,483,26,8,brass,3)}
-  </g>
-  <g id="gh-lock">
-    ${dot(0,0,16,'#143f3e')+dot(0,0,13,brass)+dot(0,0,8,'#4e674c')+path('M0-8L6 0 0 8 -6 0Z','#ffd988')}
-  </g>
-  <g id="gh-tool">
-    ${line('M0 0V-81','#5d3822',10)+line('M0 0V-81',brass,5)+slab(-8,-95,16,47,timber,8)+slab(-9,-60,18,8,brass,2)+path('M-17 3Q0-18 17 3Q16 32 0 48Q-15 38-17 3','#7cacab')+line('M0 1V37','#fff4bb',2)}
-  </g>
-  <g id="gh-rack">
-    ${line('M0 0V-95','#5a3825',11)+line('M-2 0V-96','#cd843d',6)+slab(-8,-45,16,9,brass,2)+line('M-20-116V-96H20V-116M0-115V-95','#354c42',8)+line('M-21-116V-96H19V-116M-1-115V-95','#a4c6bd',4)}
-  </g>
-  <g id="gh-jar">${oval(0,2,46,10,'#351e2588','none')+
-    path('M-40-60L-29-2Q0 8 29-2L40-60Z',timber)+slab(-44,-68,88,16,stain('wood'),5)+
-    oval(0,-67,43,6,'#ed994d')+oval(0,-67,36,5,'#52322b')+
-    line('M-32-45Q0-37 32-45M-29-16Q0-11 29-16','#ffd584',2.5)}</g>
-  <g id="gh-tuft">${use('jar',0,0)+at(0,-65,spray(8))}</g>
-  <g id="gh-kit">${use('jar',0,0)+use('rack',-12,-60,.88,-19)+use('tool',3,-76,1,24)+slab(-42,-66,84,12,stain('wood'),4)+use('ivy',-20,-56,.77,18)}</g>
-  <g id="gh-can">${oval(0,0,75,13,'#3c1e2a77','none')+line('M36-68C96-102 92-23 33-28M-20-74C-29-151 38-142 29-78','#276454',13)+
-   line('M37-70C96-102 92-23 33-30M-21-76C-29-152 36-143 27-80','#8fc79a',4)+
-   path('M-28-41L-91-83L-44-13H-25Z',iron)+line('M-36-44L-83-78','#b4daba',3)+at(-90,-82,oval(0,0,9,18,brass),44)+
-   path('M-41-83H41L45-7Q0 6-45-7Z',iron)+oval(0,-82,41,7,'#174b48','#96cdad',3)+
-   line('M-42-72Q0-62 42-72M-43-16Q0-7 43-16','#ffda85',4)+use('lock',1,-42,1.32)}</g>
-  <g id="gh-palm">${line('M0 5Q-8-53 10-89','#774e30',8)+repeat(7,i=>at(9,-85,path('M0 0Q10-37 53-23L37-18 29-20 32-15 20-14Z','#33775a','none'),i*45-111,.81))}</g>
-  <g id="gh-cloud">${path('M-120 0Q-109-22-77-17Q-53-52-16-37C-5-93 98-70 85-23Q111-25 130 0Z','var(--clouds)','none')}</g>
- </defs>`
+function post(x,y,height){
+ const col=diamond(x,y-height,10),foot=diamond(x,y-26,16)
+ return slab(col,height,'#b9d89c','#5b9172','#275752')+
+   line(`M${x-5} ${y-29}v${-height+39}`,'#c3d5a8',1.4)+
+   slab(foot,26,'#eeb378','#c67650','#a2553c')+
+   slab(diamond(x,y-29,18),6,'#ffe3a1','#e2a460','#c5864b')+
+   at(x,y-height,finial)
 }
-function coast(){
- const island=`<g id="gh-coast">
-   ${oval(0,0,161,14,'#ecffbd70','none')+oval(0,-5,148,10,'#ddcd8b','none')+
-   path('M-132-7L-89-49 -68-45 -45-115 -10-124 13-70 27-73 84-24 110-19 127-7Z','#547f76','none')+
-   path('M-89-48L-61-34 -46-115 -3-124 4-95 -29-96 -37-67 -24-63 -41-28 -67-20Z','#84ae70','none')+
-   repeat(13,i=>oval(i*18-115,-16,18,9+i*43%28,i%2?'#528e61':'#6aa651','none'))+
-   use('palm',79,-12,.8,16)+use('palm',100,-11,.49,-4)+use('palm',-67,-20,.5,-20)}
-   ${at(-23,-112,path('M-8 1L-5-28H5L9 1','#fffac7','none')+slab(-6,-32,12,7,'#ffd259')+path('M-10-32L0-40 10-32Z','#b95a37','none'))}
- </g>`
- return `${slab(0,0,1440,343,stain('sky'))}
-   <g class="after-dark">${repeat(85,i=>dot(i*89%1440,i*53%300,.9+i%2,'#fffbc9','none'))}</g>
-   ${dot(467,186,255,stain('sun'),'none')+dot(467,186,52,'var(--sun)','none')+
-   use('cloud',150,210,1.8)+use('cloud',1030,180,1.15)+use('cloud',640,265,.82)+use('cloud',1330,296,1.9)+
-   path('M0 321L150 235 267 310 420 273 451 287 504 256 575 300 627 282 728 317 849 269 886 287 948 247 1088 289 1174 250 1440 307V351H0Z','var(--hills)','none')}
-   ${slab(0,330,1440,300,stain('sea'))}
-   <g class="outlook"><defs>${island}</defs>
-   ${use('coast',210,405,1.07)+use('coast',584,357,.44)+use('coast',986,377,.83)+use('coast',1343,393,.69)}
-   </g>
-   ${repeat(96,i=>slab(i*691%1440,338+(i*85%193),7+i%6*8,1+i%3,'#f2ffdb58',3))+
-    repeat(28,i=>slab(400+(i*157%136),338+i*6,18+i%6*9,3,'#fffabe8c',3))}
-   ${at(685,397,path('M-21 0H24L13 9H-12Z','#9c4c22','none')+path('M-15-4L-2-39V-4ZM2-4V-31L18-4Z','#fff2ce','none'))}
-   ${repeat(5,i=>at(724+i*36,181+(i*37%52),line('M-13-6Q-5-7 0 0Q3-10 13-9','var(--gulls)',3),i*17%20,.5+i%3*.24))}
- `
+function panes(length,height,side){
+ const count=Math.max(1,Math.round(length/92)),a=length/count
+ const wall=box(0,-height,length,height,'var(--glass)',0)+
+   box(0,-height,length,6,'#345e4d',0)+box(0,-height-4,length,5,'#9ebc87',0)+
+   box(0,-38,length,38,side>0?'#bf7750':'#ae5f43',0)+
+   box(0,-42,length,6,'#efbb78',0)+box(0,-47,length,6,'#387563',0)+
+   box(0,-68,length,3,'#508678',0)
+ return wall+repeat(count,i=>at(i*a,0,
+   path(`M4 -48V${13-height}H${a*.57}L${a*.23} -48Z`,'#fbfff31f','none')+
+   path(`M${a*.42} -49L${a*.81} ${15-height}h8L${a*.51} -49Z`,'#ecffff42','none')+
+   line(`M2 -47V${8-height}M${a/2} -47V${12-height}`,'#417364',3)+
+   line(`M4 -51V${52-height}Q4 ${17-height} ${a/2} ${9-height}Q${a-2} ${17-height} ${a-2} ${52-height}V-51`,'#35645a',4)+
+   line(`M6 ${54-height}Q6 ${20-height} ${a/2-1} ${12-height}`,'#f6efb0',1.6)+
+   at(a/2,-67,jewel,0,.69)+
+   box(0,-34,a*.96,14,side>0?'#e59c66':'#c47b55',0)+
+   box(a*.27,-18,a*.68,14,'#ffcf9638',0)+
+   (i?box(-4,-height,7,height-3,'#356657',0)+box(-4,-height,2,height-5,'#90b482',0):'')
+ ))
 }
-
-function vine(length,phase){
- return repeat(length,i=>{
-   const y=i*26+5,x=22*Math.sin(i*.7+phase)
-   return use('ivy',x,y,i%3===0?1:.74,i%2?45:-40)+
-     (i%4===2?at(x+8,y,flower(0,0,6,phase?cream:'#ff8055'),0,.8):'')
+function pavilion(w,h,cut,rise){
+ const middle=w-cut,y=-h,high=rise-49
+ const arch=path('M-72 0V-82A72 72 0 0 1 72-82V0Z','var(--glass)','#234e42',9)+
+   line('M-67-12V-81A67 67 0 0 1 67-81V-12','#e7b965',4)+
+   repeat(9,i=>at(0,-82,line('M0 0V-66','#396e60',3),i*20-80))+
+   line('M-64-82H64M0-81V0M-37-80V0M37-80V0','#345f53',6)+
+   dot(0,-80,33,'#305b4a','#e5a853')+dot(0,-80,29,'#3e7762','#ffe7a0')+
+   path('M0-65Q-28-68-23-88Q-2-89 0-65M1-65Q-3-96 20-100Q25-74 1-65','#f6cf71','none')+
+   line('M0-60V-67L14-91M-1-66L-16-81','#fff2b4',2.6)+at(0,-156,finial,0,.75)
+ const center=at(0,y,at(-middle,0,panes(2*middle,high,-1))+
+   at(0,0,arch,0,(rise-26)/156))
+ return center+[-1,1].map(side=>{
+   const span=2*h-cut
+   return `<g transform="matrix(${side} .5 0 1 ${side*middle} ${y})">${panes(cut,high,side)}</g>`+
+     at(side*w,y+cut/2,box(-4,-high,8,high,'#346958'))+
+     post(side*middle,y,high+8)+post(side*w,y+cut/2,high+8)+
+     at(side*(middle+22),y+11-high+4,lantern())+
+     // Return the side glazing in steps, leaving the near wall open.
+     repeat(3,i=>{
+       const base=y+cut/2+i*span/3,l=span/3,t=high*(3-i)/4
+       return at(side*w-7,base,box(0,-t,14,l+t,'#397260',0)+box(0,-t,5,l+t,'#83a588',0))+
+        slab(diamond(side*w,base+l-t,13),t,'#f6c37a','#668779','#385e52')
+     })
+ }).join('')
+}
+function terrace({x,y,z,size},s){
+ const d=s-8
+ const points=diamond(x,y,d)
+ return layer('sun-glass',polygon(shifted(points,z+3,11),'#3451413d'))+
+   layer('night-glass',polygon(shifted(points,z+4,-10),'#26334961'))+
+   slab(shifted(points,7),z-5,'#a85437','#cc784a','#994e36')+
+   slab(points,9,'#f4c989','#e9995b','#bb653f','#955034')+
+   polygon(diamond(x,y,d-7),'#fff2c1')+polygon(diamond(x,y,d-11),'#82aa74')+
+   polygon(diamond(x,y,d-15),'#b8cb84')+
+   line(`M${x-d+17} ${y}l${d-17} ${(d-17)/2} ${d-17} ${-(d-17)/2}`,'#dfe09e',2)+
+   at(x,y+d/2+6,jewel,0,.56)+
+   at(x,y,layer('sun-glass',polygon([[-16,-4],[20,-16],[44,-15],[59,-7],[50,2],[15,9]],'#34534042'))+
+    layer('night-glass',polygon([[14,1],[2,-9],[-38,-11],[-54,-4],[-38,7],[-13,8]],'#213c5554'))+
+    oval(0,0,34,11,'#29463645','none')+oval(0,0,28,9,'#342d274c','none'),0,size)
+}
+function hedge(length){
+ const n=Math.max(3,Math.round(length/26))
+ return repeat(n,i=>{
+   const t=(i+.5)*length/n
+   const blades=repeat(5,k=>at(0,0,spear(0,0,0,.61+(i+k)%4*.115,
+      ['#376e4d','#69a451','#a4c953','#4a9054','#87b846'][(i+k)%5]),k*36-72))
+   return at(t,t/2,oval(4,1,23,8,'#294b3447','none')+at(0,0,blades,(i%3-1)*13,.82+i%4*.075)+
+     (i%3===1?flower(-4,-14,5,'#ffe7ab',.48):i%3===0?flower(4,-10,5,'#f18654',.36):''))
  })
 }
-function frame(){
- const casement=`<g>
-   ${path('M0 167L180 254V538L0 524Z',stain('glass'),'#163e3b',23)+
-     line('M0 167L180 254V538L0 524','#659780',15)+line('M0 161L186 250V542L0 532','#ecd695',3)+
-     path('M17 196L155 265 15 453ZM164 335L162 401 92 503 48 507Z','#fcffff33','none')+
-     line('M4 343L178 392','#38614f',11)+line('M189 401L189 433 169 429',brass,7)+
-     line('M170 535L302 481','#513d2b',6)+use('lock',173,533,.71)}
-   </g>`
- const half=slab(-5,480,745,194,'#3c5946')+slab(0,485,740,18,stain('wood'))+
-   repeat(12,i=>slab(i*62,506,61,160,stain("plank"),2)+line(`M${i*62+13} 506q11 26 1 59m18-59q-8 36 8 59`,"#401d1548",2))+
-   line('M0 575H723','#572f26',19)+line('M0 565H723','#ffbc64',4)+
-   use('pane',296,0)+use('pane',502,0,.99)+
-   line('M0 340H720','#264f49',12)+line('M0 337H720','#b2c992',2.6)+
-   path('M0 0H148L296 166 0 178Z','#a2e2c355','none')+
-   path('M325 0H490L720 115V0Z','#e0faff45','none')+
-   path('M309 184H412L310 299ZM518 187H623L519 328ZM516 352H555L515 405Z','#fdffe328','none')+
-   line('M-50 24L295 170H720M0 250L292 170L144-5M505 170L431-60','#193d39',26)+
-   line('M-50 24L295 170H720M0 250L292 170L144-5M505 170L431-60','#628b6d',17)+
-   line('M-50 16L295 163H720M0 241L289 164L144-12M505 161L436-63','#c2c68a',4)+
-   path('M-28 661L72 538V315Q187-40 724-56V-98H0Z','#173e3d77','none')+
-   line('M81 571V287C170 31 456-17 726-20','#183c36',41)+
-   line('M81 571V287C170 31 456-17 726-20',iron,28)+
-   line('M94 571V287C180 36 456-5 726-8','#ecd283',4)+
-   line('M296 380Q308 175 492 177M308 292Q356 177 388 227Q408 251 376 261Q350 264 366 244','#426f5d',8)+
-   use('lock',296,170,1.15)+use('lock',502,170,.72)+casement+
-   line('M-6 112L83 294M65 170Q54 247 140 261','#254d45',12)+
-   use('lock',80,294,.95)+use('basket',215,163,1.12)+use('lamp',402,191,.92)
- const shelf=slab(-8,526,390,22,stain('wood'),3)+slab(10,548,24,125,timber)+slab(316,548,26,125,timber)+
-    use('tuft',72,527,1.45)+use('tuft',173,529,.85)+use('jar',258,530,1.04)+
-    use('jar',258,509,.99)+use('kit',343,527,.75)
- return `<g class="structure">
-   ${slab(0,614,1440,236,stain('floor'))+
-     repeat(17,i=>line('M'+index(i,86)+' 612L'+index(i,236)+' 850','#28534c5c',4))+
-     repeat(5,i=>line('M0 '+(628+i*i*13)+'H1440','#ffdb9255',3))}
-   ${half}<g transform="translate(1440 0) scale(-1 1)">${half}</g>
-   ${use('pane',720,0)+use('lock',720,170)+shelf}
-   <g transform="translate(1440 0) scale(-1 1)">${shelf}</g>
-   ${at(90,113,vine(10,1),4,1.22)+at(1336,22,vine(14,0),-4,1.21)}
-   ${at(40,-5,spray(11,18),140,1.96)+at(1358,-12,spray(14,64),208,1.94)}
-   ${at(57,794,spray(14),-29,2.9)+at(1390,814,spray(14,26),18,3.2)}
-   ${at(96,880,spray(12,51),-22,2.3)+at(1360,899,spray(12),12,2.7)}
-   ${at(113,491,vine(7,0))+at(1352,477,vine(7,1))}
-   ${use('tuft',285,809,1.16)+use('tuft',1195,822,1.43)}
-   </g>`
- function index(i,step){return 720+(i-8)*step}
+function landing(w,h,cut){
+ const mid=w-cut
+ const front=[[-mid,h],[mid,h],[mid-16,h+14],[-mid+16,h+14]]
+ const steps=repeat(4,i=>slab(shifted(front.map(([x,y])=>[x*78/mid,y]),i*19),9,'#ffdc94','#da975b','#9b5736')+
+    line(`M-68 ${h+i*19+2}h136`,'#fff0b6',2)+
+    line(`M${i%2?24:-24} ${h+i*19+1}v12`,'#d89352',1.1))
+ const rails=[-1,1].map(side=>{
+   const start=side*mid
+   const border=`<g transform="translate(${start} ${h-16}) scale(${side} 1)">`+
+    `<g transform="matrix(1 -.5 0 1 0 0)">`+
+    box(0,-11,cut,26,side>0?'#96513b':'#d07e4f',0)+
+    box(0,-12,cut,4,'#ffe1a2',0)+box(0,-3,cut,2,'#eaaa64',0)+'</g>'+
+    '</g>'
+   return border+`<g transform="translate(${start} ${h-22}) scale(${side} 1)">`+
+     repeat(2,i=>at(0,-i*4,line(`M0 0L${cut} ${-cut/2}`,i?'#fed490':'#894733',6)))+
+     repeat(Math.max(1,Math.floor(cut/60)),i=>{
+       const t=i*cut/Math.max(1,Math.floor(cut/60))
+       return at(t,-t/2,box(0,-1,2,19,'#f7c384',0))
+     })+'</g>'+post(start,h,43)+at(start,h-41,lantern(),0,.9)
+ }).join('')
+ return rails+steps
 }
-export function glasshouse(){
- return `<div class="glass-view" aria-hidden="true">
-  <svg class="glass-wall" viewBox="0 0 1440 850" preserveAspectRatio="none">
-    ${fittings()+coast()+frame()}
-    <g class="daylight">
-    ${path('M139 0H358L1053 810H609Z M413 0H480L1303 850H1112Z M0 123L0 279 393 844H663Z',stain('ray'),'none')+
-      dot(75,34,581,stain('sun'),'none')}
-    </g>
-    ${slab(0,0,1440,850,stain('shade'))}
-  </svg>
-  <div class="glass-air">${repeat(26,i=>`<i style="left:${1+i*29%97}%;top:${6+i*79%80}%;animation-delay:-${i*1.37}s;animation-duration:${5+i%8}s"></i>`)}</div>
- </div>`
-}
-export function workbench(k,solo){
- const nail=x=>dot(x,93,4,'#5b3020','none')+dot(x-1,92,2,'#fad58b','none')
- return `<svg class="zen-shelf" viewBox="0 0 1000 140" preserveAspectRatio="none" aria-hidden="true">
-   ${slab(43,63,42,540,timber,3)+slab(914,63,42,540,timber,3)+
-   path('M49 101L91 135 156 98M955 101L911 135 844 98','#7a4227','none')+
-   slab(6,48,988,61,'#5f3625',9)+slab(8,54,984,50,stain('grain'),7)+
-   path('M8 65L61 0H939L992 65Q996 73 985 75H16Q5 75 8 65',stain('bench'),'#964728',3)+
-   line('M14 72H986M48 23H953M28 46H972','#ffdf9d',3)+
-   line('M46 20H952M28 44H972M11 79H990','#80422088',3)+
-   repeat(39,i=>line(`M${58+(i*79+k*112)%799} ${7+(i*37%56)}q21 ${i%2?-6:4} ${33+i%5*15} 0`,i%2?'#8b361932':'#fff2a259',1.8))+
-   line('M97 91C217 75 250 113 426 88S730 104 919 91','#70382066',2)+
-   oval(261,93,23,5,'none','#80422377',2)+oval(271,93,10,2,'#81422488','none')+
-   nail(39)+nail(72)+nail(928)+nail(961)}
-  </svg>
-  ${solo?`<svg class="shelf-supplies" viewBox="0 0 900 230" aria-hidden="true">${use('kit',116,214,1.11)+use('can',798,222,1.33)}</svg>`:''}`
+export function glasshouse(plan){
+ const {w,h,cut,s,plots,width,height,roof}=plan,ox=w+41,oy=h+roof+16
+ const hull=(m=0)=>[
+  [cut-w,-h+m],[w-cut,-h+m],[w-m,cut/2-h],[w-m,h-cut/2],
+  [w-cut,h-m],[cut-w,h-m],[m-w,h-cut/2],[m-w,cut/2-h]
+ ]
+ const steps=[...plots].sort((a,b)=>a.y-b.y).map(p=>terrace(p,s)).join('')
+ const wall=pavilion(w,h,cut,roof)
+ const edging=[-1,1].map(side=>{
+   const stem=`<g transform="translate(${(w-cut)*side} ${12-h}) scale(${side} 1)">`
+   return stem+hedge(cut-16)+'</g>'+
+    `<g transform="translate(${(w-20)*side} ${h-cut/2-16}) scale(${-side} 1)">`+
+      hedge(Math.min(132,cut*.74))+'</g>'
+ }).join('')
+ const deck=polygon(shifted(hull(-14),51,8),'#10586e45')+
+    polygon(shifted(hull(-22),47),'none','#c9ffefa8',3)+
+    slab(shifted(hull(),30),16,'#457d74','#437b6b','#285757')+
+    slab(shifted(hull(-3),12),23,'#e3a660','#cf8550','#a25b3d')+
+    slab(shifted(hull(-4),6),10,'#fff5c4','#ffe2a4','#e6aa6d')+
+    slab(hull(),8,'#f7dea3','#eac288','#c08150')+
+    polygon(hull(10),'#76a38a','#995f3e')+
+    polygon(hull(16),'url(#house-tiles)','#fff1c1',3)
+ const shade=`<g clip-path="url(#house-floor)">`+
+   layer('sun-glass',repeat(4,i=>path(`M${-w+74+i*w*.54} ${-h}l${h*1.4} ${h*2}h${w*.23}L${-w*.77+74+i*w*.54} ${-h}Z`,'#fffbcc56','none'))+
+   repeat(11,i=>line(`M${-w+i*w*.2} ${-h}l140 200`,'#2a55471a',8)))+
+   layer('night-glass',polygon(hull(),'#3b507777')+
+     [-1,1].map(side=>at(side*(w-cut),h-9,oval(0,0,172,89,'url(#gh-lamp)','none'))+
+       at(side*(w-cut+32),-h+32,oval(0,0,198,103,'url(#gh-lamp)','none'))).join(''))+'</g>'
+ return `<svg class="house-floor" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+   <clipPath id="house-floor">${polygon(hull(12),'white')}</clipPath>
+   <pattern id="house-tiles" patternUnits="userSpaceOnUse" width="92" height="46">
+    <rect width="92" height="46" fill="#ece1b8"/>
+    ${polygon(diamond(46,23,46),'#f3eacb','#caad81',1.6)}
+    ${polygon(diamond(46,23,42),'none','#fff6df',1.6)}
+    ${polygon(diamond(46,23,5),'#dacc9e')}
+   </pattern>
+   <radialGradient id="gh-lamp"><stop stop-color="#fff7a3"/><stop offset="1" stop-color="#ffda58" stop-opacity="0"/></radialGradient>
+  </defs>
+  <g class="architecture">
+   ${at(ox,oy,deck+shade+wall+edging)}
+   ${steps}
+   ${at(ox,oy,landing(w,h,cut))}
+  </g>
+ </svg>`
 }
 
-// Each joint pivots around a local attachment point. The simulation changes
-// mood only at care events, never on animation frames.
 const plantMotion=`
 .botanical :is(.face-thirsty,.face-bug,.face-happy),
 :is([data-mood=thirsty],[data-mood=happy],[data-mood=bug]) .face-content,
@@ -698,7 +680,7 @@ const plantMotion=`
 [data-mood=thirsty] .botanical .face-thirsty,
 [data-mood=bug] .botanical .face-bug,
 [data-mood=happy] .botanical .face-happy{display:inline}
-[data-mood=thirsty] .bot-foliage{filter:saturate(.46)}
+[data-mood=thirsty] .bot-foliage{filter:saturate(.64)}
 [data-mood=thirsty] .bot-stem{filter:saturate(.74)}
 .botanical :is(.bot-pot,.bot-shoot,.bot-stem,.bot-leaf,.bot-face,.bot-charm,.bot-spring,.bot-flutter,.bot-blink){
  transform-box:fill-box;transform-origin:50% 100%
@@ -737,12 +719,12 @@ const plantMotion=`
 @keyframes beetle-shudder{0%,20%,44%,100%{transform:rotate(0)}24%,32%,40%{transform:translateX(-1.3px) rotate(-3deg)}28%,36%{transform:translateX(1.4px) rotate(3deg)}}
 @keyframes music-sway{0%,100%{transform:rotate(-8deg)}25%,75%{transform:scale(1.06,.92)}50%{transform:rotate(8deg) scale(.98,1.04)}}
 .conservatory .zen-slot .zen-thirst{
- position:absolute;right:9%;top:29%;bottom:auto;rotate:0deg;width:clamp(23px,19%,42px);aspect-ratio:1;
- background:radial-gradient(at 30% 23%,#fff,#e5fcff 55%,#b0e3fc);border:1.5px solid white;border-radius:50%;
- box-shadow:0 2px 3px #20465778;animation:want-water 2.65s ease-in-out infinite
+ position:absolute;right:0;top:13%;width:17%;aspect-ratio:1;pointer-events:none;
+ background:#f2ffff;border:1.5px solid #608b85;border-radius:50%;
+ box-shadow:0 2px 2px #20465750;animation:want-water 2.65s ease-in-out infinite
 }
 .zen-thirst:before,.zen-thirst:after{content:"";position:absolute}
-.zen-thirst:before{inset:21% 25% 19%;border-radius:2px 78% 78% 78%;rotate:45deg;background:radial-gradient(at 34% 51%,white 9%,#52e9ff 15%,#2c9cdc 60%,#185283)}
+.zen-thirst:before{inset:21% 25% 19%;border-radius:2px 78% 78% 78%;rotate:45deg;background:#40a8cb;box-shadow:inset -2px 1px #277aa9}
 .zen-thirst:after{width:22%;height:22%;top:89%;left:0;border-radius:50%;background:white;box-shadow:-.32em .32em 0 -1px #fff}
 .zen-slot:is([data-mood=happy],[data-mood=bug]) .zen-thirst{display:none}
 @keyframes want-water{0%,100%{transform:scale(.94)}50%{transform:translateY(-10%) scale(1.06)}}
@@ -754,88 +736,79 @@ const plantMotion=`
 @keyframes coin-arrive{0%{transform:translate(-70%,50%) scale(.1)}45%{transform:translateY(-42%) scale(1.22)}75%{transform:scaleX(.46)}}
 `
 
-// Shared metal and enamel finishes live once in the conservatory's SVG defs.
-function careFinishes(){
- return wash('teal',['#164956','#59c8bc','#a6eee1','#2fa296','#1f636b'],'across')+
-   wash('enamel',['#cdfff0','#54c5b1','#237071','#144959'])+
-   wash('sack',['#823929','#e4843d','#ffcc77','#da763b','#883d23'],'across')+
-   wash('fold',['#fff3ae','#ec9f48','#8c3924'])+
-   wash('horn',['#ffe780','#ffc03f','#b55d21','#654120'],'angle')+
-   wash('bell',['#5f2c1c','#b05e25','#e99c25','#ffef9b'],'halo')+
-   wash('spray',['#fffdef','#76ebd7','#2dba9b','#07556a'],'halo')+
-   wash('water',['#efffff','#30d9ff','#1281d1'],'halo')+
-   wash('gem',['#f9caff','#b66cf9','#562497','#321651'],'halo')+
-   wash('vinyl',['#637288','#151929','#404861','#121222'],'angle')
-}
-const metal='#694029',ivory='#fff6bf'
-const musicNote=path('M-2 1V-11L6-9V-5L1-7V3C0 8-8 8-8 4Q-8 1-2 1',stain('horn'),'#fff7b8',1.3)
+// Bevels use the same sunlit top, warm left and cool right faces as the beds.
+const metal='#69432d',ivory='#fff4c4',brass='#f2b74d'
+const musicNote=path('M-2 1V-11L6-9V-5L1-7V3C0 8-8 8-8 4Q-8 1-2 1',brass,'#fff2bc',1.3)
 const careTools={
- water:line('M25 24C21 6 49 3 49 24M52 30C73 15 73 50 50 52',metal,7)+
-   line('M25 24C21 6 49 3 49 24M52 30C73 15 73 50 50 52',brass,4.4)+
-   path('M25 43L8 23 4 27 22 59 31 56Z',stain('enamel'),'#224648',2)+
-   line('M10 29L22 44','#acfffb',2)+at(8,25,oval(0,0,11,5,brass,metal,1.8)+
-     oval(0,-1,8,2.5,'#5f4535','none')+repeat(4,i=>dot(-5+i*3.3,-1,1,ivory,'none')),-35)+
-   path('M19 24H55L57 57Q57 67 24 63Q18 62 18 56Z',stain('teal'),'#225456',2)+
-   oval(37,24,19,5,brass,metal,1.7)+oval(37,24,15,3,'#17454b','none')+
-   line('M20 55Q36 61 55 56',ivory,2)+line('M24 32V45','#e6ffebaa',3)+
-   path('M38 33Q23 50 38 53Q54 50 38 33',stain('water'),'#fffbd8',1.7)+dot(35,45,2,'#fff','none'),
- feed:path('M26 21L17 6Q24 3 31 9L38 4 45 9 56 6 46 24Z',stain('fold'),metal,2)+
-   path('M27 20C4 39 3 65 22 65H53C70 64 65 39 44 20Z',stain('sack'),metal,2.2)+
-   line('M18 54Q16 43 27 33','#ffe4a6',3)+line('M26 25L19 34M44 25L50 32','#9c461f',2.5)+
-   box(23,18,26,7,stain('brass'),3)+line('M25 20H46','#fffacf',1.6)+
-   oval(37,45,16,15,'#fff0be','#a04722',1.8)+
-   path('M36 53Q22 50 25 39Q37 40 36 53M37 52Q34 37 49 36Q51 49 37 52',stain('fern'),'#42763c',1.35)+
-   line('M37 56V49L44 42','#235d41',2)+star(54,33,.56),
- music:path('M6 46L44 40 64 46V62L22 68 6 60Z',stain('grain'),metal,2)+
-   path('M7 46L44 39 64 46 22 53Z','#ecaf68',metal,1.6)+line('M24 54L62 48M25 65L62 60',brass,2)+
-   dot(42,57,4,brass,metal)+line('M12 53L17 56',ivory,2)+
-   '<g transform="translate(30 45) scale(1 .3)">'+layer('gram-disc',dot(0,0,22,stain('vinyl'),ink)+
-     dot(0,0,13,'none','#aa935d')+dot(0,0,7,brass)+path('M0 0L-18-10 -8-18Z','#ece7f494','none')+
-     dot(16,6,3,ivory,'none'))+'</g>'+
-   line('M33 44L53 43Q64 31 46 27',metal,6)+line('M33 43L53 42Q64 32 46 27',brass,3.5)+
-   layer('gram-horn',path('M49 33Q24 30 9 34L36 5Q39 18 54 26Z',stain('horn'),metal,1.8)+
-     at(23,19,oval(0,0,22,11,stain('bell'),metal,1.8)+oval(-2,2,16,6,'#94471b77','none')+
-       oval(-1,2,8,3,'#652e18','none')+line('M-17-4Q-3-13 13-6',ivory,2.4),-43)+line('M34 21L48 27',ivory,2))+
-   layer('gram-note',at(55,12,musicNote,13,.83)),
- bug:line('M32 19Q54 15 53 32','#234951',6)+line('M32 19Q54 15 53 32',brass,3)+
-   oval(57,36,10,13,stain('spray'),'#235855',2)+line('M54 29Q58 27 60 30','#edfff5',2.4)+
-   path('M27 25C-3 33 6 66 31 66C57 66 61 35 36 25Z',stain('spray'),'#1a5959',2.3)+
-   path('M13 45Q21 48 31 43T51 45Q48 65 32 64Q16 64 13 45',stain('teal'),'none')+
-   line('M17 47Q14 39 25 34','#eefff7',3.6)+dot(36,53,3,'#e4ffff','none')+
-   dot(29,48,2,'#c3fff6','none')+line('M22 60Q33 65 43 59',ivory,1.7)+
-   path('M23 28V14L35 12 40 28Z',brass,metal,2)+box(20,23,23,7,stain('horn'),2)+
-   path('M29 12L5 7V20L30 17Z',brass,metal,2)+box(25,6,12,10,stain('teal'))+box(22,4,18,6,brass)
+ water:line('M24 37C19 17 50 9 49 28M53 29C73 14 75 47 53 49','#205453',7)+
+   line('M25 35C18 16 50 7 49 27M53 28C73 13 75 46 53 47','#75bea1',3.6)+
+   path('M27 47L9 24 3 27 21 59 33 56Z','#348580','#18443f',2)+
+   path('M8 29L27 50 22 54Z','#a2e3c8','none')+
+   at(9,25,oval(0,0,11,5,brass,metal,1.8)+oval(0,-1,8,3,'#9b5737','none')+
+    repeat(4,i=>dot(-5+i*3.3,-1,1,ivory,'none')),-32)+
+   path('M18 27L55 23 57 54 48 62 30 64 16 56Z','#408d80','#21483f',2)+
+   path('M18 28L28 35 30 63 17 55Z','#8dcfa3','none')+path('M47 34L55 24 56 53 48 61Z','#275e5a','none')+
+   path('M18 27L27 19 46 16 55 23 47 34 28 36Z','#ffda7a',metal,1.8)+
+   path('M22 27L29 21 45 19 51 24 46 31 30 33Z','#174544','none')+
+   line('M27 27C22 2 47-2 47 24','#295d52',5)+line('M26 25C21 1 46-2 46 20','#75b79b',2.5)+
+   path('M38 39Q25 56 38 56Q51 56 38 39','#bff7e8','#286e6c',1.3),
+ feed:path('M26 21L16 9 26 6 33 9 42 4 56 8 47 24Z','#f6c777',metal,2)+
+   path('M44 22L56 8 44 13 37 23Z','#b96237','none')+
+   path('M26 21L12 36 7 55 14 63 38 68 61 61 65 46 56 32 44 20Z','#e39243',metal,2)+
+   path('M27 24L13 37 9 54 14 61 17 46 35 24Z','#ffd17a','none')+
+   path('M43 24L51 41 47 58 37 67 60 60 64 46 55 33Z','#af5336','none')+
+   path('M23 18L39 19 50 16V23L38 26 23 24Z','#4a7d5b','#365039',1.6)+
+   oval(32,45,15,14,'#fff0be','#a04722',1.6)+
+   path('M32 52Q18 49 20 39Q30 39 32 52M32 52Q29 37 45 36Q45 49 32 52','#699a44','#336042',1.3)+
+   line('M33 56L31 49 40 42','#33553c',2)+star(54,31,.65),
+ music:path('M4 39L65 36V53L28 69 4 55Z','#b46537',metal,2)+
+   path('M28 52L64 36V53L28 68Z','#7b422c','none')+path('M4 39L41 24 65 36 28 53Z','#f0b25e',metal,1.6)+
+   line('M6 52L28 64 62 50','#ffc76b',2)+dot(45,54,3.8,brass,metal)+
+   '<g transform="translate(33 38) scale(1 .49)">'+layer('gram-disc',dot(0,0,21,'#283841',ink)+
+     dot(0,0,14,'none','#ab925d')+dot(0,0,7,brass)+path('M0 0L-20-8 -9-18Z','#a6ceca77','none')+dot(0,0,2,ivory))+'</g>'+
+   line('M52 34Q66 26 45 20',metal,7)+line('M52 33Q65 25 44 19',brass,4)+
+   layer('gram-horn',path('M49 29L14 31 36 4 42 15 55 22Z',brass,metal,1.8)+
+     path('M17 30L40 21 51 28Z','#bf6a2f','none')+
+     at(24,17,oval(0,0,21,10,'#ffdf7b',metal,1.8)+oval(0,0,17,7,'#bc672e',metal)+
+       path('M-13 2Q-1-10 15 0L2 5Z','#7d402d','none'),-41))+
+   layer('gram-note',at(18,12,musicNote,-6,.9)),
+ bug:line('M33 34L62 63','#573a2d',9)+line('M33 33L62 62','#e1a458',5)+line('M53 53L62 62','#307569',7)+
+   path('M8 12L9 39 19 53 33 54 49 30Z','#b0e9dfc9','#29655d',2)+
+   line('M10 24L31 53M12 42L38 47M19 25L40 43M29 31L18 49M19 26L11 37M41 32L28 52','#54998c',1.55)+
+   at(29,21,oval(0,0,25,13,'#dcf8eba1','#28564a',6)+oval(0,-1,25,13,'none',brass,3)+
+    line('M-22-6Q-7-17 13-11',ivory,2),24)
 }
 export const toolIcon=tool=>`<svg class="care-icon" viewBox="0 0 72 72" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">${careTools[tool]}</svg>`
 
 const actionGroup=(name,art,delay=0)=>`<g class="fx-${name}" style="animation-delay:${delay}ms">${art}</g>`
 function pour(){
  const drops=repeat(10,i=>actionGroup('pour',
-   at(17+i%3*2,-63,dot(0,0,2.35,stain('water'),'#dbfffb')+dot(-.6,-.7,.73,'#fff','none')),195+i*38))
+   at(17+i%3*2,-63,dot(0,0,2.35,'#43c2e6','#dbfffb')+dot(-.6,-.7,.73,'#fff','none')),195+i*38))
  const ripples=repeat(3,i=>actionGroup('ring',oval(0,-4,33,9,'none','#bafcff',1.65),490+i*124))
  return actionGroup('stream',line('M19-63Q1-54 2-32','#96f4ffb8',2.5),210)+drops+ripples
 }
 function sprinkle(){
  return repeat(15,i=>at(16+i%4*2,-61,actionGroup(i%2?'spiral':'tumble',
-   i%3===0?star(0,0,.35):dot(0,0,1.8,stain('horn'),'#fffaaf'),250+i*28)))
+   i%3===0?star(0,0,.35):dot(0,0,1.8,brass,'#fffaaf'),250+i*28)))
 }
-function mist(){
- const vapor=repeat(8,i=>at(19,-48+i%3*5,actionGroup('cloud',dot(0,0,6+i%3*2,stain('spray'),'none'),125+i*34)))
- return vapor+actionGroup('zap',path('M-28-46L-40-28-31-29-36-16-21-34-30-33Z',mint,ivory,1.5),320)
+function waves(){
+ return repeat(3,i=>actionGroup('ring',oval(0,-37,44,21,'none','#ffdf81',2.4),i*163)+
+   at(i%2?39:-39,-40,actionGroup('note',at(0,0,musicNote,12*i,1.5),i*160)))
 }
-// This layer shares the plant's viewBox. Zoom, shelf height and stage changes
+// This layer shares the plant's viewBox. Zoom, terrace height and stage changes
 // never require pointer coordinates or per-frame layout measurements.
 export function careEffect(tool,growth,count){
- const spray=tool==='bug',offset=spray?340:tool==='coin'?0:480
- const prop=careTools[tool]?at(36,spray?-38:-75,actionGroup(tool,at(-36,-36,careTools[tool])),0,.75):''
- const art=tool==='water'?pour():tool==='feed'?sprinkle():spray?mist():''
+ const sweep=tool==='bug',offset=sweep?340:tool==='coin'?0:480
+ const prop=sweep?actionGroup('bug',at(-42,-47,careTools.bug,0,.78)):
+   tool==='music'?'':careTools[tool]?at(36,-75,actionGroup(tool,at(-36,-36,careTools[tool])),0,.75):''
+ const art=tool==='water'?pour():tool==='feed'?sprinkle():tool==='music'?waves():''
  const burst=repeat(count,i=>{
-   const leaflet=path('M0 0Q-9-5 0-13Q9-4 0 0',stain('horn'),'#ffffac',.9)
-   const particle=growth&&i%2?leaflet:star(0,0,.3+i%3*.1,spray?mint:gold)
+   const leaflet=path('M0 0Q-9-5 0-13Q9-4 0 0',brass,'#ffffac',.9)
+   const particle=growth&&i%2?leaflet:star(0,0,.3+i%3*.1,sweep?mint:gold)
    return at(0,0,actionGroup('burst',particle,offset+i%3*40),i*360/count,i%2?.8:1)
  })
  return `<svg class="care-fx" data-effect="${tool}" viewBox="-59 -115 118 147" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
-  ${prop+art+at(spray?-29:0,spray?-24:-33,burst)}
+  ${prop+art+at(sweep?-29:0,sweep?-24:-33,burst)}
  </svg>`
 }
 
@@ -848,29 +821,24 @@ const toolMotion=`
 .zen-tools [aria-pressed=true] .gram-disc{animation:gram-spin 1.15s linear infinite}
 .zen-tools [aria-pressed=true] .gram-horn{animation:gram-play .33s ease-in-out infinite alternate}
 .zen-tools [aria-pressed=true] .gram-note{animation:horn-song 1.32s ease-out infinite}
-.bot-song .note-a,.bot-song .note-b{animation:float-song 2.64s var(--phase) ease-out infinite}
-.bot-song .note-b{animation-delay:calc(var(--phase) - 1.32s)}
+[data-mood=happy] .bot-song :is(.note-a,.note-b){animation:float-song 2.64s var(--phase) ease-out infinite}
+[data-mood=happy] .bot-song .note-b{animation-delay:calc(var(--phase) - 1.32s)}
 @keyframes gram-spin{to{transform:rotate(360deg)}}
 @keyframes gram-play{to{transform:rotate(5deg) scale(1.08)}}
 @keyframes horn-song{0%{opacity:0;transform:translate(-22px,10px) scale(.6)}30%{opacity:1}100%{transform:translateY(-21px) rotate(17deg);opacity:0}}
 @keyframes float-song{0%{opacity:0;transform:translate(0,0)}25%,64%{opacity:1}55%{transform:translate(12px,-24px)}100%{transform:translate(-2px,-57px);opacity:0}}
-.zen-tier:has(.care-fx),.zen-position:has(.care-fx){z-index:2}
-.conservatory .care-fx{
- position:absolute;left:0;bottom:min(6.8cqh,22px);width:100%;height:min(100%,calc(122cqw / var(--slots)));
- overflow:visible;pointer-events:none;z-index:4
-}
-.zen-tier:has(.shelf-supplies) .care-fx{height:100%}
+.conservatory .care-fx{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:4}
 .care-fx [class^="fx-"]{animation-fill-mode:both;animation-timing-function:ease-in-out}
 .care-fx :is(.fx-water,.fx-feed,.fx-bug){transform-box:fill-box;transform-origin:center;animation-duration:1.05s}
 .fx-water{animation-name:water-tip}
 .fx-feed{animation-name:bag-tip}
-.fx-bug{animation-name:spray-pump}
-.fx-stream{animation-name:mist-flash;animation-duration:.52s}
+.fx-bug{animation-name:net-sweep}
+.fx-stream{animation-name:stream-flash;animation-duration:.52s}
 .fx-pour{animation-name:rain-drop;animation-duration:.38s}
-.fx-ring,.fx-zap{transform-box:fill-box;transform-origin:center;animation-name:splash;animation-duration:.49s}
+.fx-ring{transform-box:fill-box;transform-origin:center;animation-name:splash;animation-duration:.49s}
 .fx-spiral,.fx-tumble{animation-name:granule;animation-duration:.51s}
 .fx-tumble{animation-name:granule-back}
-.fx-cloud{animation-name:mist-puff;animation-duration:.56s}
+.fx-note{animation-name:float-song;animation-duration:.78s}
 .fx-burst{animation-name:petal-pop;animation-duration:.65s}
 @keyframes water-tip{
  0%,100%{opacity:0;transform:translate(14px,-13px) scale(.65)}
@@ -881,16 +849,17 @@ const toolMotion=`
  24%,44%,64%{opacity:1;transform:rotate(-136deg)}
  34%,54%{transform:translateY(4px) rotate(-111deg)}
 }
-@keyframes spray-pump{
- 0%,100%{opacity:0;transform:translateX(16px)}
- 12%,45%,74%{opacity:1;transform:none}25%,55%{transform:translateX(4px) scaleX(.91)}
+@keyframes net-sweep{
+ 0%{opacity:0;transform:translate(72px,-35px) rotate(34deg)}
+ 30%{opacity:1;transform:translate(-8px,9px) rotate(-24deg)}
+ 58%{opacity:1;transform:translate(-14px,3px) rotate(-8deg)}
+ 100%{opacity:0;transform:translate(22px,-71px) rotate(42deg)}
 }
-@keyframes mist-flash{0%,100%{opacity:0}25%,65%{opacity:1}}
+@keyframes stream-flash{0%,100%{opacity:0}25%,65%{opacity:1}}
 @keyframes rain-drop{0%{opacity:0}18%{opacity:1;transform:translate(-10px,4px)}85%{opacity:1}100%{transform:translate(-23px,58px);opacity:0}}
 @keyframes splash{0%{opacity:0;transform:scale(.25)}24%{opacity:1}100%{opacity:0;transform:scale(1.28)}}
 @keyframes granule{0%{opacity:0}25%{opacity:1;transform:translate(-30px,11px)}66%{transform:translate(3px,32px)}100%{transform:translate(-30px,58px);opacity:0}}
 @keyframes granule-back{0%{opacity:0}25%{opacity:1;transform:translate(7px,12px)}66%{transform:translate(-40px,37px)}100%{transform:translate(-8px,58px);opacity:0}}
-@keyframes mist-puff{0%{opacity:0;transform:scale(.2)}32%{opacity:.81}100%{opacity:0;transform:translate(-52px,22px) scale(1.65)}}
 @keyframes petal-pop{0%{opacity:0;transform:scale(.5)}24%{opacity:1}100%{opacity:0;transform:translateY(-54px) rotate(128deg) scale(1.4)}}
 @media(prefers-reduced-motion:reduce){
  .conservatory :is(.botanical,.zen-tools,.zen-drop,.zen-thirst) *,.conservatory .zen-thirst{animation:none!important}
