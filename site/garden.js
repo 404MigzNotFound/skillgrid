@@ -7,7 +7,7 @@ import {cases,tracks,phoenixProgress,restoreDistrict,defaults} from './cases.js'
 import {missionList,play,bosses,career,paths} from './missions.js'
 import {portfolio} from './portfolio.js'
 import {sandbox} from './free.js'
-import {graphics,setGraphics,careIcon,gardenCamera,gardenWeather} from './world.js'
+import {graphics,setGraphics,careIcon,gardenWeather} from './world.js'
 import {gardenSeeds,takeVaultSeed} from './vault.js'
 import {campus,raiseBuilding} from './scenery.js'
 import {particles,reduced,soundEnabled,windMusicBox,
@@ -463,6 +463,127 @@ function windChimes(host){
 }
 
 let gardenStyle
+// Keep gesture math in viewport coordinates. A burst of moves or wheel events
+// changes only numbers until the next frame, including a two-finger handoff.
+function landscapeCamera(viewport,bed,plan,terrain,auto){
+ const frame=viewport.querySelector('.zen-frame')
+ const controller=new AbortController()
+ const listen=(target,name,fn,options={})=>target.addEventListener(name,fn,{...options,signal:controller.signal})
+ const pointers=new Map()
+ let area,box,fit,x=0,y=0,zoom=0,raf=0,last=-Infinity,suppress=false,gesture,slow=0
+ const clamp=(n,min,max)=>Math.min(max,Math.max(min,n))
+ function render(time){
+   const elapsed=time-last
+   if(terrain.paced&&elapsed<32){raf=requestAnimationFrame(render);return}
+   if(auto&&!terrain.paced){
+     // Ignore idle time. Only a sustained run of late frames during input
+     // can reduce the budget, never a single slow tap or a theme switch.
+     slow=elapsed>28&&elapsed<100?slow+1:0
+     if(slow>=12)terrain.throttle()
+   }
+   last=time
+   raf=0
+   // Retain a path back to the sanctuary even at the outer pan limits.
+   const reach=Math.min(540*zoom,Math.max(area.width,area.height)*.72)
+   x=clamp(x,box.x-plan.width*zoom-reach,box.x+reach)
+   y=clamp(y,box.y-plan.height*zoom-reach,box.y+reach)
+   bed.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+zoom+')'
+   const margin=70
+   terrain.detail(zoom,{
+     left:(-area.left-x-margin)/zoom,top:(-area.top-y-margin)/zoom,
+     right:(area.right-x+margin)/zoom,bottom:(area.bottom-y+margin)/zoom
+   })
+ }
+ function draw(){if(!raf)raf=requestAnimationFrame(render)}
+ function reset(){
+   zoom=fit
+   x=box.x-plan.width*zoom/2
+   y=box.y-plan.height*zoom/2
+   draw()
+ }
+ function measure(){
+   const r=viewport.getBoundingClientRect(),f=frame.getBoundingClientRect()
+   if(!r.width||!r.height||!f.width||!f.height)return
+   const old=box,initial=!zoom||Math.abs(zoom-fit)<.0001&&
+     Math.abs(x+plan.width*zoom/2-old.x)<1&&Math.abs(y+plan.height*zoom/2-old.y)<1
+   area={left:r.left,top:r.top,width:r.width,height:r.height,right:innerWidth-r.left,bottom:innerHeight-r.top}
+   box={x:f.left-r.left+f.width/2,y:f.top-r.top+f.height/2}
+   fit=Math.min(f.width/plan.width,f.height/plan.height,1.5)
+   if(initial)return reset()
+   x+=box.x-old.x
+   y+=box.y-old.y
+   draw()
+ }
+ function scaleAt(factor,from,to=from){
+   const next=clamp(zoom*factor,Math.min(fit,.28),Math.max(2.5,fit*3))
+   x=to.x-(from.x-x)*next/zoom
+   y=to.y-(from.y-y)*next/zoom
+   zoom=next
+   draw()
+ }
+ function focus(i){
+   const p=plan.plots[i]
+   if(!p)return
+   zoom=Math.max(zoom,Math.min(1.15,box.y/210))
+   x=box.x-p.x*zoom
+   y=box.y-(p.y-60*p.size)*zoom
+   draw()
+ }
+ function anchor(){
+   const [a,b]=pointers.values()
+   if(!b)return a
+   return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,span:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
+ }
+ const point=e=>({x:e.clientX-area.left,y:e.clientY-area.top})
+ listen(viewport,'pointerdown',e=>{
+   if(e.button!==0||!area||pointers.size>=2)return
+   if(!pointers.size)suppress=false
+   pointers.set(e.pointerId,point(e))
+   gesture=anchor()
+   if(pointers.size===2)suppress=true
+ })
+ listen(window,'pointermove',e=>{
+   if(!pointers.has(e.pointerId))return
+   pointers.set(e.pointerId,point(e))
+   const next=anchor()
+   if(!suppress&&Math.hypot(next.x-gesture.x,next.y-gesture.y)<5)return
+   suppress=true
+   scaleAt(next.span?next.span/gesture.span:1,gesture,next)
+   gesture=next
+ })
+ function end(e){
+   if(!pointers.delete(e.pointerId))return
+   gesture=anchor()
+ }
+ listen(window,'pointerup',end)
+ listen(window,'pointercancel',end)
+ listen(window,'blur',()=>pointers.clear())
+ listen(viewport,'click',e=>{
+   if(suppress&&e.detail){e.stopPropagation();e.preventDefault()}
+ },{capture:true})
+ listen(viewport,'wheel',e=>{
+   e.preventDefault()
+   const dy=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?area.height:1)
+   scaleAt(Math.exp(-clamp(dy,-240,240)*.002),point(e))
+ },{passive:false})
+ listen(viewport,'keydown',e=>{
+   const delta={ArrowLeft:[64,0],ArrowRight:[-64,0],ArrowUp:[0,64],ArrowDown:[0,-64]}[e.key]
+   if(delta){x+=delta[0];y+=delta[1];draw()}
+   else if(e.key==='+'||e.key==='=')scaleAt(1.35,box)
+   else if(e.key==='-')scaleAt(1/1.35,box)
+   else if(e.key==='Home')reset()
+   else return
+   e.preventDefault()
+ })
+ const observer=new ResizeObserver(measure)
+ observer.observe(viewport)
+ observer.observe(frame)
+ listen(window,'resize',measure)
+ measure()
+ return {reset,focus,zoomBy:factor=>scaleAt(factor,box),
+   dispose(){controller.abort();observer.disconnect();cancelAnimationFrame(raf)}}
+}
+
 export function mountGarden(c,host,state){
  if(!gardenStyle){
    gardenStyle=document.createElement('style')
@@ -557,9 +678,12 @@ export function mountGarden(c,host,state){
  let nextBug=12+Math.random()*8
  let funds=coinBalance(c)
  const hand=gardenHand(host,state,()=>{caption();notice(message())},clearMove)
- const terrain=renderGarden(bed,room)
+ const {preference,quality}=graphics()
+ const weak=preference==='auto'&&(navigator.hardwareConcurrency<=4||navigator.deviceMemory<=4)
+ const preset=weak?'low':quality
+ const terrain=renderGarden(bed,room,preset,updatePot)
  const chimes=windChimes(host)
- const camera=gardenCamera(find('.zen-viewport'),bed,room,terrain.detail)
+ const camera=landscapeCamera(find('.zen-viewport'),bed,room,terrain,preference==='auto')
  let raining=false
  function inspect(mode){
    card.hidden=!mode
@@ -608,27 +732,27 @@ export function mountGarden(c,host,state){
      b.setAttribute('aria-pressed',String(tool==='music'?!!state.music:state.tool===tool))
      b.querySelector('small').textContent=tags[tool]
    }
-   for(const b of bed.querySelectorAll('[data-pot]')){
-     const k=+b.dataset.pot
-     b.setAttribute('aria-pressed',String(i===k))
-     const posture=mood(k)
-     b.dataset.mood=posture
-     b.toggleAttribute('data-watered',plants[k].watered)
-     b.setAttribute('aria-label',lifted===null?label(k):k===lifted?'Cancel move of '+plants[k].seed.name:'Swap with '+plants[k].seed.name)
-     b.classList.toggle('zen-happy',posture==='content'||posture==='happy')
-   }
+   for(const b of bed.querySelectorAll('.zen-position:not([data-culled]) [data-pot]'))updatePot(+b.dataset.pot,b)
+ }
+ function updatePot(k,b){
+   if(!plants)return
+   if(b.dataset.stage!==String(plants[k].stage))paint(k)
+   b.setAttribute('aria-pressed',String(selected()===k))
+   const posture=mood(k)
+   b.dataset.mood=posture
+   b.toggleAttribute('data-watered',plants[k].watered)
+   b.setAttribute('aria-label',lifted===null?label(k):k===lifted?'Cancel move of '+plants[k].seed.name:'Swap with '+plants[k].seed.name)
+   b.classList.toggle('zen-happy',posture==='content'||posture==='happy')
  }
 
  function paint(i){
    const {seed,stage}=plants[i],b=plot(i)
-   b.dataset.mood=mood(i)
-   b.setAttribute('aria-label',label(i))
+   b.dataset.stage=stage
    b.innerHTML=plantArt(seed,stage,room.plots[i].pot,true)+'<span class="zen-thirst" aria-hidden="true"></span>'
  }
  function showBed(){
    plants=plantStatus(j,seeds,day,raining)
    can=wateringCan(j,day)
-   plants.forEach((_,i)=>paint(i))
    caption()
  }
  function choose(index){
@@ -712,7 +836,7 @@ export function mountGarden(c,host,state){
  function burst(i,tool,growing=false){
    const b=plot(i)
    if(tool!=='music')gardenSound(tool)
-   if(!b||reduced())return
+   if(!b||reduced()||b.parentElement.hasAttribute('data-culled'))return
    const parent=b.parentElement
    parent.querySelector('.care-fx')?.remove()
    parent.insertAdjacentHTML('beforeend',careEffect(tool,growing,particles(growing?16:9)))
@@ -761,18 +885,26 @@ export function mountGarden(c,host,state){
    notice(stage<3?seed.name+' grew into '+growth[stage+1]+'!':'Refreshed! This masterwork is happy.')
  }
 
+ // There is at most one live coin and one live mite. Reuse their artwork.
+ const drops={}
  const dropKey=kind=>'date.zen-'+kind+'-'+day+'-'
  function spawn(kind){
    const bug=kind==='bug',count=j.keys(dropKey(kind)).length
    if(count>=(bug?2:6))return
-   const available=Array.from(bed.querySelectorAll('[data-pot]')).filter(b=>
+   const available=Array.from(bed.querySelectorAll('.zen-position:not([data-culled]) [data-pot]')).filter(b=>
      bug||b.classList.contains('zen-happy'))
    if(!available.length)return
    const b=available[Math.floor(Math.random()*available.length)]
-   const el=document.createElement('button')
-   el.type='button';el.className='zen-drop';el.dataset.zen=kind==='bug'?'catch':'coin'
-   el.setAttribute('aria-label',bug?'Catch Glitch-Mite · 5 XP and 4 Skill Coins':'Collect 2 Skill Coins')
-   el.innerHTML=careIcon(bug?'pest':'coin')
+   if(!drops[kind]){
+     const el=drops[kind]=document.createElement('button')
+     el.type='button'
+     el.setAttribute('aria-label',bug?'Catch Glitch-Mite · 5 XP and 4 Skill Coins':'Collect 2 Skill Coins')
+     el.innerHTML=careIcon(bug?'pest':'coin')
+   }
+   const el=drops[kind]
+   el.disabled=false
+   el.className='zen-drop'
+   el.dataset.zen=bug?'catch':'coin'
    b.parentNode.append(el)
    const drop={i:+b.dataset.pot,key:dropKey(kind)+count,el}
    if(bug){mite=drop;caption()}
@@ -792,7 +924,7 @@ export function mountGarden(c,host,state){
        {transform:'scale(1.24) rotate(-16deg)',offset:.38},
        {transform:'translateY(-40%) scale(.12) rotate(32deg)',opacity:0}
      ],{delay:250,duration:280,fill:'both'})
-     pop.onfinish=pop.oncancel=()=>drop.el.remove()
+     pop.onfinish=()=>{drop.el.remove();pop.cancel()}
    }else drop.el.remove()
    if(bug){mite=null;bugTime=0;nextBug=35+Math.random()*45}
    else{coin=null;coinTime=0}
@@ -871,7 +1003,7 @@ export function mountGarden(c,host,state){
  }
  const weather=gardenWeather(host,j,(night,rain)=>{
    if(scope!==j.scope)return
-   terrain.light(night,rain)
+   terrain.light(night)
    if(rain&&state.tool==='water')hand.putBack()
    if(plants&&raining===rain)return
    raining=rain
