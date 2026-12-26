@@ -2,7 +2,7 @@ import {needsContent,withContent} from './catalog.js'
 import {dayNumber} from './core.js'
 import {escapeText as esc} from './widgets.js'
 import {mastery,study,careerMap,careers,nextQuest,reviewDate,markerPreference} from './journey.js'
-import {glazes,plantArt,plantLight,botanicalStyles,outdoorGarden,renderGarden,gardenPlan,movePlant,toolIcon,pottingShelf,careEffect} from './island-art.js'
+import {glazes,plantArt,plantLight,botanicalStyles,outdoorGarden,renderGarden,gardenPlan,movePlant,glitchMite,toolIcon,pottingShelf,careEffect} from './island-art.js'
 import {cases,tracks,phoenixProgress,restoreDistrict,defaults} from './cases.js'
 import {missionList,play,bosses,career,paths} from './missions.js'
 import {portfolio} from './portfolio.js'
@@ -522,7 +522,7 @@ let gardenStyle
 // changes only numbers until the next frame, including a two-finger handoff.
 function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
  let drag,hover,unit=1
- const minZoom=.65,maxZoom=2
+ const minZoom=.55,maxZoom=2
  const limits=plan.bounds,ground={}
  const home={x:(limits.left+limits.right)/2,y:(limits.top+limits.bottom)/2}
  const frame=viewport.querySelector('.zen-frame')
@@ -810,7 +810,14 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
  observer.observe(frame)
  listen(window,'resize',measure)
  measure()
- return {draw,reset,focus,world,zoomBy,
+ // The culling overscan also includes pots behind the HUD. A new
+ // infestation should start where both the specimen and signal can be seen.
+ function alertVisible(i){
+   const p=plan.plots[i],px=x+p.x*zoom,py=y+(p.y-100)*zoom
+   return box&&Math.abs(px-box.x)<box.width/2-18&&
+     py>box.y-box.height/2+30&&py<box.y+box.height/2
+ }
+ return {draw,reset,focus,world,zoomBy,alertVisible,
    dispose(){controller.abort();observer.disconnect();cancelAnimationFrame(raf)}}
 }
 
@@ -876,9 +883,9 @@ export function mountGarden(c,host,state){
        <p>Ring the chimes three times for a Harmonic Bloom. Tap a copper lantern to switch its light. The Lanterns button beside zoom turns every light on or off. Your choices stay on this device. Toss a coin at the fountain for a chance at a bonus. Enable sound in the top bar.</p>
        <p>Tap a plant to collect its coins and clear mites. Unlock a glaze once to use it on any pot. Glazes and landmark bonuses stay on this device.</p>
        <p>Tap a pot to inspect it. Pick up a tool and tap a plant to use it. To put it back, tap its shelf spot, right-click or press Escape.</p>
-       <p>Drag a pot with a finger or mouse, or pick up the gloves and tap a plant. Set pots on grass, soil, stone or timber anywhere in the garden. A green ring marks open ground, coral marks a blocked spot. Tap another plant to swap, or the same one to cancel. Layouts stay on this device.</p>
+       <p>Drag a pot with a finger or mouse, or pick up the gloves and tap a plant. Set pots on the limestone plazas or in the sunken lawns. Leave the curbs, pond and stepping stones clear. A green ring marks open ground, coral marks a blocked spot. Tap another plant to swap, or the same one to cancel. Layouts stay on this device.</p>
        <p>Your ${canSize} drops refill daily and after a scheduled review. Weather changes automatically every 2–4 minutes. Rain showers water every plant for free. Watered plants drop coins. The music box doubles the rate for all plants.</p>
-       <p>Use the Bug Net on amber Glitch-Mites. Catch up to two and collect six floating coins each day.</p>
+       <p>Look for a bobbing exclamation mark and trembling leaves. Tap the Glitch-Mite or use the Bug Net on its plant. Catch up to two and collect six floating coins each day.</p>
      </div>
      <div class="plant-info" aria-live="polite">
        <button class="plant-portrait" data-zen="tend" aria-label="Tend selected plant"></button>
@@ -1203,7 +1210,7 @@ export function mountGarden(c,host,state){
    const tool=state.tool
    if(tool==='bug'){
      if(mite?.i===i)return claim('bug',event)
-     return notice('No mites here. Look for amber wings on the leaves.')
+     return notice('No mites here. Look for the floating exclamation mark.')
    }
    const {seed,stage,watered}=plants[i]
    if(tool==='water'){
@@ -1238,14 +1245,14 @@ export function mountGarden(c,host,state){
    const bug=kind==='bug',count=j.keys(dropKey(kind)).length
    if(count>=(bug?2:6))return
    const available=Array.from(terrain.visiblePots).filter(b=>
-     bug||b.classList.contains('zen-happy'))
+     bug?camera.alertVisible(+b.dataset.pot):b.classList.contains('zen-happy'))
    if(!available.length)return
    const b=available[Math.floor(Math.random()*available.length)]
    if(!drops[kind]){
      const el=drops[kind]=document.createElement('button')
      el.type='button'
-     el.setAttribute('aria-label',bug?'Catch Glitch-Mite · 5 XP and 4 Skill Coins':'Collect 2 Skill Coins')
-     el.innerHTML=careIcon(bug?'pest':'coin')
+     if(!bug)el.setAttribute('aria-label','Collect 2 Skill Coins')
+     el.innerHTML=bug?glitchMite():careIcon('coin')
    }
    const el=drops[kind]
    el.disabled=false
@@ -1253,7 +1260,12 @@ export function mountGarden(c,host,state){
    el.dataset.zen=bug?'catch':'coin'
    b.parentNode.append(el)
    const drop={i:+b.dataset.pot,key:dropKey(kind)+count,el}
-   if(bug){mite=drop;caption()}
+   if(bug){
+     mite=drop
+     el.setAttribute('aria-label','Catch Glitch-Mite on '+plants[drop.i].seed.name+' · '+bugXP+' XP and 4 Skill Coins')
+     caption()
+     if(!state.tool)notice('Glitch-Mite on '+plants[drop.i].seed.name+'! Tap the bug or use the Bug Net.')
+   }
    else coin=drop
  }
  function claim(kind,event){
@@ -1306,7 +1318,7 @@ export function mountGarden(c,host,state){
        const {x,y}=camera.world(e)
        preview(x,y)
        if(destination)place(destination)
-       else notice('Choose open grass, soil, stone or timber away from other pots.')
+       else notice('Choose an open patch of lawn or limestone away from the pond and curbs.')
        return
      }
      if(!e.target.closest('.plant-card'))inspect(null)
