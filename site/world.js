@@ -6,24 +6,27 @@ import {random,tau} from './drawing.js'
 const wide=matchMedia('(min-width: 768px)')
 export const touchTablet=()=>wide.matches&&navigator.maxTouchPoints>0
 const presets={low:1,balanced:1.5,high:2}
+const coarse=matchMedia('(pointer: coarse)')
+const constrained=(navigator.deviceMemory??8)<=4||(navigator.hardwareConcurrency??8)<=4
+const mobile=()=>coarse.matches||navigator.maxTouchPoints>0||navigator.userAgentData?.mobile
+let saving=!!navigator.connection?.saveData
 const prefKey='skillgrid.graphics'
-let preference='auto',quality,slow=0,samples=0,lastChange=0
+let preference='auto',quality,slow=0,samples=0,lastChange=0,budgetTimer
 try{
   const stored=localStorage.getItem(prefKey)
   if(Object.hasOwn(presets,stored))preference=stored
 }catch{}
 export const graphics=()=>({preference,quality})
-export const pixelRatio=(cap=2)=>Math.min(window.devicePixelRatio||1,cap,presets[quality]||2,touchTablet()?1.5:2)
+export const pixelRatio=(cap=2)=>Math.min(window.devicePixelRatio||1,cap,presets[quality]||2,
+  saving?1:preference==='auto'&&mobile()?1.25:touchTablet()?1.5:2)
 function suggested(){
-  const memory=navigator.deviceMemory??8,cores=navigator.hardwareConcurrency??8
-  return memory<=2||cores<=2?'low':memory<=4||cores<=4||touchTablet()?'balanced':'high'
+  return constrained||coarse.matches?'low':mobile()?'balanced':'high'
 }
 function applyGraphics(next){
   slow=samples=0
-  if(quality===next){tides();return}
-  quality=next
+  quality=saving?'low':next
   lastChange=performance.now()
-  document.documentElement.dataset.quality=next
+  document.documentElement.dataset.quality=quality
   tides()
   for(const job of jobs.values())job.resize?.()
   resumeClock()
@@ -36,13 +39,17 @@ export function setGraphics(mode){
 // Downshift only after sustained missed frames. A resize, an idle gap or a
 // single expensive terrain bake must not make the resolution oscillate.
 function sampleBudget(now,ms){
-  if(preference!=='auto'||dialog.open||mapBusy()||reduced()||now-lastChange<4000||ms<=0||ms>120)return
-  if(ms>24)slow++
+  if(saving||preference!=='auto'||dialog.open||mapBusy()||reduced()||now-lastChange<4000||ms<=0||ms>120)return
+  if(ms>(quality==='low'?46:24))slow++
   if(++samples<120)return
   const next=slow>36?(quality==='high'?'balanced':'low'):
     slow<4&&now-lastChange>30000&&presets[quality]<presets[suggested()]?(quality==='low'?'balanced':'high'):quality
   slow=samples=0
-  if(next!==quality)applyGraphics(next)
+  // A tier change may resize the backing stores. Never bake inside tick.
+  if(next!==quality&&!budgetTimer)budgetTimer=setTimeout(()=>{
+    budgetTimer=0
+    if(preference==='auto'&&!document.hidden)applyGraphics(next)
+  },0)
 }
 
 let gestureView
@@ -59,17 +66,20 @@ export function mapGesture(view,active){
     refresh(view)
   }
 }
-const jobs=new Map(),visibility=new IntersectionObserver(entries=>{
+const jobs=new Map(),visibleJobs=new Set(),visibility=new IntersectionObserver(entries=>{
   for(const {target,isIntersecting} of entries){
     const job=jobs.get(target)
-    if(job)job.visible=isIntersecting
+    if(!job)continue
+    job.visible=isIntersecting
+    if(isIntersecting)visibleJobs.add(job)
+    else visibleJobs.delete(job)
   }
   wake()
 })
 let frame=0,previous=0,expanded=null
 const dialog=document.querySelector('dialog')
 function wake(){
-  if(!document.hidden&&!frame)frame=requestAnimationFrame(tick)
+  if(visibleJobs.size&&!document.hidden&&!frame)frame=requestAnimationFrame(tick)
 }
 // Update coverage only when a sheet or an expanded workbench changes.
 // Keep the active instrument alive, without scheduling its covered map.
@@ -81,7 +91,7 @@ function resumeClock(){
   if(frame)cancelAnimationFrame(frame)
   frame=previous=0
   if(!document.hidden){
-    for(const job of jobs.values())job.dirty=true
+    for(const job of visibleJobs)job.dirty=true
     wake()
   }
 }
@@ -89,11 +99,13 @@ function tick(now){
   frame=0
   if(document.hidden)return
   if(expanded&&!expanded.isConnected)expanded=null
+  if(quality==='low'&&previous&&now-previous<1000/30-.2){wake();return}
   if(previous)sampleBudget(now,now-previous)
   const dt=previous?Math.min(.055,(now-previous)/1000):0
   previous=now
   let repeat=false
-  for(const [el,job] of jobs){
+  for(const job of visibleJobs){
+    const el=job.el
     if(!el.isConnected){stop(el);continue}
     if(!job.visible||job.paused||dialog.open&&!job.modal)continue
     if(gestureView===el&&touchTablet())continue
@@ -103,24 +115,24 @@ function tick(now){
       job.dirty=false
       continue
     }
-    // Keep idle scenery inexpensive without slowing labs or camera input.
-    let delta=dt
-    if(el.classList.contains('map-window')){
-      delta+=job.held||0
-      if(quality==='low'&&dt&&delta<.045&&!gestureView){job.held=delta;repeat=true;continue}
-      job.held=0
-    }
-    job.elapsed+=delta
-    job.draw(job.elapsed,delta)
+    job.elapsed+=dt
+    job.draw(job.elapsed,dt)
     job.dirty=true
     repeat=true
   }
   if(repeat)wake()
 }
-function stop(el){visibility.unobserve(el);jobs.get(el)?.dispose?.();jobs.delete(el)}
+function stop(el){
+  visibility.unobserve(el)
+  const job=jobs.get(el)
+  visibleJobs.delete(job)
+  job?.dispose?.()
+  jobs.delete(el)
+  if(!visibleJobs.size){cancelAnimationFrame(frame);frame=previous=0}
+}
 export function animate(el,draw,dispose){
   if(jobs.has(el))stop(el)
-  const job={draw,dispose,elapsed:0,dirty:true,visible:false,modal:!!el.closest('dialog')}
+  const job={el,draw,dispose,elapsed:0,dirty:true,visible:false,modal:!!el.closest('dialog')}
   jobs.set(el,job)
   visibility.observe(el)
   wake()
@@ -145,11 +157,14 @@ new MutationObserver(records=>{
 export function surface(canvas,draw,cap=1.5){
   const c=canvas.getContext('2d')
   if(!c)return
-  let w,h
+  let w,h,density
   function fit(){
     if(!w||!h)return
     const d=pixelRatio(cap)
-    canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)
+    const width=Math.round(w*d),height=Math.round(h*d)
+    if(density===d&&canvas.width===width&&canvas.height===height)return
+    density=d
+    canvas.width=width;canvas.height=height
     c.setTransform(d,0,0,d,0,0)
     refresh(canvas)
   }
@@ -192,6 +207,20 @@ surf.className='seascape'
 const moonPath=document.createElement('div')
 moonPath.className='reflection-path'
 sky.after(surf,moonPath)
+const lightStamps=[]
+function waterLight(i){
+ if(lightStamps[i])return lightStamps[i]
+ const tile=document.createElement('canvas')
+ tile.width=tile.height=220
+ const brush=tile.getContext('2d')
+ const g=brush.createRadialGradient(110,110,0,110,110,110)
+ g.addColorStop(0,i?'#265b5c11':'#fff1ba23')
+ g.addColorStop(1,'#ffffff00')
+ brush.fillStyle=g
+ brush.fillRect(0,0,220,220)
+ lightStamps[i]=tile
+ return tile
+}
 let chartScale
 const chartURLs=new Map()
 function charts(scale){
@@ -225,10 +254,7 @@ function charts(scale){
   }else{
    for(let i=0;i<64;i++){
     const r=28+rand()*82,x=r+rand()*(w-2*r),y=r+rand()*(h-2*r)
-    const g=c.createRadialGradient(x,y,0,x,y,r)
-    g.addColorStop(0,i%3?'#265b5c11':'#fff1ba23')
-    g.addColorStop(1,'#ffffff00')
-    c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)
+    c.drawImage(waterLight(i%3?1:0),x-r,y-r,2*r,2*r)
    }
   }
   // Encode the two seamless PNGs asynchronously. A DPR change may
@@ -258,7 +284,8 @@ function tides(){
   const w=sky.clientWidth,h=sky.clientHeight
   // Keep the static desktop backdrop at native resolution in Automatic.
   // A frame-budget change should resize moving surfaces without rebaking it.
-  const scale=preference==='auto'&&!navigator.maxTouchPoints?Math.min(window.devicePixelRatio||1,2):pixelRatio()
+  if(!w||!h)return
+  const scale=preference==='auto'&&!mobile()&&!constrained&&!saving?Math.min(window.devicePixelRatio||1,2):pixelRatio()
   if(chartScale===scale&&sky.width===Math.floor(w*scale)&&sky.height===Math.floor(h*scale))return
   charts(scale)
   sky.width=w*scale;sky.height=h*scale
@@ -298,10 +325,25 @@ function tides(){
 }
 new ResizeObserver(tides).observe(sky)
 applyGraphics(preference==='auto'?suggested():preference)
-wide.addEventListener('change',()=>{
-  if(preference==='auto')applyGraphics(suggested())
-  tides()
-})
+function updateTier(){
+  applyGraphics(preference==='auto'?suggested():preference)
+}
+wide.addEventListener('change',updateTier)
+coarse.addEventListener('change',updateTier)
+let battery
+function powerChanged(){
+  const mode=!!navigator.connection?.saveData||!!battery&&!battery.charging&&battery.level<=.2
+  if(mode===saving)return
+  saving=mode
+  updateTier()
+}
+navigator.connection?.addEventListener?.('change',powerChanged)
+navigator.getBattery?.().then(status=>{
+  battery=status
+  status.addEventListener('levelchange',powerChanged)
+  status.addEventListener('chargingchange',powerChanged)
+  powerChanged()
+}).catch(()=>{})
 const ripple=document.createElement('i')
 ripple.className='ripple'
 sky.parentElement.append(ripple)
@@ -332,7 +374,7 @@ function point(){
 }
 document.addEventListener('pointermove',e=>{
   // Only retain an event for a queued frame. Its target can own an entire map.
-  if(mapBusy()||e.pointerType==='touch'||e.buttons)return
+  if(document.hidden||location.hash==='#/garden'||mapBusy()||e.pointerType==='touch'||e.buttons)return
   move=e
   if(!raf)raf=requestAnimationFrame(point)
 },{passive:true})
@@ -423,17 +465,17 @@ document.head.append(effects)
 
 
 
-// Scheduled events and manual pill clicks share the same HUD state.
+// The scheduler owns the weather. Read the HUD state on changes only.
 export function gardenWeather(host,j,change){
   const root=document.documentElement
-  let last
+  let last,lastNight
   function read(){
     const weather=(root.dataset.weather||j.get('weather','auto')).toLowerCase()
     const night=root.dataset.theme==='night'
     const rain=weather==='rain'||weather==='drizzle'
-    const key=weather+'-'+night
-    if(last===key)return
-    last=key
+    if(last===weather&&lastNight===night)return
+    last=weather
+    lastNight=night
     host.dataset.climate=weather
     host.toggleAttribute('data-raining',rain)
     change(night,rain)
@@ -458,9 +500,8 @@ export function gardenCamera(view,scene,room,detail){
   function refine(){
     // Lay out the SVG plants at their displayed size once the gesture ends.
     // The inverse transform keeps their anchors and hit targets in world space.
-    const quality=document.documentElement.dataset.quality
     const dpr=Math.min(window.devicePixelRatio||1,2)
-    const density=quality==='low'?1:quality==='balanced'?1.5:Math.max(1.5,dpr)
+    const density=pixelRatio()
     const next='zoom' in scene.style?Math.max(1,scale,scale*density/dpr):1
     if(next!==raster){
       raster=next

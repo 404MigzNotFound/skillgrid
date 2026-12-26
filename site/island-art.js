@@ -450,6 +450,7 @@ const gardenLighting=portraitLighting+`
 .garden-expanse{background-color:#d8c3a4;background-repeat:repeat}
 :root[data-theme=night] .garden-expanse{background-color:#354c52}
 .conservatory .zen-bed [data-culled]{visibility:hidden;content-visibility:hidden;pointer-events:none}
+.conservatory[data-sleep] *,.conservatory[data-sleep] *::before,.conservatory[data-sleep] *::after,
 .conservatory .zen-bed [data-culled],.conservatory .zen-bed [data-culled] *{animation-play-state:paused!important}
 .conservatory .zen-bed [data-culled] button{pointer-events:none}
 .conservatory[data-raining] .zen-rain{background-color:#497e9e21}
@@ -594,29 +595,33 @@ const potHeight=[.39,.31,.52,.19]
 export const gardenPot=index=>[2,2,1,0,3,1,0,3][index%8]
 // Project onto the frontmost tile, including its vertical riser. Testing the
 // same height field as the mesh avoids pixel reads and rounding to tile centres.
-function surfaceAt(plan,x,y){
+function surfaceAt(plan,x,y,site={}){
  if(!Number.isFinite(x)||!Number.isFinite(y))return null
  const side=(x-plan.cx)/(2*X),forward=(y-plan.cy)/(2*Y)
  const a=forward+side,b=forward-side
  if(Math.max(Math.abs(a),Math.abs(b))>Number.MAX_SAFE_INTEGER-8)return null
- let depth=-Infinity,top
+ let depth=-Infinity,code,step,heightAt
  // The tallest central tile is 1.46 units high. Outer courses are lower.
  for(let u=Math.round(a);u<=a+2;u++)for(let v=Math.round(b);v<=b+2;v++){
    const near=Math.min(u+.5-a,v+.5-b)
    if(near<=depth||near<Math.max(u-.5-a,v-.5-b))continue
-   const t=u>=0&&v>=0&&u<plan.n&&v<plan.n?plan.tiles[v*plan.n+u]:landscapeTile(u,v)
+   const t=u>=0&&v>=0&&u<plan.n&&v<plan.n?plan.tiles[v*plan.n+u]:courseTiles[wrap(v)*period+wrap(u)]
    const h=u===plan.n&&v===plan.n-3?.09:t.h
    const height=h*Z/(2*Y),hit=Math.min(near,height)
    if(hit<=depth||hit<Math.max(u-.5-a,v-.5-b))continue
    depth=hit
-   top=hit===height?t:null
+   code=hit===height?t.code:null
+   step=v===plan.n-3&&(u===plan.n-1||u===plan.n)
+   heightAt=h
  }
- if(!top||!['p','d'].includes(top.code))return null
- if(top.v===plan.n-3&&(top.u===plan.n-1||top.u===plan.n))return null
- for(const [,,[cx,cy],w,h] of plan.targets)
-   if(((x-cx)/(w*.52+10))**2+((y-cy)/(h*.54+7))**2<1)return null
+ if(step||code!=='p'&&code!=='d')return null
+ for(let k=0;k<plan.targets.length;k++){
+   const t=plan.targets[k]
+   if(((x-t[2][0])/(t[3]*.52+10))**2+((y-t[2][1])/(t[4]*.54+7))**2<1)return null
+ }
  if(beaconDistance(plan,x,y)<54**2)return null
- return {x,y,h:top.h,u:a+depth,v:b+depth}
+ site.x=x;site.y=y;site.h=heightAt;site.u=a+depth;site.v=b+depth
+ return site
 }
 function spaced(plots,x,y,ignore){
  return !plots.some((p,i)=>p&&i!==ignore&&((p.site.x-x)/91)**2+((p.site.y-y)/84)**2<1)
@@ -950,7 +955,8 @@ function beaconDistance(plan,x,y){
  for(const lamp of plan.terraceLights)distance=Math.min(distance,(lamp.x-x)**2+(lamp.y-y)**2)
  for(let u=a-2;u<=a+3;u++)for(let v=b-2;v<=b+3;v++){
    if(!beaconAt(plan,u,v))continue
-   const [px,py]=project([u,v,landscapeTile(u,v).h+beaconHeight])
+   const h=courseTiles[wrap(v)*period+wrap(u)].h
+   const px=(u-v)*X,py=(u+v)*Y-(h+beaconHeight)*Z
    distance=Math.min(distance,(x-plan.cx-px)**2+(y-plan.cy-py)**2)
  }
  return distance
@@ -961,6 +967,15 @@ function landscapeTile(u,v){
    .35+(j<3?.16:0)+(i<4&&j<3?.21:0)+(i>=4&&i<7&&j>=5&&j<=6?.16:0)+(code==='r'?.12:0)
  return {u,v,h,kind:code==='r'?'g':code,code,outer:true}
 }
+// Height/material lookups and canal rows share the repeating chunk's
+// coordinates. A pan never constructs tile records or projects polygons.
+const courseTiles=Array.from({length:period**2},(_,k)=>landscapeTile(k%period,Math.floor(k/period)))
+const waterRows=Array.from({length:2*period},(_,y)=>{
+ const row=[]
+ for(let x=y&1;x<2*period;x+=2)
+   if(courses[wrap((y-x)/2)][wrap((y+x)/2)]==='w')row.push(x)
+ return row
+})
 function landscapeChunk(){
  const tiles=[]
  for(let u=-2;u<=2*period+3;u++)for(let v=-period-2;v<=period+3;v++){
@@ -1515,56 +1530,63 @@ if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope&&se
 
 // Only the visible part of the repeating landscape needs moving water.
 // Retain and reuse small foam/rain sprites as channels enter the viewport.
-function canals(layer,plan){
- const pool=[],visible=new Map()
- let previous=''
- function update({left,top,right,bottom},zoom,low){
-   const limit=low?16:42
-   const x0=Math.floor((left-plan.cx)/X)-1,x1=Math.ceil((right-plan.cx)/X)+1
-   const y0=Math.floor((top-plan.cy)/Y)-1,y1=Math.ceil((bottom-plan.cy)/Y)+2
-   const key=[x0,x1,y0,y1,zoom<.25,limit].join()
-   // The cached candidates include edge tiles. Disable animated sprites as
-   // soon as their last visible pixels leave the viewport.
-   function clip(){
-     for(const {el,x,y} of visible.values()){
-       const hidden=x+43<left||x-43>right||y+23<top||y-16>bottom
-       if(hidden!==el.hidden)el.hidden=hidden
+function canals(layer,plan,low){
+ const capacity=low?16:42,step=2*period
+ const xs=new Float64Array(capacity),ys=new Float64Array(capacity),distances=new Float64Array(capacity)
+ const pool=Array.from({length:capacity},()=>{
+   const el=document.createElement('i')
+   el.className='canal-flow'
+   el.hidden=true
+   layer.append(el)
+   return {el,x:NaN,y:NaN}
+ })
+ let lastLeft,lastRight,lastTop,lastBottom,lastLimit,shown=0
+ return function update(view,zoom,paced){
+   const limit=zoom<.25?0:paced?16:capacity
+   const x0=Math.ceil((view.left-plan.cx)/X),x1=Math.floor((view.right-plan.cx)/X)
+   const y0=Math.ceil((view.top-plan.cy+.18*Z)/Y),y1=Math.floor((view.bottom-plan.cy+.18*Z)/Y)
+   if(lastLeft===x0&&lastRight===x1&&lastTop===y0&&lastBottom===y1&&lastLimit===limit)return
+   lastLeft=x0;lastRight=x1;lastTop=y0;lastBottom=y1;lastLimit=limit
+   let count=0,farthest=0
+   // Visit water only. Keep a bounded nearest set without sorting the world.
+   if(limit)for(let y=y0;y<=y1;y++){
+     const row=waterRows[(y%step+step)%step]
+     const dy=y-(y0+y1)*.5
+     for(let i=0;i<row.length;i++){
+       const start=row[i]+step*Math.ceil((x0-row[i])/step)
+       for(let x=start;x<=x1;x+=step){
+         const u=(y+x)/2,v=(y-x)/2
+         if(u>=0&&v>=0&&u<plan.n&&v<plan.n||u===plan.n&&v===plan.n-3)continue
+         const distance=(x-(x0+x1)*.5)**2+dy*dy
+         if(count===limit&&distance>=distances[farthest])continue
+         const slot=count<limit?count++:farthest
+         xs[slot]=x;ys[slot]=y;distances[slot]=distance
+         if(count===limit){
+           farthest=0
+           for(let k=1;k<count;k++)if(distances[k]>distances[farthest])farthest=k
+         }
+       }
      }
    }
-   if(previous===key)return clip()
-   previous=key
-   const targets=new Map()
-   if(zoom>=.25){
-     for(let y=y0;y<=y1;y++)for(let x=x0+((y-x0)&1);x<=x1;x+=2){
-       const u=(y+x)/2,v=(y-x)/2
-       if(u>=0&&v>=0&&u<plan.n&&v<plan.n||u===plan.n&&v===plan.n-3)continue
-       if(courses[wrap(v)][wrap(u)]!=='w')continue
-       const distance=(x-(x0+x1)*.5)**2+(y-(y0+y1)*.5)**2
-       targets.set(u+','+v,{x:plan.cx+x*X,y:plan.cy+y*Y-.18*Z,distance})
+   // Reuse each active sprite at its current tile wherever possible.
+   for(let i=0;i<count;i++){
+     const s=pool[i]
+     let k=i
+     while(k<count&&(xs[k]!==s.x||ys[k]!==s.y))k++
+     if(k<count){
+       xs[k]=xs[i];ys[k]=ys[i]
+     }else{
+       s.x=xs[i];s.y=ys[i]
+       const x=plan.cx+s.x*X,y=plan.cy+s.y*Y-.18*Z
+       s.el.style.left=x+'px'
+       s.el.style.top=y+'px'
+       s.el.style.setProperty('--lag',-Math.abs(x*3+y)%7+'s')
      }
+     if(i>=shown)s.el.hidden=false
    }
-   if(targets.size>limit){
-     const distant=[...targets].sort((a,b)=>a[1].distance-b[1].distance).slice(limit)
-     for(const [id] of distant)targets.delete(id)
-   }
-   for(const [id,{el}] of visible)if(!targets.has(id)){
-     el.hidden=true
-     pool.push(el)
-     visible.delete(id)
-   }
-   for(const [id,{x,y}] of targets)if(!visible.has(id)){
-     const el=pool.pop()||document.createElement('i')
-     el.className='canal-flow'
-     el.hidden=false
-     el.style.left=x+'px'
-     el.style.top=y+'px'
-     el.style.setProperty('--lag',-Math.abs(x*3+y)%7+'s')
-     if(!el.parentElement)layer.append(el)
-     visible.set(id,{el,x,y})
-   }
-   clip()
+   for(let i=count;i<shown;i++)pool[i].el.hidden=true
+   shown=count
  }
- return update
 }
 
 // Keep only the last pair of compressed landscape tiles across visits.
@@ -1581,9 +1603,9 @@ export function renderGarden(bed,plan,quality,enter,dprCap=2){
  const region={x:-156,y:-96,width:plan.width+312,height:plan.height+192}
  let scale=Math.min(density,Math.sqrt(pixelBudget/(region.width*region.height)))
  const expanse=layer.querySelector('.garden-expanse')
- const water=canals(layer,plan)
+ const water=canals(layer,plan,low)
  host.dataset.gardenQuality=quality
- let paced=false
+ let paced=false,night=false
  // Quantize animation time without a JS loop over leaves every frame.
  // Newly sprouted parts and rain impacts join the same 30 Hz budget.
  function pace(animation,rate=animation.playbackRate){
@@ -1601,26 +1623,36 @@ export function renderGarden(bed,plan,quality,enter,dprCap=2){
    if(paced)return
    paced=true
    host.dataset.gardenQuality='low'
-   // Auto can drop a tier after startup. Shrink the existing bitmap once
-   // instead of baking the mesh again during a gesture.
-   if(scale>1){
-     scale=1
-     for(const {canvas} of surfaces.values())capSurface(canvas)
-   }
-   host.addEventListener('animationstart',started)
-   for(const a of host.getAnimations({subtree:true}))pace(a)
+   // Move resampling and CSS timing changes off the input frame.
+   if(scale>1)scale=1
+   paceTimer=setTimeout(()=>{
+     for(const item of surfaces.values())capSurface(item.canvas)
+     host.addEventListener('animationstart',started)
+     for(const a of host.getAnimations({subtree:true}))pace(a)
+     if(view)water(view,zoom,paced)
+   },0)
  }
- // Eight ambient lights, six breeze motes, two collectible slots and
- // twenty-four reusable sparks share a hard ceiling of forty particles.
- const sparks=Array.from({length:24},()=>{
+ // Reserve two slots for collectibles. Fireflies and breeze share the
+ // remaining 22 with feedback sparks, even across weather transitions.
+ const activeSparks=new Set()
+ const sparks=Array.from({length:22},()=>{
    const el=document.createElement('i')
    el.className='garden-spark'
    el.setAttribute('aria-hidden','true')
    bed.append(el)
-   return {el}
+   const spark={el,x:0,y:0,animation:null}
+   spark.done=()=>activeSparks.delete(spark)
+   return spark
  })
- const activeSparks=new Set()
- let cursor=0,orbitTimer
+ let cursor=0,orbitTimer,paceTimer,capacity=22
+ function budget(){
+   capacity=sparks.length-(night?(paced?4:8):0)-(host.dataset.climate==='leaves'?(paced?3:6):0)
+   for(const s of activeSparks){
+     if(activeSparks.size<=capacity)break
+     s.animation.cancel()
+     activeSparks.delete(s)
+   }
+ }
  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
  const inView=(x,y,pad=0)=>!view||x>=view.left-pad&&x<=view.right+pad&&y>=view.top-pad&&y<=view.bottom+pad
  function animate(el,frames,ms,delay=0){
@@ -1633,6 +1665,11 @@ export function renderGarden(bed,plan,quality,enter,dprCap=2){
    if(reducedMotion.matches||document.hidden||!inView(x,y))return
    for(let i=0;i<(paced?Math.ceil(count/2):count);i++){
      const s=sparks[cursor++%sparks.length],{el}=s
+     if(!activeSparks.has(s)&&activeSparks.size>=capacity){
+       const oldest=activeSparks.values().next().value
+       oldest.animation.cancel()
+       activeSparks.delete(oldest)
+     }
      if(s.animation){
        s.animation.onfinish=s.animation.oncancel=null
        s.animation.cancel()
@@ -1648,7 +1685,7 @@ export function renderGarden(bed,plan,quality,enter,dprCap=2){
        {transform:'translate('+dx+'px,15px) scale(.6)',opacity:0}],680,delay+i*14)
      if(s.animation){
        activeSparks.add(s)
-       s.animation.onfinish=s.animation.oncancel=()=>activeSparks.delete(s)
+       s.animation.onfinish=s.animation.oncancel=s.done
      }
    }
  }
@@ -1677,6 +1714,12 @@ export function renderGarden(bed,plan,quality,enter,dprCap=2){
    scatter([x,y],'gold',4)
    return on
  }
+ // Separate functions interpolate through edge-on turns without decomposing
+ // a nearly singular matrix into an enormous skew and raster surface.
+ const vaneTurn=Array.from({length:27},(_,i)=>{
+   const a=i*4*Math.PI/26
+   return {transform:'scaleX('+Math.cos(a)+') skewY('+Math.atan(.61*Math.sin(a))+'rad)'}
+ })
  function action(kind){
    if(reducedMotion.matches)return
    if(kind==='orrery'){
@@ -1694,12 +1737,7 @@ export function renderGarden(bed,plan,quality,enter,dprCap=2){
      scatter(plan.orrery,'gold',10)
    }else if(kind==='gust'){
      animate(layer.querySelector('.wind-spin'),[{transform:'rotate(0deg)'},{transform:'rotate(720deg)'}],1220)
-     // Project a turn around the upright spindle into the isometric view.
-     const turn=Array.from({length:25},(_,i)=>{
-       const a=i*Math.PI/6
-       return {transform:'matrix('+Math.cos(a)+','+.61*Math.sin(a)+',0,1,0,0)'}
-     })
-     animate(layer.querySelector('.vane-arrow'),turn,1060)
+     animate(layer.querySelector('.vane-arrow'),vaneTurn,1060)
      for(const el of layer.querySelectorAll('.wind-streak')){
        if(!inView(parseFloat(el.style.left),parseFloat(el.style.top)))continue
        animate(el,[{opacity:0,transform:'translateX(-70px)'},{opacity:1,offset:.34},
@@ -1720,6 +1758,7 @@ export function renderGarden(bed,plan,quality,enter,dprCap=2){
  const rotor=layer.querySelector('.wind-rotor')
  const pipes=layer.querySelectorAll('.chime-pipe')
  function wind(){
+   budget()
    const speed=windRates[host.dataset.climate]??windRates.clear
    for(const turn of rotor.getAnimations()){
      turn.updatePlaybackRate(speed)
@@ -1741,25 +1780,16 @@ export function renderGarden(bed,plan,quality,enter,dprCap=2){
  // The two static layers share the camera transform. Pans, zooms, fog and
  // showers and pot changes never invalidate geometry.
  const backgrounds=new Map(),surfaces=new Map()
- let worker,disposed=false,active,timer,night=false,hasSheet=false
- let view,zoom,chunkKey='',currentSurface,targetSize
- // Use power-saving hints where provided. Battery status is optional and
- // event driven, so unsupported devices never need a timer or a permission.
- const power=new AbortController()
- function conserve(){
-   if(navigator.connection?.saveData)throttle()
- }
+ let worker,disposed=false,active,timer,hasSheet=false
+ let view,zoom,chunkX,chunkY,chunkW,chunkH,currentSurface,targetSize
+ const padded={}
+ expanse.style.backgroundSize=spanX+'px '+spanY+'px'
+ // The shared tier already accounts for battery, touch and memory.
+ const tier=new MutationObserver(()=>{
+   if(document.documentElement.dataset.quality==='low')throttle()
+ })
+ tier.observe(document.documentElement,{attributes:true,attributeFilter:['data-quality']})
  if(low)throttle()
- else{
-   navigator.connection?.addEventListener?.('change',conserve,{signal:power.signal})
-   navigator.getBattery?.().then(battery=>{
-     if(disposed)return
-     const check=()=>{if(!battery.charging&&battery.level<=.2)throttle()}
-     for(const name of ['levelchange','chargingchange'])
-       battery.addEventListener(name,check,{signal:power.signal})
-     check()
-   }).catch(()=>{})
- }
  function request(outer){
    const data=outer?{night,low:paced,scale:outerScale}:
      {plan:{...plan,plots:[],targets:[]},night,low:paced,scale,region,vessels:hasSheet?0:paced?1:density}
@@ -1858,43 +1888,101 @@ export function renderGarden(bed,plan,quality,enter,dprCap=2){
    const lamp=el.matches('.lantern-glow'),fly=el.matches('.garden-firefly')
    const w=lamp?128:fly?84:parseFloat(el.style.width)/2||44
    const h=lamp?112:fly?58:parseFloat(el.style.height)/2||40
-   return {el,left:x-w,right:x+w,top:y-h,bottom:y+h}
+   el.setAttribute('data-culled','')
+   return {el,left:x-w,right:x+w,top:y-h,bottom:y+h,hidden:true,seen:0}
  })
  const visiblePots=new Set()
  const pots=Array.from(bed.querySelectorAll('.zen-position'),(el,i)=>
-   ({el,i,button:el.querySelector('[data-pot]'),hidden:true}))
- // Rebuild the pot bounds only on placement. Depth is relative to the
- // other pots, never an unbounded world coordinate.
+   ({el,i,button:el.querySelector('[data-pot]'),hidden:true,seen:0}))
+ // Index object extents, not just origins. Tall plants and lantern glows
+ // can straddle cells. A frame stamp prevents double visits at their seams.
+ const cells=new Map(),visible=[]
+ const cw=4*X,ch=4*Y
+ let stamp=0
+ function index(item){
+   const x0=Math.floor(item.left/cw),x1=Math.floor(item.right/cw)
+   const y0=Math.floor(item.top/ch),y1=Math.floor(item.bottom/ch)
+   for(let y=y0;y<=y1;y++){
+     let row=cells.get(y)
+     if(!row)cells.set(y,row=new Map())
+     for(let x=x0;x<=x1;x++){
+       let cell=row.get(x)
+       if(!cell)row.set(x,cell=[])
+       cell.push(item)
+     }
+   }
+ }
  function orderPots(){
+   cells.clear()
+   for(const item of moving)index(item)
    pots.sort((a,b)=>plan.plots[a.i].site.y-plan.plots[b.i].site.y)
    pots.forEach((item,i)=>{
-     const p=plan.plots[item.i],w=59*p.size
+     const p=plan.plots[item.i],w=Math.max(91,59*p.size)
      item.left=p.x-w
      item.right=p.x+w
-     item.top=p.y-141*p.size
-     item.bottom=p.site.y+32
+     item.top=Math.min(p.y-141*p.size,p.site.y-84)
+     item.bottom=p.site.y+84
      item.el.style.setProperty('--depth',String(i+10))
+     index(item)
    })
  }
  orderPots()
+ // Use the same buckets for swaps and clearance. This is scratch space
+ // for pointer previews only. movePlant validates and owns the saved site.
+ const drop={button:null,site:null},scratch={}
+ function dropAt(i,x,y){
+   const cell=cells.get(Math.floor(y/ch))?.get(Math.floor(x/cw))
+   let blocked=false
+   drop.button=null
+   if(cell)for(let k=cell.length-1;k>=0;k--){
+     const item=cell[k]
+     if(!item.button||item.i===i)continue
+     const p=plan.plots[item.i]
+     if(Math.abs(x-p.x)<43*p.size&&y>p.y-99*p.size&&y<p.y-16*p.size){
+       drop.button=item.button
+       drop.site=p.site
+       return drop
+     }
+     if(((p.site.x-x)/91)**2+((p.site.y-y)/84)**2<1)blocked=true
+   }
+   drop.site=blocked?null:surfaceAt(plan,x,y,scratch)
+   return drop
+ }
  function cull(){
    const {left,right,top,bottom}=view
-   function show(item){
-     let hidden=item.right<left||item.left>right||item.bottom<top||item.top>bottom
-     if(item.hidden===hidden)return
-     if(hidden&&item.button&&item.el.classList.contains('drag-pot'))return
-     item.hidden=hidden
-     item.el.toggleAttribute('data-culled',hidden)
-     if(item.button){
-       if(hidden)visiblePots.delete(item.button)
-       else{
-         visiblePots.add(item.button)
-         enter(item.i,item.button)
+   const x0=Math.floor(left/cw),x1=Math.floor(right/cw)
+   const y0=Math.floor(top/ch),y1=Math.floor(bottom/ch)
+   stamp++
+   for(let y=y0;y<=y1;y++){
+     const row=cells.get(y)
+     if(!row)continue
+     for(let x=x0;x<=x1;x++){
+       const cell=row.get(x)
+       if(!cell)continue
+       for(let k=0;k<cell.length;k++){
+         const item=cell[k]
+         if(item.seen===stamp||item.right<left||item.left>right||item.bottom<top||item.top>bottom)continue
+         item.seen=stamp
+         if(!item.hidden)continue
+         item.hidden=false
+         visible.push(item)
+         item.el.removeAttribute('data-culled')
+         if(item.button){
+           visiblePots.add(item.button)
+           enter(item.i,item.button)
+         }
        }
      }
    }
-   for(const item of moving)show(item)
-   for(const item of pots)show(item)
+   for(let k=visible.length-1;k>=0;k--){
+     const item=visible[k]
+     if(item.seen===stamp||item.button&&item.el.classList.contains('drag-pot'))continue
+     item.hidden=true
+     item.el.setAttribute('data-culled','')
+     if(item.button)visiblePots.delete(item.button)
+     visible[k]=visible[visible.length-1]
+     visible.pop()
+   }
    for(const s of activeSparks)if(!inView(s.x,s.y)){
      s.animation.cancel()
      activeSparks.delete(s)
@@ -1910,32 +1998,37 @@ export function renderGarden(bed,plan,quality,enter,dprCap=2){
      }
    }
    zoom=factor
-   view=bounds
-   const {left,right,top,bottom}=bounds
+   padded.left=bounds.left-X
+   padded.right=bounds.right+X
+   padded.top=bounds.top-Y
+   padded.bottom=bounds.bottom+Y
+   view=padded
+   const {left,right,top,bottom}=view
    const x=Math.floor((left-plan.cx)/spanX),y=Math.floor((top-plan.cy)/spanY)
    const w=Math.ceil((right-plan.cx)/spanX)-x,h=Math.ceil((bottom-plan.cy)/spanY)-y
-   const key=[x,y,w,h].join()
-   if(chunkKey!==key){
-     chunkKey=key
-     Object.assign(expanse.style,{left:plan.cx+x*spanX+'px',top:plan.cy+y*spanY+'px',
-       width:w*spanX+'px',height:h*spanY+'px',backgroundSize:spanX+'px '+spanY+'px'})
-   }
+   if(x!==chunkX){chunkX=x;expanse.style.left=plan.cx+x*spanX+'px'}
+   if(y!==chunkY){chunkY=y;expanse.style.top=plan.cy+y*spanY+'px'}
+   if(w!==chunkW){chunkW=w;expanse.style.width=w*spanX+'px'}
+   if(h!==chunkH){chunkH=h;expanse.style.height=h*spanY+'px'}
    cull()
  }
  return {
    get paced(){return paced},
    throttle,
    replant(){orderPots();if(view)cull()},
-   visiblePots,action,beacon,scatter,
+   visiblePots,action,beacon,scatter,dropAt,
    light(dark){
+     if(dark===night&&(active||currentSurface))return
      night=dark
+     budget()
      lamps.forEach((_,i)=>illuminate(i))
      refresh()
    },
    detail,
    dispose(){
      disposed=true
-     power.abort()
+     tier.disconnect()
+     clearTimeout(paceTimer)
      host.removeEventListener('animationstart',started)
      climate.disconnect()
      clearTimeout(orbitTimer)
