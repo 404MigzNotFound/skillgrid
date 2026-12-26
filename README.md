@@ -1,72 +1,189 @@
 <div align="center">
-  <img src="site/mark.svg" width="72" alt="Skillgrid">
-  <h1>Skillgrid 4.0</h1>
-  <p>A browser-based learning game where each island teaches a skill through hands-on experiments.</p>
+  <a href="https://404migznotfound.github.io/skillgrid/"><img src="site/mark.svg" width="76" alt="Skillgrid"></a>
+  <h1>Skillgrid 5.0</h1>
+  <p>Explore 32 islands, solve hands-on challenges and grow a botanical garden with every achievement.</p>
   <p>
-    <a href="https://404migznotfound.github.io/skillgrid/"><img src="https://img.shields.io/badge/Live-Demo-157860?style=flat-square" alt="Live Demo"></a>
-    <a href="#explore-skillgrid"><img src="https://img.shields.io/badge/8-Tracks-276486?style=flat-square" alt="8 Tracks"></a>
-    <a href="https://404migznotfound.github.io/skillgrid/#/cyber/labs"><img src="https://img.shields.io/badge/340-Labs-B64D27?style=flat-square" alt="340 Labs"></a>
-    <img src="https://img.shields.io/badge/Zero--Backend-Static%20SPA-635B92?style=flat-square" alt="Zero-Backend Static SPA">
-    <a href="https://github.com/404MigzNotFound/skillgrid/actions"><img src="https://img.shields.io/badge/GitHub-Pages-24292F?style=flat-square&amp;logo=github" alt="GitHub Pages"></a>
+    <a href="https://404migznotfound.github.io/skillgrid/"><img src="https://img.shields.io/badge/Play-Skillgrid%205.0-16785F?style=flat-square" alt="Play Skillgrid 5.0"></a>
+    <a href="#8-certification-aligned-tracks"><img src="https://img.shields.io/badge/Tracks-8-276486?style=flat-square" alt="8 certification-aligned tracks"></a>
+    <a href="https://404migznotfound.github.io/skillgrid/#/net/labs"><img src="https://img.shields.io/badge/Guided%20labs-340-B64D27?style=flat-square" alt="340 guided labs"></a>
+    <a href="#curriculum"><img src="https://img.shields.io/badge/Modules-114-635B92?style=flat-square" alt="114 modules"></a>
+    <a href="https://github.com/404MigzNotFound/skillgrid/actions"><img src="https://img.shields.io/badge/GitHub-Pages-24292F?style=flat-square&amp;logo=github" alt="GitHub Pages workflow"></a>
   </p>
-  <p><a href="https://404migznotfound.github.io/skillgrid/"><img src="https://img.shields.io/badge/Launch%20Live%20App%20%E2%86%97-B54520?style=for-the-badge" alt="Launch Live App"></a></p>
+  <p><a href="https://404migznotfound.github.io/skillgrid/">Launch Skillgrid</a> · <a href="https://404migznotfound.github.io/skillgrid/#/garden">Visit the garden</a> · <a href="#curriculum">Browse the curriculum</a></p>
 </div>
 
-![Skillgrid Hero](docs/media/hero-island.png)
-
-<div align="center">
-
-![Skillgrid Demo](docs/media/demo-walkthrough.gif)
-
-</div>
-
-## Explore Skillgrid
-
-Pick a landmark to open a lesson. Each track spans four islands, from beginner to mastery. Across 114 modules, you can run 340 guided labs, solve 32 scenarios and finish eight capstones.
+<a href="https://404migznotfound.github.io/skillgrid/#/game"><img src="docs/media/hero-island.png" width="100%" alt="Game Dev &amp; Physics on the Space Station map with the XP bar, eight-track switcher and a live projectile trajectory in the lesson preview"></a>
 
 <table>
   <tr>
-    <td width="50%" valign="top">
-      <h3>Practice labs</h3>
-      <a href="https://404migznotfound.github.io/skillgrid/#/cyber/labs"><img src="docs/media/labs-sandbox.png" width="100%" alt="Security Goals sandbox with the integrity control switched off and an unauthorized record change"></a>
-      <p>Switch off integrity protection and watch a record change without permission. Restore the control, then try a different incident in a timed challenge.</p>
+    <td width="60%">
+      <a href="https://404migznotfound.github.io/skillgrid/"><img src="docs/media/demo-walkthrough.gif" width="100%" alt="Zoom out and pan between Cybersecurity islands, switch to Cloud, then water the Starling Pea and play the Music Box at night"></a>
     </td>
-    <td width="50%" valign="top">
-      <h3>Choose a track</h3>
-      <p><a href="https://404migznotfound.github.io/skillgrid/#/cyber">Cybersecurity</a> · Test an access policy.</p>
-      <p><a href="https://404migznotfound.github.io/skillgrid/#/net">Networking</a> · Follow a packet through the OSI layers.</p>
-      <p><a href="https://404migznotfound.github.io/skillgrid/#/trade">Trading</a> · Replay a limit order.</p>
-      <p><a href="https://404migznotfound.github.io/skillgrid/#/ai">Artificial Intelligence</a> · Adjust model weights.</p>
-      <p><a href="https://404migznotfound.github.io/skillgrid/#/music">Music</a> · Play a chord by ear.</p>
-      <p><a href="https://404migznotfound.github.io/skillgrid/#/software">Software Engineering &amp; System Design</a> · Compare routing policies.</p>
-      <p><a href="https://404migznotfound.github.io/skillgrid/#/game">Game Dev &amp; Physics</a> · Tune a jump.</p>
-      <p><a href="https://404migznotfound.github.io/skillgrid/#/cloud">Cloud &amp; DevOps</a> · Repair a deployment pipeline.</p>
-      <p>Certification-aligned lessons carry exam tags. Study badges track course progress.</p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>Music studio</h3>
-      <a href="https://404migznotfound.github.io/skillgrid/#/music"><img src="docs/media/music-studio.png" width="100%" alt="Music island with G4 highlighted on the playable keyboard and the grand staff"></a>
-      <p>Play a note and see it on the grand staff. Web Audio powers the piano, guitar, ukulele and drums. Switch to rhythm practice to build a bar one beat at a time.</p>
-    </td>
-    <td width="50%" valign="top">
-      <h3>Vault and cross-device progress</h3>
-      <a href="https://404migznotfound.github.io/skillgrid/#/cyber/badges"><img src="docs/media/vault-islands.png" width="100%" alt="Trophy vault showing unlocked medals and track progress in a sample profile"></a>
-      <p>Inspect trophies, customize an island and pick up on another device. Import a private Save Code without an account, or sign in for optional Supabase sync.</p>
+    <td width="40%" valign="middle">
+      <h3>Adaptive Mastery Loop &amp; Spaced Repetition</h3>
+      <p>Set a career goal and take a short skill assessment. Open <strong>Recommended next</strong> for a personalized quest.</p>
+      <p>Miss a question? Try a drill focused on that mistake. A miss or a hint schedules a review for tomorrow. Recall the answer unaided and the next review moves further out.</p>
     </td>
   </tr>
 </table>
 
-### Inside the engine
+## Feature & World Showcase
 
-- **The HiDPI Canvas engine** draws 32 isometric islands with animated weather, day and night lighting, and a character who walks behind scenery. Workers prepare terrain and skies while cached layers and regional redraws help target 60 FPS.
-- **Offline PWA support** keeps the map, lessons and instruments available after the first successful load. The static app runs on GitHub Pages without a backend. Guest progress stays in the browser until you export or sync it.
+<table>
+  <tr>
+    <td width="60%">
+      <a href="https://404migznotfound.github.io/skillgrid/#/garden"><img src="docs/media/botanical-garden.png" width="100%" alt="Day and night views of the stepped clay garden with the Watering Can lifted from the workbench and lanterns illuminating a newly watered crocus"></a>
+    </td>
+    <td width="40%" valign="middle">
+      <h3><a href="https://404migznotfound.github.io/skillgrid/#/garden">3D Clay Botanical Garden</a></h3>
+      <p>Each achievement unlocks a unique species of eye-free clay plant. Earn <em>Explorer</em> to grow an Atlas Compass Rose in the standalone, stepped isometric diorama at <code>#/garden</code>.</p>
+      <p>Choose a <strong>Watering Can</strong>, <strong>Fertilizer</strong>, <strong>Music Box</strong> or <strong>Bug Net</strong> from the flat 3D workbench. The tool follows your cursor to the plant. Rain waters the garden automatically.</p>
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <a href="https://404migznotfound.github.io/skillgrid/#/net/labs"><img src="docs/media/labs-sandbox.png" width="100%" alt="Networking practice lab following a message to layer 3 of the OSI model, where an IP address identifies its destination"></a>
+    </td>
+    <td valign="middle">
+      <h3><a href="https://404migznotfound.github.io/skillgrid/#/net/labs">Practice labs &amp; workshops</a></h3>
+      <p>Select layer 3 to see how an IP address identifies a packet’s destination. Try another case in <strong>Quick play</strong>, race the clock or save an experiment in the free sandbox.</p>
+      <p>Put those skills to work in 32 scenarios and eight capstones. Daily challenges and a rotating weekly event give you more ways to practice.</p>
+    </td>
+  </tr>
+  <tr>
+    <td>
+      <a href="https://404migznotfound.github.io/skillgrid/#/cyber/badges"><img src="docs/media/vault-achievements.png" width="100%" alt="Trophy Vault with unlocked clay specimens beside the Cybersecurity Analyst career roadmap and its Cloud &amp; DevOps milestone"></a>
+    </td>
+    <td valign="middle">
+      <h3><a href="https://404migznotfound.github.io/skillgrid/#/cyber/badges">Vault &amp; achievements</a></h3>
+      <p>Inspect the animated 3D clay specimen paired with each trophy or study badge. See which milestones remain on a career roadmap, then open the next lesson.</p>
+      <p>Use <strong>Knowledge Radar</strong> to spot weak topics. Export a progress report or an earned PDF certificate from your <strong>Portfolio</strong>.</p>
+    </td>
+  </tr>
+</table>
+
+## 8 Certification-Aligned Tracks
+
+Each track has four islands, from Beginner through Mastery. Pick a landmark to preview a lesson, change a control and test your prediction before starting a quest.
+
+| Track | Try it on the map |
+| --- | --- |
+| [Cybersecurity](https://404migznotfound.github.io/skillgrid/#/cyber) | Switch off integrity protection and watch a record change without permission. |
+| [Networking](https://404migznotfound.github.io/skillgrid/#/net) | Follow a packet through the seven OSI layers and test a route change. |
+| [Trading](https://404migznotfound.github.io/skillgrid/#/trade) | Move a limit order and replay a fictional market to see when it fills. |
+| [Artificial Intelligence](https://404migznotfound.github.io/skillgrid/#/ai) | Adjust model weights and compare prediction errors. |
+| [Music](https://404migznotfound.github.io/skillgrid/#/music) | Use the playable piano to see chords on the grand staff. Try guitar, ukulele, drums and ear training. |
+| [Software Engineering & System Design](https://404migznotfound.github.io/skillgrid/#/software) | Compare routing policies under load, replay a Git branch or inspect a SQL join. |
+| [Game Dev & Physics](https://404migznotfound.github.io/skillgrid/#/game) | Visit the Space Station and tune launch speed and gravity to clear a wall. |
+| [Cloud & DevOps](https://404migznotfound.github.io/skillgrid/#/cloud) | Connect a release pipeline and repair a deployment on the Sky-Cloud Islands. |
+
+## Project Phoenix
+
+Open **Project Phoenix** on the map to start *Rebuild a Digital City*, a six-phase Global Expedition across disciplines. Reconnect the dispatch office, secure the network, deploy cloud services, build an AI assistant, restore the virtual economy and reopen the interactive entertainment district.
+
+## Living World Engine
+
+To target **60 FPS** on HiDPI screens, the Canvas engine caches scenery in offscreen layers. Workers prepare skies and terrain while the renderer redraws changed regions as your character walks behind landmarks. Day/night lighting and random weather events change the view across the islands and garden. Choose `Auto`, `Low`, `Balanced` or `High` in graphics settings.
+
+Skillgrid runs on GitHub Pages. After the first successful load, the offline PWA keeps the map, lessons and Web Audio instruments available. Guest progress stays in your browser. Transfer it with a private Save Code or sign in with GitHub or email for optional Supabase sync.
+
+## Curriculum
+
+[Roadmap JSON](site/data/roadmap.json)
+
+Each module has one or more lessons. Complete all its lessons to fill the node. Exam tags indicate related study topics and do not confer credentials or claim full exam coverage.
+
+The [objective map](https://404migznotfound.github.io/skillgrid/data/objectives.json) lists the practical checks, prerequisites, study topics and transfer tasks for each tier. Counts below are lessons.
+
+| Path | Beginner | Intermediate | Advanced | Mastery | Labs | XP |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Cybersecurity | 13 | 14 | 9 | 10 | 46 | 7,750 |
+| Networking | 12 | 10 | 11 | 10 | 43 | 7,300 |
+| Trading | 9 | 10 | 11 | 12 | 42 | 7,150 |
+| Artificial Intelligence | 10 | 12 | 8 | 10 | 40 | 6,700 |
+| Music | 10 | 10 | 10 | 11 | 41 | 7,250 |
+| Software Engineering & System Design | 12 | 11 | 10 | 10 | 43 | 7,350 |
+| Game Dev & Physics | 11 | 10 | 11 | 10 | 42 | 7,300 |
+| Cloud & DevOps | 12 | 11 | 10 | 10 | 43 | 7,350 |
 
 <details>
-<summary>Developer & Local Setup</summary>
+<summary>Lesson progression, study areas and exam references</summary>
 
-[Run locally](#run-locally) · [Build and test](#build-and-test) · [Architecture](#architecture) · [Curriculum](#curriculum) · [Save and sync](#save-and-sync) · [Deployment](#deployment)
+Each island starts with shared foundations. Complete the other buildings in parallel and finish all their exercises before the tier finale. Historical completion and quiz data survive the expanded prerequisites. An existing quiz can resume when its new prerequisites are satisfied. Badges reflect the expanded requirements.
+
+The 144 additional exercises use local models. Each presents two or three changing scenarios, followed by a transfer check and a quiz. Expression editors support a documented subset of arithmetic, SQL or configuration syntax. Infrastructure, market and engine tasks are simulations. Professional readiness also needs external practice with real tools, independent projects and current exam objectives.
+
+#### Study areas
+
+- **Cybersecurity** — Review security controls, identity, PKI, incidents, enterprise access and governance. Scope, scanning, web access and privilege escalation lessons use synthetic reports and defensive authorization decisions.
+- **Networking** — Follow packets, allocate subnets, evaluate ordered policies and test route withdrawal, overlay choices and failover.
+- **Trading** — Compare fills and spreads, model equity risk, and evaluate costs, derivative sensitivities and portfolio ratios on fictional series.
+- **AI** — Clean data, inspect residuals, compare metrics, evaluate retrieval and supervise a tool workflow with missing approvals.
+
+The source roadmap retains historical exam labels for compatibility. The active course omits retired labels. See [Microsoft AI-900](https://learn.microsoft.com/credentials/certifications/resources/study-guides/ai-900), [Microsoft AI-102](https://learn.microsoft.com/credentials/certifications/resources/study-guides/ai-102) and [AWS Machine Learning Specialty](https://aws.amazon.com/certification/certified-machine-learning-specialty/).
+
+Eight tracks span 114 modules, 340 guided labs and 680 quiz questions across four tiers for 58,150 base XP. The earlier 196 lessons retain their IDs and XP.
+
+1. **Predict** — Explore the diagram and predict an outcome. Each wrong choice gets a specific hint.
+2. **Practice** — Change the controls and inspect the result. Start over clears the attempt while preserving earned XP.
+3. **Apply** — Solve a different case, then pass the final knowledge check. Locked labs stop before the assessment.
+
+</details>
+
+<details>
+<summary>Player guide and workshop controls</summary>
+
+#### Exploring the islands
+
+Each discipline has four islands, one per tier. Drag to explore, pinch or use the zoom buttons to look closer, and jump between islands on the mini-map. Choose a building’s label to open a module. Small circular stops open related lessons or a practice drill. Crowns mark the end of each tier. Use WASD or the arrow keys to move between quests, Enter to start and Escape to close the active view. A list view is also available.
+
+Try the live preview before starting. For example, switch off a security layer, pause a packet in transit, drag an order line or change a model weight. **Watch Visual Briefing** loads a captioned local video with notes or illustrated lesson cards for Music.
+
+Click the boat, lighthouse, radio tower and buildings to discover their reactions. Select one of ten portraits in **Profile / Sync**. Your chosen portrait and speed rewards travel with Save Codes and cloud progress. Earlier six-field codes still import.
+
+#### Learning and building
+
+- On **Map**, open **Recommended next** for placement and review. A placement result opens a route without granting skipped XP, trophies or completion. You can return to earlier lessons. Each independent recall moves the next review further out. A miss or hint brings it back to the next day.
+- In **Labs**, choose **Scenarios** for 32 guided cases, or use the free sandbox for experiments. Save a project in this browser or move it with JSON. The lesson previews below the workshop have independent controls. The simulations use small local datasets and simplified rules.
+- Open **Daily challenges** for three activities and a rotating weekly event. Replaying a cleared activity preserves its reward without awarding it twice.
+- In **Vault**, open **My Island** to choose a piece, then tap a free plot. You can also use the arrow buttons, select a piece, flip it, move it, store it or undo an edit. Skill Coins buy cosmetic items. Course requirements are the same for everyone.
+- Use **Knowledge Radar** to find weak topics. Follow a career route, tackle multi-stage capstones, or open **Portfolio** to export a local report and earned PDF certificates. These are personal study records. Exports stay private until you share them.
+- In **Profile / Sync**, open settings to customize Sprig, weather and your display name.
+
+#### Engineering workshops
+
+- [Software Engineering & System Design](https://404migznotfound.github.io/skillgrid/#/software) — compare routing policies under load, replay a Git branch and inspect SQL joins with or without an index.
+- [Game Dev & Physics](https://404migznotfound.github.io/skillgrid/#/game) — launch projectiles, step through jump timing and connect enemy states. Tap a source and destination to wire each transition.
+- [Cloud & DevOps](https://404migznotfound.github.io/skillgrid/#/cloud) — build release pipelines, repair container port mappings and change a replica pool under load.
+
+Each of these tracks includes its original 24 workshops plus new practical exercises. Use the same sandbox in previews, lessons and timed practice. **Check result** evaluates the actions and settings you tried. In recovery exercises, reproduce the failure before applying a fix. Resetting the sandbox clears the local experiment.
+
+The simulations run entirely in the browser with small teaching datasets. They never execute Git commands, run external queries, access containers or deploy infrastructure. The traffic model caps each node at six connections. SQL row counts exclude index construction. The replica model fits a target load within minimum and maximum limits. Certification tags identify related topics. Unreal Engine fundamentals is a study topic.
+
+#### Music studio
+
+Open [Music](https://404migznotfound.github.io/skillgrid/#/music) and enable the speaker to hear the instruments. Tap a piano key to focus the instrument, then use the printed shortcuts for C3–C5. Try the scale and chord guides, select pitches and play them together. The staff shows clefs, key signatures and note lengths. Select **Read rhythm** to identify a duration in 4/4. Choose frets and strum up or down, or tap the drum pads with keys 1–4 to check your tempo. Switch tracks or click away from the instrument to use map shortcuts.
+
+**Fifths** shows the key signature and relative minor. **Rhythm** lets you tap your own percussion hits into a blank 2/4, 3/4, 4/4 or 6/8 bar. **Intervals** plays an isolated pair of notes to identify by ear.
+
+The four tiers group selected theory and practical skills from introductory reading through Grade 8 topics. ABRSM and Trinity tags are approximate study references. These independent exercises do not replace either board's syllabus, repertoire or examinations.
+
+#### Practice and rewards
+
+In **Labs**, select an exercise from the illustrated index to try its live preview. On phones, tap **Choose lab** to open the index. **Quick play** goes straight to the exercise. Timed challenges allow ten seconds per estimated lesson minute, with a 45-second minimum. Restarting creates a fresh attempt. Quick play leaves XP unchanged. After completing a quest, the first timed clear can award 5, 10 or 15 bonus XP. The multiplier grows with consecutive correct steps and resets on a miss. Finishing within 60% of the target allows up to 3×, within 85% up to 2×, and otherwise 1×. Practice never advances quiz checkpoints. Personal best times are local to this browser, profile and reset period. Use the quest link to return to the graded path.
+
+**Vault** opens your collection of trophies and study badges. Select a medal to see its requirements and progress. Study badges link back to their corresponding tier.
+
+Each tier ends in a crown node. Completing every lesson in that tier earns its study badge. The badge represents course progress, with exam topics listed in the Vault. The HUD shows total XP and fills its bar every 500 XP. Ranks advance every five levels. Badges, levels and rank derive from the same completions that sync across devices.
+
+Sound effects start muted. The speaker button saves the preference locally as `skillgrid.fx`. Reduced-motion mode disables automatic playback, camera easing and celebration effects.
+
+</details>
+
+## Developer guide
+
+<details>
+<summary>Local setup and cloud configuration</summary>
 
 ### Run locally
 
@@ -80,6 +197,15 @@ npm.cmd start
 ```
 
 Open [the source preview](http://127.0.0.1:4173/). Stop it with Ctrl+C before running the browser tests. The JSON loader uses HTTP, so opening the HTML file directly will not work.
+
+### Optional cloud sync
+
+See the [Supabase setup guide](SUPABASE.md), [database schema and policies](supabase/user_progress.sql) and [public client settings](site/config.js). Only the public project URL and publishable key belong in the client.
+
+</details>
+
+<details>
+<summary>Build, browser tests and performance checks</summary>
 
 ### Build and test
 
@@ -105,9 +231,10 @@ Run the frame test on an idle machine. It samples 120 frame intervals for each r
 
 The retention test checks whether retired maps can be collected after track changes, tier changes, touch gestures and trips to the list and Labs views. Forced garbage collection runs in the test browser only.
 
-#### Optional cloud sync
+</details>
 
-See the [Supabase setup guide](SUPABASE.md), [database schema and policies](supabase/user_progress.sql) and [public client settings](site/config.js). Only the public project URL and publishable key belong in the client.
+<details>
+<summary>Architecture, repository layout and module editing</summary>
 
 ### Architecture
 
@@ -210,7 +337,12 @@ docs/media/                     README screenshots and animated walkthrough
 3. Give each lesson three diagram labels, two short teaching points, a worked example, a practice task, two quizzes with distractor hints and two transfer cases.
 4. Implement the controller or use a drill in exercises.js. Update the test solution and run both suites. The Chrome suite plays every lab with a fresh local profile.
 
-#### Rendering the scenery
+</details>
+
+<details>
+<summary>Blender tooling and visual briefings</summary>
+
+### Rendering the scenery
 
 The WebP assets in `site/islands/` ship with the app. To change a scene, edit the Blender script and run the appropriate command from the repository root.
 
@@ -222,7 +354,7 @@ blender -b -t 6 -P tools/islands.py -- sail 320 48
 
 The first command renders terrain. Its last four arguments select the discipline (`cyber`, `net`, `trade` or `ai`), pixel width, samples and zero-based tier. The other two commands render the lab miniatures and sailboat. The browser composites the terrain with interactive markers and moving layers. Only visible islands load their terrain.
 
-#### Updating a visual briefing
+### Updating a visual briefing
 
 The deployment build copies pre-rendered clips. For a changed lesson, run the production build once for the fonts, then render the lesson by ID.
 
@@ -232,93 +364,10 @@ node tools/briefings.js cyber-cia
 
 The renderer needs Chrome and ffmpeg with libvpx. Set `CHROME_BIN` to use another Chromium executable. Omit the ID to render the whole set. Rebuild before testing. Each 21-second loop includes three captioned steps and no audio track.
 
-### Curriculum
-
-[Roadmap JSON](site/data/roadmap.json)
-
-Each module has one or more lessons. Complete all its lessons to fill the node. Exam tags indicate related study topics and do not confer credentials or claim full exam coverage.
-
-The [objective map](https://404migznotfound.github.io/skillgrid/data/objectives.json) lists the practical checks, prerequisites, study topics and transfer tasks for each tier. Counts below are lessons.
-
-| Path | Beginner | Intermediate | Advanced | Mastery | Labs | XP |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Cybersecurity | 13 | 14 | 9 | 10 | 46 | 7,750 |
-| Networking | 12 | 10 | 11 | 10 | 43 | 7,300 |
-| Trading | 9 | 10 | 11 | 12 | 42 | 7,150 |
-| Artificial Intelligence | 10 | 12 | 8 | 10 | 40 | 6,700 |
-| Music | 10 | 10 | 10 | 11 | 41 | 7,250 |
-| Software Engineering & System Design | 12 | 11 | 10 | 10 | 43 | 7,350 |
-| Game Dev & Physics | 11 | 10 | 11 | 10 | 42 | 7,300 |
-| Cloud & DevOps | 12 | 11 | 10 | 10 | 43 | 7,350 |
-
-Each island starts with shared foundations. Complete the other buildings in parallel and finish all their exercises before the tier finale. Historical completion and quiz data survive the expanded prerequisites. An existing quiz can resume when its new prerequisites are satisfied. Badges reflect the expanded requirements.
-
-The 144 additional exercises use local models. Each presents two or three changing scenarios, followed by a transfer check and a quiz. Expression editors support a documented subset of arithmetic, SQL or configuration syntax. Infrastructure, market and engine tasks are simulations. Professional readiness also needs external practice with real tools, independent projects and current exam objectives.
-
-#### Study areas
-
-- **Cybersecurity** — Review security controls, identity, PKI, incidents, enterprise access and governance. Scope, scanning, web access and privilege escalation lessons use synthetic reports and defensive authorization decisions.
-- **Networking** — Follow packets, allocate subnets, evaluate ordered policies and test route withdrawal, overlay choices and failover.
-- **Trading** — Compare fills and spreads, model equity risk, and evaluate costs, derivative sensitivities and portfolio ratios on fictional series.
-- **AI** — Clean data, inspect residuals, compare metrics, evaluate retrieval and supervise a tool workflow with missing approvals.
-
-The source roadmap retains historical exam labels for compatibility. The active course omits retired labels. See [Microsoft AI-900](https://learn.microsoft.com/credentials/certifications/resources/study-guides/ai-900), [Microsoft AI-102](https://learn.microsoft.com/credentials/certifications/resources/study-guides/ai-102) and [AWS Machine Learning Specialty](https://aws.amazon.com/certification/certified-machine-learning-specialty/).
-
-Eight tracks span 114 modules, 340 guided labs and 680 quiz questions across four tiers for 58,150 base XP. The earlier 196 lessons retain their IDs and XP.
-
-1. **Predict** — Explore the diagram and predict an outcome. Each wrong choice gets a specific hint.
-2. **Practice** — Change the controls and inspect the result. Start over clears the attempt while preserving earned XP.
-3. **Apply** — Solve a different case, then pass the final knowledge check. Locked labs stop before the assessment.
+</details>
 
 <details>
-<summary>Player guide and workshop controls</summary>
-
-#### Exploring the islands
-
-Each discipline has four islands, one per tier. Drag to explore, pinch or use the zoom buttons to look closer, and jump between islands on the mini-map. Choose a building’s label to open a module. Small circular stops open related lessons or a practice drill. Crowns mark the end of each tier. Use WASD or the arrow keys to move between quests, Enter to start and Escape to close the active view. A list view is also available.
-
-Try the live preview before starting. For example, switch off a security layer, pause a packet in transit, drag an order line or change a model weight. **Watch Visual Briefing** loads a captioned local video with notes or illustrated lesson cards for Music.
-
-Click the boat, lighthouse, radio tower and buildings to discover their reactions. Select one of ten portraits in **Profile / Sync**. Your chosen portrait and speed rewards travel with Save Codes and cloud progress. Earlier six-field codes still import.
-
-#### Learning and building
-
-- On **Map**, open **Recommended next** for placement and review. A placement result opens a route without granting skipped XP, trophies or completion. You can return to earlier lessons. Each independent recall moves the next review further out. A miss or hint brings it back to the next day.
-- In **Labs**, choose **Scenarios** for 32 guided cases, or use the free sandbox for experiments. Save a project in this browser or move it with JSON. The lesson previews below the workshop have independent controls. The simulations use small local datasets and simplified rules.
-- Open **Daily challenges** for three activities and a rotating weekly event. Replaying a cleared activity preserves its reward without awarding it twice.
-- In **Vault**, open **My Island** to choose a piece, then tap a free plot. You can also use the arrow buttons, select a piece, flip it, move it, store it or undo an edit. Skill Coins buy cosmetic items. Course requirements are the same for everyone.
-- Use **Knowledge Radar** to find weak topics. Follow a career route, tackle multi-stage capstones, or open **Portfolio** to export a local report and earned PDF certificates. These are personal study records. Exports stay private until you share them.
-- In **Profile / Sync**, open settings to customize Sprig, weather and your display name.
-
-#### Engineering workshops
-
-- [Software Engineering & System Design](https://404migznotfound.github.io/skillgrid/#/software) — compare routing policies under load, replay a Git branch and inspect SQL joins with or without an index.
-- [Game Dev & Physics](https://404migznotfound.github.io/skillgrid/#/game) — launch projectiles, step through jump timing and connect enemy states. Tap a source and destination to wire each transition.
-- [Cloud & DevOps](https://404migznotfound.github.io/skillgrid/#/cloud) — build release pipelines, repair container port mappings and change a replica pool under load.
-
-Each of these tracks includes its original 24 workshops plus new practical exercises. Use the same sandbox in previews, lessons and timed practice. **Check result** evaluates the actions and settings you tried. In recovery exercises, reproduce the failure before applying a fix. Resetting the sandbox clears the local experiment.
-
-The simulations run entirely in the browser with small teaching datasets. They never execute Git commands, run external queries, access containers or deploy infrastructure. The traffic model caps each node at six connections. SQL row counts exclude index construction. The replica model fits a target load within minimum and maximum limits. Certification tags identify related topics. Unreal Engine fundamentals is a study topic.
-
-#### Music studio
-
-Open [Music](https://404migznotfound.github.io/skillgrid/#/music) and enable the speaker to hear the instruments. Tap a piano key to focus the instrument, then use the printed shortcuts for C3–C5. Try the scale and chord guides, select pitches and play them together. The staff shows clefs, key signatures and note lengths. Select **Read rhythm** to identify a duration in 4/4. Choose frets and strum up or down, or tap the drum pads with keys 1–4 to check your tempo. Switch tracks or click away from the instrument to use map shortcuts.
-
-**Fifths** shows the key signature and relative minor. **Rhythm** lets you tap your own percussion hits into a blank 2/4, 3/4, 4/4 or 6/8 bar. **Intervals** plays an isolated pair of notes to identify by ear.
-
-The four tiers group selected theory and practical skills from introductory reading through Grade 8 topics. ABRSM and Trinity tags are approximate study references. These independent exercises do not replace either board's syllabus, repertoire or examinations.
-
-#### Practice and rewards
-
-In **Labs**, select an exercise from the illustrated index to try its live preview. On phones, tap **Choose lab** to open the index. **Quick play** goes straight to the exercise. Timed challenges allow ten seconds per estimated lesson minute, with a 45-second minimum. Restarting creates a fresh attempt. Quick play leaves XP unchanged. After completing a quest, the first timed clear can award 5, 10 or 15 bonus XP. The multiplier grows with consecutive correct steps and resets on a miss. Finishing within 60% of the target allows up to 3×, within 85% up to 2×, and otherwise 1×. Practice never advances quiz checkpoints. Personal best times are local to this browser, profile and reset period. Use the quest link to return to the graded path.
-
-**Vault** opens your collection of trophies and study badges. Select a medal to see its requirements and progress. Study badges link back to their corresponding tier.
-
-Each tier ends in a crown node. Completing every lesson in that tier earns its study badge. The badge represents course progress, with exam topics listed in the Vault. The HUD shows total XP and fills its bar every 500 XP. Ranks advance every five levels. Badges, levels and rank derive from the same completions that sync across devices.
-
-Sound effects start muted. The speaker button saves the preference locally as `skillgrid.fx`. Reduced-motion mode disables automatic playback, camera easing and celebration effects.
-
-</details>
+<summary>Save Codes, sync, privacy and simulation limits</summary>
 
 ### Save and sync
 
@@ -326,7 +375,7 @@ The profile icon opens **Profile / Sync**. Copy or import a private progress cod
 
 #### Progress and privacy
 
-Version 4 adds a separate journal for review history, world layouts and challenges. It preserves earlier saves and supports SG1, SG1Z, SG4 and SG4Z codes. A failed upload leaves pending work on the device. Check sync status before changing devices. Sandbox experiments use IndexedDB and separate JSON files. Save codes do not include experiment files.
+The separate journal introduced in version 4 records review history, world layouts and challenges. It preserves earlier saves and supports SG1, SG1Z, SG4 and SG4Z codes. A failed upload leaves pending work on the device. Check sync status before changing devices. Sandbox experiments use IndexedDB and separate JSON files. Save codes do not include experiment files.
 
 The app reads earlier completions and local streak dates from `skillgrid.progress.v1`. Each new completion and day gets its own key under `skillgrid.progress.v3.`. Tabs listen for changes. Reset moves to a new epoch before clearing old data. Selecting a track only writes `skillgrid.track`.
 
@@ -339,6 +388,11 @@ Guest learning data stays in the current browser until exported or merged on sig
 - The shell, contact search, agent and scope exercises use local fixtures. No operating-system commands, database operations, password attacks or external actions run.
 - Market exercises use fictional prices and simplified fills. The basic replay uses closing prices and exact fills. Separate exercises model execution gaps and slippage. These are educational examples, not investment advice.
 - The Python lab evaluates predefined transformations. The attention lab uses an illustrative causal scoring rule. It does not call a trained model or replicate a specific tokenizer.
+
+</details>
+
+<details>
+<summary>Deployment to GitHub Pages</summary>
 
 ### Deployment
 
@@ -354,7 +408,10 @@ git commit -m "Update Skillgrid lessons"
 git push origin main
 ```
 
-### Further reading
+</details>
+
+<details>
+<summary>Further reading</summary>
 
 - [CISSP exam outline](https://www.isc2.org/certifications/cissp/cissp-certification-exam-outline) and [SIE outline](https://www.finra.org/sites/default/files/SIE_Content_Outline.pdf)
 - [Azure administration](https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/az-104), [Terraform Associate](https://developer.hashicorp.com/certifications/terraform-associate) and [AWS ML Engineer](https://aws.amazon.com/certification/certified-machine-learning-engineer-associate/)
