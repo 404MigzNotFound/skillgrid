@@ -608,8 +608,7 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
    const minY=box.y+halfH-limits.bottom*zoom,maxY=box.y-halfH-limits.top*zoom
    x=clamp(x,minX,maxX)
    y=clamp(y,minY,maxY)
-   // The four courtyards leave cutouts in the rectangle's corners.
-   // Keep some ground in the frame even at the closest phone zoom.
+   // Keep the diamond-shaped floor in view even at the closest phone zoom.
    const px=(box.x-x)/zoom,py=(box.y-y)/zoom
    plan.groundAt(px,py,ground)
    const dx=ground.x-px,dy=ground.y-py
@@ -635,7 +634,7 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
    area={left:r.left,top:r.top,width:r.width,height:r.height,right:innerWidth-r.left,bottom:innerHeight-r.top}
    box={x:f.left-r.left+f.width/2,y:f.top-r.top+f.height/2,width:f.width,height:f.height}
    // Scale the artboard to the available display before applying camera
-   // magnification. Keep the terrace controls usable on narrow phones.
+   // magnification. Keep the garden controls usable on narrow phones.
    const natural=Math.min(box.width/plan.width,box.height/plan.height)
    const previous=unit
    unit=clamp(natural/minZoom,.4,1)
@@ -877,7 +876,7 @@ export function mountGarden(c,host,state){
        <p>Ring the chimes three times for a Harmonic Bloom. Tap a copper lantern to switch its light. The Lanterns button beside zoom turns every light on or off. Your choices stay on this device. Toss a coin at the fountain for a chance at a bonus. Enable sound in the top bar.</p>
        <p>Tap a plant to collect its coins and clear mites. Unlock a glaze once to use it on any pot. Glazes and landmark bonuses stay on this device.</p>
        <p>Tap a pot to inspect it. Pick up a tool and tap a plant to use it. To put it back, tap its shelf spot, right-click or press Escape.</p>
-       <p>Drag a pot with a finger or mouse, or pick up the gloves and tap a plant. Choose limestone or timber in the sanctuary or any of its four courtyards. A green ring marks open ground, coral marks a blocked spot. Tap another plant to swap, or the same one to cancel. Layouts stay on this device.</p>
+       <p>Drag a pot with a finger or mouse, or pick up the gloves and tap a plant. Set pots on grass, soil, stone or timber anywhere in the garden. A green ring marks open ground, coral marks a blocked spot. Tap another plant to swap, or the same one to cancel. Layouts stay on this device.</p>
        <p>Your ${canSize} drops refill daily and after a scheduled review. Weather changes automatically every 2–4 minutes. Rain showers water every plant for free. Watered plants drop coins. The music box doubles the rate for all plants.</p>
        <p>Use the Bug Net on amber Glitch-Mites. Catch up to two and collect six floating coins each day.</p>
      </div>
@@ -914,7 +913,7 @@ export function mountGarden(c,host,state){
  const inspectTip=()=>!collection.discovered?'Tap the brass orrery for a discovery bonus.':
    seeds.length===1?'Complete a lesson to grow your collection.':'Tap a plant to inspect it.'
  let lifted=null
- const message=()=>lifted!==null?'Choose stone or timber. Tap a plant to swap or cancel.':
+ const message=()=>lifted!==null?'Choose open ground. Tap a plant to swap or cancel.':
    toolTips[state.tool]||(state.music?'Happy plants · Double coin rate'+(soundEnabled()?'':' · Sound muted'):inspectTip())
  let day=dayNumber(),plants,can,coin=null,mite=null,coinTime=0,bugTime=0,stopMusic
  let nextBug=12+Math.random()*8
@@ -1307,7 +1306,7 @@ export function mountGarden(c,host,state){
        const {x,y}=camera.world(e)
        preview(x,y)
        if(destination)place(destination)
-       else notice('Choose open limestone or timber, away from other pots.')
+       else notice('Choose open grass, soil, stone or timber away from other pots.')
        return
      }
      if(!e.target.closest('.plant-card'))inspect(null)
