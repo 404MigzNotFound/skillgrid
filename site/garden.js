@@ -2,7 +2,7 @@ import {needsContent,withContent} from './catalog.js'
 import {dayNumber} from './core.js'
 import {escapeText as esc} from './widgets.js'
 import {mastery,study,careerMap,careers,nextQuest,reviewDate,markerPreference} from './journey.js'
-import {plantArt,plantLight,botanicalStyles,outdoorGarden,renderGarden,gardenPlan,toolIcon,careEffect} from './island-art.js'
+import {plantArt,plantLight,botanicalStyles,outdoorGarden,renderGarden,gardenPlan,toolIcon,pottingShelf,careEffect} from './island-art.js'
 import {cases,tracks,phoenixProgress,restoreDistrict,defaults} from './cases.js'
 import {missionList,play,bosses,career,paths} from './missions.js'
 import {portfolio} from './portfolio.js'
@@ -317,6 +317,89 @@ function coinBalance(c){
    streak*2+credit-spent-owned)
 }
 
+// The hand lives in viewport space, outside the panned and zoomed bed.
+// Never capture a pointer here: plants, camera gestures and the dock still
+// receive native clicks, touch taps and keyboard activation.
+function gardenHand(host,state,update){
+ const events=new AbortController()
+ const listen=(target,name,fn)=>target.addEventListener(name,fn,{signal:events.signal})
+ const dock=host.querySelector('.zen-tools')
+ const slot=tool=>dock.querySelector('[data-zen="'+tool+'"]')
+ let hand,frame,point,returnTimer
+ function position(){
+   frame=0
+   const {x,y}=point
+   const flip=x>window.innerWidth-85?-1:1
+   hand.style.transform=`translate3d(${x}px,${y}px,0) scaleX(${flip})`
+ }
+ function place(event,target){
+   if(event?.detail&&event.pointerType!=='touch'){
+     point={x:event.clientX,y:event.clientY}
+   }else{
+     const r=target.getBoundingClientRect()
+     point={x:r.left+r.width/2,y:r.top+r.height/2}
+   }
+   hand.classList.toggle('parked',!!state.tool&&(!event?.detail||event.pointerType==='touch'))
+   position()
+ }
+ function putBack(){
+   clearTimeout(returnTimer)
+   cancelAnimationFrame(frame)
+   frame=0
+   state.tool=null
+   delete host.dataset.carry
+   if(!hand)return
+   slot(hand.dataset.tool)?.removeAttribute('data-away')
+   hand.remove()
+   hand=null
+ }
+ function pick(tool,event){
+   const toggle=tool===state.tool
+   putBack()
+   if(toggle)return
+   state.tool=tool
+   host.dataset.carry=tool
+   const button=slot(tool)
+   button.setAttribute('data-away','')
+   hand=document.createElement('div')
+   hand.className='tool-pickup'
+   hand.dataset.tool=tool
+   hand.setAttribute('aria-hidden','true')
+   hand.innerHTML=toolIcon(tool,true)
+   document.body.append(hand)
+   place(event,button.querySelector('.care-icon'))
+ }
+ function apply(event,target){
+   if(!hand||!state.tool)return
+   state.tool=null
+   delete host.dataset.carry
+   if(reduced())return putBack()
+   cancelAnimationFrame(frame)
+   place(event,target)
+   hand.classList.add('using')
+   returnTimer=setTimeout(putBack,1100)
+ }
+ function cancel(e){
+   if(!state.tool)return
+   e.preventDefault()
+   putBack()
+   update()
+ }
+ listen(document,'pointermove',e=>{
+   if(!state.tool||e.pointerType==='touch')return
+   if(hand.classList.contains('parked'))hand.classList.remove('parked')
+   point={x:e.clientX,y:e.clientY}
+   if(!frame)frame=requestAnimationFrame(position)
+ })
+ listen(document,'contextmenu',cancel)
+ listen(document,'keydown',e=>{if(e.key==='Escape')cancel(e)})
+ listen(window,'resize',()=>{
+   if(state.tool&&hand.classList.contains('parked'))place(null,slot(state.tool).querySelector('.care-icon'))
+ })
+ putBack()
+ return {pick,apply,putBack,dispose(){events.abort();putBack()}}
+}
+
 let gardenStyle
 export function mountGarden(c,host,state){
  if(!gardenStyle){
@@ -369,7 +452,7 @@ export function mountGarden(c,host,state){
        <h2>Garden guide</h2>
        <p>Each achievement grows a different plant. First lessons, capstones and Project Phoenix also earn seeds.</p>
        <p>Drag to pan. Pinch or scroll to zoom. Use the center view button to see all your plants.</p>
-       <p>Tap a pot to inspect it. Choose the Watering Can or Fertilizer and tap a plant to grow it. Select the tool again to put it away.</p>
+       <p>Tap a pot to inspect it. Pick up a tool and tap a plant to use it. To put it back, tap its shelf spot, right-click or press Escape.</p>
        <p>Your ${canSize} drops refill daily and after a scheduled review. Rain showers and drizzle water every plant for free. Tap the weather pill to switch events. Watered plants drop coins. The music box doubles the rate for all plants.</p>
        <p>Use the Bug Net on amber Glitch-Mites. Catch up to two and collect six floating coins each day.</p>
      </div>
@@ -385,8 +468,9 @@ export function mountGarden(c,host,state){
    <div class="zen-dock">
      <div class="zen-hint" role="status"></div>
      <div class="zen-tools" role="group" aria-label="Garden tools">
+       ${pottingShelf()}
        ${tools.map(tool=>`<button type="button" data-zen="${tool}" aria-pressed="false">
-          ${toolIcon(tool)}<span>${toolNames[tool]}<small></small></span></button>`).join('')}
+          <span class="tool-rest">${toolIcon(tool)}</span><span class="tool-label">${toolNames[tool]}<small></small></span></button>`).join('')}
      </div>
    </div>`
  const find=selector=>host.querySelector(selector)
@@ -400,6 +484,7 @@ export function mountGarden(c,host,state){
  let day=dayNumber(),plants,can,coin=null,mite=null,coinTime=0,bugTime=0,stopMusic
  let nextBug=12+Math.random()*8
  let funds=coinBalance(c)
+ const hand=gardenHand(host,state,()=>{caption();notice(message())})
  const terrain=renderGarden(bed,room)
  const camera=gardenCamera(find('.zen-viewport'),bed,room,terrain.detail)
  let raining=false
@@ -453,11 +538,11 @@ export function mountGarden(c,host,state){
    for(const b of bed.querySelectorAll('[data-pot]')){
      const k=+b.dataset.pot
      b.setAttribute('aria-pressed',String(i===k))
-     const face=mood(k)
-     b.dataset.mood=face
+     const posture=mood(k)
+     b.dataset.mood=posture
      b.toggleAttribute('data-watered',plants[k].watered)
      b.setAttribute('aria-label',label(k))
-     b.classList.toggle('zen-happy',face==='content'||face==='happy')
+     b.classList.toggle('zen-happy',posture==='content'||posture==='happy')
    }
  }
 
@@ -518,21 +603,26 @@ export function mountGarden(c,host,state){
    react(b,growing,delay)
    if(!card.hidden&&i===selected())react(find('.plant-portrait'),growing,delay)
  }
- function care(i){
+ function care(i,event){
    funds=coinBalance(c)
    plants=plantStatus(j,seeds,day,raining)
    can=wateringCan(j,day)
    choose(i)
    if(!state.tool)return poke(i)
-   if(state.tool==='bug'){
-     if(mite?.i===i)return claim('bug')
-     burst(i,'bug')
+   const tool=state.tool
+   if(tool==='bug'){
+     if(mite?.i===i)return claim('bug',event)
      return notice('No mites here. Look for amber wings on the leaves.')
    }
    const {seed,stage,watered}=plants[i]
-   if(state.tool==='water'){
+   if(tool==='water'){
      if(raining)return notice('Rain-Watered · No drops needed.')
-     if(watered)return notice('Already watered. Come back tomorrow or use fertilizer.')
+     if(watered){
+       hand.putBack()
+       caption()
+       inspect('plant')
+       return notice('Already watered. Come back tomorrow or use fertilizer.')
+     }
      if(!can.left)return notice('The can is empty. Finish a scheduled knowledge review or return tomorrow.')
      j.set('date.zen-water-'+day+'-'+seed.id,day)
    }else{
@@ -543,9 +633,10 @@ export function mountGarden(c,host,state){
    }
    plants=plantStatus(j,seeds,day,raining)
    can=wateringCan(j,day)
+   hand.apply(event,plot(i))
    paint(i)
    caption()
-   burst(i,state.tool,stage<3)
+   burst(i,tool,stage<3)
    notice(stage<3?seed.name+' grew into '+growth[stage+1]+'!':'Refreshed! This masterwork is happy.')
  }
 
@@ -566,9 +657,10 @@ export function mountGarden(c,host,state){
    if(bug){mite=drop;caption()}
    else coin=drop
  }
- function claim(kind){
+ function claim(kind,event){
    const bug=kind==='bug',drop=bug?mite:coin
    if(!drop)return
+   if(bug&&state.tool==='bug')hand.apply(event,drop.el)
    if(bug&&!reduced()){
      // Retire the target immediately while the net carries the mite away.
      drop.el.disabled=true
@@ -616,7 +708,7 @@ export function mountGarden(c,host,state){
    }
    weather.read()
    updateDay()
-   if(b.dataset.pot!=null)return care(+b.dataset.pot)
+   if(b.dataset.pot!=null)return care(+b.dataset.pot,e)
    const action=b.dataset.zen
    if(action==='water'&&raining)return
    if(action==='close'||action==='help'){
@@ -625,27 +717,28 @@ export function mountGarden(c,host,state){
      if(!help)plot(selected())?.focus({preventScroll:true})
      return
    }
-   if(action==='tend')return care(selected())
+   if(action==='tend')return care(selected(),e)
    if(action==='fit'||action==='in'||action==='out'){
      inspect(null)
      return action==='fit'?camera.reset():camera.zoomBy(action==='in'?1.35:1/1.35)
    }
-   if(action==='coin'||action==='catch')return claim(action==='coin'?'coin':'bug')
+   if(action==='coin'||action==='catch')return claim(action==='coin'?'coin':'bug',e)
    if(action==='music'){
+     hand.putBack()
      state.music=!state.music
      sound();caption()
      if(state.music)burst(selected(),'music')
      notice(state.music?message():'Music box closed. Watered plants stay happy.')
    }else if(tools.includes(action)){
      inspect(null)
-     state.tool=state.tool===action?null:action
+     hand.pick(action,e)
      caption();notice(toolTips[state.tool]||inspectTip)
    }
  }
  const weather=gardenWeather(host,j,(night,rain)=>{
    if(scope!==j.scope)return
    terrain.light(night,rain)
-   if(rain&&state.tool==='water')state.tool=null
+   if(rain&&state.tool==='water')hand.putBack()
    if(plants&&raining===rain)return
    raining=rain
    if(!plants)return
@@ -673,6 +766,7 @@ export function mountGarden(c,host,state){
  function dispose(){
    clearInterval(timer);stopMusic?.();stopMusic=null
    weather.dispose()
+   hand.dispose()
    terrain.dispose()
    camera.dispose()
    document.removeEventListener('visibilitychange',sound)

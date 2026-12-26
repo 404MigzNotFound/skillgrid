@@ -500,11 +500,6 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
 .botanical .moist-soil{opacity:0;transition:opacity .42s}
 [data-watered] .moist-soil{opacity:1}
 .conservatory [data-watered] .zen-thirst{display:none}
-.zen-tools button[data-zen=water]:disabled{
- opacity:1;cursor:default;color:#24514d;background:#d4ebdb;
- border-color:#88aa96;box-shadow:inset 0 2px #f2fff2,0 3px #98b99e,0 5px #53735e
-}
-.zen-tools button[data-zen=water]:disabled small{font-size:clamp(9px,2.45cqw,12px);color:#255e58}
 .conservatory [hidden]{display:none!important}
 .conservatory button{color:inherit;touch-action:manipulation;font-family:inherit;letter-spacing:inherit}
 .conservatory button:focus-visible,.zen-catalog label:focus-within{outline:3px solid #fffbc5;box-shadow:0 0 0 5px #2c5e48}
@@ -571,24 +566,64 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
  box-shadow:none;background:none;animation:drop-bob 1.2s ease-in-out infinite alternate;pointer-events:auto;touch-action:none}
 .zen-drop svg{display:block;width:100%;filter:drop-shadow(0 2px 3px #fff9ba)}
 @keyframes drop-bob{to{transform:translateY(-12%) rotate(5deg)}}
-.zen-dock{position:absolute;bottom:calc(var(--lift) + clamp(12px,2.6cqh,30px));width:min(730px,96%);
- left:50%;translate:-50%;display:grid;justify-items:center;gap:10px;z-index:4;pointer-events:none}
-.zen-hint{color:#fffbe6;background:#23493feb;border-radius:14px;padding:6px 13px;max-width:100%;text-align:center;
- line-height:1.25;font-size:14px;font-weight:650}
-.zen-tools,.plant-card{color:var(--label);background:var(--sheet);
+.zen-dock{
+ --tool-size:clamp(64px,9cqh,85px);--fascia:43px;
+ position:absolute;bottom:calc(var(--lift) + clamp(9px,1.7cqh,22px));width:min(620px,94%);
+ left:50%;translate:-50%;display:grid;justify-items:center;gap:14px;z-index:4;pointer-events:none
+}
+.zen-hint{color:#fffbe6;background:#23493feb;border-radius:14px;padding:5px 13px;max-width:100%;text-align:center;
+ line-height:1.25;font-size:13px;font-weight:650}
+.plant-card{color:var(--label);background:var(--sheet);
  box-shadow:inset 0 2px #fff,inset 0 -4px #d5b687,0 4px #7a543a,0 9px 18px #38544547;
  border:2px solid var(--edge);border-radius:22px}
-.zen-tools{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:7px 8px 13px;pointer-events:auto;gap:7px}
-.zen-tools button{font-weight:800;font-size:14px;display:flex;gap:5px;text-align:left;line-height:1.1;align-items:center;
- justify-content:center;min-height:58px;min-width:0;padding:4px 1px 5px;border:1.5px solid #c0915b;border-radius:14px;
- background:#ffefce;box-shadow:inset 0 3px #fffdf2,0 3px #dbac6c,0 5px #905c39;transition:translate .12s,box-shadow .12s}
-.zen-tools small{display:block;margin-top:4px;font-size:12.5px;color:#37725a;font-weight:750}
-.zen-tools svg{flex:none;width:46px;height:46px;filter:drop-shadow(0 2px 0 #59222833);transition:transform .2s}
-.zen-tools button[aria-pressed=true]{background:#2d6956;color:#fffbe7;translate:0 3px;
- border-color:#234e40;box-shadow:inset 0 3px #1d503e,0 2px #584731}
-.zen-tools button[aria-pressed=true] small{color:#e4f9a8}
-.zen-tools button:active{translate:0 5px;box-shadow:inset 0 3px #69301f33}
-.zen-tools button:active svg{transform:scale(.87) rotate(-8deg)}
+.zen-tools{width:100%;position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding-inline:4%;pointer-events:auto}
+.zen-tools .potting-shelf{
+ position:absolute;inset:auto 0 0;width:100%;height:calc(2 * var(--fascia));max-width:none;
+ pointer-events:none;filter:drop-shadow(0 5px 1px #59352631) drop-shadow(0 6px 9px #71412338)
+}
+.conservatory .zen-tools button{
+ position:relative;display:grid;grid-template-rows:var(--tool-size) var(--fascia);align-items:center;
+ min-width:0;min-height:0;border:none;padding:0;color:#fff9dc;border-radius:0;
+ background:none;box-shadow:none;transform:none;translate:none;cursor:grab;touch-action:manipulation;
+ font-size:14px;font-weight:800;text-align:center;line-height:1.08;text-shadow:0 1px 2px #55270c
+}
+.conservatory .zen-tools button:focus-visible{outline:2px solid #fffac0;outline-offset:-2px;border-radius:8px}
+.conservatory .zen-tools [data-zen=music],.conservatory .zen-tools [data-away]{cursor:pointer}
+.zen-tools .tool-label{display:block;min-width:0;padding-bottom:2px}
+.zen-tools small{display:block;margin-top:2px;font-size:12px;color:#ffdc94;font-weight:700;line-height:1.1}
+.zen-tools .tool-rest{position:relative;display:grid;place-items:center;height:100%;isolation:isolate}
+.tool-rest:before{
+ content:"";position:absolute;z-index:-1;width:var(--tool-size);height:28%;bottom:4%;
+ background:radial-gradient(ellipse closest-side,#552405db,#70340ea2 44%,transparent);
+ transform:skewX(-20deg);transition:opacity .2s
+}
+.zen-tools .care-icon{position:relative;width:var(--tool-size);height:var(--tool-size);max-width:none;
+ translate:0 -11%;transition:transform .24s,opacity .16s;filter:drop-shadow(2px 3px 1px #63351542)}
+.zen-tools button[data-away] .care-icon{
+ opacity:.29;filter:brightness(0) saturate(0) invert(.34) drop-shadow(0 1px 0 #ffecbc) drop-shadow(0 -1px 0 #8a4c23)
+}
+.zen-tools [data-away] .tool-rest:before{opacity:.25}
+.zen-tools [aria-pressed=true] .tool-label,.zen-tools [aria-pressed=true] small{color:#fff5a1}
+.zen-tools [data-zen=music][aria-pressed=true] .care-icon{filter:drop-shadow(0 0 7px #fff991)}
+.conservatory .zen-tools button:disabled{opacity:1;cursor:default}
+.zen-tools button:disabled .care-icon{opacity:.73}
+.zen-tools button:disabled small{color:#c7faff;font-size:clamp(9px,2.45cqw,12px)}
+.conservatory[data-carry] :is(.zen-viewport,.zen-slot,.zen-drop){cursor:crosshair}
+.tool-pickup{
+ position:fixed;pointer-events:none;z-index:30;top:0;left:0;width:0;height:0;will-change:transform
+}
+.tool-pickup .care-icon{
+ position:absolute;width:84px;height:84px;max-width:none;overflow:visible;
+ translate:0 -86%;transition:translate .14s ease-in;filter:drop-shadow(4px 8px 4px #45301b45);animation:tool-lift .2s ease-out
+}
+.tool-pickup[data-tool=feed] .care-icon{translate:-42% -66%}
+.tool-pickup[data-tool=bug] .care-icon{translate:-34% -46%}
+.tool-pickup:not(.using,.parked)[data-tool=feed] .care-icon{translate:5% -87%}
+.tool-pickup:not(.using,.parked)[data-tool=bug] .care-icon{translate:-12% -75%}
+.tool-pickup.parked .care-icon{translate:-50% -84%;width:58px;height:58px}
+.tool-pickup.using .care-icon{animation:tool-release 1.1s both}
+@keyframes tool-lift{from{transform:translateY(16px) scale(.82)}65%{transform:translateY(-4px) scale(1.04)}}
+@keyframes tool-release{0%,82%{opacity:1}100%{opacity:0;transform:translateY(-9px) scale(.78)}}
 .plant-card{position:absolute;width:min(368px,94%);max-height:calc(100% - var(--lift) - 216px);top:47%;right:2.4%;translate:0 calc(-50% - var(--lift)/2);padding:18px 22px;z-index:5;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .plant-card button[data-zen=close]{position:absolute;top:7px;right:8px;width:44px;height:44px;display:grid;place-items:center;border:none;box-shadow:none;border-radius:50%;background:#b0792821;font-size:26px;z-index:1}
 .plant-card h2{margin:6px 0;font:800 1.38rem/1.1 var(--display);letter-spacing:-.025em;color:var(--label)}
@@ -601,17 +636,16 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
 .plant-card progress::-webkit-progress-bar{background:#e1cda8}
 .plant-card progress::-webkit-progress-value{background:#509260}
 @media(hover:hover){
- .zen-tools button:enabled:hover:not([aria-pressed=true]),.plant-card button[data-zen=close]:hover{background:#ffe2a7}
- .zen-tools button:hover svg{transform:translateY(-3px) rotate(-7deg)}
+ .plant-card button[data-zen=close]:hover{background:#ffe2a7}
+ .zen-tools button:enabled:not([data-away]):hover .care-icon{transform:translateY(-5px) rotate(-5deg)}
  .zen-viewport:not(:active) .zen-slot:hover{background:none}
 }
 @container (max-width:1120px){
- .zen-camera{bottom:calc(var(--lift) + 137px)}
+ .zen-camera{bottom:calc(var(--lift) + 160px)}
 }
 @container (max-width:800px){
- .zen-tools{max-width:625px;gap:5px}
- .zen-tools button{font-size:13px}
- .zen-tools svg{width:36px;height:36px}
+ .zen-dock{--tool-size:63px;--fascia:42px}
+ .conservatory .zen-tools button{font-size:13px}
  .garden-sign{top:12px}
  .garden-sign h1{font-size:19px}
  .plant-card{right:50%;translate:50% calc(-50% - var(--lift)/2);width:min(504px,95%);max-height:calc(100% - var(--lift) - 195px);padding:16px}
@@ -635,14 +669,11 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
  .conservatory .zen-guide{font-size:17px;width:38px;min-height:38px}
  .zen-account{align-items:center}
  .zen-frame{inset:60px 1% 233px}
- .zen-dock{bottom:calc(var(--lift) + 14px)}
- .zen-tools{padding:5px 4px 10px;border-radius:18px;gap:4px}
- .zen-tools button{flex-direction:column;text-align:center;font-size:clamp(11px,3.2cqw,14px);gap:2px;line-height:1.1;
-  padding:3px 0;min-width:0}
- .zen-tools small{font-size:11px}
+  .zen-dock{gap:10px;--tool-size:clamp(46px,15cqw,62px);--fascia:44px;bottom:calc(var(--lift) + 12px);width:98%}
+ .conservatory .zen-tools button{font-size:clamp(10px,2.87cqw,13px)}
+ .zen-tools small{font-size:clamp(9px,2.7cqw,11px)}
  .zen-hint{font-size:12px;padding:4px 8px}
- .zen-tools svg{width:33px;height:33px}
- .zen-camera{bottom:calc(var(--lift) + 179px);left:50%;translate:-50%;padding:0 3px 3px}
+ .zen-camera{bottom:calc(var(--lift) + 178px);left:50%;translate:-50%;padding:0 3px 3px}
  .plant-card{padding:15px 13px}
  .plant-info{gap:9px}
  .plant-card p{font-size:14px}
@@ -661,12 +692,11 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
  .garden-sign h1{font-size:16px}
  .zen-account,.zen-catalog{top:5px}
  .zen-frame{inset:38px 5% 82px}
- .zen-tools{padding:3px 5px 9px}
- .zen-tools svg{width:30px;height:30px}
- .zen-tools button{min-height:43px;padding:0}
+ .zen-dock{--tool-size:42px;--fascia:34px}
+ .conservatory .zen-tools small{font-size:10px}
  .zen-hint{padding:3px 7px;font-size:11px}
  .plant-card{max-height:calc(100% - var(--lift) - 36px);top:50%}
- .zen-dock{gap:4px;bottom:calc(var(--lift) + 6px)}
+ .zen-dock{gap:7px;bottom:calc(var(--lift) + 6px)}
  .zen-camera{top:56px;bottom:auto;left:10px;translate:none;flex-direction:column}
 }
 @container (max-height:530px) and (max-width:500px){
@@ -678,19 +708,16 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
 }
 @container (min-width:560px) and (max-height:440px){
  .zen-camera{top:54px;left:10px;translate:none;flex-direction:column}
- .zen-frame{inset:30px 132px 18px 85px}
- .zen-dock{inset:52px 6px auto auto;width:148px;translate:none}
- .zen-hint{position:fixed;bottom:calc(var(--lift) + 3px);right:33%;max-width:50%;font-size:10px;padding:2px 6px}
- .zen-tools{grid-template-columns:1fr;padding:3px 4px 8px;gap:5px}
- .zen-tools button{flex-direction:row;text-align:left;font-size:12px;gap:4px;min-height:38px;justify-content:flex-start;padding:0 4px}
- .zen-tools small{margin-top:2px;font-size:11px}
+ .zen-frame{inset:35px 68px 82px}
+ .zen-dock{width:min(480px,80%);bottom:calc(var(--lift) + 5px)}
+ .zen-hint{font-size:10px;padding:2px 6px}
  .plant-card{max-height:calc(100% - var(--lift) - 10px);width:58%}
 }
 @container (min-width:560px) and (max-height:300px){
- .zen-tools{grid-template-columns:1fr 1fr}
- .zen-tools button{flex-direction:column;text-align:center;font-size:10px;gap:2px;padding:1px}
- .zen-tools svg{width:22px;height:22px}
- .zen-tools small{font-size:10px}
+ .zen-frame{inset:31px 68px 63px}
+ .zen-dock{--tool-size:33px;--fascia:29px}
+ .conservatory .zen-tools button{font-size:10px}
+ .zen-hint{position:absolute;bottom:5px;left:102%;width:72px;font-size:9px}
 }
 @media(min-width:761px) and (max-width:955px){
  #header .brand{font-size:18px;gap:4px;padding-inline:8px}
@@ -706,7 +733,7 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
 }
 :root[data-quality=low] .conservatory :is(.botanical g:not(.bot-shoot),.garden-firefly:nth-child(even)){animation:none}
 @media(prefers-reduced-motion:reduce){
- .conservatory *,.conservatory ::before,.conservatory ::after{animation:none!important;transition:none!important}
+ .tool-pickup *,.conservatory *,.conservatory ::before,.conservatory ::after{animation:none!important;transition:none!important}
  .garden-breeze i{left:15%}
  .garden-breeze i:nth-child(even){left:85%}
 }
