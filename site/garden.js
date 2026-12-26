@@ -7,7 +7,7 @@ import {cases,tracks,phoenixProgress,restoreDistrict,defaults} from './cases.js'
 import {missionList,play,bosses,career,paths} from './missions.js'
 import {portfolio} from './portfolio.js'
 import {sandbox} from './free.js'
-import {graphics,pixelRatio,setGraphics,careIcon,gardenWeather} from './world.js'
+import {graphics,setGraphics,careIcon,gardenWeather} from './world.js'
 import {gardenSeeds,takeVaultSeed} from './vault.js'
 import {campus,raiseBuilding} from './scenery.js'
 import {reduced,soundEnabled,windMusicBox,
@@ -497,14 +497,14 @@ function windChimes(host){
      }
      if(now-last<.065)return
      last=now
-     const notes=kind==='gust'?[659.25,987.77]:[523.25,587.33,659.25,783.99,880]
+     const notes=kind==='beacon'?[783.99]:kind==='gust'?[659.25,987.77]:[523.25,587.33,659.25,783.99,880]
      for(const [i,hz] of notes.entries()){
        const start=now+i*.098
        for(const [ratio,volume,duration] of [[1,.034,1.65],[2.71,.006,.43]]){
          const tone=context.createOscillator(),gain=context.createGain()
          tone.frequency.value=hz*ratio
          gain.gain.setValueAtTime(0,start)
-         gain.gain.linearRampToValueAtTime(volume,start+.012)
+         gain.gain.linearRampToValueAtTime(kind==='beacon'?volume*.5:volume,start+.012)
          gain.gain.exponentialRampToValueAtTime(.0001,start+duration)
          tone.connect(gain).connect(context.destination)
          tone.start(start)
@@ -520,7 +520,10 @@ let gardenStyle
 // Keep gesture math in viewport coordinates. A burst of moves or wheel events
 // changes only numbers until the next frame, including a two-finger handoff.
 function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
- let drag,hover,home
+ let drag,hover,unit=1
+ const minZoom=.65,maxZoom=2
+ const limits=plan.bounds,ground={}
+ const home={x:(limits.left+limits.right)/2,y:(limits.top+limits.bottom)/2}
  const frame=viewport.querySelector('.zen-frame')
  const controller=new AbortController()
  const listen=(target,name,fn,options={})=>target.addEventListener(name,fn,{passive:name.startsWith('pointer'),...options,signal:controller.signal})
@@ -558,6 +561,7 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
      wheelDelta=0
    }
    raf=0
+   constrain()
    if(drag?.moving){
      const {point}=drag
      if(!drag.started){
@@ -570,9 +574,11 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
        const dx=edge(point.x,area.width),dy=edge(point.y,area.height)
        if(dx||dy){
          const dt=Math.min(elapsed,40)*.016
+         const oldX=x,oldY=y
          x+=dx*dt
          y+=dy*dt
-         draw()
+         constrain()
+         if(x!==oldX||y!==oldY)draw()
        }
      }
      arrange.move((point.x-x)/zoom,(point.y-y)/zoom,true)
@@ -584,7 +590,7 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
    viewX=x
    viewY=y
    viewZoom=zoom
-   bed.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+zoom+')'
+   bed.style.transform='translate3d('+x/unit+'px,'+y/unit+'px,0) scale('+zoom/unit+')'
    bounds.left=(-area.left-x)/zoom
    bounds.top=(-area.top-y)/zoom
    bounds.right=(area.right-x)/zoom
@@ -594,18 +600,27 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
  function draw(){
    if(!raf&&!document.hidden&&!controller.signal.aborted)raf=requestAnimationFrame(render)
  }
+ function constrain(){
+   const halfW=Math.min(box.width,plan.width*zoom)/2
+   const halfH=Math.min(box.height,plan.height*zoom)/2
+   const minX=box.x+halfW-limits.right*zoom,maxX=box.x-halfW-limits.left*zoom
+   const minY=box.y+halfH-limits.bottom*zoom,maxY=box.y-halfH-limits.top*zoom
+   x=clamp(x,minX,maxX)
+   y=clamp(y,minY,maxY)
+   // The four courtyards leave cutouts in the rectangle's corners.
+   // Keep some ground in the frame even at the closest phone zoom.
+   const px=(box.x-x)/zoom,py=(box.y-y)/zoom
+   plan.groundAt(px,py,ground)
+   const dx=ground.x-px,dy=ground.y-py
+   const distance=Math.hypot(dx*zoom/halfW,dy*zoom/halfH)
+   if(distance<=.72)return
+   const shift=zoom*(1-.72/distance)
+   x=clamp(x-dx*shift,minX,maxX)
+   y=clamp(y-dy*shift,minY,maxY)
+ }
  function reset(){
    nextFrame=0
    wheelDelta=0
-   let left=0,top=0,right=plan.width,bottom=plan.height
-   for(const p of plan.plots){
-     left=Math.min(left,p.x-76)
-     right=Math.max(right,p.x+76)
-     top=Math.min(top,p.y-140*p.size)
-     bottom=Math.max(bottom,p.site.y+38)
-   }
-   home={x:(left+right)/2,y:(top+bottom)/2}
-   fit=clamp(Math.min(box.width/(right-left),box.height/(bottom-top)),.1,1.5)
    zoom=fit
    x=box.x-home.x*zoom
    y=box.y-home.y*zoom
@@ -618,14 +633,22 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
      Math.abs(x+home.x*zoom-old.x)<1&&Math.abs(y+home.y*zoom-old.y)<1
    area={left:r.left,top:r.top,width:r.width,height:r.height,right:innerWidth-r.left,bottom:innerHeight-r.top}
    box={x:f.left-r.left+f.width/2,y:f.top-r.top+f.height/2,width:f.width,height:f.height}
+   // Scale the artboard to the available display before applying camera
+   // magnification. Keep the terrace controls usable on narrow phones.
+   const natural=Math.min(box.width/plan.width,box.height/plan.height)
+   const previous=unit
+   unit=clamp(natural/minZoom,.4,1)
+   bed.style.zoom=String(unit)
+   fit=clamp(natural/unit,minZoom,1)*unit
    viewZoom=null
    if(initial)return reset()
-   x+=box.x-old.x
-   y+=box.y-old.y
+   zoom=zoom/previous*unit
+   x=box.x-(old.x-x)*unit/previous
+   y=box.y-(old.y-y)*unit/previous
    draw()
  }
  function scaleAt(factor,from,to=from){
-   const next=clamp(zoom*factor,Math.min(fit,.28),Math.max(2.5,fit*3))
+   const next=clamp(zoom*factor/unit,minZoom,maxZoom)*unit
    x=to.x-(from.x-x)*next/zoom
    y=to.y-(from.y-y)*next/zoom
    zoom=next
@@ -639,7 +662,7 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
    nextFrame=0
    const p=plan.plots[i]
    if(!p)return
-   zoom=Math.max(zoom,Math.min(1.15,box.y/210))
+   zoom=Math.max(zoom,Math.min(1.15,box.y/210,maxZoom*unit))
    x=box.x-p.x*zoom
    y=box.y-(p.y-60*p.size)*zoom
    draw()
@@ -823,6 +846,13 @@ export function mountGarden(c,host,state){
        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/><circle cx="12" cy="12" r="3"/></svg>
      </button>
      <button type="button" data-zen="in" aria-label="Zoom in">+</button>
+     <button type="button" data-zen="lanterns" aria-label="Toggle All Lanterns" aria-pressed="false">
+       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+         <path d="M10 5V3a2 2 0 0 1 4 0v2M4 9l4-4h8l4 4Zm2 0 1 10h10l1-10M5 21h14"/>
+         <path class="beacon-glass" d="M7 10h10l-1 8H8Z" stroke="none"/>
+         <path d="M12 12v4m-2-2h4"/>
+       </svg><span>Lanterns: Off</span>
+     </button>
    </div>
    <aside class="plant-card" aria-label="Plant inspector" hidden>
      <button data-zen="close" aria-label="Close inspector">×</button>
@@ -831,10 +861,10 @@ export function mountGarden(c,host,state){
        <p>Each achievement grows a different plant. First lessons, capstones and Project Phoenix also earn seeds.</p>
        <p>Drag to pan. Pinch or scroll to zoom. Use the center view button to see all your plants.</p>
        <p>Spin the orrery for a discovery bonus. Tap the solar vane or turbine for a quick spin and a chime.</p>
-       <p>Ring the chimes three times for a Harmonic Bloom. Tap each lantern to switch it, or toss a coin at the fountain for a chance at a bonus. Enable sound in the top bar.</p>
+       <p>Ring the chimes three times for a Harmonic Bloom. Tap a lantern or use the Lanterns button beside zoom to switch them all. Your choices stay on this device. Toss a coin at the fountain for a chance at a bonus. Enable sound in the top bar.</p>
        <p>Tap a plant to collect its coins and clear mites. Unlock a glaze once to use it on any pot. Glazes and landmark bonuses stay on this device.</p>
        <p>Tap a pot to inspect it. Pick up a tool and tap a plant to use it. To put it back, tap its shelf spot, right-click or press Escape.</p>
-       <p>Drag a pot with a finger or mouse, or pick up the gloves and tap a plant. Choose a limestone patio or wooden deck anywhere. A green ring marks open ground, coral marks a blocked spot. Tap another plant to swap, or the same one to cancel. Layouts stay on this device.</p>
+       <p>Drag a pot with a finger or mouse, or pick up the gloves and tap a plant. Choose limestone or timber in the sanctuary or any of its four courtyards. A green ring marks open ground, coral marks a blocked spot. Tap another plant to swap, or the same one to cancel. Layouts stay on this device.</p>
        <p>Your ${canSize} drops refill daily and after a scheduled review. Weather changes automatically every 2–4 minutes. Rain showers water every plant for free. Watered plants drop coins. The music box doubles the rate for all plants.</p>
        <p>Use the Bug Net on amber Glitch-Mites. Catch up to two and collect six floating coins each day.</p>
      </div>
@@ -878,7 +908,7 @@ export function mountGarden(c,host,state){
  let funds=collection.balance(c)
  const {preference,quality}=graphics()
  const auto=preference==='auto'
- const terrain=renderGarden(bed,room,quality,updatePot,pixelRatio())
+ const terrain=renderGarden(bed,room,quality,updatePot,preference,scope)
  const hand=gardenHand(host,state,()=>{caption();notice(message())},clearMove,()=>camera.draw())
  const chimes=windChimes(host)
  let destination,highlight
@@ -978,6 +1008,7 @@ export function mountGarden(c,host,state){
  function playLandmark(action,button){
    if(action==='lantern'){
      const lit=terrain.beacon(+button.dataset.lamp)
+     chimes.play('beacon')
      notice('Beacon '+(+button.dataset.lamp+1)+(lit?' lit':' dimmed')+' · Circuit pulse')
    }else if(action==='orrery'){
      terrain.action('orrery')
@@ -1275,6 +1306,11 @@ export function mountGarden(c,host,state){
    const action=b.dataset.zen
    if(b.dataset.glaze!=null)return chooseGlaze(+b.dataset.glaze)
    if(b.classList.contains('landmark'))return playLandmark(action,b)
+   if(action==='lanterns'){
+     const lit=terrain.toggleAll()
+     chimes.play('beacon')
+     return notice(lit?'All lanterns lit.':'All lanterns off.')
+   }
    if(action==='water'&&raining)return
    if(action==='close'||action==='help'){
      const help=action==='help'&&state.inspect!=='help'
