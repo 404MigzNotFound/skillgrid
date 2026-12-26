@@ -506,6 +506,9 @@ const gardenLighting=portraitLighting+`
 .orrery-counter{animation:sanctuary-spin 28s linear infinite reverse;transform-origin:0 0}
 .orrery-inner .orrery-counter{animation-direction:normal;animation-duration:18s}
 .wind-rotor{animation-duration:5.4s}
+.wind-spin,.vane-arrow{transform-origin:0 0}
+.conservatory .zen-viewport :is(.zen-slot,.landmark,.zen-landing){touch-action:none}
+.conservatory[data-carry=move] .zen-bed .landmark{pointer-events:none}
 .chime-pipe{transform-origin:0 0;animation:brass-sway 3.7s ease-in-out infinite alternate}
 .fountain-current{animation:spout-flow 1.18s linear infinite}
 @keyframes sanctuary-spin{to{transform:rotate(360deg)}}
@@ -740,7 +743,12 @@ function mechanisms(plan){
  const flow='M0 1Q16 12 18 64'
  return movingPart('sanctuary-part astrolabe',plan.orrery,146,136,orbit(34,44,true)+orbit(-24,57,false))+
    movingPart('sanctuary-part turbine',plan.rotor,130,130,
-     layer('wind-rotor',radial(3,blade,23))+bead(0,0,10,'#a85029','#ffc14c'))+
+     layer('wind-spin',layer('wind-rotor',radial(3,blade,23)))+bead(0,0,10,'#a85029','#ffc14c'))+
+   movingPart('sanctuary-part solar-vane',[plan.vane[0],plan.vane[1]-20],112,40,
+     layer('vane-arrow',line('M-43 0H37','#a15b27',5)+line('M-43-1H37','#ffd46c',2)+
+       path('M26-10L52 0 26 10Z','#e19533')+path('M26-10L52 0 26 0Z','#ffe187')+
+       path('M-23 0L-45-11L-39 0L-45 11Z','#408c7d')+path('M-23 0L-45-11L-39 0Z','#87c8a4')+
+       bead(0,0,5,'#a85029','#ffc14c')))+
    movingPart('sanctuary-part wind-chimes',plan.chime,115,112,pipes)+
    movingPart('sanctuary-part fountain-jet',[plan.spout[0]+9,plan.spout[1]+34],58,84,
      at(-9,-34,line(flow,'#358f9e',9)+line(flow,'#77dedf',6)+
@@ -750,15 +758,28 @@ function mechanisms(plan){
 
 function landmarkTargets(plan){
  const {orrery,rotor,vane,chime,spout,lamps}=plan
- const button=(id,name,[x,y],w,h,extra='')=>
-   `<button type="button" data-zen="${id}" class="landmark ${id}-target" ${extra}
-    title="${name}" aria-label="${name}" style="left:${x}px;top:${y}px;--w:${w}px;--h:${h}px"></button>`
- return button('orrery','Spin the brass orrery',[orrery[0],orrery[1]+26],135,168)+
-   button('vane','Change weather with the solar vane',vane,95,105)+
-   button('turbine','Change weather with the wind turbine',[rotor[0],rotor[1]+30],112,171)+
-   button('chime','Play brass wind chimes',chime,105,115)+
-   button('fountain','Toss a Skill Coin into the fountain',[spout[0]-16,spout[1]+19],86,106)+
-   lamps.map((p,i)=>button('lantern','Toggle copper lantern '+(i+1),p,62,78,'data-lamp="'+i+'"')).join('')
+ const targets=[
+   ['orrery','Spin the brass orrery',[orrery[0],orrery[1]+26],135,168],
+   ['vane','Spin the solar weather-vane',vane,105,105],
+   ['turbine','Spin the wind turbine',[rotor[0],rotor[1]+30],112,171],
+   ['chime','Play brass wind chimes',chime,105,115],
+   ['fountain','Toss a Skill Coin into the fountain',[spout[0]-16,spout[1]+19],86,106],
+   ...lamps.map((p,i)=>['lantern','Toggle copper lantern '+(i+1),p,62,78,'data-lamp="'+i+'"'])
+ ]
+ // Split expanded touch targets at the midpoint of adjacent mechanisms.
+ // Bed coordinates stay valid through zoom, without measuring each frame.
+ return targets.map(([id,name,at,w,h,extra=''])=>{
+   const [x,y]=at,edges=[Infinity,Infinity,Infinity,Infinity]
+   for(const [,,point] of targets){
+     if(point===at)continue
+     const dx=point[0]-x,dy=point[1]-y
+     const side=Math.abs(dx)>Math.abs(dy)?(dx>0?1:3):(dy>0?2:0)
+     edges[side]=Math.min(edges[side],Math.max(Math.abs(dx),Math.abs(dy))/2)
+   }
+   const clip=edges.map(d=>isFinite(d)?'max(0px, 50% - '+d+'px)':'0').join(' ')
+   return `<button type="button" data-zen="${id}" class="landmark ${id}-target" ${extra}
+     title="${name}" aria-label="${name}" style="left:${x}px;top:${y}px;--w:${w}px;--h:${h}px;clip-path:inset(${clip})"></button>`
+ }).join('')
 }
 
 function landmarkArt(plan){
@@ -958,9 +979,6 @@ function sculpture(plan){
      panelTile(-.268+.136*i,-.144+.169*j,.125,.154,j?0x23536e:0x346e91,.012)
    shoot(...panel(-.282,.2),.564,-.564,0,.023,.023,copper)
    ball(x,y,z+1.21,.079,.079,.082,gilt)
-   shoot(x-.29,y+.29,z+1.05,.55,-.55,0,.024,.024,brass)
-   shoot(x+.16,y-.16,z+1.05,.172,-.172,0,.1,0,gilt)
-   for(const side of [-1,1])shoot(x-.16,y+.16,z+1.05,-.13,.13,.1*side,.051,.073,patina)
  }
  function chimes(x,y,z){
    const u=x-.255,v=y+.415
@@ -1507,6 +1525,13 @@ export function renderGarden(bed,plan,quality,enter){
      animate(sky.querySelector('polyline'),[{strokeDashoffset:1},{strokeDashoffset:0}],1150)
      scatter(plan.orrery,'gold',10)
    }else if(kind==='gust'){
+     animate(layer.querySelector('.wind-spin'),[{transform:'rotate(0deg)'},{transform:'rotate(720deg)'}],1220)
+     // Project a turn around the upright spindle into the isometric view.
+     const turn=Array.from({length:25},(_,i)=>{
+       const a=i*Math.PI/6
+       return {transform:'matrix('+Math.cos(a)+','+.61*Math.sin(a)+',0,1,0,0)'}
+     })
+     animate(layer.querySelector('.vane-arrow'),turn,1060)
      for(const el of layer.querySelectorAll('.wind-streak')){
        if(!inView(parseFloat(el.style.left),parseFloat(el.style.top)))continue
        animate(el,[{opacity:0,transform:'translateX(-70px)'},{opacity:1,offset:.34},
