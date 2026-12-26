@@ -415,7 +415,7 @@ export function mountGarden(c,host,state){
    const tags={water:can.left+' / '+canSize,feed:'4 coins',music:state.music?(soundEnabled()?'Playing':'Muted'):'Off',bug:'+'+bugXP+' XP'}
    for(const tool of tools){
      const b=find('[data-zen="'+tool+'"]')
-     b.setAttribute('aria-pressed',String(tool==='music'?state.music:state.tool===tool))
+     b.setAttribute('aria-pressed',String(tool==='music'?!!state.music:state.tool===tool))
      b.querySelector('small').textContent=tags[tool]
    }
    for(const b of bed.querySelectorAll('[data-pot]')){
