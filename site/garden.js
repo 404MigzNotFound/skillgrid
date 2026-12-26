@@ -2,7 +2,7 @@ import {needsContent,withContent} from './catalog.js'
 import {dayNumber} from './core.js'
 import {escapeText as esc} from './widgets.js'
 import {mastery,study,careerMap,careers,nextQuest,reviewDate,markerPreference} from './journey.js'
-import {plantArt,botanicalStyles,glasshouse,gardenPlan,toolIcon,careEffect} from './island-art.js'
+import {plantArt,botanicalStyles,botanicalIsland,gardenPlan,toolIcon,careEffect} from './island-art.js'
 import {cases,tracks,phoenixProgress,restoreDistrict,defaults} from './cases.js'
 import {missionList,play,bosses,career,paths} from './missions.js'
 import {portfolio} from './portfolio.js'
@@ -290,7 +290,7 @@ const toolNames={water:'Watering Can',feed:'Fertilizer',music:'Music Box',bug:'B
 const toolTips={
  water:'Tap a thirsty plant. Refill daily or with a due review.',
  feed:'Tap a plant to grow one stage for 4 coins.',
- bug:'Tap a purple beetle or its plant.'
+ bug:'Tap a Glitch-Mite or its plant.'
 }
 function plantStatus(j,seeds,day){
  const stages=new Map()
@@ -346,7 +346,7 @@ export function mountGarden(c,host,state){
    <div class="zen-viewport" role="region" aria-label="Garden beds. Drag to pan, pinch or scroll to zoom." tabindex="0">
      <div class="zen-frame"></div>
      <div class="zen-bed${seeds.length>8?' crowded':''}" style="width:${room.width}px;height:${room.height}px">
-       ${glasshouse(room)}
+       ${botanicalIsland(room)}
        ${room.plots.map(({x,y,size},i)=>`<div class="zen-position" style="left:${x}px;top:${y}px;width:${118*size}px;--depth:${Math.round(y)}">
          <button type="button" class="zen-slot" data-pot="${i}"></button>
        </div>`).join('')}
@@ -367,7 +367,7 @@ export function mountGarden(c,host,state){
        <p>Drag to pan. Pinch or scroll to zoom. Use the center view button to see all your plants.</p>
        <p>Tap a pot to inspect it. Choose the Watering Can or Fertilizer and tap a plant to grow it. Select the tool again to put it away.</p>
        <p>Your ${canSize} drops refill daily and after a scheduled review. Watered plants drop coins. The music box doubles the rate for all plants.</p>
-       <p>Catch up to two beetles and collect six floating coins each day.</p>
+       <p>Use the Bug Net on amber Glitch-Mites. Catch up to two and collect six floating coins each day.</p>
      </div>
      <div class="plant-info" aria-live="polite">
        <button class="plant-portrait" data-zen="tend" aria-label="Tend selected plant"></button>
@@ -393,7 +393,7 @@ export function mountGarden(c,host,state){
  const notice=message=>{find('.zen-hint').textContent=message}
  const inspectTip=seeds.length===1?'Complete a lesson to grow your collection.':'Tap a plant to inspect it.'
  const message=()=>toolTips[state.tool]||(state.music?'Happy plants · Double coin rate'+(soundEnabled()?'':' · Sound muted'):inspectTip)
- let day=dayNumber(),plants,can,coin=null,beetle=null,coinTime=0,bugTime=0,stopMusic
+ let day=dayNumber(),plants,can,coin=null,mite=null,coinTime=0,bugTime=0,stopMusic
  let nextBug=12+Math.random()*8
  let funds=coinBalance(c)
  const camera=gardenCamera(find('.zen-viewport'),bed,room)
@@ -404,13 +404,13 @@ export function mountGarden(c,host,state){
    find('.zen-guide').setAttribute('aria-expanded',String(mode==='help'))
    state.inspect=mode
  }
- // Keep hydration in the journal. Music and beetles are temporary overlays.
+ // Keep hydration in the journal. Music and Glitch-Mites are temporary overlays.
  function mood(i){
-   return beetle?.i===i?'bug':state.music?'happy':plants[i].watered?'content':'thirsty'
+   return mite?.i===i?'bug':state.music?'happy':plants[i].watered?'content':'thirsty'
  }
  function condition(i){
    const hydration=plants[i].watered?'Watered':'Thirsty'
-   return hydration+({bug:' · Glitch beetle',happy:' · Happy',content:' · Content',thirsty:''})[mood(i)]
+   return hydration+({bug:' · Glitch-Mite',happy:' · Happy',content:' · Content',thirsty:''})[mood(i)]
  }
  function label(i){
    const {seed,stage}=plants[i]
@@ -518,9 +518,9 @@ export function mountGarden(c,host,state){
    choose(i)
    if(!state.tool)return poke(i)
    if(state.tool==='bug'){
-     if(beetle?.i===i)return claim('bug')
+     if(mite?.i===i)return claim('bug')
      burst(i,'bug')
-     return notice('No beetle here. Watch for purple wings.')
+     return notice('No mites here. Look for amber wings on the leaves.')
    }
    const {seed,stage,watered}=plants[i]
    if(state.tool==='water'){
@@ -551,18 +551,18 @@ export function mountGarden(c,host,state){
    const b=available[Math.floor(Math.random()*available.length)]
    const el=document.createElement('button')
    el.type='button';el.className='zen-drop';el.dataset.zen=kind==='bug'?'catch':'coin'
-   el.setAttribute('aria-label',bug?'Catch glitch beetle · 5 XP and 4 Skill Coins':'Collect 2 Skill Coins')
+   el.setAttribute('aria-label',bug?'Catch Glitch-Mite · 5 XP and 4 Skill Coins':'Collect 2 Skill Coins')
    el.innerHTML=careIcon(bug?'pest':'coin')
    b.parentNode.append(el)
    const drop={i:+b.dataset.pot,key:dropKey(kind)+count,el}
-   if(bug){beetle=drop;caption()}
+   if(bug){mite=drop;caption()}
    else coin=drop
  }
  function claim(kind){
-   const bug=kind==='bug',drop=bug?beetle:coin
+   const bug=kind==='bug',drop=bug?mite:coin
    if(!drop)return
    if(bug&&!reduced()){
-     // Retire the target immediately while the net carries the beetle away.
+     // Retire the target immediately while the net carries the mite away.
      drop.el.disabled=true
      drop.el.removeAttribute('data-zen')
      drop.el.classList.add('pest-pop')
@@ -573,14 +573,14 @@ export function mountGarden(c,host,state){
      ],{delay:250,duration:280,fill:'both'})
      pop.onfinish=pop.oncancel=()=>drop.el.remove()
    }else drop.el.remove()
-   if(bug){beetle=null;bugTime=0;nextBug=35+Math.random()*45}
+   if(bug){mite=null;bugTime=0;nextBug=35+Math.random()*45}
    else{coin=null;coinTime=0}
    if(j.get(drop.key)){caption();return notice('Already collected.')}
    j.set(drop.key,day)
    funds=coinBalance(c)
    if(bug)c.updateXP()
    burst(drop.i,kind);caption()
-   notice(bug?'Beetle rescued! +'+bugXP+' XP · +4 Skill Coins':'Collected 2 Skill Coins!')
+   notice(bug?'Glitch-Mite cleared! +'+bugXP+' XP · +4 Skill Coins':'Collected 2 Skill Coins!')
  }
  function sound(){
    stopMusic?.()
@@ -589,8 +589,8 @@ export function mountGarden(c,host,state){
  function updateDay(){
    if(day===dayNumber())return
    day=dayNumber()
-   coin?.el.remove();beetle?.el.remove()
-   coin=beetle=null;coinTime=bugTime=0
+   coin?.el.remove();mite?.el.remove()
+   coin=mite=null;coinTime=bugTime=0
    showBed();notice('New day! The watering can is full.')
  }
  picker.onchange=()=>{if(active()){choose(picker.selectedIndex);camera.focus(selected());inspect('plant')}}
@@ -644,7 +644,7 @@ export function mountGarden(c,host,state){
      coinTime+=state.music?2:1
      if(coinTime>=16){spawn('coin');coinTime=0}
    }
-   if(!beetle&&++bugTime>=nextBug){spawn('bug');bugTime=0}
+   if(!mite&&++bugTime>=nextBug){spawn('bug');bugTime=0}
  },1000)
  document.addEventListener('visibilitychange',sound)
  document.addEventListener('click',speaker)

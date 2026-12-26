@@ -430,7 +430,9 @@ export function gardenCamera(view,scene,room){
   const fingers=new Map(),events=new AbortController()
   const listen=(name,fn)=>view.addEventListener(name,fn,{signal:events.signal,passive:false})
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
-  let w,h,left,top,cx,cy,scale,fit,max,x,y,frame,idle,moved=false
+  // In portrait, frame the collection first. Zooming out still reveals both islets.
+  const span=2*Math.max(...room.plots.map(p=>Math.abs(p.x-room.width/2)+69*p.size))
+  let w,h,left,top,cx,cy,scale,fit,min,max,x,y,frame,idle,moved=false
   function paint(){
     frame=0
     scene.style.transform=`translate3d(${x}px,${y}px,0) scale(${scale})`
@@ -453,15 +455,17 @@ export function gardenCamera(view,scene,room){
     left=rect.left;top=rect.top
     w=Math.max(1,bounds.clientWidth);h=Math.max(1,bounds.clientHeight)
     cx=bounds.offsetLeft+w/2;cy=bounds.offsetTop+h/2
-    fit=Math.min(w/room.width,h/room.height)
+    min=Math.min(w/room.width,h/room.height)
+    const width=w<h*1.18?Math.max(span,room.width*.43):room.width
+    fit=Math.min(w/width,h/room.height)
     max=Math.max(fit*2.5,Math.min(2.5,w/162))
     if(!zoom)return reset()
-    scale=clamp(zoom*fit,fit,max)
+    scale=clamp(zoom*fit,min,max)
     x=cx-px*scale;y=cy-py*scale
     request()
   }
   function zoomBy(by,u=cx,v=cy){
-    const next=clamp(scale*by,fit,max)
+    const next=clamp(scale*by,min,max)
     x=u+(x-u)*next/scale
     y=v+(y-v)*next/scale
     scale=next
@@ -473,10 +477,13 @@ export function gardenCamera(view,scene,room){
     x=cx-p.x*scale;y=cy-(p.y-60*p.size)*scale
     request()
   }
-  function moving(){
-    view.classList.add('panning')
+  // Reuse the composited scene during a continuous pinch or wheel zoom,
+  // then let the browser rasterize the artwork at the final scale.
+  function zoomGesture(by,u,v){
+    if(!idle)scene.style.willChange='transform'
+    zoomBy(by,u,v)
     clearTimeout(idle)
-    idle=setTimeout(()=>view.classList.remove('panning'),160)
+    idle=setTimeout(()=>{scene.style.willChange='';idle=0},160)
   }
   function pair(){
     const [a,b]=fingers.values()
@@ -500,14 +507,16 @@ export function gardenCamera(view,scene,room){
     if(from){
       const [u,v,d]=pair()
       x+=u-from[0];y+=v-from[1]
-      zoomBy(d/from[2],u,v)
+      zoomGesture(d/from[2],u,v)
     }else{
       x+=dx;y+=dy;request()
     }
-    moving()
     if(e.cancelable)e.preventDefault()
   }
   listen('pointermove',move)
+  // Cancel the browser's fling recognizer once a drag takes over. Otherwise
+  // it can consume the first tap on a plant or a control after release.
+  listen('touchmove',e=>{if(moved&&e.cancelable)e.preventDefault()})
   listen('pointerup',e=>{move(e);fingers.delete(e.pointerId)})
   for(const name of ['pointercancel','lostpointercapture'])listen(name,e=>{
     if(fingers.delete(e.pointerId))moved=true
@@ -518,8 +527,7 @@ export function gardenCamera(view,scene,room){
   listen('wheel',e=>{
     e.preventDefault()
     const delta=e.deltaY*(e.deltaMode===1?16:1)
-    zoomBy(Math.exp(-clamp(delta,-200,200)*.0026),e.clientX-left,e.clientY-top)
-    moving()
+    zoomGesture(Math.exp(-clamp(delta,-200,200)*.0026),e.clientX-left,e.clientY-top)
   })
   listen('keydown',e=>{
     const shifts={ArrowLeft:[60,0],ArrowRight:[-60,0],ArrowUp:[0,60],ArrowDown:[0,-60]}
@@ -550,7 +558,18 @@ const careIcons={
   feed:'<path fill="#c99358" d="M9 4H27L23 11Q37 33 23 32H11Q-1 32 12 11Z"/><path d="M11 10H25" stroke-width="4"/><circle cx="17" cy="22" r="8" fill="#ffefb5"/><path d="M17 27Q8 18 15 19L17 22Q18 16 23 16Q22 23 17 24Z" fill="#6bb664"/>',
   music:'<path fill="#bc7647" d="M3 23L25 21L33 25V32H3Z"/><ellipse cx="15" cy="23" rx="10" ry="3" fill="#335760"/><path fill="#e8a52e" d="M29 19Q17 19 6 9L16 2Q27 6 30 11Z"/><ellipse cx="10" cy="6" rx="9" ry="4" transform="rotate(-26 10 6)" fill="#ffdc81"/><path fill="none" d="M28 15V24L19 23"/><circle cx="9" cy="28" r="2" fill="#fcf0bf"/>',
   bug:'<path d="M7 30L21 16" stroke="#8e5933" stroke-width="6"/><path d="M29 6L31 27Q12 33 11 10Z" fill="#b8e4de"/><path d="M14 14L30 24M21 12L30 19M26 12L15 22M29 18L20 27" fill="none" stroke="#479585"/><ellipse cx="20" cy="10" rx="13" ry="6" transform="rotate(-20 20 10)" fill="#e5f6ec" stroke-width="3"/>',
-  pest:'<path d="M16 13L10 3M21 13L28 3M11 19L3 13M25 19L33 13M11 23L4 29M26 23L33 29" stroke-width="3"/><circle cx="18" cy="12" r="7" fill="#53396b"/><ellipse cx="18" cy="21" rx="12" ry="11" fill="#ae72d5"/><path d="M18 10V32M11 16L13 19M25 16L23 19" stroke-width="3"/><circle cx="15" cy="9" r="2" fill="white"/><circle cx="21" cy="9" r="2" fill="white"/>',
+  pest:`<g stroke="none">
+    <ellipse cx="19" cy="26" rx="13" ry="5" fill="#1D3A3F40"/>
+    <path d="M6 15 1 17m7 3-4 5m10-1-2 6m16-17 6 1m-6 4 6 4m-10 1 5 6" stroke="#4b4759" stroke-width="1.6"/>
+    <path fill="#574f79" d="m4 17 8-10 14 2 6 10-9 9-14-2Z"/>
+    <path fill="#a89acf" fill-opacity=".89" d="m5 16 8-10 13 2-6 12-9 3Z"/>
+    <path fill="#e5ab4d" fill-opacity=".92" d="m26 8 6 10-10 8-2-6Z"/>
+    <path fill="#ffdb83" d="m6 15 7-9 7 1-6 7Z"/>
+    <path fill="none" d="m8 16 10-2 4 10" stroke="#fff1c2" stroke-width="1.1"/>
+    <path fill="#423d5d" d="m8 21 9-3 5 6-4 6-8-2Z"/>
+    <path class="mite-dust" fill="#ffbf4a" d="M2 8h4v4H2zm27-6h3v3h-3zm4 24h3v3h-3z"/>
+    <path class="mite-dust" style="animation-delay:-.85s" fill="#a991cf" d="M18 1h4v4h-4zm15 9h4v4h-4zM2 26h3v3H2z"/>
+  </g>`,
   coin:'<circle cx="18" cy="18" r="15" fill="#e49b24"/><circle cx="18" cy="16" r="13" fill="#ffda56" stroke="#fff2ab" stroke-width="3"/><path fill="#efa51a" d="M18 6L21 13L28 14L23 19L24 26L18 22L12 26L13 19L8 14L15 13Z"/>'
 }
 export const careIcon=id=>`<svg aria-hidden="true" viewBox="0 0 37 36" stroke="#58412b" stroke-linecap="round" stroke-width="1.7" stroke-linejoin="round">${careIcons[id]}</svg>`

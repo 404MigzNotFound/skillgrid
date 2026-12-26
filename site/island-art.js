@@ -15,15 +15,25 @@ export function industrialSpots(id,tier){
 
 // Each specimen is drawn around its root at (0, 0). The soil line and
 // perspective stay fixed when the same art is enlarged in the field guide.
-const ink='#303842',cream='#fff2bf',mint='#6cf7bf',ice='#93f7ff',gold='#ffce48'
-const pine='#287957',grass='#81c94e',blue='#387ec5',rose='#ed6971',lilac='#ba94ef'
-const path=(d,fill,stroke='#331a314a',w=1.05)=>`<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${w}"/>`
+const ink='#1D3A3F',cream='#F7F3E8',mint='#a4e1bf',ice='#a6dddf',gold='#e8b74f'
+const pine='#316753',grass='#96b761',blue='#42769f',rose='#d87573',lilac='#ac97c8'
+const path=(d,fill,stroke='#1d3a3f33',w=.82)=>`<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${w}"/>`
 const line=(d,color=ink,w=2.5)=>path(d,'none',color,w)
-const oval=(x,y,a,b,fill,stroke='#321b293b',w=.94)=>`<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${fill}" stroke="${stroke}" stroke-width="${w}"/>`
+const oval=(x,y,a,b,fill,stroke='#1d3a3f29',w=.8)=>`<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${fill}" stroke="${stroke}" stroke-width="${w}"/>`
 const dot=(x,y,r,color,edge='#38203536')=>oval(x,y,r,r,color,edge)
 const box=(x,y,w,h,color,r=2)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${color}"/>`
 const at=(x,y,art,a=0,s=1)=>`<g transform="translate(${x} ${y}) rotate(${a}) scale(${s})">${art}</g>`
 const layer=(name,art)=>`<g class="${name}">${art}</g>`
+const slope=Math.tan(Math.PI/6)
+const polygon=(pts,color,edge='none',weight=.85)=>path('M'+pts.map(p=>p.join(' ')).join('L')+'Z',color,edge,weight)
+const shifted=(pts,dy,dx=0)=>pts.map(([x,y])=>[x+dx,y+dy])
+const rim=(pts,depth,left,right)=>pts.map(([x,y],i)=>{
+ const [u,v]=pts[(i+1)%pts.length]
+ if(u>=x)return ''
+ return polygon([[x,y-.6],[x,y+depth],[u,v+depth],[u,v-.6]],v>y?right:left)
+}).join('')
+const diamond=(x,y,r)=>[[x,y-r*slope],[x+r,y],[x,y+r*slope],[x-r,y]]
+const slab=(pts,d,top,left,right,edge)=>rim(pts,d,left,right)+polygon(pts,top,edge)
 const motion=(type,art,delay=0)=>delay?
   `<g class="petal-${type}" style="animation-delay:calc(var(--phase) - ${delay}s)">${art}</g>`:
   layer('petal-'+type,art)
@@ -44,223 +54,253 @@ const star=(x,y,s=1,color=gold)=>at(x,y,path('M0-10L3-3 9 0 3 3 0 10-3 3-9 0-3-3
 const coin=(x,y)=>shine(x,y,8,gold)+line(`M${x} ${y-4}v8`,'#b76c22',2.6)
 const flower=(x,y,n,color,r=1)=>at(x,y,radial(n,oval(0,-9,5,8,color))+dot(0,0,6,gold),0,r)
 const pixel=path('M-3-8H3V-3H8V3H3V8H-3V3H-8V-3H-3Z',gold)
-const flame=path('M0 0Q-28-5-13-35L-9-22Q4-36-2-51Q20-38 13-21L20-29Q27-3 0 0','#ee6535')+
-  path('M0-3Q-11-12 1-30Q1-23 9-20Q13-9 0-3',gold,'none')
-const trunk=d=>line(d,'#793d2a',11)+line(d,'#b06435',8)+line(d,'#f2ac68',2.7)
-const stems=d=>line(d,'#1a6349',6)+line(d,'#85c845',3)
 const crown=path('M-14 0L-18-17-7-10 0-23 7-10 18-17 14 0Z',gold)+line('M-12-4H12','#fff4a5')+shine(0,-9,3,rose)
-const shield=path('M0-16L17-10V1Q16 13 0 22Q-16 13-17 1V-10Z','#326076')+
-  path('M0-12L12-7V3L0 16Z','#75b6bb','none')+line('M-8 2L-2 8 9-5',cream,3)
-const lock=line('M-7-3V-10A7 7 0 0 1 7-10V-3',ink,5)+line('M-7-3V-10A7 7 0 0 1 7-10V-3',cream)+
-  box(-12,-5,24,17,gold,4)+dot(0,2,2.5,ink)+line('M0 2V7')
-const keyhole=path('M-3 0A6 6 0 1 1 3 0L6 8H-6Z','#303249')
-const cloud=path('M-21 6C-37 2-32-14-20-13C-16-33 7-34 13-21Q27-24 26-12C43-6 32 8 21 7Z','#effbff')+
-  path('M-27-2Q-18 4-10-3Q2 4 9-3Q21 2 29-4Q30 11-21 5Z','#a2dce9','none')
 const halo=(x,y,w)=>oval(x,y,w,w*.28,'none',gold,3)
-const heart=path('M0 0Q-28-19-13-28Q-4-32 0-24Q12-37 18-23Q20-14 0 0',mint)
+// Leaves are folded along their veins. The same lit, middle and shaded
+// planes describe the woody crowns, flower heads and smaller seed pods.
+const jade='#4E856B',sage='#7FA89E',fern='#6FA384',clayRed='#C96A42'
+const coral='#df7956',ochre='#cc8d36',violet='#7665a5'
+const facet=(x,y,r,color,aspect=.7)=>at(x,y,
+  `<g transform="scale(1 ${aspect})">`+
+  path('M-10-1L-5-9 4-10 10-3 8 6 0 10-8 6Z',color)+
+  path('M-10-1L-5-9 4-10 10-3 0 0Z','#fff3c34a','none')+
+  path('M0 0L10-3 8 6 0 10Z','#17384356','none')+
+  path('M-10-1L0 0V10L-8 6Z','#2543391a','none')+'</g>',0,r/10)
+const spray=(n,a,spread,size,color)=>repeat(n,i=>leaf(0,-4,a+(i-(n-1)/2)*spread,
+  size*(1-.09*Math.abs(i-(n-1)/2)),color[i%color.length]))
+const crownWood=d=>line(d,'#674e3d',8)+line(d,'#aa7951',6)+line(d,'#d2a173',1.5)
+const branch=d=>line(d,'#315e4f',4.4)+line(d,fern,2)
+const bud=(x,y,color,s=1)=>at(x,y,
+  path('M0 0L-7-7-5-17 1-22 8-14 6-5Z',color)+
+  path('M0 0L1-22 8-14 6-5Z','#24355547','none')+
+  path('M-5-17L1-22 0-11-6-7Z','#fff3cb64','none')+
+  path('M0 1L-11-10 0-5 10-12Z',jade),0,s)
+const rosette=(n,color,inner,s=1)=>at(0,0,
+  radial(n,leaf(0,-1,0,.94,color))+
+  radial(n,leaf(0,0,0,.62,inner),180/n)+facet(0,0,8,gold,1),0,s)
+const petalHead=(x,y,n,color,inner,s=1)=>at(x,y,rosette(n,color,inner,s))
+const cluster=(x,y,color,s=1)=>at(x,y,facet(-10,0,13,color)+facet(10,-3,14,color)+
+  facet(-3,-11,15,color)+facet(0,0,15,color),0,s)
+const column=(x,y,width,height,color)=>at(x,y,
+  box(-width/2,-height,width,height,color,1)+
+  path(`M0 0l${width/2} -2v${-height}l${-width/2} 2Z`,'#1d3a3f52','none')+
+  path(`M0 0l${-width/2} -2v${-height}l${width/2} 2Z`,'#f7f3e822','none')+
+  polygon(diamond(0,-height-2,width*.5),color)+polygon(diamond(0,-height-2,width*.5),'#fff2c553'))
+const torch=path('M0 0L-19-12-22-36-11-28-3-61 11-43 13-29 23-38 18-12Z',clayRed)+
+  path('M0 0L-12-17 1-45 4-26 13-20Z','#ee9c46')+path('M0 0L-6-13 4-26 7-11Z',gold)
+const pendant=path('M0-14L14-9 13 4 0 18-13 4-14-9Z','#3a746b')+
+  path('M0-14L14-9 13 4 0 18Z','#255459')+
+  line('M-9-5L0-9 9-5M-5 1L-1 5 7-3','#ecce86',1.9)
+const padlock=line('M-4-2V-6Q0-13 4-6V-2','#956636',3)+line('M-4-2V-6Q0-13 4-6V-2','#ffdc87',1.7)+
+  column(0,6,14,8,'#eeb855')+line('M0 0V3',ink,1.4)
+const keyhole=dot(0,-2,2.9,ink)+path('M-1-1L-2 4 2 4 1-1Z',ink,'none')
+const nimbus=cluster(0,0,'#ebf5e7',.95)+facet(-22,2,13,'#e4f3e9')+facet(20,3,14,'#f9f5db')
+const pad=(x,y,color)=>at(x,y,path('M-27 0L-14-11 10-12 27-4 27 4 10 11-9 10-1 1-20 7Z',color)+
+  path('M-27 0L-14-11 10-12 27-4 0 0Z','#fffad843','none')+line('M0 0L18-7M0 0L12 6M0 0L-12-9','#fff7bc80',1))
+const stolon=(x,y,angle)=>at(x,y,branch('M0 0Q-8-35 0-61')+
+  repeat(5,k=>mirror(leaf(-3,-6-10*k,55,.49-k*.037,k%2?fern:jade))),angle)
+const seedpod=(x,y,a,s=1)=>at(x,y,path('M0 0L-13-11-14-33 1-56 4-40 12-25 9-10Z','#437e55')+
+  path('M1-3L-8-16-10-30 0-48 7-26 7-16Z','#295944')+
+  repeat(3,i=>facet(-1,-14-10*i,6.1,'#c7d86e',1))+
+  line('M0-2L9-13 10-25 1-50','#97bb54',3),a,s)
+const aster=(x,y,color,s=1)=>at(x,y,
+  petalHead(0,0,6,color,'#f1db94',.37)+facet(0,0,3.6,ochre,1),0,s)
 const designs={
-  welcome:()=>stems('M2-14Q-8-44 5-63C19-85 45-67 28-52Q21-49 22-57')+
-    leaf(-3,-21,-63,1.31,'#37a344')+leaf(-1,-27,54,1.27,'#93d83a')+
-    motion('bow',path('M5-39C-24-35-44-55-33-83Q-26-73-14-71Q8-66 5-39','#54bc35')+
-      path('M1-42Q-30-40-33-78Q-5-72 1-42','#176d3d')+shine(-23,-65,8,'#e6f885')+
-      shine(-10,-54,10,'#ffffb8')+line('M-31-60Q-26-45-6-42','#bbed4d',3))+
-    motion('twinkle',star(29,-52,1.12)+star(17,-83,.55)),
-  'badge-bolt':()=>mirror(leaf(0,-5,40,1.5))+motion('unfold',mirror(path('M0-11Q-33-24-28-64L0-43Z',lilac))+
-    path('M0-20Q-34-48 0-74Q32-55 0-20','#8a65c0'))+
-    motion('spark',path('M9-85L-13-49H0L-6-29 21-60H7Z',gold)),
-  'badge-flame':()=>mirror(path('M0-5Q-45-5-40-44Q-16-41-13-27Q-17-47-31-58Q-1-58 0-26','#dd4439'))+
-    motion('flame',at(0,-18,flame,0,1.4))+mirror(light(34,-56,3,gold)),
-  'badge-map':()=>stems('M0-8V-46')+at(0,-49,radial(4,spear(0,0,0,1.12,rose))+radial(4,spear(0,0,0,.88,cream),45)+
-    dot(0,0,18,'#347d89')+motion('compass',path('M0-25L6 0 0 22-6 0Z',gold)+dot(0,0,4,cream))),
-  'badge-trophy':()=>trunk('M0-7Q-10-23 1-52M-4-28L-27-47M-5-26L26-51')+
-    oval(0,-50,41,15,'#4884c7')+path('M-39-51L-28-73-14-60 2-87 25-51Z','#768793')+
-    path('M-9-67L2-87 13-66 2-71-2-64Z','#fff')+oval(-23,-50,20,10,grass)+oval(21,-49,17,8,'#ecb85e')+
-    path('M25-47V-61H18V-68H23V-78H29V-66H36V-58H30V-47Z',pine)+motion('drift',at(-23,-75,cloud,0,.46)),
-  'speed-clock':()=>mirror(spear(0,-4,59,1.1,'#4baf9c'))+at(0,-46,
-    radial(12,spear(0,0,0,1.03,'#91d566'))+dot(0,0,25,'#fff0b4')+radial(12,line('M0-20V-17',ink,3))+
-    motion('tick',line('M0-16V0L12 6','#df6539',4))+dot(0,0,4,gold))+box(-7,-90,14,7,gold),
-
-  'first-cyber':()=>leaf(-7,-19,-60,1.08,pine)+path('M0-5Q-48-14-18-64L4-81 30-42Q43-9 0-5','#355873')+
-    path('M-24-43Q0-67 25-44L17-26H-17Z','#202a43')+motion('peek',at(0,-40,lock,0,.78)),
-  'tier-cyber-0':()=>stems('M0-7L-3-47')+mirror(at(28,-24,shield,33,.82))+
-    path('M-40-54Q-31-89 0-76Q41-80 39-48Q37-26 2-23Q-35-24-40-54','#19866b')+
-    path('M-34-49Q0-78 33-51Q7-5-34-49','#551835')+
-    oval(0,-38,16,7,'#da3866')+path('M-28-44L-22-54-14-36-7-47 0-34 9-46 14-36 24-49 28-43Q2-15-28-44',mint)+
-    motion('snap',path('M-42-54L-31-80-23-73-7-88 2-80 19-86 24-75 34-78 42-53Q1-43-42-54','#2a9970')+
-      mirror(path('M4-52L22-80 20-68 33-71 37-54Z','#274959')+line('M9-54L21-71 18-61 33-65',mint,1.6))+
-      path('M-34-55L-25-43-20-55-11-40-4-54 4-41 11-55 20-42 28-54Z','#79ffd2')+
-      line('M-35-54Q0-48 35-54','#b3ffe8',2)+at(0,-72,lock,0,1.04)),
-  'tier-cyber-1':()=>path('M-5-8L-32-28-43-25-35-39-46-53-29-48-20-66-19-44-8-33 0-75 9-38 27-53 31-71 36-51 48-46 35-40 29-22Z','#338575')+
-    [[-30,-41],[1,-68],[29,-43]].map(([x,y],i)=>at(x,y,motion('chime',flower(0,0,6,'#db6278',1.12)+dot(0,0,11,cream)+keyhole,i*.43))).join(''),
-  'tier-cyber-2':()=>stems('M0-4Q21-81-22-62M2-36Q-35-68-33-44M3-30Q26-77 30-55')+
-    leaf(1,-45,11,1.2,'#4b4999')+leaf(-6,-12,-70,1.1,pine)+
-    [[-27,-47],[0,-66],[28,-39]].map(([x,y],i)=>at(x,y,dot(0,0,16,'#58358e')+oval(0,-1,12,8,'#8efdd4')+
-      motion('scan',dot(0,-1,5,ink)+dot(2,-3,2,'white','none'),i*.6))).join(''),
-  'tier-cyber-3':()=>trunk('M0-8Q20-32-9-56M9-32L30-51M2-29L-27-45')+
-    oval(-23,-51,23,13,pine)+oval(23,-60,22,15,'#4b8965')+oval(-6,-74,29,14,grass)+
-    at(-23,-46,shield,-27,.72)+at(25,-57,shield,23,.78)+motion('guard',at(0,-43,shield,0,1.2)),
-  'master-cyber':()=>repeat(9,i=>spear(0,-10,i*16-64,1.05+i%2*.77,i%2?'#3f9b99':'#25556b'))+
-    motion('flash',spear(0,-28,0,1.55,'#e84f61'))+mirror(spear(0,-9,40,1.16,'#77d6b1')),
-  'boss-cyber':()=>mirror(line('M1-10Q49-28 23-78',gold,6)+repeat(5,i=>leaf(24+Math.sin(i*.8)*7,-25-11*i,i%2?45:-45,.71,i%2?gold:'#d48e3d')))+
-    motion('hover',at(0,-51,shield,0,1.16)+at(0,-60,crown,0,.6)),
-
-  'first-net':()=>mirror(leaf(0,-7,67,1,pine)+line('M3-7Q49-43 22-70Q5-85 2-62',blue,7))+
-    motion('link',at(-9,-53,oval(0,0,18,10,'none',ice,6),-40)+at(9,-53,oval(0,0,18,10,'none',gold,6),-40)),
-  'tier-net-0':()=>repeat(7,i=>at(0,-10,line('M0 0Q-10-35 0-67','#204d95',5)+
-    repeat(4,k=>mirror(leaf(-3,-9-k*12,41,.54,k%2?'#35a8ed':'#416adc')))+
-    line('M-2-4Q-9-29 0-66',ice,1.5)+motion('fiber',dot(-2,-11,3,'#fff',ice),i*.39)+light(0,-67,4,ice),i*18-54,1.11-Math.abs(3-i)*.097)),
-  'tier-net-1':()=>stems('M0-3L-32-43M0-6L26-54')+leaf(0,-24,-7,1.6,pine)+
-    [-1,1].map(i=>at(i*21,-19,path('M0 0Q-22-7-11-37L-17-45H17L10-35Q24-5 0 0','#43c4cfd9')+
-      oval(0,-44,18,5,blue)+oval(-7,-55,15,6,ice,ink)+motion('packet',box(-6,-18,12,8,gold),i*.6),i*18,1+i*.09)).join(''),
-  'tier-net-2':()=>trunk('M-9-6Q-21-26 5-56M12-4Q20-27-7-50')+
-    repeat(5,i=>line(`M${i*16-32}-58q${i%2?18:-22} 28 0 48M${i*16-32}-30l${i%2?-13:13} 14`,'#ae7040',4))+
-    oval(0,-57,46,15,'#266e62')+oval(-12,-71,26,12,grass)+oval(18,-65,21,11,'#62b475')+
-    motion('signal',line('M-33-55L-9-72 24-65 35-55',ice)+light(-33,-55)+light(-9,-72)+light(24,-65)),
-  'tier-net-3':()=>repeat(4,i=>at(i*15-23,-10,line('M0 0V-46','#325976',6)+box(-6,-58,12,32,blue,6)+
-    line('M0-59V-68',ink,3)+light(0,-69,4,i%2?gold:mint)+motion('blink',box(-3,-46,6,9,ice),.5*i),i*11-16,[.8,1.15,.96,.68][i]))+
-    mirror(leaf(0,-7,63,.94,'#398a89')),
-  'master-net':()=>stems('M0-5L-40-44 0-83 40-44Z M-21-23L19-64M-20-64L21-23M-38-44H38M0-80V-5')+
-    repeat(6,i=>at(0,-44,leaf(0,-18,0,.7,'#33af96')+light(0,-26),i*60))+
-    motion('relay',at(0,-44,radial(4,box(-4,-34,8,8,ice)),45)),
-  'boss-net':()=>path('M-27-10L-13-29-30-28-14-48-24-48 0-81 24-48 15-48 31-28 13-29 25-10Z','#35795f')+
-    box(-12,-79,24,22,cream)+path('M-18-78L0-92 18-78Z',gold)+motion('beam',path('M0-68L43-82V-54Z','#ffed7999','none'))+
-    light(0,-68,6,gold)+mirror(leaf(0,-7,56,1.25,gold)),
-
-  'first-trade':()=>stems('M0-5V-53')+mirror(leaf(0,-15,64,1,grass)+at(1,-27,box(0,-31,29,29,'#d8e779',6)+line('M6-24H21M6-18H16M6-12H22',pine),16))+
-    motion('balance',coin(0,-68)),
-  'tier-trade-0':()=>path('M-12-5V-22Q-39-20-39-39V-56H-24V-38L-12-36V-64Q0-80 12-64V-28L24-32V-60H39V-27Q39-12 12-14V-5Z','#eaa23b')+
-    line('M-5-15V-61M4-15V-61','#ffe697',2)+mirror(repeat(3,k=>at(8,-38-8*k,line('M-1 2L6-3','#ffeb8f',1.4))))+line('M-31-26V-64M31-18V-73',ink,3)+
-    box(-39,-53,16,19,'#ea5549')+box(23,-61,16,32,'#25b877')+
-    motion('market',coin(0,-77)+coin(-31,-66))+coin(31,-75),
-  'tier-trade-1':()=>motion('tide',halo(0,-18,44)+oval(-15,-23,30,9,'#d6b342')+oval(19,-31,25,9,'#92bf70'))+
-    repeat(7,i=>leaf(0,-29,21*i-63,i%2?1.2:1.5,i%2?'#fbe28e':'#eaa944'))+oval(0,-39,15,6,cream),
-  'tier-trade-2':()=>mirror(spear(0,-5,65,1.1,pine)+spear(0,-6,34,1.45,grass))+
-    motion('level',line('M-30-48H30',ink,4)+mirror(spear(13,-12,16,2,'#79dca5')+oval(27,-57,17,6,gold)+coin(27,-69))),
-  'tier-trade-3':()=>mirror(leaf(0,-14,63,1.4,pine))+
-    motion('ripen',path('M0-19Q-40-21-29-64L-37-77-13-70 0-89 10-68 29-76 25-63Q40-31 0-19','#ec497d')+
-      repeat(5,i=>at([0,-16,15,-7,10][i],[-66,-50,-53,-36,-38][i],coin(0,0),0,.74))+
-      mirror(leaf(12,-26,44,1.04,grass))),
-  'master-trade':()=>leaf(0,-11,-59,1.5,grass)+leaf(0,-19,42,1.35,pine)+path('M-12-66L-18-82-3-75 9-86 15-64Z','#b34436')+
-    dot(0,-45,31,'#d95039')+path('M-21-64L3-48-3-16Q27-20 28-45Q26-66-21-64',cream)+
-    repeat(6,i=>light([2,13,9,19,8,13][i],[-56,-54,-42,-43,-29,-33][i],5,[rose,gold,'#a62f47'][i%3])),
-  'boss-trade':()=>mirror(leaf(0,-9,56,1.42,gold)+leaf(0,-8,31,1.67,'#ce8033'))+
-    motion('wheat',line('M0-5Q-12-38 7-87','#875929',4)+repeat(8,i=>leaf(-2,-20-i*7,i%2?-38:48,.67,i%2?'#f7ce5b':'#ffea87')))+
-    at(0,-30,coin(0,0),0,1.5),
-
-  'first-ai':()=>leaf(-4,-9,-55,1,pine)+stems('M0-5L7-40')+
-    at(3,-49,radial(5,oval(0,-19,16,20,lilac))+motion('pattern',radial(5,spear(0,0,0,.77,'#664892')))+shine(0,0,9,cream)),
-  'tier-ai-0':()=>trunk('M-5-4Q21-29-6-42L3-68M7-29L29-50M1-33L-29-50')+
-    [[-26,-47],[23,-48],[1,-70]].map(([x,y],i)=>at(x,y,oval(0,-3,22,14,'#dc5636')+oval(-5,-10,15,10,'#ff9958')+repeat(6,k=>dot(Math.sin(k*2)*16,-5+Math.cos(k*2)*12,6,k%2?'#ee6031':'#f79336'))+
-      line('M-16-3L0-14 15-5-16-3',cream,1.7)+motion('fire',shine(-16,-3,5,gold)+shine(1,-13,5,mint)+shine(14,-4,4,cream),i*.58))).join(''),
-  'tier-ai-1':()=>mirror(leaf(0,-7,51,1.48,'#538599'))+stems('M0-8V-44')+
-    motion('fold',path('M0-22L-30-45-27-80-13-67 2-86 17-67 34-80 27-42Z','#d573e1')+
-     path('M-30-45L-13-67 17-67 27-42 0-22Z','#9565cc')+path('M-13-67L4-43 17-67Z','#f6c9fc')+line('M-28-45L4-43 27-42M4-43L0-24',cream,1.6)),
-  'tier-ai-2':()=>stems('M0-6Q18-32-5-51')+motion('fan',path('M-2-26L-45-51-42-63H-35V-71H-24V-80H-9L-3-60 4-84H19V-78H31V-69H40V-55Z','#f4b33a')+
-    repeat(7,i=>at(-1,-27,line('M0-3L0-46','#ffec87',2),i*17-51)))+leaf(1,-8,66,.88,pine),
-  'tier-ai-3':()=>trunk('M0-4V-70M0-28L-26-42V-54M0-35L28-47V-59')+
-    [[-28,-51],[0,-70],[29,-54]].map(([x,y],i)=>at(x,y,motion('listen',radial(3,leaf(0,0,0,.6,'#8e70ce'))+shine(0,0,9,ice),i*.42))).join('')+
-    line('M-28-51L0-70 29-54-28-51',cream,1.4),
-  'master-ai':()=>mirror(leaf(0,-7,55,1.52,'#76ac91'))+line('M0-7Q44-26 27-59',pine,8)+
-    motion('coil',at(0,-53,line('M32-6C29-51-45-41-31 5C-24 36 23 29 18-1Q10-24-10-13Q-21 5 0 6','#7561bf',12)+
-      line('M32-6C29-51-45-41-31 5C-24 36 23 29 18-1Q10-24-10-13Q-21 5 0 6',mint,2)+shine(0,6,6,gold))),
-  'boss-ai':()=>at(0,-48,radial(7,leaf(0,0,0,1.2,gold))+radial(7,spear(0,0,0,.74,'#eb7b47'),23)+
-    path('M-30 0Q0-34 30 0Q0 34-30 0',cream)+motion('oracle',shine(0,0,12,'#8a55bf'))),
-
-  'first-music':()=>mirror(leaf(0,-5,65,1.2,'#83c76e'))+line('M0-6V-39','#857150',10)+
-    motion('tune',line('M-18-76V-50Q0-21 18-50V-76','#537688',10)+line('M-18-76V-50Q0-21 18-50V-76',ice,4)+light(0,-68,6,gold)),
-  'tier-music-0':()=>mirror(leaf(0,-9,53,1.1,grass))+stems('M0-6V-45')+
-    motion('beat',at(0,-53,radial(14,leaf(0,-9,0,.98,'#e7871d'),12)+radial(14,oval(0,-26,7,13,gold))+dot(0,0,24,'#302c43')+radial(2,path('M-2 0L-8-22 4-23Z','#fff6de35','none'),28)+dot(0,0,18,'none','#8a756e')+
-      line('M-4 12Q-18 7-5-3Q8-12 1-18Q-8-11 5 7Q9 16 0 14',cream,2.5)+
-      motion('pendulum',line('M0 14V31',gold,3)+dot(0,32,5,'#ec7733'))))+
-    motion('notes',mirror(path('M31-69V-87L43-82 34-81V-66Q21-58 24-68Z',ink))),
-  'tier-music-1':()=>stems('M1-7Q-6-85 25-76Q36-77 34-59M-1-27Q-19-88-32-54')+
-    [[-31,-45],[31,-54],[2,-33]].map(([x,y],i)=>at(x,y,motion('bell',path('M-7-12H7Q4 6 19 12H-19Q-5 8-7-12',gold)+
-      oval(0,12,19,5,'#b86536')+dot(0,15,4,cream),i*.5),i===1?-18:12)).join('')+leaf(0,-5,62,.97),
-  'tier-music-2':()=>stems('M0-5Q-16-30 0-47')+at(0,-45,repeat(3,i=>at(0,0,motion('chord',heart+line('M0-2V-19',pine),i*.74),i*120,1.34))+
-    dot(0,0,8,gold))+leaf(-4,-14,-71,.92),
-  'tier-music-3':()=>repeat(6,i=>at(i*12-30,-13,box(-5,-65,10,62,i%2?gold:'#b06144',5)+dot(0,-55,2,ink)+
-    motion('drum',dot(0,-69,6,cream),i*.18),0,.58+i*.1))+
-    line('M-34-33H33M-34-20H33',pine,4)+mirror(leaf(0,-4,68,1,'#59a87b')),
-  'master-music':()=>path('M-8-7Q-58-57-14-73Q5-85 14-61Q19-46 31-79L44-49Q28-24 8-8Z','#ee8a63')+
-    line('M18-51Q-21-95-29-52C-32-20 9-20 5-47Q-8-65-16-45',cream,5)+
-    motion('echo',at(32,-65,oval(0,0,12,25,gold)+oval(2,0,7,19,'#873c35'),-22)),
-  'boss-music':()=>mirror(path('M0-18Q-47-19-32-61L-42-76Q-16-86-20-58Q-33-24 0-32',gold)+
-    leaf(2,-16,56,1.14,'#b9bc44'))+line('M-29-62H29',gold,5)+
-    repeat(7,i=>motion('harp',line(`M${i*6-18}-60v30`,i%2?gold:cream,2),i*.12)),
-
-  'first-software':()=>mirror(leaf(0,-6,66,1.26,'#4bba9b'))+
-    path('M-21-28L-23-81 18-49 2-48 15-31 2-25-11-43Z','#72ddeb')+motion('type',box(18,-38,22,6,cream)),
-  'tier-software-0':()=>[-1,1,0].map(i=>at(0,-5,box(-7,-72,14,74,i?'#37809b':'#61cbd5',5)+
-    line('M-4-62V-10','#c4fff588',2)+repeat(3,n=>box(-9,-19-22*n,18,5,ice)+line(`M-5 ${-18-22*n}h10`,'#ecfffa',1.4))+
-    at(0,-50,path('M0 0L-26-10-32-34-5-24Z','#367691')+line('M-9-3L-15-27M-17-8L-24-30M-2-10L-28-20M-4-18L-30-27',ice,1.7),0,.76)+
-    motion('bracket',line('M16-44H24V-27H16M-16-44H-24V-27H-16',mint,3),i*.5),i*27,i?.76:1)).join(''),
-  'tier-software-1':()=>trunk('M-1-5V-71M1-33L-31-64V-76M0-46L29-72')+
-    [[-31,-70],[0,-72],[28,-68]].map(([x,y],i)=>at(x,y,leaf(0,0,72,.66)+
-      motion('trail',line('M0 0V35',pine,4)+repeat(4,k=>oval(k%2?4:-4,8+k*8,10-k*1.7,7,k%2?'#8c5bba':lilac)),i*.73)+dot(0,0,6,mint))).join(''),
-  'tier-software-2':()=>trunk('M0-5V-57')+repeat(3,i=>at(0,-15-20*i,path('M-42 0L-22-19-31-17 0-43 31-17 22-19 42 0 0-7Z',['#247060','#319476','#78bd72'][i])+
-    motion('indent',mirror(line('M12-25L20-17 12-11',cream,3)),i*.6),0,1-i*.16)),
-  'tier-software-3':()=>repeat(7,i=>at(0,-8,spear(0,0,0,1.75,i%2?'#597ac4':'#57cfc7')+
-    repeat(i%3+1,k=>line(`M-4 ${-37+k*6}h8`,cream,2))+
-    motion('lookup',box(-4,-66,8,8,gold),i*.33),i*19-57,[.72,.85,1,1.2,.89,.8,.7][i])),
-  'master-software':()=>trunk('M0-6V-71')+repeat(4,i=>at(0,-19-i*18,motion('stack',
-    path('M-36 0L0-16 36 0 0 14Z','#49b79f')+path('M-36 0V7L0 22 36 7V0L0 14Z','#276578')+line('M-20 0H20',mint,2),i*.53),0,1-i*.14)),
-  'boss-software':()=>mirror(path('M7-12H39V-56Q30-77 0-77V-56Q24-57 18-25Z','#d29941')+
-    repeat(3,i=>leaf(25,-20-13*i,54,.61,'#60ac78')))+motion('keystone',path('M-14-82H14L9-56H-9Z',gold)+star(0,-70,.72)),
-
-  'first-game':()=>dot(0,-31,24,'#c69bdf')+radial(1,line('M-5-32V-85',ink,4))+
-    motion('flag',path('M-4-84L32-72-4-56Z','#ec5c53')+star(6,-72,.6))+mirror(leaf(0,-7,66,.96)),
-  'tier-game-0':()=>stems('M0-8V-50')+mirror(leaf(0,-12,67,1.03,'#578ac1'))+
-    at(0,-50,radial(5,path('M0 0Q-25-12-14-32Q0-47 15-30Q24-11 0 0','#6750b3')+
-      line('M-11-19Q-17-31-4-36','#efbbff99',2.7)+dot(1,-29,4,lilac)+dot(-8,-21,2.6,ice)+dot(7,-15,2,cream))+radial(5,leaf(0,0,0,.65,'#e78ee2'),36)+shine(0,0,10,gold)+
-      motion('orbit',radial(3,at(0,-42,pixel,0,.75)))),
-  'tier-game-1':()=>path('M-13-4Q-17-25-8-38H8Q17-28 13-4','#f5d4bb')+halo(0,-31,21)+
-    motion('gravity',path('M-39-52Q-26-108 14-81Q35-73 40-52Z','#8946ac')+oval(0,-52,40,10,lilac)+
-      line('M-20-53H20',ice,4)+dot(-15,-72,8,cream)+dot(15,-66,6,rose)+dot(0,-62,4,ice)),
-  'tier-game-2':()=>trunk('M0-5V-48')+[[-23,-27],[20,-37],[0,-61]].map(([x,y],i)=>at(x,y,
-    path('M-19-11L0-21 19-11V8L0 18-19 8Z','#328a79')+
-    path('M-19-11L0-21 19-11 0 0Z',grass)+motion('outline',line('M-19-11L0 0 19-11M0 0V18M-19 8L0-2 19 8',mint,2),i*.5))).join(''),
-  'tier-game-3':()=>at(0,-44,radial(8,spear(0,0,0,1.2,'#586acc'))+radial(8,spear(0,0,0,.92,'#3fceb9'),23)+
-    motion('prism',radial(6,spear(0,0,0,.6,'#e396fa'))+shine(0,0,7,ice))),
-  'master-game':()=>line('M-35-10Q-48-91 0-78Q41-86 34-10',pine,8)+
-    repeat(7,i=>at(0,-44,flower(0,-35,5,'#ea6083',.52),i*25-75))+
-    motion('swing',line('M0-73V-28',ink,3)+shine(0,-28,11,blue)),
-  'boss-game':()=>mirror(path('M12-26Q50-34 45-71L28-57 16-63Z',gold)+line('M18-33L38-54',cream,3))+
-    path('M-9-6L-11-38Q-26-43-23-72H23Q27-43 10-38L9-6','#f5a731')+motion('victory',at(0,-59,pixel,0,1.59)),
-
-  'first-cloud':()=>motion('rain',mirror(path('M14-51Q0-30 14-30Q28-30 14-51',ice)))+
-    at(0,-58,cloud)+path('M-41-25Q-7-9 35-34Q14 5-22-7Z','#4e9e73'),
-  'tier-cloud-0':()=>motion('mist',at(0,-24,cloud,0,1.23))+oval(0,-26,41,10,'#33a797')+
-    repeat(7,i=>leaf(0,-27,i*21-63,i%2?1.32:1.75,i%2?'#8cf9ea':'#f8ffff'))+mirror(oval(34,-32,13,10,'#e8ffff'))+
-    at(0,-50,motion('turbine',radial(6,path('M0 0Q-11-16 5-24L11-13Z','#76d4d4')))+dot(0,0,7,gold)),
-  'tier-cloud-1':()=>mirror(leaf(0,-5,60,1.28,pine))+[[0,-25],[-21,-45],[21,-45],[0,-68]].map(([x,y],i)=>at(x,y,
-    motion('dock',box(-17,-11,34,22,i%2?blue:'#da6956',3)+line('M-11-6V6M-5-6V6M2-6V6M10-6V6',cream,2)+
-      path('M-17-10L-10-18-4-13 3-19 9-13 16-18 17-10Z','#f69e95'),i*.48),i%2?12:-8)).join(''),
-  'tier-cloud-2':()=>trunk('M-6-5Q-16-33 4-63')+repeat(4,i=>line(`M-11 ${-13-i*10}h12`,gold,3))+
-    at(3,-60,repeat(5,i=>at(0,0,path('M0 0Q-5-29 42-23L23-9 19-15 15-5Z','#4ca96a')+
-      motion('convey',box(9,-16,7,7,cream),i*.28),i*67-32,[1,.98,.68,.97,.72][i]))),
-  'tier-cloud-3':()=>mirror(path('M0-4L-35-13-22-20-45-36-18-31-19-42 0-25Z','#2f8486'))+
-    repeat(5,i=>at(0,-33,spear(0,0,0,1.25,i%2?'#818be1':ice)+motion('facet',star(0,-34,.5),i*.38),i*24-48)),
-  'master-cloud':()=>stems('M0-4V-50')+at(0,-50,motion('wind',radial(4,path('M0 0L-15-38Q2-48 18-30Z','#98dfea')+line('M0 0L1-35',cream)))+
-    dot(0,0,9,blue))+at(-18,-25,cloud,0,.67),
-  'boss-cloud':()=>line('M0-11L-25-54M0-11L23-50M0-11V-73',gold,3)+
-    [-1,1,0].map((v,i)=>at(v*27,v?-49:-67,motion('float',oval(0,0,16,21,v?'#e89f37':gold)+oval(0,0,7,20,cream)+box(-6,18,12,7,blue),i*.82))).join(''),
-
-  'phoenix-0':()=>line('M-42-32Q-25-89 0-54Q27-20 37-72','#487490',7)+
-    leaf(1,-6,1,1.32,'#794796')+repeat(4,i=>at(-37+i*24,[-34,-62,-45,-53][i],
-      motion('lantern',path('M0 0L-9 13 0 26 10 12Z',ice,'#7350a8')+dot(0,12,4,'white'),i*.5))),
-  'phoenix-1':()=>mirror(path('M0-8L-36-37-33-72-23-65-16-83 0-60Z','#3e548e')+
-    line('M-26-64L-17-35-3-23',ice,2))+
-    at(0,-47,radial(6,leaf(0,0,0,1,'#ad73dc'))+motion('iris',oval(0,0,20,12,ice)+dot(0,0,9,'#353b8d')+star(0,0,.6))),
-  'phoenix-2':()=>line('M0-5V-82',ice,4)+repeat(3,i=>at(0,-23-i*24,
-    motion('lift',path('M-39 0L-6-12 39-4 3 13Z','#6773bf',ice)+
-      path('M-39 0V6L1 19 39 2V-4L2 12Z','#41477d')+shine(0,-6,6,ice),i*.75),0,1-i*.12)),
-  'phoenix-3':()=>trunk('M0-4Q-24-55 6-69')+repeat(7,i=>at(0,-68,motion('ribbon',
-    path('M0 0Q42-30 45 20Q42-5 17 5Z',i%2?'#8e8adf':'#67d6ce')+dot(45,20,4,ice),i*.46),i*22-33,i%2?.74:1)),
-  'phoenix-4':()=>path('M15-84C-53-53-1 3 36-54C36 3-44-6-41-50Q-36-83 15-84','#9c9cf5',ice)+
-    repeat(4,i=>leaf(-10,-8,i*19+12,.77,'#546da8'))+motion('moon',at(10,-51,coin(0,0),0,1.8)+star(27,-64,.7)),
-  'phoenix-5':()=>mirror(motion('wings',path('M0-31L-48-79-43-48-28-44-41-39-19-30-25-24 0-15','#7861c5',ice)+
-    path('M-39-61L-20-47-6-25Z',gold,'none')))+at(0,-32,flame)+
-    repeat(3,i=>at(14*i-14,-10,box(-7,i===1?-38:-25,14,i===1?38:25,gold)+line('M-2-7V-19M3-7V-19','#8f512a',3)))
+ welcome:()=>branch('M0-1Q-19-32 5-62C21-84 43-70 32-57Q22-48 21-62')+
+   leaf(-5,-25,-59,1.08,jade)+leaf(2,-34,62,1.06,grass)+
+   motion('bow',seedpod(-1,-33,-39,.98))+leaf(4,-57,42,.73,fern)+
+   motion('twinkle',aster(31,-53,cream,.79)+star(16,-83,.45)),
+ 'badge-bolt':()=>spray(5,0,28,1.45,[jade,sage])+branch('M0-3L-7-42 2-73')+
+   motion('unfold',mirror(leaf(0,-24,33,1.6,violet))+leaf(0,-18,-5,1.97,lilac))+
+   motion('spark',path('M7-82L-10-49H1L-5-31 14-57H4Z',gold)),
+ 'badge-flame':()=>spray(6,1,23,1.68,[pine,fern])+motion('flame',at(0,-18,torch,0,1.05))+
+   mirror(bud(29,-19,coral,.78)+light(26,-46,2.3,gold)),
+ 'badge-map':()=>branch('M0-4L-2-55')+mirror(leaf(0,-12,60,1,fern))+
+   at(0,-53,radial(4,spear(0,0,0,1.05,rose))+radial(4,leaf(0,0,0,.8,cream),45)+
+   facet(0,0,14,'#437681',1)+motion('compass',path('M0-21L5 0 0 19-5 0Z',gold)+dot(0,0,3,cream))),
+ 'badge-trophy':()=>crownWood('M-2-2L4-32-7-58M1-23L-24-43M0-41L28-49')+
+   cluster(-24,-42,jade,.91)+cluster(25,-49,ochre,.9)+cluster(-7,-67,fern,1.15)+
+   motion('drift',at(25,-76,nimbus,0,.46))+aster(-27,-56,cream,.5),
+ 'speed-clock':()=>spray(5,-4,32,1.6,[jade,fern])+at(0,-47,
+   radial(12,spear(0,0,0,1,'#8ab65b'))+facet(0,0,24,cream,1)+radial(12,line('M0-16V-20',ink,1.7))+
+   motion('tick',line('M0-16V0L11 6',clayRed,2.3))+facet(0,0,3,ochre)),
+ 'first-cyber':()=>spray(4,0,34,1.84,[pine,jade])+leaf(-3,-18,10,1.84,'#42687a')+
+   motion('peek',at(3,-47,padlock,0,1.4))+mirror(bud(25,-14,fern,.7)),
+ 'tier-cyber-0':()=>branch('M0 0L-7-33 1-52')+mirror(leaf(0,-9,61,1.23,pine))+
+   path('M-38-50L-14-41 15-43 37-52 24-34 0-24-26-34Z','#287058')+
+   path('M-34-48L-11-59 33-52 20-37-5-32Z','#602f40')+
+   path('M-30-43L-20-50-16-38-7-47 0-35 9-46 16-39 24-49 27-43 6-30-15-35Z',mint)+
+   motion('snap',path('M-41-53L-30-73-17-69-6-87 11-78 25-80 39-56 12-49-11-48Z','#328963')+
+     path('M-41-53L-6-87-12-52Z','#6fa384')+path('M-12-52L11-78 39-56Z','#236f59')+
+     path('M-32-54L-23-44-18-53-9-42-3-52 5-42 13-54 20-46 28-55Z','#93e4b6')+
+     at(-1,-70,padlock)) +mirror(at(26,-20,pendant,32,.63)),
+ 'tier-cyber-1':()=>branch('M0 0L-32-43-21-72M-7-18L26-42 37-62M0-11L3-72')+
+   repeat(5,i=>leaf((i-2)*12,-20-i%3*10,i%2?47:-47,.95,jade))+
+   [[-28,-51],[3,-71],[29,-43]].map(([x,y],i)=>at(x,y,motion('chime',
+     rosette(6,clayRed,rose,.52)+facet(0,0,7,cream,1)+keyhole,i*.45))).join(''),
+ 'tier-cyber-2':()=>spray(5,0,30,1.47,[pine,'#52678b'])+
+   branch('M1 0L-4-58 6-80M-2-25L-28-54M0-15L30-48')+
+   [[-27,-54],[3,-67],[29,-44]].map(([x,y],i)=>at(x,y,facet(0,0,14,'#544884',1)+
+     motion('scan',line('M-6-4L0-7 6-4 6 4 0 7-6 4Z',mint,1.2)+light(0,0,2.6),i*.66))).join(''),
+ 'tier-cyber-3':()=>crownWood('M0 0L10-23-7-41 1-64M-6-37L-26-47M2-29L29-46')+
+   cluster(-23,-47,pine,1.03)+cluster(25,-54,jade,.93)+cluster(-4,-69,fern,1.08)+
+   motion('guard',at(1,-40,pendant,0,.87))+at(2,-22,pendant,0,.58),
+ 'master-cyber':()=>repeat(9,i=>spear(0,-6,i*16-64,1.2+i%2*.74,i%2?'#45908c':'#355d6b'))+
+   motion('flash',spear(0,-19,0,1.89,coral))+mirror(spear(0,-9,40,1.16,mint)),
+ 'boss-cyber':()=>mirror(stolon(0,-9,26)+repeat(4,i=>leaf(10+i*6,-14-i*12,64,.6,i%2?gold:ochre)))+
+   motion('hover',at(0,-55,pendant,0,1.34)+at(0,-67,crown,0,.51)),
+ 'first-net':()=>stolon(0,-4,-33)+stolon(3,-1,29)+branch('M-3-7Q-32-45-9-62Q12-84 6-41')+
+   motion('link',at(-9,-51,oval(0,0,17,8,'none',ice,3),-43)+at(8,-51,oval(0,0,17,8,'none',ochre,3),-43)),
+ 'tier-net-0':()=>repeat(7,i=>at(0,-7,line('M0 0Q-8-41 0-74','#335b82',3.6)+
+   repeat(5,k=>mirror(leaf(-3,-8-k*12,55,.55-k*.055,k%2?'#4b93ae':'#416bb4')))+
+   line('M-2-5Q-7-41 0-73',ice,1.12)+motion('fiber',facet(-2,-11,3.3,cream,1),i*.41)+
+   light(0,-74,3.4,ice),i*19-57,1.1-Math.abs(3-i)*.12)),
+ 'tier-net-1':()=>branch('M0-3L-26-41M0-5L22-54')+leaf(-1,-23,-8,1.8,pine)+
+   [-1,1].map(i=>at(i*22,-13,path('M0 0L-12-12-10-34-17-44H17L10-34 13-14Z','#569eaf')+
+     path('M0 0L-3-34 13-41 10-33 13-14Z','#28607c')+oval(0,-43,17,6,ice)+oval(0,-43,13,4,'#31556a')+
+     leaf(-11,-45,-43,.59,sage)+motion('packet',box(-6,-18,10,6,gold),i*.6),i*15,1+i*.1)).join(''),
+ 'tier-net-2':()=>crownWood('M-9 0L-13-17 4-59M10 0L17-22-8-53')+
+   repeat(5,i=>line(`M${i*16-32}-55l${i%2?6:-5} 21v23l5 6`,'#9a714b',2.4))+
+   cluster(-24,-49,jade,.96)+cluster(20,-52,fern,1.13)+cluster(-5,-66,pine,1.03)+
+   motion('signal',line('M-33-55L-9-72 24-65 35-55',ice,1.3)+light(-33,-55)+light(-9,-72)+light(24,-65)),
+ 'tier-net-3':()=>repeat(5,i=>at(i*13-26,-6,column(0,0,5,62,ink)+column(0,-28,11,29,blue)+
+   light(0,-67,3,i%2?gold:mint)+motion('blink',box(-3,-43,5,7,ice),.5*i),i*10-20,[.73,.99,1.22,.88,.64][i]))+
+   mirror(leaf(0,-7,63,.98,jade)),
+ 'master-net':()=>branch('M0 0L-40-44 0-83 40-44Z M-21-23L19-64M-20-64L21-23M-38-44H38M0-80V0')+
+   repeat(6,i=>at(0,-44,leaf(0,-15,0,.7,jade)+light(0,-26),i*60))+
+   motion('relay',at(0,-44,radial(4,box(-4,-34,7,7,ice)),45)),
+ 'boss-net':()=>repeat(3,i=>at(0,-10-i*17,spray(5,0,27,1.17,[jade,pine,fern]),0,1-i*.16))+
+   column(0,-62,18,12,gold)+bud(0,-72,cream,.96)+motion('beam',path('M0-68L43-82V-54Z','#ffed7955','none'))+
+   light(0,-68,4,gold)+mirror(leaf(0,-5,62,.94,gold)),
+ 'first-trade':()=>branch('M0-3L-3-40 5-61')+mirror(leaf(0,-14,63,1.25,fern)+
+   leaf(1,-29,42,1.13,'#a8bd65')+leaf(0,-47,48,.84,grass))+motion('balance',coin(3,-71)),
+ 'tier-trade-0':()=>column(0,-1,23,64,ochre)+path('M-8-15L-33-22-39-31V-47H-24V-36L-8-32Z','#e2a447')+
+   path('M8-10L32-14 39-21V-44H24V-29L8-24Z','#b36f31')+
+   line('M-6-12V-61M1-10V-62M7-12V-62','#f3d58a',1.4)+line('M-31-26V-67M31-18V-74',ink,2)+
+   column(-31,-36,16,17,'#c95448')+column(31,-30,16,31,'#328563')+
+   motion('market',aster(0,-76,gold,.94)+facet(-31,-64,4,rose,1))+facet(31,-72,5,mint,1),
+ 'tier-trade-1':()=>motion('tide',pad(-15,-13,'#bc9d44')+pad(18,-22,'#85a35f'))+
+   at(0,-21,spray(7,0,21,1.64,[gold,ochre,'#f6dc8a']))+mirror(leaf(0,-24,67,.92,cream))+facet(0,-31,9,ochre),
+ 'tier-trade-2':()=>mirror(spear(0,-5,65,1.1,pine)+spear(0,-6,34,1.45,grass))+
+   motion('level',line('M-30-48H30','#735936',2)+mirror(spear(13,-12,16,1.86,fern)+oval(27,-56,15,5,ochre)+coin(27,-67))),
+ 'tier-trade-3':()=>mirror(leaf(0,-14,63,1.4,pine))+motion('ripen',facet(0,-46,29,'#ce5876',1.12)+
+   spray(3,0,29,.8,[fern,pine])+at(0,-60,spray(3,0,42,.82,[jade,fern]))+
+   repeat(5,i=>at([0,-14,15,-7,10][i],[-64,-50,-55,-36,-38][i],coin(0,0),0,.58))+
+   mirror(leaf(12,-26,44,1.04,grass))),
+ 'master-trade':()=>leaf(0,-11,-59,1.5,grass)+leaf(0,-19,42,1.35,pine)+at(0,-58,spray(4,0,24,.62,[coral,rose]))+
+   facet(0,-45,30,clayRed,1)+path('M-19-60L4-48-7-18 17-22 28-50 12-69Z',cream)+
+   repeat(6,i=>light([2,12,9,19,8,13][i],[-56,-54,-42,-43,-29,-33][i],4,i%2?coral:ochre)),
+ 'boss-trade':()=>mirror(leaf(0,-9,56,1.42,gold)+leaf(0,-8,31,1.67,ochre))+
+   motion('wheat',line('M0-5Q-12-38 7-87','#875929',3)+repeat(9,i=>leaf(-2,-18-i*7,i%2?-36:46,.62,i%2?gold:'#ebd193')))+
+   at(0,-27,coin(0,0),0,1.16),
+ 'first-ai':()=>leaf(-4,-9,-55,1,pine)+branch('M0 0L7-41')+
+   at(3,-49,rosette(5,lilac,violet,1.08)+motion('pattern',radial(5,spear(0,0,0,.51,'#624c83')))+facet(0,0,7,cream)),
+ 'tier-ai-0':()=>crownWood('M-5-1L8-20 7-30-8-44 4-68M5-30L28-46M3-33L-31-46')+
+   [[-26,-47],[23,-43],[1,-68]].map(([x,y],i)=>at(x,y,cluster(0,0,i===0?clayRed:coral,.95)+
+     line('M-16-3L0-14 15-5-16-3',cream,1.1)+motion('fire',light(-16,-3,3.3,gold)+light(1,-13,3.7,mint)+light(14,-4,3,cream),i*.58))).join(''),
+ 'tier-ai-1':()=>mirror(leaf(0,-7,51,1.48,sage))+branch('M0-3V-44')+
+   motion('fold',path('M0-22L-30-45-27-80-13-67 2-86 17-67 34-80 27-42Z','#c585af')+
+    path('M-30-45L-13-67 17-67 27-42 0-22Z','#9467af')+path('M-13-67L4-43 17-67Z','#eed1d7')+
+    path('M4-43L27-42 0-22Z','#655581')+line('M-28-45L4-43 27-42M4-43L0-24',cream,1.1)),
+ 'tier-ai-2':()=>branch('M0-2Q18-32-5-51')+motion('fan',path('M-2-26L-45-51-42-63H-35V-71H-24V-80H-9L-3-60 4-84H19V-78H31V-69H40V-55Z',gold)+
+   path('M-2-26L4-84 20-77 31-69 40-55Z',ochre)+
+   repeat(7,i=>at(-1,-27,line('M0-3L0-46','#fce8ad',1.6),i*17-51)))+leaf(1,-8,66,.88,pine),
+ 'tier-ai-3':()=>crownWood('M0 0V-70M0-28L-26-42V-54M0-35L28-47V-59')+
+   [[-28,-51],[0,-70],[29,-54]].map(([x,y],i)=>at(x,y,motion('listen',rosette(4,violet,lilac,.58)+facet(0,0,6,ice),i*.42))).join('')+
+   line('M-28-51L0-70 29-54-28-51',cream,1),
+ 'master-ai':()=>mirror(leaf(0,-7,55,1.52,fern))+line('M0-7Q44-26 27-59',pine,6)+
+   motion('coil',at(0,-53,repeat(11,i=>leaf(Math.cos(i*.7)*(33-i*2),Math.sin(i*.7)*(33-i*2),i*40,.55,i%2?violet:lilac))+facet(0,4,8,gold))),
+ 'boss-ai':()=>at(0,-48,rosette(7,gold,ochre,1.12)+
+   path('M-27 0L0-15 27 0 0 15Z',cream)+motion('oracle',facet(0,0,10,violet,1)))+spray(3,0,57,.81,[jade,gold]),
+ 'first-music':()=>mirror(leaf(0,-5,65,1.2,fern))+column(0,0,7,37,jade)+
+   motion('tune',mirror(spear(4,-28,19,1.53,'#537688')+spear(4,-28,19,1.07,sage))+light(0,-62,6,gold)),
+ 'tier-music-0':()=>mirror(leaf(0,-9,53,1.1,grass))+branch('M0-2V-45')+
+   motion('beat',at(0,-53,radial(14,leaf(0,-8,0,.91,ochre),12)+radial(14,leaf(0,-10,0,.79,gold))+
+     facet(0,0,22,'#4b4239',1)+dot(0,0,16,'none','#ac956a')+dot(0,0,12,'none','#977950')+
+     facet(0,0,6,gold,1)+motion('pendulum',line('M0 8V28',gold,2.3)+facet(0,29,4,clayRed))))+
+   motion('notes',at(37,-70,musicNote)),
+ 'tier-music-1':()=>branch('M1-1Q-6-85 25-76Q36-77 34-59M-1-27Q-19-88-32-54')+
+   [[-31,-45],[31,-54],[2,-33]].map(([x,y],i)=>at(x,y,motion('bell',path('M-7-12H7L11 6 18 12H-18L-11 6Z',gold)+
+     path('M1-12L6 12H18L11 6 7-12Z',ochre)+oval(0,12,18,5,'#a16536')+facet(0,15,4,cream),i*.5),i===1?-18:12)).join('')+leaf(0,-5,62,.97),
+ 'tier-music-2':()=>branch('M0 0Q-16-30 0-47')+at(0,-45,repeat(3,i=>at(0,0,motion('chord',
+   path('M0 0L-17-18-12-31 0-26 14-31 20-17Z',fern)+path('M0 0L0-26 14-31 20-17Z',jade)+
+   line('M0-2V-19',mint,1.5),i*.74),i*120,1.25))+facet(0,0,6,gold))+leaf(-4,-14,-71,.92),
+ 'tier-music-3':()=>repeat(6,i=>at(i*12-30,-9,column(0,0,10,62,i%2?ochre:clayRed)+facet(0,-55,1.8,ink)+
+   motion('drum',facet(0,-66,5.5,cream),i*.18),0,.58+i*.1))+
+   line('M-34-33H33M-34-20H33',pine,3)+mirror(leaf(0,-4,68,1,fern)),
+ 'master-music':()=>spray(5,0,22,1.46,[pine,fern])+path('M-8-9L-39-43-25-74 6-69 16-40 36-76 44-49 8-8Z',coral)+
+   line('M20-51L-6-65-25-50-11-34 4-43-7-51',cream,3)+motion('echo',at(33,-65,facet(0,0,12,gold,1.84)+oval(2,0,6,18,'#893f35'),-22)),
+ 'boss-music':()=>mirror(stolon(0,-7,25)+leaf(1,-14,55,1.18,gold))+line('M-29-62H29',ochre,5)+
+   repeat(7,i=>motion('harp',line(`M${i*6-18}-60v30`,i%2?gold:cream,1.8),i*.12)),
+ 'first-software':()=>mirror(leaf(0,-6,66,1.26,fern))+leaf(-4,-16,-18,1.82,blue)+
+   path('M-17-34L-23-81 18-49 2-48 15-31 2-25-11-43Z','#6dc1c4')+
+   path('M-23-81L2-48 15-31 2-25Z','#417d91')+motion('type',box(18,-38,18,4,cream)),
+ 'tier-software-0':()=>[-1,1,0].map(i=>at(i*7,-5,column(0,0,12,74,i?'#477b8e':'#57b5ba')+
+   repeat(3,n=>column(0,-19-22*n,16,3,ice))+
+   at(0,-48,path('M0 0L-26-10-32-34-5-24Z','#367691')+line('M-9-3L-15-27M-17-8L-24-30M-2-10L-28-20M-4-18L-30-27',ice,1.3),0,.76)+
+   motion('bracket',line('M15-44H22V-28H15M-15-44H-22V-28H-15',mint,2),i*.5),i*24,i?.8:1)).join(''),
+ 'tier-software-1':()=>crownWood('M-1 0V-71M1-33L-31-64V-76M0-46L29-72')+
+   [[-31,-70],[0,-72],[28,-68]].map(([x,y],i)=>at(x,y,leaf(0,0,72,.66)+
+     motion('trail',line('M0 0V37',pine,2)+repeat(5,k=>facet(k%2?4:-4,7+k*7,9-k*1.4,k%2?violet:lilac,1.14)),i*.73)+light(0,0,3,mint))).join(''),
+ 'tier-software-2':()=>crownWood('M0 0V-57')+repeat(3,i=>at(0,-13-20*i,path('M-42 0L-22-19-31-17 0-43 31-17 22-19 42 0 0 9Z',[pine,jade,fern][i])+
+   path('M0-43L31-17 22-19 42 0 0 9Z','#1d3a3f52')+motion('indent',mirror(line('M12-25L20-17 12-11',cream,2)),i*.6),0,1-i*.16)),
+ 'tier-software-3':()=>repeat(7,i=>at(0,-8,spear(0,0,0,1.75,i%2?blue:'#5ab2af')+
+   repeat(i%3+1,k=>line(`M-4 ${-37+k*6}h8`,cream,1.5))+
+   motion('lookup',box(-3,-66,6,6,gold),i*.33),i*19-57,[.72,.85,1,1.2,.89,.8,.7][i])),
+ 'master-software':()=>crownWood('M0 0V-71')+repeat(4,i=>at(0,-18-i*18,motion('stack',
+   slab(diamond(0,0,32),6,fern,jade,pine)+line('M-18 0H18',mint,1.7)),0,1-i*.14)),
+ 'boss-software':()=>mirror(stolon(10,-7,9)+spear(9,0,17,1.69,ochre))+
+   motion('keystone',bud(0,-54,gold,1.61)+aster(0,-62,cream,.61)),
+ 'first-game':()=>cluster(0,-25,lilac)+column(-5,-25,4,56,jade)+
+   motion('flag',path('M-4-84L32-72-4-56Z',clayRed)+star(6,-72,.52))+mirror(leaf(0,-7,66,.96)),
+ 'tier-game-0':()=>branch('M0 0V-50')+mirror(leaf(0,-12,67,1.03,'#537d98'))+
+   at(0,-50,radial(5,path('M0 0L-15-12-13-29-1-39 11-34 17-20Z',violet)+
+     path('M0 0L-1-39 11-34 17-20Z','#594d91')+facet(-3,-29,3,lilac)+dot(-8,-21,1.8,ice)+dot(7,-15,1.4,cream))+
+     radial(5,leaf(0,0,0,.58,lilac),36)+facet(0,0,7,gold)+motion('orbit',radial(3,at(0,-42,pixel,0,.4)))),
+ 'tier-game-1':()=>column(0,-2,17,29,'#ead6ae')+halo(0,-31,20)+
+   motion('gravity',path('M-42-49L-26-73-4-85 17-81 39-52 9-43Z',violet)+
+     path('M-42-49L-4-85 9-43Z',lilac)+oval(0,-49,40,9,'#e4bfcd')+
+     line('M-20-50H20',ice,2)+facet(-16,-67,6,cream)+facet(13,-67,5,rose)+facet(0,-62,3,ice)),
+ 'tier-game-2':()=>crownWood('M0-1V-48')+[[-23,-27],[20,-37],[0,-61]].map(([x,y],i)=>at(x,y,
+   slab(diamond(0,-10,20),20,grass,jade,pine)+motion('outline',line('M-19-11L0 0 19-11M0 0V18M-19 8L0-2 19 8',mint,1.4),i*.5))).join(''),
+ 'tier-game-3':()=>at(0,-44,rosette(8,blue,sage,1.29)+motion('prism',radial(6,spear(0,0,0,.6,lilac))+facet(0,0,7,ice))),
+ 'master-game':()=>branch('M-35-4Q-48-91 0-78Q41-86 34-4')+
+   repeat(7,i=>at(0,-44,aster(0,-35,rose,.51),i*25-75))+
+   motion('swing',line('M0-73V-28',ink,2)+facet(0,-28,10,blue,1)),
+ 'boss-game':()=>mirror(leaf(10,-26,42,1.36,gold)+leaf(6,-20,66,1.06,ochre))+
+   bud(0,-9,ochre,2.98)+motion('victory',at(0,-59,pixel,0,1.09)),
+ 'first-cloud':()=>motion('rain',mirror(facet(14,-40,3.2,ice,1.6)))+
+   at(0,-58,nimbus)+mirror(leaf(0,-8,51,1.26,fern))+pad(0,-13,jade),
+ 'tier-cloud-0':()=>motion('mist',at(0,-20,nimbus,0,1.25))+pad(0,-25,'#3d9b90')+
+   at(0,-29,spray(7,0,21,1.61,[cream,ice,'#def3ec']))+mirror(leaf(0,-25,66,1.26,'#dcefe3'))+
+   at(0,-49,motion('turbine',radial(6,path('M0 0L-5-16 6-20 10-13Z','#6fb6bc')))+facet(0,0,6,gold,1)),
+ 'tier-cloud-1':()=>mirror(leaf(0,-5,60,1.28,pine))+[[0,-25],[-21,-45],[21,-45],[0,-68]].map(([x,y],i)=>at(x,y,
+   motion('dock',slab(diamond(0,-6,19),15,i%2?sage:coral,i%2?blue:clayRed,i%2?'#36536c':'#984832')+
+     line('M-12-2V9M-6 1V13M6 1V13M12-2V9',cream,1.3)+spray(3,0,35,.48,[coral,rose]),i*.48),i%2?9:-7)).join(''),
+ 'tier-cloud-2':()=>crownWood('M-6-1Q-16-33 4-63')+repeat(4,i=>line(`M-11 ${-13-i*10}h10`,gold,2))+
+   at(3,-60,repeat(6,i=>at(0,0,path('M0 0L14-23 34-25 46-13 29-12 22-16 22-8Z',i%2?jade:fern)+
+     line('M2-1L22-19 37-18',grass,1.3)+motion('convey',box(9,-16,5,5,cream),i*.28),i*60-35,[1,.99,.74,.93,.89,.68][i]))),
+ 'tier-cloud-3':()=>spray(6,0,27,1.26,[pine,jade])+repeat(5,i=>at(0,-26,spear(0,0,0,1.43,i%2?violet:ice)+
+   motion('facet',star(0,-41,.4),i*.38),i*24-48)),
+ 'master-cloud':()=>branch('M0 0V-50')+at(0,-50,motion('wind',radial(4,leaf(0,-6,9,1.11,ice)))+
+   facet(0,0,9,blue))+at(-18,-25,nimbus,0,.67),
+ 'boss-cloud':()=>branch('M0-5L-25-54M0-5L23-50M0-5V-73')+
+   [-1,1,0].map((v,i)=>at(v*27,v?-49:-67,motion('float',facet(0,0,14,v?ochre:gold,1.36)+
+     path('M0-16L5-2 1 17-5-2Z',cream)+box(-5,17,10,6,blue),i*.82))),
+ 'phoenix-0':()=>branch('M-34-5Q-37-83 0-54Q27-20 37-72')+
+   spray(5,0,31,1.26,[blue,violet])+repeat(4,i=>at(-37+i*24,[-34,-62,-45,-53][i],
+     motion('lantern',facet(0,12,8,ice,1.42)+light(0,12,3.4,cream),i*.5))),
+ 'phoenix-1':()=>mirror(spear(0,-15,20,2,'#495991')+leaf(0,-25,47,1.21,blue))+
+   at(0,-47,rosette(6,violet,lilac,.96)+motion('iris',facet(0,0,13,ice)+star(0,0,.54))),
+ 'phoenix-2':()=>column(0,0,6,79,ice)+repeat(3,i=>at(0,-23-i*24,
+   motion('lift',slab(diamond(0,0,32),6,'#7581ba','#575683','#384d81',ice)+facet(0,-6,5,ice),i*.75),0,1-i*.12)),
+ 'phoenix-3':()=>crownWood('M0-2Q-24-55 6-69')+repeat(7,i=>at(0,-68,motion('ribbon',
+   path('M0 0L20-16 37-8 45 20 24-2Z',i%2?lilac:'#67b6bb')+light(45,20,3,ice),i*.46),i*22-33,i%2?.74:1)),
+ 'phoenix-4':()=>path('M15-84L-18-52-14-32 6-28 36-54 26-16-7-6-37-24-41-50-15-76Z','#8999cf',ice)+
+   spray(4,0,34,1.06,[violet,blue])+motion('moon',at(10,-51,coin(0,0),0,1.45)+star(27,-64,.52)),
+ 'phoenix-5':()=>mirror(motion('wings',spray(4,48,11,2.22,[violet,blue,lilac])+
+   path('M-39-61L-20-47-6-25Z',gold,'none')))+at(0,-25,torch)+
+   repeat(3,i=>column(14*i-14,-5,12,i===1?35:23,gold)+line(`M${14*i-16}-12v-9`,cream,1.5))
 }
 
 // Nine ceramic profiles. Each achievement gets a distinct profile and trim
@@ -278,112 +318,40 @@ const trims=[
  mirror(line('M-22 12Q-15 20-8 11',mint,3))+star(0,16,.6,ice)
 ]
 const families=['cyber','net','trade','ai','music','software','game','cloud']
-const clay=['#b95d41','#357ead','#cf8537','#915c86','#be6c32','#337d83','#7461b4','#4b9c97','#b96c4e']
+const bands=[pine,blue,ochre,coral,'#9a643f',jade,violet,sage,clayRed]
 const specials=['welcome','badge-bolt','badge-flame','badge-map','badge-trophy','speed-clock']
 
-// A separate crown, calyx and face rig let each plant grow and nod without
-// moving its pot. All dimensions are relative to the soil at (0,-3).
-const heads=[
- 'M-23 2C-25-17-7-22 5-20C25-19 29 3 19 12C8 23-22 20-23 2Z',
- 'M-23-5Q-19-18 0-19Q19-18 23-5L19 10Q0 26-19 10Z',
- 'M-19 6C-20-6-10-21 0-24C12-23 21-5 19 6Q13 22-5 17Q-17 16-19 6',
- 'M-26 0Q-25-13-9-14Q-1-23 12-15Q30-12 25 4C24 22-27 22-26 0',
- 'M-16 13Q-23 9-18-10C-14-28 13-27 18-10Q25 15 9 17Q-6 20-16 13',
- 'M-23-8L-19-18-5-16 2-21 14-15 23-16 22 3Q19 17-2 18Q-29 15-23-8',
- 'M-24 1C-20-21-6-11 7-22Q29-9 20 10Q12 21-5 17Q-25 18-24 1',
- 'M-24-2C-24-17-10-20 0-13C11-23 26-15 23-1Q22 12 0 20Q-23 14-24-2',
- 'M-19-2Q-22-14-10-20L5-22Q20-14 18-5L23 7Q22 18 9 17L-9 17Q-26 16-19-2'
-]
-// In order of discovery within each family: first lesson, four tiers,
-// mastery and capstone. Profile, expression, complexion, tilt, eye line.
-const characters=[
- [[2,4,'92d946',-8,-20],[1,2,'44cb82',3,-18],[5,3,'63c09b',-3,-22],[2,5,'9670ce',7,-21],[1,1,'8eab5c',-4,-20],[6,2,'50ac9d',3,-19],[5,0,'fbb34d',-3,-19]],
- [[7,1,'61dbaa',-8,-23],[2,0,'54c9ef',-5,-20],[6,4,'3ac4bd',8,-18],[8,3,'d79452',3,-18],[4,2,'548bd4',-4,-20],[1,1,'52b69c',4,-18],[4,5,'ffc766',-1,-20]],
- [[0,3,'b2cc4e',-5,-19],[4,2,'ffac38',-4,-27],[3,5,'ffce64',4,-19],[2,1,'91db68',-2,-18],[6,4,'fb5486',7,-23],[7,1,'f26949',-7,-19],[8,0,'dfa242',5,-16]],
- [[7,3,'bb94f3',-5,-22],[6,4,'fa8655',5,-22],[1,5,'bd7bdf',-6,-24],[3,1,'efb834',7,-19],[4,0,'978afa',-2,-23],[2,4,'9e73e6',-8,-22],[7,3,'ffbf69',3,-20]],
- [[2,4,'75caa3',7,-23],[0,5,'ffb133',-5,-23],[6,0,'f1af44',-9,-23],[7,1,'72d488',4,-22],[8,3,'d18049',-2,-23],[3,4,'ed875a',3,-23],[6,5,'efbe50',-6,-20]],
- [[1,5,'53cfa3',-8,-21],[8,0,'50c9c6',4,-24],[6,3,'ad7de2',-8,-19],[5,2,'5fc789',3,-20],[1,4,'639cef',7,-19],[3,2,'5dd4bf',-5,-17],[0,1,'e5aa4c',-4,-22]],
- [[0,4,'b682e6',5,-25],[7,1,'cb74f2',-7,-25],[8,3,'fbcf94',5,-25],[1,2,'48cb95',0,-18],[5,5,'8e8bee',4,-17],[4,0,'fa728e',8,-19],[6,2,'ffb238',-6,-23]],
- [[3,3,'85dcf3',-7,-22],[3,0,'8be4da',5,-21],[5,2,'ef7857',-7,-17],[4,4,'8dc455',-9,-21],[1,1,'72afee',3,-19],[2,5,'77d9ea',5,-18],[3,3,'fbd05a',6,-20]],
- [[0,0,'9ee239',-7,-25],[6,4,'c682f0',-10,-20],[2,2,'ff8130',7,-20],[7,1,'ef8063',4,-19],[8,0,'78b868',-5,-19],[3,5,'ecbc4c',-5,-18]],
- [[2,5,'68cde2',-6,-18],[5,2,'8485f8',0,-21],[3,3,'98a5f8',3,-19],[6,4,'76ded2',-5,-22],[4,0,'9c93e9',4,-18],[1,2,'ff8b39',-4,-21]]
-]
-function expression(mood,shape,skin){
- const eyes=[-1,1].map(side=>{
-   const iris=['#398485','#805227','#42713e','#655397','#128279','#a05c35'][mood]
-   const brow=['M-6-9Q-2-14 4-11','M-5-9Q-1-13 4-11','M-6-8Q-2-7 5-12','M-6-12Q0-9 5-11','M-5-11Q-1-15 5-12','M-5-9Q1-15 6-10'][mood]
-   const eye=oval(0,.3,5.1,6.9,'#fffbea','#393c35',1.1)+
-     oval(.35,.75,4.3,5.75,iris,'none')+oval(.55,.2,3.55,4.85,'#203539','none')+
-     dot(-.8,-2.3,1.45,'#fff8dd','none')
-   const flip=art=>`<g transform="scale(${side} 1)">${art}</g>`
-   const lid=path('M-6.6 0C-6-13 6-12 6.6 0Q1-1-6.6 0',skin,'none')+
-     line('M-6.3 0Q1-1 6.3 0','#402538',1.6)+dot(-1.6,2.4,1.16,'white','none')
-   const brows=flip(layer('face-content',line(brow,'#472735',1.95))+
-     layer('face-thirsty',line('M-5-10Q-2-6 4-6','#603646',1.8))+
-     layer('face-bug',line('M-6-4Q-1-4 6-10','#462237',2.7))+
-     layer('face-happy',line('M-4-8Q0-13 4-9','#6c3630',1.6)))
-   return at(side*(shape===4?7.1:8.2),-.8,
-     layer('bot-open',layer('bot-blink',eye+layer('face-thirsty',flip(lid))))+
-     layer('face-happy',line('M-5 1Q0-8 5 1','#401d35',2.8))+brows,
-     side*(mood===2?-7:5),mood===3?.86:mood===5?.91:1)
- }).join('')
- const mouth=[
-  path('M-4 8Q-1 9 4.6 7Q3 14-1 13Q-4 13-4 8','#592538')+oval(.1,11.6,2.6,1.25,'#fc7976','none'),
-  line('M-5 8Q0 13 5 6','#55273b',1.6)+line('M4 5L6 7','#55273b',1.5),
-  path('M-5 7Q2 10 6 6Q3 14-5 7','#4c2536')+path('M2 8L3 11 5 7','#fffeef','none'),
-  oval(1,9,2.8,2.2,'#512f39','none')+line('M0 12Q1 13 3 12','#ffe9bc',.8),
-  oval(1,10,2.9,3.6,'#522334','none')+oval(1,12,2,1.1,rose,'none'),
-  line('M-4 7Q-3 11 0 8Q3 11 5 7','#532934',1.5)
- ][mood]
- return eyes+layer('face-content',mouth)+
-   layer('face-thirsty',oval(0,10,2.6,1.9,'#502536','none')+line('M-1 12Q0 13 2 12','#fff7af',.9))+
-   layer('face-bug',line('M-4 10Q0 6 4 10','#4e2133',2)+at(16,-9,star(0,0,.4,'#ff655c')))+
-   layer('face-happy',mirror(oval(13,4,5,3,'#ff6277aa','none')+dot(13,3,1,'#ffefc7','none'))+
-     path('M-5 6Q0 8 5 6Q4 13 0 13Q-4 13-5 6','#55213a')+oval(0,11,2.8,1.6,'#fc7676','none'))
+// A pair of small markings sits on a folded bract at the stem, leaving
+// the full crown and its discipline-specific silhouette visible.
+function bract(tone,tilt){
+ const eyes=mirror(oval(4,-2,1.3,2.1,ink,'none'))
+ return at(0,-5,
+   path('M-13-8L-2-12 12-7 8 1 1 5-9 2Z',tone)+
+   path('M-13-8L-2-12 12-7 1-5Z','#f7f3e854','none')+
+   path('M1-5L12-7 8 1 1 5Z','#1d3a3f21','none')+
+   layer('face-content',layer('bot-blink',eyes))+
+   layer('face-thirsty',mirror(line('M2-2L6-1',ink,1.4)))+
+   layer('face-bug',eyes+mirror(line('M2-4L6-6',ink,1.1)))+
+   layer('face-happy',mirror(line('M2-1Q4-5 6-1',ink,1.5))),tilt)
 }
-function budFace([shape,mood,hex,angle],stage,profile,trim){
- const motif=[
-   mirror(path('M12-13L20-20 21-6 15-9Z','#4d8571')+line('M16-12L19-15',mint,1.15)),
-   mirror(line('M15-9Q25-21 28-10',blue,2)+light(27,-10,2.6,ice)),
-   mirror(path('M-13-11L-18-21-11-17-10-12Z','#ffe37a')),
-   repeat(3,i=>dot(-5+5*i,-14-2*(i%2),1.55,cream,'none')),
-   mirror(oval(18,1,4,7,'#995429')+oval(19,1,3,5,gold)),
-   mirror(line('M19-9H22V5H19',mint,2)),
-   at(15,-10,pixel,8,.4),
-   mirror(oval(17,-5,5,4,'#d7fff4')+oval(20,-1,4,4,'#d7fff4')),
-   mirror(dot(16,-4,1.35,'#ffed98','none'))
- ][profile]
- const mark=trim===6?at(0,-15,star(0,0,.47,gold)):trim===7?mirror(dot(15,-6,2,ice,'none')):motif
- const skin='#'+hex
- const blush=oval(14,5,4.8,2.8,'#ff7b6977','none')+line('M13 5l1-1M16 5l1-1','#ffe5b8aa',1.1)
- const mask='shoot-'+(++specimen)
- return at(0,0,path(heads[shape],skin,'#243d397d',1.35)+
-   `<defs><clipPath id="${mask}"><path d="${heads[shape]}"/></clipPath></defs><g clip-path="url(#${mask})">`+
-   path('M-30 2L-16-10 0-15 18-13 24-22-3-29-30-17Z','#fff5a763','none')+
-   path('M-24 7L-11 13 1 15 15 9 20-9 15-20 34-11 30 27-22 26Z','#263e5540','none')+
-   path('M-23 3L-15-9-1-15-9-22-32-17Z','#fff3bd40','none')+
-   mirror(blush)+'</g>'+layer('bot-charm',mark)+
-   at(2.4,1.3,expression(mood,shape,skin),-angle*.32,stage===0?.99:.91),angle)
-}
-let specimen=0
 function planter(id){
  const [type,family,tier]=id.split('-'),rare=type==='boss',night=type==='phoenix'
  const profile=night?+family:families.includes(family)?families.indexOf(family):8
  const trim=night?7:rare?6:({first:0,tier:1+Number(tier),master:5})[type]??specials.indexOf(id)
- const band=night?ice:rare?gold:clay[profile]
+ const band=night?ice:rare?gold:bands[profile]
  const [foot,cut]=pots[profile]
  const oct=(radius,y)=>[[-radius,y],[-cut*.48,y-radius*.4],[cut*.48,y-radius*.4],[radius,y],
     [radius*.77,y+radius*.25],[cut*.63,y+radius*.41],[-cut*.63,y+radius*.41],[-radius*.77,y+radius*.25]]
  const top=oct(33,-3),base=oct(foot,17)
  const pot=oval(1,22,foot+5,8,'#3f2e3240','none')+
-   ['#8c4632','#b95d3a','#df8049','#f29f5d','#e58248'].map((color,i)=>{
+   ['#884735','#a45037',clayRed,'#df8859','#eba376'].map((color,i)=>{
      const k=i+3,l=(k+1)%8
      return polygon([top[k],top[l],base[l],base[k]],color,'#934e392e',.8)
    }).join('')+
    at(0,6,trims[trim],0,.76)+
-   slab(oct(37,-8),7,'#ffc483','#de7d48','#ae5437','#9b5231')+
+   slab(oct(37,-8),7,'#eda676',clayRed,'#af5939','#934d35')+
    rim(oct(37,-5),3,band,band)+
-   polygon(oct(32,-8),'#814732','#ffe5a5',1.45)+
+   polygon(oct(32,-8),'#814732','#f6c794',1.05)+
    polygon(oct(29,-7),'#5b3931')+
    oval(2,-6,20,8,'#2a252890','none')+
    repeat(9,i=>oval(-23+i*5.6,-5+Math.sin(i*4)*3.2,1.9,1.08,i%2?'#956148':'#bd8854','none'))
@@ -391,43 +359,33 @@ function planter(id){
 }
 export function plantArt({id},stage){
  const {pot,rare,night,profile,trim}=planter(id)
- const character=night?characters[9][profile]:characters[profile][trim]
- const [,mood,hex,,y]=character
- const leafTone=night?'#659ae5':rare?'#ffa529':['#369f6b','#39bcab','#91ba39','#64c986','#77bf38','#3fbf9a','#8380da','#44bcab','#63b943'][profile]
- const collar=leaf(2,-5,64,.94,leafTone)+leaf(0,-10,42,.83,night?lilac:grass)
- const crownScale=[.69,.83,.97,1][stage]
- const size=[.79,.88,.94,1][stage]
- const top=[-65,-76,-87,-92][stage]
- const spread=stage===0?.87:stage===1?.94:1
- const blade=stage<2?leaf(0,-4,stage===0?76:42,stage===0?.88:1.02,leafTone):
-   at(0,-1,collar,mood-2,stage===3?1.13:1)
- const leaves=layer('bot-foliage',layer('bot-leaf',blade)+
-    `<g transform="scale(-1 1)">${layer('bot-leaf bot-far',blade)}</g>`)
- const bud=stage===1?mirror(path('M4-12Q45-17 28-53Q28-35 4-32Z',leafTone)+line('M19-23Q27-31 28-43','#ecffc177',1.2)):''
- const body=at(0,stage===0?-18:stage===1?-20:y-2,budFace(character,stage,profile,trim),0,size)
- const crest=at(-2,-7,'<g transform="skewX(-4) scale('+spread+' .98)">'+designs[id]()+'</g>',0,crownScale)
- const jewels=rare||night?at(0,top,at(0,0,crown,0,stage<2?.52:.71)+motion('twinkle',star(-27,15,.68,night?ice:gold)+star(31,23,.55)+star(19,1,.42,ice))):''
- const radiance=stage===3?motion('rays',at(0,-47,radial(14,path('M0-56L3-42 0-30-3-42Z','#ffe091aa','none'))))+
-   mirror(leaf(17,-8,55,.93,night?ice:gold)+motion('spark',star(43,-61,.76,night?ice:gold))):''
- const shimmer=stage>=2?motion('glint',star(mood%2?-26:25,-48,.51,'#fffff0')):''
- const stem=layer('bot-stem',layer('bot-fan',layer('bot-flutter',crest+bud+jewels)))
- const roots=mirror(leaf(0,2,83,.69,leafTone))
- const shoot=layer('bot-shoot',leaves+stem+roots+layer('bot-face',body)+shimmer)
+ const tone=night?'#87b8bd':rare?'#dcb358':[fern,'#70a7b2','#b0bd76','#8eb18c',grass,sage,'#a3acb5',fern,grass][profile]
+ const span=[.62,.77,.95,1][stage],lean=(profile*3+trim*5)%9-4
+ const side=leaf(1,-7,66,stage===0?.69:.88,stage===3?gold:fern)+
+   (stage>0?leaf(2,-8,42,stage===1?.63:1.07,jade):'')
+ const leaves=layer('bot-foliage',layer('bot-leaf',side)+
+   `<g transform="scale(-1 1)">${layer('bot-leaf bot-far',side)}</g>`)
+ const shoots=stage===0?'':mirror(bud(20,-12,night?ice:rare?gold:bands[profile],stage===1?.62:.77))
+ const crest=at(0,-6,designs[id](),lean,span)
+ const award=rare||night?at(0,-6-93*span,crown,0,.52*span):''
+ const radiance=stage===3?mirror(leaf(8,-12,53,1.07,gold)+
+   motion('spark',star(39,-43,.47,night?ice:gold)+star(24,-84,.38))):''
+ const stem=layer('bot-stem',layer('bot-fan',layer('bot-flutter',crest+award)))
+ const shoot=layer('bot-shoot',leaves+stem+shoots+layer('bot-face',bract(tone,lean)))
  const song=layer('bot-song',at(30,-49,layer('note-a',musicNote))+
    at(-37,-40,layer('note-b',at(0,0,musicNote,-22,.86))))
  const art=layer('bot-pot',pot)+radiance+layer('bot-spring',at(0,-3,shoot))+song
  const phase=-((profile*17+trim*31)%49)/11
  const tempo=(2.64+profile*.19+trim*.087).toFixed(3)
  return `<svg class="botanical${night?' nocturne':rare?' gilt':''}" data-stage="${stage}" data-species="${id}"
-    viewBox="-59 -115 118 147" aria-hidden="true" style="--cycle:${tempo}s;--phase:${phase}s;--bio:#${hex}" stroke-linejoin="round" stroke-linecap="round">
+    viewBox="-59 -115 118 147" aria-hidden="true" style="--cycle:${tempo}s;--phase:${phase}s;--bio:${tone}" stroke-linejoin="round" stroke-linecap="round">
    ${art}</svg>`
 }
 
-// Motion is attached to individual parts, so a beetle, pot or tap target
+// Motion is attached to individual parts, so a mite, pot or tap target
 // never moves with the flower. Pauses and pivots follow the plant's form.
 const movements={
-  glint:'opacity:.3;transform:translate(3px,-1px) scale(.74)',
-  light:'opacity:.58;transform:scale(.77)',rays:'transform:rotate(13deg);opacity:.65',
+  light:'opacity:.58;transform:scale(.77)',
   twinkle:'transform:translateY(-5px);opacity:.56',bow:'transform:rotate(-8deg)',
   unfold:'transform:scaleX(1.1) scaleY(.96)',spark:'transform:translateY(-4px) scale(1.09)',
   flame:'transform:scale(.86,1.09) skewX(-5deg)',compass:'transform:rotate(26deg)',
@@ -479,244 +437,314 @@ export function botanicalStyles(){
   return parts+plantMotion+toolMotion
 }
 
-// A cell projects one unit east or west and half a unit toward the viewer.
-// Opposite pairs keep the terraces centred without reserving any empty pots.
+// Project the two ground axes at ±30°. Each row climbs slightly toward
+// the back, so a mature canopy never covers the pot in the row behind it.
 export function gardenPlan(count){
-  const grid=[],odd=count%2
-  const extent=Math.ceil(Math.sqrt(count)*1.55)
-  for(let row=0;row<=extent;row++)for(let col=-extent;col<=extent;col++){
-    if((row===0&&col<0)||(col+row+odd)%2===0)continue
-    const x=Math.abs(col)
-    grid.push({col,row,distance:Math.max(x,1.55*row,.78*(x+1.24*row))+.01*(row+x)})
-  }
-  const cells=[]
-  for(const {col,row} of grid.sort((a,b)=>a.distance-b.distance)){
-    cells.push([col,row])
-    if(col||row)cells.push([-col,-row])
-    if(cells.length>=count)break
-  }
-  const s=count===1?174:count<=3?139:count<=6?119:106
-  const r=Math.max(...cells.map(([,v])=>v))
-  const size=s/(count<6?89:95)
-  // Move the beds forward as the rear risers get taller.
-  const plots=cells.map(([u,v])=>({x:u*s,y:v*s/2+Math.min(45,19+r*9),z:23+(r-v)*14,size}))
-  const w=Math.round(Math.max(384,...plots.map(p=>Math.abs(p.x)+s+99)))
-  const h=Math.round(Math.max(132,r*s/2+s/2+77))
-  const cut=Math.min(w-99,h*2-40,Math.floor(Math.min(...plots.map(p=>
-    w+2*h-Math.abs(p.x)-Math.abs(2*(p.y-p.z))-s-92))))
-  const roof=Math.max(192,119+28*r)
-  const origin=h+roof+16
-  return {width:w*2+82,height:h+origin+104,w,h,cut,s,roof,
-    plots:plots.map(p=>({...p,x:p.x+w+41,y:p.y+origin-p.z}))}
+ const grid=[],extent=Math.ceil(Math.sqrt(count)*1.55)
+ for(let v=-extent;v<=extent;v++)for(let u=-extent;u<=extent;u++){
+   if((u+v)%2)continue
+   const a=Math.abs(u),b=Math.abs(v)
+   grid.push({u,v,d:Math.max(a,b*1.54,.78*(a+1.24*b))+.01*(a+b)})
+ }
+ const inner=grid.sort((a,b)=>a.d-b.d).slice(0,count)
+ const pitch=count<=5?102:91
+ const size=count===1?1.12:pitch/101
+ const plots=inner.map(({u,v})=>({
+   x:u*pitch,y:v*(pitch*slope+9)+12,size
+ }))
+ const w=Math.max(346,...plots.map(p=>Math.abs(p.x)+228))
+ const h=Math.ceil(Math.max(169,...plots.map(p=>Math.abs(p.y)+133)))
+ const cut=Math.floor(Math.min(w*.68,(h-32)/slope,...plots.map(p=>
+    w-Math.abs(p.x)+(h-Math.abs(p.y))/slope-236)))
+ const cx=w+210,cy=h+122
+ return {w,h,cut,cx,cy,width:2*cx,height:cy+h+96,
+   plots:plots.map(p=>({...p,x:p.x+cx,y:p.y+cy}))}
 }
-const polygon=(pts,color,edge='none',weight=1)=>path('M'+pts.map(p=>p.join(' ')).join('L')+'Z',color,edge,weight)
-const shifted=(pts,dy,dx=0)=>pts.map(([x,y])=>[x+dx,y+dy])
-const rim=(pts,depth,left,right)=>pts.map(([x,y],i)=>{
- const [u,v]=pts[(i+1)%pts.length]
- if(u>=x)return ''
- return polygon([[x,y-1],[x,y+depth],[u,v+depth],[u,v-1]],v>y?right:left)
-}).join('')
-const diamond=(x,y,r)=>[[x,y-r/2],[x+r,y],[x,y+r/2],[x-r,y]]
-const slab=(points,d,top,left,right,edge='none')=>rim(points,d,left,right)+polygon(points,top,edge,1.3)
-const jewel=path('M0-9L5-1 0 9-5-1Z','#ffda78','#775530',1)+path('M0-7V5L4-1Z','#d08a3c','none')
-const finial=oval(0,0,11,5,'#28564c')+oval(0,-3,11,5,'#efaa54')+oval(0,-5,9,4,'#ffdd91')+
- path('M-6-6L0-23 6-6 0-3Z','#d37e37')+path('M-6-6L0-23V-3Z','#ffe097','none')
-function lantern(){
- return line('M0-4V9','#234c46',4)+path('M-9 10H9L6 30H-6Z','var(--lamp)','#244e49',2)+
-   path('M-11 11L0 2 11 11Z','#356858')+path('M-11 11L0 2V11Z','#649779')+
-   line('M-3 11V28M-7 28H7','#9b6936',2)+dot(0,31,2.5,gold)+
-   layer('night-glass',dot(0,20,53,'url(#gh-lamp)','none'))
+const ref=(id,x,y,s=1)=>at(x,y,`<use href="#isle-${id}"/>`,0,s)
+const trail=pts=>pts.map(p=>p.join(' ')).join('L')
+const sunShade=(x,y,r)=>at(x,y,
+  oval(0,0,r,r*.34,'#1d3a3f28','none')+
+  layer('isle-shadow',polygon([[-r,0],[r*.33,-r*.44],[r*2.4,-r*.05],[r*2.05,r*.32],[0,r*.33]],'#163b393b')))
+function coast(w,h,c){
+ const y=h-c*slope,b=w-c
+ // Recessed coves and split strata break up the silhouette at sea level.
+ return [[-w,-y],[-w+c*.18,-h+c*.82*slope],[-w+c*.23,-h+c*.83*slope],
+   [-w+c*.39,-h+c*.67*slope],[-w+c*.39,-h+c*.59*slope],[-b,-h],
+   [-b*.37,-h-3],[-b*.28,-h-11],[b*.23,-h-11],[b*.39,-h],[b,-h],
+   [w-c*.59,-h+c*.41*slope],[w-c*.52,-h+c*.4*slope],[w-c*.32,-h+c*.6*slope],
+   [w-c*.3,-h+c*.7*slope],[w,-y],[w+5,y*.24],[w,y],
+   [w-c*.19,y+c*.19*slope],[w-c*.25,y+c*.17*slope],[w-c*.45,y+c*.37*slope],
+   [w-c*.46,y+c*.46*slope],[b,h],[b*.45,h],[b*.32,h-9],[-b*.11,h-9],
+   [-b*.19,h],[-b*.83,h],[-b,h-5],[-b-c*.28,h-c*.28*slope],
+   [-b-c*.38,h-c*.28*slope],[-b-c*.58,h-c*.48*slope],[-b-c*.59,h-c*.59*slope],
+   [-w,y],[-w-9,y*.16],[-w-8,-y*.42]]
 }
-function post(x,y,height){
- const col=diamond(x,y-height,10),foot=diamond(x,y-26,16)
- return slab(col,height,'#b9d89c','#5b9172','#275752')+
-   line(`M${x-5} ${y-29}v${-height+39}`,'#c3d5a8',1.4)+
-   slab(foot,26,'#eeb378','#c67650','#a2553c')+
-   slab(diamond(x,y-29,18),6,'#ffe3a1','#e2a460','#c5864b')+
-   at(x,y-height,finial)
-}
-function panes(length,height,side){
- const count=Math.max(1,Math.round(length/92)),a=length/count
- const wall=box(0,-height,length,height,'var(--glass)',0)+
-   box(0,-height,length,6,'#345e4d',0)+box(0,-height-4,length,5,'#9ebc87',0)+
-   box(0,-38,length,38,side>0?'#bf7750':'#ae5f43',0)+
-   box(0,-42,length,6,'#efbb78',0)+box(0,-47,length,6,'#387563',0)+
-   box(0,-68,length,3,'#508678',0)
- return wall+repeat(count,i=>at(i*a,0,
-   path(`M4 -48V${13-height}H${a*.57}L${a*.23} -48Z`,'#fbfff31f','none')+
-   path(`M${a*.42} -49L${a*.81} ${15-height}h8L${a*.51} -49Z`,'#ecffff42','none')+
-   line(`M2 -47V${8-height}M${a/2} -47V${12-height}`,'#417364',3)+
-   line(`M4 -51V${52-height}Q4 ${17-height} ${a/2} ${9-height}Q${a-2} ${17-height} ${a-2} ${52-height}V-51`,'#35645a',4)+
-   line(`M6 ${54-height}Q6 ${20-height} ${a/2-1} ${12-height}`,'#f6efb0',1.6)+
-   at(a/2,-67,jewel,0,.69)+
-   box(0,-34,a*.96,14,side>0?'#e59c66':'#c47b55',0)+
-   box(a*.27,-18,a*.68,14,'#ffcf9638',0)+
-   (i?box(-4,-height,7,height-3,'#356657',0)+box(-4,-height,2,height-5,'#90b482',0):'')
- ))
-}
-function pavilion(w,h,cut,rise){
- const middle=w-cut,y=-h,high=rise-49
- const arch=path('M-72 0V-82A72 72 0 0 1 72-82V0Z','var(--glass)','#234e42',9)+
-   line('M-67-12V-81A67 67 0 0 1 67-81V-12','#e7b965',4)+
-   repeat(9,i=>at(0,-82,line('M0 0V-66','#396e60',3),i*20-80))+
-   line('M-64-82H64M0-81V0M-37-80V0M37-80V0','#345f53',6)+
-   dot(0,-80,33,'#305b4a','#e5a853')+dot(0,-80,29,'#3e7762','#ffe7a0')+
-   path('M0-65Q-28-68-23-88Q-2-89 0-65M1-65Q-3-96 20-100Q25-74 1-65','#f6cf71','none')+
-   line('M0-60V-67L14-91M-1-66L-16-81','#fff2b4',2.6)+at(0,-156,finial,0,.75)
- const center=at(0,y,at(-middle,0,panes(2*middle,high,-1))+
-   at(0,0,arch,0,(rise-26)/156))
- return center+[-1,1].map(side=>{
-   const span=2*h-cut
-   return `<g transform="matrix(${side} .5 0 1 ${side*middle} ${y})">${panes(cut,high,side)}</g>`+
-     at(side*w,y+cut/2,box(-4,-high,8,high,'#346958'))+
-     post(side*middle,y,high+8)+post(side*w,y+cut/2,high+8)+
-     at(side*(middle+22),y+11-high+4,lantern())+
-     // Return the side glazing in steps, leaving the near wall open.
-     repeat(3,i=>{
-       const base=y+cut/2+i*span/3,l=span/3,t=high*(3-i)/4
-       return at(side*w-7,base,box(0,-t,14,l+t,'#397260',0)+box(0,-t,5,l+t,'#83a588',0))+
-        slab(diamond(side*w,base+l-t,13),t,'#f6c37a','#668779','#385e52')
-     })
+function shore(points,depth){
+ const waterline=shifted(points,depth+5)
+ const loop='M'+trail(waterline)+'Z'
+ const reflection=polygon(shifted(waterline,5,6),'#285f6d40','#a7f6e95c',7)+
+   line(loop,'#ebfff689',2)+
+   `<path d="${loop}" fill="none" stroke="#effff6" stroke-width="2.6" stroke-dasharray="22 7 4 12 40 18"/>`+
+   waterline.map(([x,y],i)=>i%2?'':line(`M${x-15} ${y+10}h16m4 3h9`,'#ecfff8b0',1.6)).join('')
+ const cliff=points.map(([x,y],i)=>{
+   const [u,v]=points[(i+1)%points.length]
+   if(u>=x)return ''
+   const n=Math.ceil((x-u)/24),dx=(u-x)/n,dy=(v-y)/n
+   return repeat(n,k=>{
+     const a=x+k*dx,b=y+k*dy,j=(i+k*7)%3
+     const stone=(dy>0?['#856950','#786456','#796958']:['#b38762','#be946b','#a77b59'])[j]
+     const edge=[[a,b],[a+dx,b+dy]]
+     return rim(edge,depth,stone,stone)+
+       polygon([[a,b+depth],[a+dx,b+dy+depth],[a+dx,b+dy+depth*.64]],'#24473f30')+
+       line(`M${a} ${b+9}v${depth-10}`,'#563f3726',1)
+   })
  }).join('')
+ return reflection+cliff+rim(points,depth*.40,'#e2bb83','#b38d61')+
+   rim(points,6,'#669260','#4e7860')+polygon(points,'var(--lawn)','#dbdf9d',1.1)+
+   polygon(points,'url(#isle-sward)')
 }
-function terrace({x,y,z,size},s){
- const d=s-8
- const points=diamond(x,y,d)
- return layer('sun-glass',polygon(shifted(points,z+3,11),'#3451413d'))+
-   layer('night-glass',polygon(shifted(points,z+4,-10),'#26334961'))+
-   slab(shifted(points,7),z-5,'#a85437','#cc784a','#994e36')+
-   slab(points,9,'#f4c989','#e9995b','#bb653f','#955034')+
-   polygon(diamond(x,y,d-7),'#fff2c1')+polygon(diamond(x,y,d-11),'#82aa74')+
-   polygon(diamond(x,y,d-15),'#b8cb84')+
-   line(`M${x-d+17} ${y}l${d-17} ${(d-17)/2} ${d-17} ${-(d-17)/2}`,'#dfe09e',2)+
-   at(x,y+d/2+6,jewel,0,.56)+
-   at(x,y,layer('sun-glass',polygon([[-16,-4],[20,-16],[44,-15],[59,-7],[50,2],[15,9]],'#34534042'))+
-    layer('night-glass',polygon([[14,1],[2,-9],[-38,-11],[-54,-4],[-38,7],[-13,8]],'#213c5554'))+
-    oval(0,0,34,11,'#29463645','none')+oval(0,0,28,9,'#342d274c','none'),0,size)
+function stone(x,y,k){
+ return at(x,y,oval(2,1,14,5,'#253f393d','none')+
+  path('M-13 0L-8-10 1-14 12-8 14 0 4 4-7 3Z','#849389','none')+
+  path('M-13 0L-8-10 1-14 4-4-6 2Z','#adc0ac','none')+
+  path('M-8-10L1-14 12-8 4-4Z','#d7d9b6','none')+
+  path('M4-4L12-8 14 0 4 4Z','#5a746d','none'),0,k)
 }
-function hedge(length){
- const n=Math.max(3,Math.round(length/26))
- return repeat(n,i=>{
-   const t=(i+.5)*length/n
-   const blades=repeat(5,k=>at(0,0,spear(0,0,0,.61+(i+k)%4*.115,
-      ['#376e4d','#69a451','#a4c953','#4a9054','#87b846'][(i+k)%5]),k*36-72))
-   return at(t,t/2,oval(4,1,23,8,'#294b3447','none')+at(0,0,blades,(i%3-1)*13,.82+i%4*.075)+
-     (i%3===1?flower(-4,-14,5,'#ffe7ab',.48):i%3===0?flower(4,-10,5,'#f18654',.36):''))
+function groveTree(){
+ const fronds=repeat(3,i=>at(0,-14-i*22,
+   path('M-34-4L0-58 34-4 12 6-12 6Z','#367258','none')+
+   path('M-34-4L0-58-10-7-12 6Z','#76a86c','none')+
+   path('M0-58L-12 6 12 6Z','#4e856b','none')+
+   path('M0-58L34-4 12 6Z','#295a50','none')+
+   path('M-34-4L-12 6H12L34-4 12 0-12 0Z','#23483941','none'),0,1-i*.15))
+ return sunShade(0,0,20)+box(-4,-30,8,31,'#805638',1)+box(-4,-30,3,31,'#af8150',0)+fronds
+}
+function shrubs(){
+ return oval(1,1,27,8,'#395c4930','none')+repeat(7,i=>at((i%3-1)*13,-i%2*6,
+   leaf(0,0,i*29-84,.47+i%4*.084,i%2?'#4E856B':'#78a45a')))+
+   repeat(5,i=>at(-19+i*9,-9-(i*11)%15,flower(0,0,5,i%2?'#ea8e56':'#fff2cb',.27)))
+}
+function beacon(){
+ return sunShade(0,0,7)+box(-5,-8,10,10,ink,1)+box(-2,-46,4,43,'#2d5050')+
+   path('M-8-53H8L5-38H-5Z','#f9d585',ink,1.5)+line('M0-51V-39','#84682b',1)+
+   path('M-11-51L0-60 11-51Z',ink)+path('M-10-52L0-60-2-52Z','#62897c','none')+
+   dot(0,-61,2.4,gold)+layer('isle-halo',dot(0,-46,46,'url(#isle-light)','none'))
+}
+function footbridge(x,y,length){
+ const axis=(u,v,z=0)=>[x+u+v,y+(v-u)*slope-z]
+ const edge=(u,v)=>axis(u,v,6*Math.sin(Math.PI*u/length))
+ const n=Math.ceil(length/10),step=length/n
+ const piles=v=>repeat(4,i=>{
+   const u=i*length/3,[a,b]=edge(u,v)
+   const foot=axis(u,v,-18)
+   return line(`M${a} ${b-11}V${foot[1]}`,'#694835',7)+line(`M${a-1.5} ${b-12}V${foot[1]}`,'#b97d4a',2)+
+     oval(a,b-12,4.6,2.6,'#f7d38d')+line(`M${a-3} ${b-6}h6`,'#e2b16b',2)
  })
+ const rail=v=>line('M'+trail(Array.from({length:4},(_,i)=>{
+   const [a,b]=edge(i*length/3,v);return [a,b-8]
+ })),'#84593e',3)
+ return polygon([axis(0,-14,-24),axis(length,-14,-24),axis(length,24,-24),axis(0,24,-24)],'#17464b45')+
+   piles(-19)+rail(-19)+repeat(n,i=>{
+     const a=i*step,b=a+step
+     return slab([edge(a,-18),edge(b,-18),edge(b,18),edge(a,18)],5,
+       ['#e4b675','#d79b5e','#edbc7d','#dca667'][i%4],'#97663f','#754d35','#895635')
+   })+rail(19)+piles(19)
 }
-function landing(w,h,cut){
- const mid=w-cut
- const front=[[-mid,h],[mid,h],[mid-16,h+14],[-mid+16,h+14]]
- const steps=repeat(4,i=>slab(shifted(front.map(([x,y])=>[x*78/mid,y]),i*19),9,'#ffdc94','#da975b','#9b5736')+
-    line(`M-68 ${h+i*19+2}h136`,'#fff0b6',2)+
-    line(`M${i%2?24:-24} ${h+i*19+1}v12`,'#d89352',1.1))
- const rails=[-1,1].map(side=>{
-   const start=side*mid
-   const border=`<g transform="translate(${start} ${h-16}) scale(${side} 1)">`+
-    `<g transform="matrix(1 -.5 0 1 0 0)">`+
-    box(0,-11,cut,26,side>0?'#96513b':'#d07e4f',0)+
-    box(0,-12,cut,4,'#ffe1a2',0)+box(0,-3,cut,2,'#eaaa64',0)+'</g>'+
-    '</g>'
-   return border+`<g transform="translate(${start} ${h-22}) scale(${side} 1)">`+
-     repeat(2,i=>at(0,-i*4,line(`M0 0L${cut} ${-cut/2}`,i?'#fed490':'#894733',6)))+
-     repeat(Math.max(1,Math.floor(cut/60)),i=>{
-       const t=i*cut/Math.max(1,Math.floor(cut/60))
-       return at(t,-t/2,box(0,-1,2,19,'#f7c384',0))
-     })+'</g>'+post(start,h,43)+at(start,h-41,lantern(),0,.9)
- }).join('')
- return rails+steps
+// A small seed house is set into the far grove. Its footprint, walls and roof
+// share a local pair of 30 degree axes with the bridges and the planting rows.
+function seedHouse(){
+ const point=(u,v,z)=>[u-v,(u+v)*slope-z]
+ const face=(ps,color,edge)=>polygon(ps.map(p=>point(...p)),color,edge)
+ const rib=(a,b,c=ink,r=2)=>line('M'+trail([point(...a),point(...b)]),c,r)
+ const base=[[-44,-30],[44,-30],[44,30],[-44,30]].map(([a,b])=>point(a,b,0))
+ const wall=(x,y)=>face([[-44,30,x],[44,30,x],[44,30,y],[-44,30,y]],'#ebba80')+
+   face([[44,30,x],[44,-30,x],[44,-30,y],[44,30,y]],'#ad674b')
+ return polygon(shifted(base,9,28),'#2d493e42')+
+   slab(base,5,'#ece2c7','#c09573','#8e7058')+wall(1,13)+
+   face([[-44,30,13],[44,30,13],[44,30,53],[-44,30,53]],'var(--panes)')+
+   face([[44,30,13],[44,-30,13],[44,-30,53],[44,0,83],[44,30,53]],'#488078')+
+   repeat(7,i=>rib([-43+i*14.4,30,13],[-43+i*14.4,30,53],'#345b52',2.4))+
+   repeat(5,i=>rib([44,i*15-30,13],[44,i*15-30,53],ink,2.3))+
+   rib([-44,30,40],[44,30,40],'#47735e')+rib([44,30,40],[44,-30,40])+
+   face([[-35,30,14],[-28,30,14],[-18,30,51],[-27,30,51]],'#f7fff452')+
+   face([[44,12,1],[44,-12,1],[44,-12,34],[44,12,34]],'#284c45')+
+   face([[44,9,15],[44,-9,15],[44,-9,32],[44,9,32]],'var(--panes)')+
+   rib([44,0,1],[44,0,32])+
+   face([[-48,0,85],[48,0,85],[48,-34,51],[-48,-34,51]],'#4d9287',ink)+
+   face([[-48,0,85],[48,0,85],[48,34,51],[-48,34,51]],'#b5dfcf',ink)+
+   face([[-48,4,81],[48,4,81],[48,17,68],[-48,17,68]],'#d6f2dc')+
+   repeat(7,i=>{
+     const u=i*16-48
+     return rib([u,0,85],[u,34,51],'#3f7161',2.6)+rib([u,0,85],[u,-34,51],'#366056',2.4)
+   })+rib([-48,0,85],[48,0,85],'#986635',4)+rib([-48,34,51],[48,34,51],ink,4)+
+   rib([48,-34,51],[48,0,85],ink,3)+rib([48,34,51],[48,0,85],ink,3)+
+   at(44,-32,dot(0,0,9,'#eec374',ink)+leaf(0,4,29,.34,pine))+
+   line('M-32-105V-136','#375954',2.4)+path('M-32-135L-7-128-32-120Z','#C96A42')+
+   dot(-32,-137,3,'#f4d284')
 }
-export function glasshouse(plan){
- const {w,h,cut,s,plots,width,height,roof}=plan,ox=w+41,oy=h+roof+16
- const hull=(m=0)=>[
-  [cut-w,-h+m],[w-cut,-h+m],[w-m,cut/2-h],[w-m,h-cut/2],
-  [w-cut,h-m],[cut-w,h-m],[m-w,h-cut/2],[m-w,cut/2-h]
- ]
- const steps=[...plots].sort((a,b)=>a.y-b.y).map(p=>terrace(p,s)).join('')
- const wall=pavilion(w,h,cut,roof)
- const edging=[-1,1].map(side=>{
-   const stem=`<g transform="translate(${(w-cut)*side} ${12-h}) scale(${side} 1)">`
-   return stem+hedge(cut-16)+'</g>'+
-    `<g transform="translate(${(w-20)*side} ${h-cut/2-16}) scale(${-side} 1)">`+
-      hedge(Math.min(132,cut*.74))+'</g>'
+function herbBeds(points,single){
+ const rows=new Map()
+ for(const p of points){
+   if(!rows.has(p.y))rows.set(p.y,[])
+   rows.get(p.y).push(p)
+ }
+ return [...rows].sort(([a],[b])=>a-b).map(([y,row],i)=>{
+   const xs=row.map(p=>p.x),lo=Math.min(...xs),hi=Math.max(...xs)
+   const r=single?94:62,d=r*slope
+   const bed=[[lo-r,y+2],[lo-r*.46,y-d*.55],[lo+r*.09,y-d*.69],[hi+r*.62,y-d*.38],
+     [hi+r,y+2],[hi+r*.46,y+d*.52],[hi-r*.15,y+d*.63],[lo-r*.56,y+d*.38]]
+   const soil=bed.map(([a,b])=>[a+(a===lo-r?7:a===hi+r?-7:0),y+(b-y)*.79])
+   return polygon(shifted(bed,10,4),'#394e4236')+
+     slab(bed,single?3:7,'#d5ba8d','#ad8057','#89674d')+
+     polygon(soil,'#90644d','#e2cb9e')+
+     polygon(soil,'url(#isle-loam)')+
+     ref('flowers',lo-r+14,y+5,.78)+ref('flowers',hi+r-13,y+2,.64)+
+     row.map(({x,size},k)=>sunShade(x,y,31*size)+
+       oval(x,y,24*size,9*size,'#432b254d','none')+
+       (k?ref('flowers',x-88,y-2,.91)+stone(x-72,y+6,.6):'')+
+       ref('grass',x+31,y+9,.47)+stone(x-37,y+5,.37)).join('')
  }).join('')
- const deck=polygon(shifted(hull(-14),51,8),'#10586e45')+
-    polygon(shifted(hull(-22),47),'none','#c9ffefa8',3)+
-    slab(shifted(hull(),30),16,'#457d74','#437b6b','#285757')+
-    slab(shifted(hull(-3),12),23,'#e3a660','#cf8550','#a25b3d')+
-    slab(shifted(hull(-4),6),10,'#fff5c4','#ffe2a4','#e6aa6d')+
-    slab(hull(),8,'#f7dea3','#eac288','#c08150')+
-    polygon(hull(10),'#76a38a','#995f3e')+
-    polygon(hull(16),'url(#house-tiles)','#fff1c1',3)
- const shade=`<g clip-path="url(#house-floor)">`+
-   layer('sun-glass',repeat(4,i=>path(`M${-w+74+i*w*.54} ${-h}l${h*1.4} ${h*2}h${w*.23}L${-w*.77+74+i*w*.54} ${-h}Z`,'#fffbcc56','none'))+
-   repeat(11,i=>line(`M${-w+i*w*.2} ${-h}l140 200`,'#2a55471a',8)))+
-   layer('night-glass',polygon(hull(),'#3b507777')+
-     [-1,1].map(side=>at(side*(w-cut),h-9,oval(0,0,172,89,'url(#gh-lamp)','none'))+
-       at(side*(w-cut+32),-h+32,oval(0,0,198,103,'url(#gh-lamp)','none'))).join(''))+'</g>'
- return `<svg class="house-floor" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">
-  <defs>
-   <clipPath id="house-floor">${polygon(hull(12),'white')}</clipPath>
-   <pattern id="house-tiles" patternUnits="userSpaceOnUse" width="92" height="46">
-    <rect width="92" height="46" fill="#ece1b8"/>
-    ${polygon(diamond(46,23,46),'#f3eacb','#caad81',1.6)}
-    ${polygon(diamond(46,23,42),'none','#fff6df',1.6)}
-    ${polygon(diamond(46,23,5),'#dacc9e')}
+}
+function paths(w,h,c){
+ const x=w-104,y=h-66,b=w-c+10,f=y-(x-b)*slope
+ const loop=`M${-x} 0Q${-x} ${-f} ${-x+31} ${-f-18}L${-b} ${-y}L${b} ${-y}L${x} ${-f}V${f}L${b} ${y}H${-b}L${-x} ${f}Z`
+ const track=loop+`M${-x} 0L${-w+48} ${56*slope}M${x} 0L${w-48} ${-56*slope}`
+ return line(track,'#527757',36)+line(track,'#dfcc9d',33)+line(track,'url(#isle-cobble)',29)
+}
+// A short rill runs under the east path and spills over the cliff.
+// The bridge crosses at the path's inset on the same two axes as the bank.
+function runnel(w,h,c){
+ const x=w-c*.56,y=h-c*.44*slope
+ const stream=path('M-91-43Q-97-67-70-60L-50-48-18-21 16-10-16 10-44-14Z','#446e5a')+
+   path('M-88-45Q-88-64-71-56L-48-43-12-19 15-9-15 9-38-13Z','#77c4ba')+
+   line('M-80-47h10M-18-9h14m-5 4h9','#d3f1cf',1.6)+
+   polygon([[-15,8],[15,-10],[18,26],[-18,44]],'#519b97')+
+   path('M-15 8L-6 3-8 36-17 44ZM0 0L15-10 18 26 8 31Z','#99d9c8')+
+   line('M-14 9L15-8M-9 6l-2 24M6-2l2 17M12 1l2 21','#e8fae6',2)+
+   repeat(5,i=>oval(-14+i*8,44-i*4.6,9,3.6,i%2?'#e0f7e7':'#b5efdf','none'))+
+   line('M-18 50h8m5-3h8m13-14h11','#f3fff2',1.8)
+ return at(x,y,stream+stone(-22,7,.76)+stone(19,-12,.92)+ref('grass',27,-14,.72)+
+   ref('flowers',-57,-65,.68)+stone(-77,-37,.63)+
+   footbridge(-91,-13*slope,78))
+}
+function gardenSeat(x,y){
+ const plank=(v,z)=>[[-24,v],[24,v],[24,v+5],[-24,v+5]].map(([a,b])=>[a-b,(a+b)*slope-z])
+ const legs=repeat(2,i=>{
+   const a=i?18:-18
+   return line(`M${a-6} ${(a+6)*slope}v-11l12 -7v-12m0 12v11`,'#345c52',4)
+ })
+ return at(x,y,oval(2,0,31,10,'#24483b3b','none')+legs+
+   slab(plank(-8,22),5,'#ecbe7b','#9c5c35','#825236')+
+   repeat(3,i=>slab(plank(-8+i*6,11),2,'#d7985a','#965332','#724732')))
+}
+function landscape(plan){
+ const {w,h,cut}=plan,b=w-cut,x=w-62,y=h-32
+ const house=[-b-43,-h+73]
+ const shorePlants=repeat(10,i=>{
+   const a=b*(i/4.5-1)
+   const herb=i%3?'flowers':'grass',k=.54+(i*7%5)*.1
+   return (Math.abs(a)>42?ref(herb,a,y+8*Math.sin(i*4),k):'')+
+     ref(i%4?'grass':'flowers',a+8,-y+Math.cos(i*7)*8,.52+i%3*.17)+
+     (i%2?stone(a-13,y+9,.39+i%3*.13):'')
+ })
+ return paths(w,h,cut)+shorePlants+
+   ref('pine',house[0]-66,house[1]-7,1.12)+ref('pine',house[0]-91,house[1]+15,.73)+
+   ref('glass',...house)+ref('flowers',house[0]-41,house[1]+28)+
+   ref('lightpost',house[0]+65,house[1]+38,.88)+
+   ref('pine',b-15,-y+1,1.24)+ref('pine',b+23,-y+27,.85)+
+   ref('pine',b+75,-y+43,1.03)+ref('flowers',b-10,-y+20,1.1)+
+   ref('pine',-x,-21,.88)+ref('pine',-x+34,-6,.65)+
+   ref('lightpost',-x+45,47)+ref('lightpost',x-5,-34)+
+   runnel(w,h,cut)+gardenSeat(-8,y+1)+
+   ref('flowers',b-17,y-11)+ref('lightpost',b-30,y-12,.75)+
+   ref('flowers',-b-27,y-22)+stone(-b-49,y-28,.74)+
+   ref('grass',x+14,-17,.9)+stone(x+30,-7,.85)
+}
+function rocks(x,y,s){
+ return at(x,y,oval(2,2,29,10,'#23576247','#d9fff3b3',2)+
+   stone(-4,0,1.43)+stone(12,4,.63)+stone(-20,4,.43)+
+   line('M-34 5h10M5 14h18','#e1f8ef',1.7),0,s)
+}
+function islets(w,h){
+ const offset=134,dy=(56+offset)*slope
+ const left=at(-w-86,dy,shore(coast(94,52,66),21)+ref('pine',-32,-9,1.08)+
+    ref('pine',-55,9,.75)+ref('flowers',-14,18)+ref('grass',47,9)+stone(18,22,.81))
+ const right=at(w+86,-dy,shore(coast(96,53,73),24)+
+    ref('pine',9,-8,1.27)+ref('pine',40,7,.83)+ref('lightpost',-21,4)+ref('flowers',10,15)+stone(-43,-4,.77))
+ return right+left+rocks(-w-87,-52,.76)+rocks(w+72,86,1.04)+
+    rocks(-w*.55,h+40,.71)+rocks(w*.74,-h+6,.88)+
+    footbridge(-w-67,dy-19*slope,offset-17)+footbridge(w-48,-56*slope,offset-20)
+}
+function materials(){
+ return `<defs>
+   <pattern id="isle-sward" patternUnits="userSpaceOnUse" width="103" height="61">
+    <path d="M3 34l19-11 14 8-19 11Zm62-12 24-14 8 5-24 14Z" fill="#fff6b21c"/>
+    <path d="M12 43l20-12 17 10-21 12ZM47 11l11-6 9 6-11 6Z" fill="#38775912"/>
+    <path d="M48 30l3-6 1 6 5-4-4 6ZM77 56l1-5 3 4 3-3-2 5Z" fill="#4e856b55"/>
    </pattern>
-   <radialGradient id="gh-lamp"><stop stop-color="#fff7a3"/><stop offset="1" stop-color="#ffda58" stop-opacity="0"/></radialGradient>
-  </defs>
-  <g class="architecture">
-   ${at(ox,oy,deck+shade+wall+edging)}
-   ${steps}
-   ${at(ox,oy,landing(w,h,cut))}
-  </g>
+   <pattern id="isle-cobble" width="32" height="18.48" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+    <rect width="32" height="18.48" fill="#b2aa86"/>
+    <path d="M.6.4h14.8v8H.6Zm16 0h14.8v8H16.6Zm-16 9H7v8H.6Zm24 0h7v8h-7Z" fill="#e6d6ae"/>
+    <rect x="8.5" y="9.5" width="15" height="8" rx="1" fill="#f7e9c4"/>
+   </pattern>
+   <pattern id="isle-loam" patternUnits="userSpaceOnUse" width="24" height="14">
+    <path d="M1 6l4-2 5 3-4 2ZM19 3l2-1 2 2-2 2Z" fill="#623f3361"/>
+    <path d="M13 12l3-2 4 2-4 1ZM9 2l3-2 2 2-2 1Z" fill="#f2b57973"/>
+   </pattern>
+   <radialGradient id="isle-light"><stop stop-color="#ffdf78" stop-opacity=".84"/><stop offset="1" stop-color="#ffe095" stop-opacity="0"/></radialGradient>
+   <g id="isle-flowers">${shrubs()}</g>
+   <g id="isle-grass">${repeat(5,i=>spear(0,0,i*29-58,.58+i%2*.22,i%2?'#87b773':'#50876c'))}</g>
+   <g id="isle-pine">${groveTree()}</g>
+   <g id="isle-lightpost">${beacon()}</g>
+   <g id="isle-glass">${seedHouse()}</g>
+ </defs>`
+}
+export function botanicalIsland(plan){
+ const {w,h,cut,cx,cy,width,height,plots}=plan
+ const garden=plots.map(p=>({...p,x:p.x-cx,y:p.y-cy}))
+ const land=shore(coast(w,h,cut),30)+landscape(plan)+islets(w,h)+herbBeds(garden,plots.length===1)
+ return `<svg class="isle-ground" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">
+   ${materials()}${at(cx,cy,land)}
  </svg>`
 }
 
 const plantMotion=`
 .botanical :is(.face-thirsty,.face-bug,.face-happy),
-:is([data-mood=thirsty],[data-mood=happy],[data-mood=bug]) .face-content,
-[data-mood=happy] .bot-open{display:none}
+:is([data-mood=thirsty],[data-mood=happy],[data-mood=bug]) .face-content{display:none}
 [data-mood=thirsty] .botanical .face-thirsty,
 [data-mood=bug] .botanical .face-bug,
 [data-mood=happy] .botanical .face-happy{display:inline}
 [data-mood=thirsty] .bot-foliage{filter:saturate(.64)}
 [data-mood=thirsty] .bot-stem{filter:saturate(.74)}
-.botanical :is(.bot-pot,.bot-shoot,.bot-stem,.bot-leaf,.bot-face,.bot-charm,.bot-spring,.bot-flutter,.bot-blink){
+.botanical :is(.bot-pot,.bot-shoot,.bot-stem,.bot-leaf,.bot-face,.bot-spring,.bot-flutter,.bot-blink){
  transform-box:fill-box;transform-origin:50% 100%
 }
-.botanical :is(.bot-pot,.bot-shoot,.bot-stem,.bot-leaf,.bot-face,.bot-charm,.bot-fan,.petal-glint){
+.botanical :is(.bot-pot,.bot-shoot,.bot-stem,.bot-leaf,.bot-face,.bot-fan){
  animation-delay:var(--phase);animation-timing-function:ease-in-out;animation-iteration-count:infinite
 }
-.botanical .bot-pot{animation-name:ceramic-rock;animation-duration:calc(var(--cycle)*1.72)}
 .botanical .bot-shoot{animation-name:stem-breathe;animation-duration:var(--cycle);animation-direction:normal}
 .botanical .bot-stem{animation-name:stem-flex;animation-duration:calc(var(--cycle)*1.54)}
 .botanical .bot-fan{animation-delay:calc(var(--phase) - .43s)}
 .botanical .bot-leaf{transform-origin:0 100%;animation-name:leaf-lift;animation-duration:calc(var(--cycle)*.87)}
 .botanical .bot-far{animation-delay:calc(var(--phase) - .66s);animation-direction:reverse}
 .botanical .bot-face{animation-name:head-nod;animation-duration:calc(var(--cycle)*1.16)}
-.botanical .bot-charm{animation-name:charm-bob;animation-duration:calc(var(--cycle)*.69)}
 .botanical .bot-blink{transform-origin:center;animation:eye-blink calc(var(--cycle)*1.57) var(--phase) ease-in-out infinite}
-.botanical .petal-glint{animation-name:leaf-sheen;animation-direction:normal;animation-duration:calc(var(--cycle)*1.2)}
 .botanical .petal-snap{transform-origin:50% 90%}
 .botanical .petal-orbit{transform-origin:50% 64%}
 .botanical .petal-fiber{animation-name:fiber-rise}
 .botanical .petal-beat{animation-name:vinyl-beat;animation-duration:1.05s;animation-direction:normal}
-[data-mood=bug] .botanical .bot-shoot{animation:beetle-shudder 1.48s var(--phase) ease-in-out infinite}
+[data-mood=bug] .botanical .bot-shoot{animation:mite-shudder 1.48s var(--phase) ease-in-out infinite}
 [data-mood=happy] .botanical .bot-shoot{animation:music-sway 1.32s var(--phase) ease-in-out infinite}
 [data-mood=happy] .botanical .bot-leaf{animation-duration:.66s}
 [data-mood=happy] .botanical .bot-face{animation-duration:1.32s}
-@keyframes ceramic-rock{0%,100%{transform:rotate(-.32deg)}50%{transform:rotate(.36deg) scaleY(.994)}}
 @keyframes stem-breathe{0%,100%{transform:scale(1.012,.977)}47%{transform:scale(.986,1.032)}}
 @keyframes stem-flex{0%,100%{transform:rotate(-2deg)}55%{transform:rotate(2.6deg)}}
 @keyframes leaf-lift{0%,100%{transform:rotate(4deg)}49%{transform:rotate(-10deg) scale(1.04,.96)}}
 @keyframes head-nod{0%,100%{transform:rotate(-2.4deg)}52%{transform:translateY(-3%) rotate(2.7deg)}}
-@keyframes charm-bob{0%,100%{transform:translateY(0)}45%{transform:translateY(-1.1px) rotate(-2deg)}}
 @keyframes eye-blink{0%,34%,38%,91%,95%,100%{transform:scaleY(1)}36%,93%{transform:scaleY(.07)}}
-@keyframes leaf-sheen{0%,45%,100%{opacity:.14;transform:translateX(-2px) scale(.65)}66%{opacity:1;transform:translateX(1px) scale(1.1)}81%{opacity:.2;transform:translateX(4px) scale(.74)}}
 @keyframes vinyl-beat{0%,50%,100%{transform:rotate(-4deg)}22%,76%{transform:translateY(4px) rotate(4deg) scaleY(.96)}}
 @keyframes fiber-rise{0%{opacity:0}15%,72%{opacity:1}100%{opacity:0;transform:translateY(-54px)}}
-@keyframes beetle-shudder{0%,20%,44%,100%{transform:rotate(0)}24%,32%,40%{transform:translateX(-1.3px) rotate(-3deg)}28%,36%{transform:translateX(1.4px) rotate(3deg)}}
+@keyframes mite-shudder{0%,20%,44%,100%{transform:rotate(0)}24%,32%,40%{transform:translateX(-1.3px) rotate(-3deg)}28%,36%{transform:translateX(1.4px) rotate(3deg)}}
 @keyframes music-sway{0%,100%{transform:rotate(-8deg)}25%,75%{transform:scale(1.06,.92)}50%{transform:rotate(8deg) scale(.98,1.04)}}
 .conservatory .zen-slot .zen-thirst{
  position:absolute;right:0;top:13%;width:17%;aspect-ratio:1;pointer-events:none;
@@ -728,9 +756,15 @@ const plantMotion=`
 .zen-thirst:after{width:22%;height:22%;top:89%;left:0;border-radius:50%;background:white;box-shadow:-.32em .32em 0 -1px #fff}
 .zen-slot:is([data-mood=happy],[data-mood=bug]) .zen-thirst{display:none}
 @keyframes want-water{0%,100%{transform:scale(.94)}50%{transform:translateY(-10%) scale(1.06)}}
-.conservatory .zen-drop:is([data-zen=catch],.pest-pop){top:auto;bottom:18%;left:9%;animation:none;max-width:64px}
-.conservatory .zen-drop:is([data-zen=catch],.pest-pop) svg{animation:beetle-walk 3.25s ease-in-out infinite;filter:drop-shadow(1px 3px 2px #3f204775)}
-@keyframes beetle-walk{0%,100%{transform:translate(1%,-4%) rotate(36deg)}32%,42%{transform:translate(18%,6%) rotate(62deg)}65%,83%{transform:translate(-6%,10%) rotate(-20deg)}}
+.conservatory .zen-drop:is([data-zen=catch],.pest-pop){
+ top:auto;bottom:35%;left:33%;translate:-50% 50%;animation:none;width:34%;max-width:60px
+}
+.conservatory .zen-drop:is([data-zen=catch],.pest-pop) svg{
+ width:64%;margin:auto;overflow:visible;filter:none;animation:mite-pulse 2.4s ease-in-out infinite
+}
+.mite-dust{animation:mite-drift 1.85s ease-in-out infinite}
+@keyframes mite-pulse{50%{transform:translateY(-4%) rotate(4deg)}}
+@keyframes mite-drift{0%{opacity:0}45%{opacity:.8}100%{transform:translate(3px,-9px);opacity:0}}
 .conservatory .zen-drop.pest-pop{pointer-events:none}
 .conservatory .zen-drop[data-zen=coin] svg{animation:coin-arrive .65s cubic-bezier(.18,.74,.42,1.25)}
 @keyframes coin-arrive{0%{transform:translate(-70%,50%) scale(.1)}45%{transform:translateY(-42%) scale(1.22)}75%{transform:scaleX(.46)}}
