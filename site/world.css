@@ -404,101 +404,107 @@ body:has(.map-window) .sea>i:not(.ripple){display:none}
 }
 #app[data-view=garden]>[role=status]{position:absolute;left:50%;top:70px;translate:-50%;z-index:8;background:var(--panel);border-radius:1rem;padding:5px 10px}
 body:has(#app[data-view=garden]){overflow:hidden}
-body:has(#app[data-view=garden]) .sea{visibility:hidden}
-body:has(#app[data-view=garden]) .sea *{animation-play-state:paused}
 .conservatory{
-  --lit:0;--azure:#6ababe;--haze:#ade5d3;--horizon:#fff4b7;--sea-top:#5abbbd;--sea-mid:#41a9b2;--sea-base:#a5c886;
-  --sun:#ffffed;--clouds:#fffdeebe;--hills:#80b8aa;--gulls:#3f706b;--bulb:#fff3bf;
-  --edge:#69412d;--label:#513626;--sheet:#fff6df;--lift:calc(var(--dock,0px) + var(--safe-bottom,0px));
-  --brass:#ffda87;--green:#275e4c;
-  color:var(--label);position:relative;isolation:isolate;container-type:size;width:100%;height:100%;overflow:hidden;background:var(--sea-base)
+ --edge:#714932;--label:#422f24;--sheet:#fff6df;--green:#285e50;
+ --lift:calc(var(--dock,0px) + var(--safe-bottom,0px));--glass:#abdfd8ae;--lamp:#fff1b1;
+ color:var(--label);position:relative;isolation:isolate;container-type:size;
+ width:100%;height:100%;overflow:hidden;
+ background:radial-gradient(ellipse at 48% 41%,#fffbd55c,transparent 64%),#7bc9b93d
 }
 :root[data-theme=night] .conservatory{
-  --lit:1;--azure:#162440;--haze:#29436f;--horizon:#746797;--sea-top:#386182;--sea-mid:#274467;--sea-base:#15384e;
-  --sun:#fffac8;--clouds:#6583bf60;--hills:#344976;--gulls:#dbcdff;--bulb:#ffda73;--sheet:#f6e6bd
+ --glass:#438399d4;--lamp:#ffdc62;--sheet:#f7eacb;
+ background:radial-gradient(ellipse at center,#2e688470,transparent 68%),#132f544d
+}
+.night-glass,:root[data-theme=night] .sun-glass{display:none}
+:root[data-theme=night] .night-glass{display:inline}
+:root[data-theme=night] .architecture{filter:brightness(.78) saturate(.86)}
+:root[data-theme=night] .zen-position:before{
+ content:"";position:absolute;inset:5% -14% -13%;
+ background:radial-gradient(closest-side,color-mix(in srgb,var(--aura,#a3ffcd) 40%,transparent),transparent)
 }
 .conservatory [hidden]{display:none!important}
 .conservatory button{color:inherit;touch-action:manipulation;font-family:inherit;letter-spacing:inherit}
-.conservatory :is(button,label):focus-visible,.zen-catalog label:focus-within{outline:3px solid #fffbc5;box-shadow:0 0 0 5px #2c5e48;outline-offset:0}
-.glass-view,.glass-air,.glass-wall{position:absolute;width:100%;height:100%;inset:0;pointer-events:none}
-.glass-view{z-index:-1;overflow:hidden}
-.glass-wall{display:block}
-.glass-wall .after-dark{opacity:0}
-.glass-wall .outlook{opacity:.83}
-.glass-wall .daylight{opacity:.62}
-.glass-air{background:radial-gradient(ellipse at 50% 42%,transparent 38%,#033b3230 85%,#1020227d)}
-.glass-air i{position:absolute;width:4px;aspect-ratio:1;border-radius:50%;background:#fffed7;box-shadow:0 0 7px 1px #fff9ad;animation:spindrift 7s linear infinite}
-.glass-air i:nth-child(3n){width:2px}
-@keyframes spindrift{0%{opacity:0;transform:translate(22px,40px)}28%,75%{opacity:.86}50%{opacity:.48;transform:translate(-8px,-16px)}100%{opacity:0;transform:translate(18px,-82px)}}
-:root[data-theme=night] .glass-wall .structure{filter:brightness(.64) saturate(.88)}
-:root[data-theme=night] .glass-wall .daylight{opacity:0}
-:root[data-theme=night] .glass-wall .outlook{filter:brightness(.47) hue-rotate(68deg)}
-:root[data-theme=night] .glass-wall .after-dark{opacity:1}
-:root[data-theme=night] .glass-air{background:radial-gradient(ellipse at 28% 22%,#ffb83e77,transparent 26%),radial-gradient(ellipse at 72% 22%,#ffb83e77,transparent 26%),radial-gradient(ellipse at 50% 51%,transparent 42%,#071739b5)}
-:root[data-theme=night] .glass-air i{background:#ffff75;box-shadow:0 0 8px 3px #fff367d1}
-:root[data-theme=night] .zen-shelf{filter:brightness(.83) saturate(1.24)}
-:root[data-theme=night] .zen-position:before{background:radial-gradient(ellipse,#bdfaff5c,transparent 70%)}
-:root[data-theme=night] .botanical,.botanical.nocturne{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--bio) 80%,transparent))}
-.glass-sign,.zen-account,.zen-catalog{position:absolute;top:clamp(12px,3cqh,25px);z-index:4}
-.glass-sign{top:clamp(15px,3.3cqh,36px);left:50%;translate:-50%;display:flex;align-items:center;justify-content:center;
-  color:#fff2bc;background:linear-gradient(165deg,#4c8662,#1d5345 76%);border:3px solid #5d3522;
-  border-radius:8px 8px 48% 48%/8px 8px 26px 26px;box-shadow:0 4px #6e4127,0 8px 9px #3d231f77,inset 0 0 0 2px #eabb68,inset 0 0 0 5px #1b493a;
-  padding:12px 32px 16px;white-space:nowrap}
-.glass-sign:before,.glass-sign:after{content:"";position:absolute;top:-50px;width:7px;height:60px;background:linear-gradient(90deg,#815230,#ffe39a,#6b3a23);border-radius:0 0 10px 10px;box-shadow:0 1px 1px #371d1b}
-.glass-sign:before{left:9%}.glass-sign:after{right:9%}
-.glass-sign h1{margin:0;font:800 clamp(19px,2.05cqw,32px)/1.1 var(--display);letter-spacing:-.035em;color:inherit;text-shadow:0 2px #174839}
-.glass-sign h1:before,.glass-sign h1:after{content:"";display:inline-block;width:.62em;height:.4em;background:#d5de88;border-radius:100% 0;transform:rotate(40deg);margin:0 .52em .12em 0;box-shadow:-2px -5px 0 -1px #85bb78}
-.glass-sign h1:after{transform:scaleX(-1) rotate(40deg);margin:0 0 .12em .52em}
+.conservatory button:focus-visible,.zen-catalog label:focus-within{outline:3px solid #fffbc5;box-shadow:0 0 0 5px #2c5e48}
+.glass-sign,.zen-account,.zen-catalog,.zen-camera{position:absolute;top:clamp(10px,2.3cqh,22px);z-index:4}
+.glass-sign{left:50%;translate:-50%;display:flex;align-items:center;pointer-events:none;white-space:nowrap;
+ color:#204e44;padding:8px 23px 10px;background:#fff9eb;
+ border-radius:11px 11px 22px 22px;box-shadow:inset 0 -3px #e6d7b9,0 3px 0 #36584c40,0 5px 14px #16474322}
+.glass-sign h1{margin:0;font:800 clamp(18px,1.7cqw,26px)/1.15 var(--display);letter-spacing:-.035em}
+.glass-sign:before,.glass-sign:after{content:"";width:14px;height:9px;background:#7aa35a;border-radius:100% 0;rotate:54deg;margin:4px 14px 0 0;box-shadow:-5px -5px 0 -1px #aed384}
+.glass-sign:after{scale:-1 1;rotate:-54deg;margin:4px 0 0 14px;box-shadow:-5px -5px 0 -1px #aed384}
 .zen-account{right:clamp(12px,2vw,36px);display:flex;gap:9px}
 .zen-catalog{left:clamp(12px,2vw,36px)}
-.zen-catalog label,.zen-purse,.conservatory .zen-guide,.conservatory .zen-arrow{display:flex;align-items:center;justify-content:center;min-height:44px;gap:7px;position:relative;
- background:linear-gradient(#fffcee,var(--sheet));padding:5px 14px;border-radius:24px;border:2px solid #855331;box-shadow:0 3px #754329,0 6px 9px #63331955,inset 0 -3px #f9db9f;font-size:15px;font-weight:800;line-height:1;color:var(--label)}
-.zen-catalog label{color:var(--green);font-variant-numeric:tabular-nums}
+.zen-catalog label,.zen-purse,.conservatory .zen-guide,.zen-camera{
+ display:flex;align-items:center;justify-content:center;min-height:44px;gap:7px;
+ padding:5px 14px;background:#fff9ed;border:0;border-radius:16px;
+ box-shadow:0 3px #59443144,0 5px 14px #2446381f,inset 0 -3px #e8d9bf;
+ font-size:15px;font-weight:800;line-height:1;color:var(--label)
+}
+.zen-catalog label{position:relative;color:var(--green);font-variant-numeric:tabular-nums}
 .zen-catalog select{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 .zen-purse svg{width:25px;height:25px}
 .conservatory .zen-guide{padding:0;width:44px;font-size:22px;color:var(--green)}
-.conservatory .zen-arrow{position:absolute;top:calc(50% - var(--lift)/2);translate:0 -50%;z-index:3;min-height:57px;width:47px;padding:0 0 5px;font:800 40px/1 var(--display)}
-.zen-arrow[data-zen=prev]{left:1.5%}.zen-arrow[data-zen=next]{right:1.5%}
-.zen-bed{position:absolute;inset:clamp(84px,13cqh,162px) 8% calc(var(--lift) + clamp(128px,18.3cqh,208px));display:flex;flex-direction:column;justify-content:center;container-type:size;align-items:center}
-.zen-tier{height:min(100cqh / var(--tiers),41cqw);width:min(100%,calc(73cqh * var(--slots) / var(--tiers)),1470px);flex:none;
-  display:flex;justify-content:center;align-items:flex-end;position:relative;scale:var(--depth);transform-origin:bottom center;container-type:size}
-.zen-bed.single .zen-tier{height:min(88cqh,425px,68cqw);width:min(100%,calc(320px * var(--slots)),calc(79cqh * var(--slots)))}
-.zen-shelf{position:absolute;left:-4%;bottom:-11%;height:clamp(38px,40cqh,112px);width:108%;overflow:visible;pointer-events:none}
-.zen-position{position:relative;width:min(calc(100% / var(--slots)),83cqh);height:100%;display:flex;align-items:flex-end;justify-content:center}
-.zen-position:after,.zen-position:before{content:"";position:absolute;pointer-events:none}
-.zen-position:before{inset:12% -12% 3%;z-index:0}
-.zen-position:after{width:94%;height:11%;bottom:calc(min(6.8cqh,22px) - 3%);background:radial-gradient(ellipse closest-side,#331b16bf,#59201a66 66%,transparent);transform:translateX(10%) skewX(19deg);z-index:0}
-.zen-bed:not(.single) .zen-position:has(.zen-slot[aria-pressed=true]):after{background:radial-gradient(ellipse closest-side,#432119 12%,#9b522f 53%,#fff5a9 68%,#ffcf4a99 83%,transparent);transform:none}
-.conservatory .zen-slot{padding:0;position:relative;width:100%;height:100%;min-width:0;border:0;background:none;box-shadow:none;display:flex;align-items:flex-end;justify-content:center;transition:translate .2s;z-index:1;border-radius:32%;outline-offset:-3px}
+.zen-camera{top:auto;left:clamp(12px,2vw,36px);bottom:calc(var(--lift) + 3cqh);padding:2px 4px 5px;gap:0}
+.conservatory .zen-camera button{display:grid;place-items:center;background:transparent;border:0;
+ box-shadow:none;width:44px;height:44px;padding:0;font:600 21px var(--display);border-radius:12px}
+.zen-camera button:is(:hover,:focus-visible){background:#eae3cf}
+.zen-camera button:active{translate:0 2px}
+.zen-viewport{position:absolute;inset:0 0 var(--lift);cursor:grab;user-select:none;touch-action:none;overflow:clip;
+ -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.zen-viewport:focus-visible{outline:3px solid var(--green);outline-offset:-3px}
+.zen-frame{position:absolute;inset:clamp(47px,7cqh,68px) 2% clamp(112px,16cqh,148px);pointer-events:none}
+.zen-bed,.house-floor{position:absolute;inset:0;transform-origin:0 0;pointer-events:none;max-width:none;max-height:none}
+.zen-viewport.panning,.zen-viewport.panning .zen-slot{cursor:grabbing}
+.panning .zen-bed{will-change:transform}
+.panning .zen-position *{animation-play-state:paused!important}
+/* Animate distant silhouettes as a single composited unit. Tended plants
+   and the inspector keep their independent petals, stems and faces. */
+.crowded .zen-slot[aria-pressed=false]:not(:hover) .botanical g{
+ animation:none;filter:none
+}
+.crowded .zen-slot[aria-pressed=false]:not(:hover) .botanical{
+ will-change:transform;animation:bed-sway var(--cycle) var(--phase) ease-in-out infinite alternate
+}
+.crowded [data-mood=happy][aria-pressed=false]:not(:hover) .botanical{animation-duration:.66s}
+@keyframes bed-sway{
+ from{transform:rotate(-1.45deg) scaleY(.99)}
+ to{transform:rotate(1.45deg) scaleY(1.018)}
+}
+.zen-position{position:absolute;aspect-ratio:118/147;translate:-50% -94.55%;z-index:var(--depth)}
+.zen-position:has(.care-fx,.zen-drop){z-index:calc(var(--depth) + 3000)}
+.conservatory .zen-slot{padding:0;position:absolute;width:78%;height:77%;bottom:0;left:11%;
+ border:0;background:none;box-shadow:none;min-width:0;min-height:0;pointer-events:auto;touch-action:none;
+ overflow:visible;cursor:pointer;transition:translate .16s ease-out}
+.zen-slot[aria-pressed=true]:after{content:"";position:absolute;left:4%;right:4%;bottom:-6%;height:24%;
+ border:2px solid #fffad0;border-radius:50%;box-shadow:0 0 0 1px #dc9d3f;z-index:-1}
 .botanical{width:100%;height:auto;max-height:100%;display:block;overflow:visible;pointer-events:none;transform-origin:center 88%}
-.zen-slot .botanical{margin-bottom:min(6.8cqh,22px);height:min(100%,calc(122cqw / var(--slots)));width:auto;max-width:100%}
+.zen-slot .botanical{position:absolute;bottom:0;left:50%;translate:-50%;width:128.205%;height:auto;max-width:none;max-height:none}
 .plant-portrait .botanical[data-stage="0"]{scale:1.21;translate:0 -10%}
 .plant-portrait .botanical[data-stage="1"]{scale:1.08;translate:0 -6%}
-.shelf-supplies{position:absolute;width:100%;height:auto;max-height:80%;bottom:6%;pointer-events:none}
-.bot-shoot{transform-origin:50% 100%;transform-box:fill-box;animation:bot-breathe var(--cycle) ease-in-out infinite alternate}
 .bot-fan{transform-origin:50% 100%;transform-box:fill-box;animation:bot-sway calc(var(--cycle)*.63) ease-in-out infinite alternate}
-.zen-happy .bot-shoot{animation-duration:1.15s}
-@keyframes bot-breathe{from{transform:rotate(-1deg) scale(1.01,.98)}to{transform:rotate(1.7deg) scale(.989,1.035)}}
 @keyframes bot-sway{from{transform:rotate(-2deg)}to{transform:rotate(2deg) translateY(-1%)}}
-.zen-thirst{position:absolute;bottom:14%;right:9%;width:clamp(13px,10%,22px);aspect-ratio:1;rotate:45deg;border-radius:3px 78% 78%;background:radial-gradient(circle at 35% 47%,#fff 9%,#9ff5ff 14%,#40b3e7 63%,#1369a3);box-shadow:0 0 0 1.5px #fffedc,2px 3px 4px #63352777}
-.zen-spark{pointer-events:none;position:absolute;z-index:5;width:8px;height:8px;border-radius:50%;background:#fff499;left:48%;top:60%}
-.conservatory .zen-drop{position:absolute;top:32%;right:0;z-index:3;min-height:44px;min-width:44px;width:28%;padding:0;border:0;box-shadow:none;background:none;animation:drop-bob 1.2s ease-in-out infinite alternate}
-.conservatory .zen-drop[data-zen=catch]{left:1%;top:42%}
-.zen-drop svg{display:block;width:100%;filter:drop-shadow(0 2px 5px #fff9ba)}
+.conservatory .zen-drop{position:absolute;top:26%;right:0;z-index:3;min-height:44px;min-width:44px;width:30%;padding:0;border:0;
+ box-shadow:none;background:none;animation:drop-bob 1.2s ease-in-out infinite alternate;pointer-events:auto;touch-action:none}
+.zen-drop svg{display:block;width:100%;filter:drop-shadow(0 2px 3px #fff9ba)}
 @keyframes drop-bob{to{transform:translateY(-12%) rotate(5deg)}}
-
-.zen-dock{position:absolute;bottom:calc(var(--lift) + clamp(10px,2.6cqh,30px));width:min(674px,96%);left:50%;translate:-50%;display:grid;justify-items:center;gap:10px;z-index:4;pointer-events:none}
-.zen-hint{color:#fffbe6;background:#163d34e8;border-radius:14px;padding:6px 13px;max-width:100%;text-align:center;line-height:1.25;font-size:14px;font-weight:650}
-.zen-tools,.plant-card{color:var(--label);background:linear-gradient(126deg,#fffdf2 0%,var(--sheet) 62%,#ffe8ba);box-shadow:inset 0 2px #fff,inset 0 -4px #ebcb8f,0 4px #885531,0 9px 18px #3819096b;border:2px solid var(--edge);border-radius:24px}
-.zen-tools{width:100%;display:grid;grid-template-columns:repeat(4,1fr);padding:7px 8px 10px;pointer-events:auto;gap:2px}
-.zen-tools button{font-weight:800;font-size:15px;display:flex;gap:6px;text-align:left;line-height:1.1;align-items:center;justify-content:center;min-height:56px;padding:6px 0;border:none;background:none;box-shadow:none;border-radius:16px}
-.zen-tools button+button{position:relative}
-.zen-tools button+button:before{content:'';position:absolute;left:-1px;height:62%;border-left:1px solid #cfaf7877}
-.zen-tools small{display:block;margin-top:3px;font-size:12.5px;color:#37725a;font-weight:750}
-.zen-tools svg{flex:none;width:42px;height:40px;filter:drop-shadow(0 2px 0 #59222833);transition:transform .2s}
-.zen-tools button[aria-pressed=true]{background:linear-gradient(#417762,#255944);color:#fffbe7;box-shadow:inset 0 0 0 2px #1b4436}
+.zen-dock{position:absolute;bottom:calc(var(--lift) + clamp(12px,2.6cqh,30px));width:min(730px,96%);
+ left:50%;translate:-50%;display:grid;justify-items:center;gap:10px;z-index:4;pointer-events:none}
+.zen-hint{color:#fffbe6;background:#23493feb;border-radius:14px;padding:6px 13px;max-width:100%;text-align:center;
+ line-height:1.25;font-size:14px;font-weight:650}
+.zen-tools,.plant-card{color:var(--label);background:var(--sheet);
+ box-shadow:inset 0 2px #fff,inset 0 -4px #d5b687,0 4px #7a543a,0 9px 18px #38544547;
+ border:2px solid var(--edge);border-radius:22px}
+.zen-tools{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:7px 8px 13px;pointer-events:auto;gap:7px}
+.zen-tools button{font-weight:800;font-size:14px;display:flex;gap:5px;text-align:left;line-height:1.1;align-items:center;
+ justify-content:center;min-height:58px;min-width:0;padding:4px 1px 5px;border:1.5px solid #c0915b;border-radius:14px;
+ background:#ffefce;box-shadow:inset 0 3px #fffdf2,0 3px #dbac6c,0 5px #905c39;transition:translate .12s,box-shadow .12s}
+.zen-tools small{display:block;margin-top:4px;font-size:12.5px;color:#37725a;font-weight:750}
+.zen-tools svg{flex:none;width:46px;height:46px;filter:drop-shadow(0 2px 0 #59222833);transition:transform .2s}
+.zen-tools button[aria-pressed=true]{background:#2d6956;color:#fffbe7;translate:0 3px;
+ border-color:#234e40;box-shadow:inset 0 3px #1d503e,0 2px #584731}
 .zen-tools button[aria-pressed=true] small{color:#e4f9a8}
-.zen-tools button:active svg{transform:scale(.85) rotate(-10deg)}
+.zen-tools button:active{translate:0 5px;box-shadow:inset 0 3px #69301f33}
+.zen-tools button:active svg{transform:scale(.87) rotate(-8deg)}
 .plant-card{position:absolute;width:min(368px,94%);max-height:calc(100% - var(--lift) - 216px);top:47%;right:2.4%;translate:0 calc(-50% - var(--lift)/2);padding:18px 22px;z-index:5;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .plant-card button[data-zen=close]{position:absolute;top:7px;right:8px;width:44px;height:44px;display:grid;place-items:center;border:none;box-shadow:none;border-radius:50%;background:#b0792821;font-size:26px;z-index:1}
 .plant-card h2{margin:6px 0;font:800 1.38rem/1.1 var(--display);letter-spacing:-.025em;color:var(--label)}
@@ -511,22 +517,19 @@ body:has(#app[data-view=garden]) .sea *{animation-play-state:paused}
 .plant-card progress::-webkit-progress-bar{background:#e1cda8}
 .plant-card progress::-webkit-progress-value{background:#509260}
 @media(hover:hover){
- .zen-tools button:hover:not([aria-pressed=true]),.plant-card button[data-zen=close]:hover{background:#f6de9c77}
+ .zen-tools button:hover:not([aria-pressed=true]),.plant-card button[data-zen=close]:hover{background:#ffe2a7}
  .zen-tools button:hover svg{transform:translateY(-3px) rotate(-7deg)}
- .conservatory .zen-slot:hover{translate:0 -3%;background:none}
+ .zen-viewport:not(.panning) .zen-slot:hover{translate:0 -3%;background:none}
 }
-@container (width < 960px) or (height < 682px){
- .zen-tier{width:min(100%,calc(79cqh * var(--slots) / var(--tiers)))}
- .zen-bed{inset:75px 8% calc(var(--lift) + 136px)}
- .zen-dock{bottom:calc(var(--lift) + 10px);gap:7px}
- .zen-tools{max-width:574px}
- .zen-tools button{font-size:14px}
- .zen-tools svg{width:34px;height:34px}
- .zen-arrow[data-zen=prev]{left:5px}.zen-arrow[data-zen=next]{right:5px}
- .conservatory .zen-arrow{min-height:48px;width:40px;font-size:33px}
- .glass-sign{top:10px}
+@container (max-width:1120px){
+ .zen-camera{bottom:calc(var(--lift) + 137px)}
+}
+@container (max-width:800px){
+ .zen-tools{max-width:625px;gap:5px}
+ .zen-tools button{font-size:13px}
+ .zen-tools svg{width:36px;height:36px}
+ .glass-sign{top:12px}
  .glass-sign h1{font-size:19px}
- .glass-wall{width:120%;left:-10%}
  .plant-card{right:50%;translate:50% calc(-50% - var(--lift)/2);width:min(504px,95%);max-height:calc(100% - var(--lift) - 195px);padding:16px}
  .plant-info{display:flex;text-align:left;align-items:center;gap:15px}
  .plant-info .plant-portrait{width:31%;flex:none;margin:0}
@@ -536,56 +539,73 @@ body:has(#app[data-view=garden]) .sea *{animation-play-state:paused}
  .plant-card progress{margin:8px 0}
  .plant-tag{max-width:calc(100% - 40px)}
 }
-@container (width < 640px){
- .glass-wall{width:168%;left:-34%;height:100%}
- .glass-sign{padding:10px 15px;border-radius:12px}
+@container (max-width:650px){
+ .glass-sign{top:13px;padding:10px 12px}
  .glass-sign h1{font-size:clamp(14px,4.1cqw,19px)}
- .glass-sign h1:before,.glass-sign h1:after{display:none}
- .glass-sign:before,.glass-sign:after{width:4px;height:55px}
+ .glass-sign:before,.glass-sign:after{display:none}
  .zen-account,.zen-catalog{top:10px}
  .zen-account{right:6px;gap:4px}
  .zen-catalog{left:6px}
  .zen-catalog label,.zen-purse,.conservatory .zen-guide{font-size:12px;padding:4px 6px;gap:3px;min-height:42px}
  .zen-catalog svg,.zen-purse svg{width:17px;height:17px}
- .conservatory .zen-guide{font-size:16px;width:34px;min-height:34px}
+ .conservatory .zen-guide{font-size:17px;width:38px;min-height:38px}
  .zen-account{align-items:center}
- .zen-bed{inset:69px 8% calc(var(--lift) + 136px)}
- .zen-tools{padding:5px 4px 8px;border-radius:18px}
- .zen-tools button{flex-direction:column;text-align:center;font-size:clamp(11px,3.3cqw,14px);gap:2px;line-height:1;padding:3px 0;min-width:0}
+ .zen-frame{inset:60px 1% 163px}
+ .zen-tools{padding:5px 4px 10px;border-radius:18px;gap:4px}
+ .zen-tools button{flex-direction:column;text-align:center;font-size:clamp(11px,3.2cqw,14px);gap:2px;line-height:1.1;
+  padding:3px 0;min-width:0}
  .zen-tools small{font-size:11px}
  .zen-hint{font-size:12px;padding:4px 8px}
- .zen-tools svg{width:31px;height:31px}
- .zen-arrow[data-zen=prev]{left:2px}.zen-arrow[data-zen=next]{right:2px}
- .conservatory .zen-arrow{width:31px;font-size:28px;padding:0}
- .zen-bed.single .zen-tier:has(.shelf-supplies){height:min(68cqw,70cqh)}
- .zen-tier:has(.shelf-supplies) .botanical{height:100%}
- .zen-tier:has(.shelf-supplies) .zen-position{width:58%}
- .zen-shelf{bottom:-9%;height:clamp(28px,29cqh,84px)}
+ .zen-tools svg{width:33px;height:33px}
+ .zen-camera{bottom:calc(var(--lift) + 153px);left:50%;translate:-50%;padding:0 3px 3px}
  .plant-card{padding:15px 13px}
  .plant-info{gap:9px}
  .plant-card p{font-size:14px}
  .plant-card small{font-size:12px}
 }
-@container (width < 455px){
+@container (max-width:460px){
  .zen-catalog svg{display:none}
  .zen-catalog label,.zen-purse{font-size:11.5px;padding:3px 5px}
- .glass-sign{padding:10px 6px}
- .glass-sign h1{font-size:clamp(12px,3.7cqw,15px)}
-  .zen-account{right:4px}
- .conservatory .zen-guide{position:absolute;top:49px;right:2px;min-height:36px;min-width:36px}
+ .glass-sign{padding:10px 7px}
+ .glass-sign h1{font-size:clamp(13px,3.8cqw,16px)}
+ .zen-account{right:5px}
+ .conservatory .zen-guide{position:absolute;top:49px;right:2px;min-height:40px;min-width:40px}
 }
-@container (height < 530px){
+@container (max-height:530px){
  .glass-sign{padding:6px 14px;top:6px}
  .glass-sign h1{font-size:16px}
  .zen-account,.zen-catalog{top:5px}
- .zen-bed{top:52px;bottom:calc(var(--lift) + 87px)}
- .zen-tools{padding:3px 5px 6px}
+ .zen-frame{inset:38px 5% 82px}
+ .zen-tools{padding:3px 5px 9px}
+ .zen-tools svg{width:30px;height:30px}
  .zen-tools button{min-height:43px;padding:0}
  .zen-hint{padding:3px 7px;font-size:11px}
  .plant-card{max-height:calc(100% - var(--lift) - 36px);top:50%}
  .zen-dock{gap:4px;bottom:calc(var(--lift) + 6px)}
- .zen-bed.single .zen-tier{height:100%}
- .zen-bed.single .zen-tier:has(.shelf-supplies){height:100%}
+ .zen-camera{top:56px;bottom:auto;left:10px;translate:none;flex-direction:column}
+}
+@container (max-height:530px) and (max-width:500px){
+ .glass-sign{padding:10px 6px}
+ .glass-sign h1{font-size:13px}
+ .zen-camera{top:57px;left:6px;flex-direction:row}
+ .zen-frame{inset:93px 3% 108px}
+ .zen-tools button{font-size:11px}
+}
+@container (min-width:560px) and (max-height:440px){
+ .zen-camera{top:54px;left:10px;translate:none;flex-direction:column}
+ .zen-frame{inset:30px 132px 18px 85px}
+ .zen-dock{inset:52px 6px auto auto;width:148px;translate:none}
+ .zen-hint{position:fixed;bottom:calc(var(--lift) + 3px);right:33%;max-width:50%;font-size:10px;padding:2px 6px}
+ .zen-tools{grid-template-columns:1fr;padding:3px 4px 8px;gap:5px}
+ .zen-tools button{flex-direction:row;text-align:left;font-size:12px;gap:4px;min-height:38px;justify-content:flex-start;padding:0 4px}
+ .zen-tools small{margin-top:2px;font-size:11px}
+ .plant-card{max-height:calc(100% - var(--lift) - 10px);width:58%}
+}
+@container (min-width:560px) and (max-height:300px){
+ .zen-tools{grid-template-columns:1fr 1fr}
+ .zen-tools button{flex-direction:column;text-align:center;font-size:10px;gap:2px;padding:1px}
+ .zen-tools svg{width:22px;height:22px}
+ .zen-tools small{font-size:10px}
 }
 @media(min-width:761px) and (max-width:955px){
  #header .brand{font-size:18px;gap:4px;padding-inline:8px}
@@ -599,9 +619,7 @@ body:has(#app[data-view=garden]) .sea *{animation-play-state:paused}
  #header nav button[data-page] svg{display:none}
  #header nav button[data-page]{font-size:clamp(11px,3.35vw,13px);padding-inline:2px}
 }
-:root[data-quality=low] .conservatory :is(.botanical,.glass-wall .structure,.zen-shelf){filter:none}
-:root[data-quality=low] .conservatory :is(.botanical g,.glass-air i){animation:none}
-:root[data-quality=balanced] .glass-air i:nth-child(even){display:none}
+:root[data-quality=low] .conservatory .botanical g{animation:none}
 @media(prefers-reduced-motion:reduce){
  .conservatory *{animation:none!important;transition:none!important}
 }
