@@ -138,8 +138,9 @@ function settings(c){
  <label>Graphics quality<select data-setting="graphics">${['auto','low','balanced','high'].map((id,i)=>`<option value="${id}" ${preference===id?'selected':''}>${['Automatic','Low','Balanced','High'][i]}</option>`).join('')}</select></label>
  <small data-quality-note>Current quality · ${quality}. This setting stays on this device.</small>
  ${select(markerPreference,'Quest marker',{always:'Show selected landmark',hints:'Show after selection',hidden:'Hidden'},'always')}
- ${select('weather','Starting weather',{auto:'Automatic',clear:'Sunny / Clear',rain:'Rain Shower',mist:'Light Mist',leaves:'Golden Breeze',drizzle:'Drizzle',snow:'Snow',flies:'Fireflies',calm:'Lighting only',off:'Off'},'auto')}
- <small>Weather changes every 2–4 minutes. Tap the weather pill to cycle events. Lighting only and Off pause the cycle.</small>
+ ${location.hash==='#/garden'?'<small>Garden weather changes automatically every 2–4 minutes. Rain waters every plant.</small>':
+   select('weather','Starting weather outside the Garden',{auto:'Automatic',clear:'Sunny / Clear',rain:'Rain Shower',mist:'Light Mist',leaves:'Golden Breeze',drizzle:'Drizzle',snow:'Snow',flies:'Fireflies',calm:'Lighting only',off:'Off'},'auto')+
+   '<small>The Garden always follows its own automatic weather.</small>'}
  ${select('shield','Streak protection',{0:'Off',1:'Bridge one missed day'},0)}
  <p>Changes apply on return. Your display name appears on local exports.</p>${button('back','Done')}`,{back:()=>c.dialog.querySelector('[data-action=close]').click()},root=>{
   root.onchange=e=>{
@@ -473,7 +474,7 @@ function windChimes(host){
      context??=new Audio()
      if(context.state==='suspended')context.resume().catch(()=>{})
      const now=context.currentTime
-     if(kind!=='chime'){
+     if(kind==='rustle'||kind==='splash'){
        const splash=kind==='splash'
        const length=splash?.28:.14,start=now+(splash&&!reduced()?.55:0)
        const buffer=context.createBuffer(1,Math.floor(context.sampleRate*length),context.sampleRate)
@@ -493,7 +494,8 @@ function windChimes(host){
      }
      if(now-last<.065)return
      last=now
-     for(const [i,hz] of [523.25,587.33,659.25,783.99,880].entries()){
+     const notes=kind==='gust'?[659.25,987.77]:[523.25,587.33,659.25,783.99,880]
+     for(const [i,hz] of notes.entries()){
        const start=now+i*.098
        for(const [ratio,volume,duration] of [[1,.034,1.65],[2.71,.006,.43]]){
          const tone=context.createOscillator(),gain=context.createGain()
@@ -607,7 +609,7 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
    if(!pointers.size){
      suppress=false
      const slot=e.target.closest('[data-pot]')
-     if(slot&&arrange.canDrag(e,+slot.dataset.pot)){
+     if(slot&&arrange.canDrag(+slot.dataset.pot)){
        drag={index:+slot.dataset.pot,event:e,start:point(e)}
      }
    }else cancelDrag()
@@ -619,7 +621,7 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
    if(!pointers.has(e.pointerId))return
    pointers.set(e.pointerId,point(e))
    const next=anchor()
-   if(!suppress&&Math.hypot(next.x-gesture.x,next.y-gesture.y)<5)return
+   if(!suppress&&Math.hypot(next.x-gesture.x,next.y-gesture.y)<(e.pointerType==='touch'?8:5))return
    suppress=true
    if(drag){
      drag.moving=true
@@ -736,12 +738,12 @@ export function mountGarden(c,host,state){
        <h2>Garden guide</h2>
        <p>Each achievement grows a different plant. First lessons, capstones and Project Phoenix also earn seeds.</p>
        <p>Drag to pan. Pinch or scroll to zoom. Use the center view button to see all your plants.</p>
-       <p>Spin the orrery for a discovery bonus. Tap the solar vane or turbine to call rain, breeze, mist or clear skies.</p>
+       <p>Spin the orrery for a discovery bonus. Tap the solar vane or turbine for a quick spin and a chime.</p>
        <p>Ring the chimes three times for a Harmonic Bloom. Tap each lantern to switch it, or toss a coin at the fountain for a chance at a bonus. Enable sound in the top bar.</p>
        <p>Tap a plant to collect its coins and clear mites. Unlock a glaze once to use it on any pot. Glazes and landmark bonuses stay on this device.</p>
        <p>Tap a pot to inspect it. Pick up a tool and tap a plant to use it. To put it back, tap its shelf spot, right-click or press Escape.</p>
-       <p>Drag a plant with the mouse, or pick up the gloves and tap a plant. Tap a + to move it or another plant to swap pots. Tap the same plant to cancel. Layouts stay on this device.</p>
-       <p>Your ${canSize} drops refill daily and after a scheduled review. Rain showers and drizzle water every plant for free. Tap the weather pill to switch events. Watered plants drop coins. The music box doubles the rate for all plants.</p>
+       <p>Drag a pot with a finger or mouse, or pick up the gloves and tap a plant. Tap a + to move it or another plant to swap pots. Tap the same plant to cancel. Layouts stay on this device.</p>
+       <p>Your ${canSize} drops refill daily and after a scheduled review. Weather changes automatically every 2–4 minutes. Rain showers water every plant for free. Watered plants drop coins. The music box doubles the rate for all plants.</p>
        <p>Use the Bug Net on amber Glitch-Mites. Catch up to two and collect six floating coins each day.</p>
      </div>
      <div class="plant-info" aria-live="polite">
@@ -789,7 +791,7 @@ export function mountGarden(c,host,state){
  const chimes=windChimes(host)
  let destination,highlight
  const camera=landscapeCamera(find('.zen-viewport'),bed,room,terrain,preference==='auto',{
-   canDrag:(e,i)=>active()&&(!state.tool&&e.pointerType==='mouse'||
+   canDrag:i=>active()&&(!state.tool||
      state.tool==='move'&&(lifted===null||lifted===i)),
    start(i,e){
      if(!state.tool)hand.pick('move',e)
@@ -884,16 +886,9 @@ export function mountGarden(c,host,state){
      reward(bonus)
      notice(bonus?'First orbit · +2 Skill Coins':'Constellation traced')
    }else if(action==='turbine'||action==='vane'){
-     // Use the same climate controller as the HUD, including automatic
-     // watering and expiry. Its default order puts mist ahead of breeze.
-     const sequence=['clear','rain','leaves','mist']
-     const next=sequence[(sequence.indexOf(host.dataset.climate)+1)%sequence.length]
-     for(let step=0;step<4&&host.dataset.climate!==next;step++){
-       document.querySelector('[data-weather-pill]')?.click()
-       weather.read()
-     }
      terrain.action('gust')
-     notice(({clear:'Clear skies',rain:'Rain shower · All plants watered',leaves:'Golden breeze',mist:'Evening mist'})[host.dataset.climate]||'Wind rising')
+     chimes.play('gust')
+     notice('Wind gust · The blades spin')
    }else if(action==='chime'){
      chimes.play()
      if(++chimeCount===3){
@@ -1045,10 +1040,10 @@ export function mountGarden(c,host,state){
    spring('.bot-pot',['none','rotate(2deg) scaleY(.97)','rotate(-1.6deg)','none'],470)
  }
  function poke(i,event){
-   if(coin?.i===i)claim('coin',event)
-   if(mite?.i===i)claim('bug',event)
-   chimes.play('rustle')
    inspect('plant')
+   if(mite?.i===i)claim('bug',event)
+   if(coin?.i===i)return claim('coin',event)
+   chimes.play('rustle')
    if(state.music)burst(i,'music')
    else{
      react(plot(i))

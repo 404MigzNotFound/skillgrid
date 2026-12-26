@@ -42,6 +42,206 @@ const fit=async name=>{
  const overflow=await page.evaluate(()=>Array.from(document.querySelectorAll('html,dialog[open],.grove,.zen-tools')).filter(el=>el.scrollWidth>el.clientWidth+2).map(el=>[el.tagName,el.scrollWidth,el.clientWidth]))
  assert.deepEqual(overflow,[],name+' '+JSON.stringify(overflow))
 }
+// Drive the shipped Garden with real browser hit testing. Use fresh guest
+// contexts for purchases and a copy of the capstone guest for two-pot swaps.
+async function verifySanctuary(width,height,touch,capstones){
+ const viewport={width,height},name=width+'x'+height+(touch?' touch':' mouse')
+ const failures=[]
+ async function visit(storageState){
+   const tab=await browser.newPage({viewport,hasTouch:touch,isMobile:touch,storageState,
+     serviceWorkers:'block',reducedMotion:'no-preference'})
+   tab.setDefaultTimeout(20000)
+   tab.on('pageerror',error=>failures.push(error.message))
+   tab.on('console',msg=>{if(msg.type()==='error')failures.push(msg.text())})
+   tab.on('response',r=>{if(r.status()>=400)failures.push(r.status()+' '+r.url())})
+   await fixture(tab)
+   await tab.clock.install()
+   await tab.goto('http://127.0.0.1:4173/#/garden')
+   return tab
+ }
+ const ready=async tab=>{
+   await tab.waitForSelector('.zen-bed[data-ready] [data-pot="0"] .botanical')
+   assert.equal(new URL(tab.url()).hash,'#/garden')
+   assert.deepEqual(await tab.evaluate(()=>({width:innerWidth,height:innerHeight})),viewport)
+ }
+ const press=async locator=>touch?locator.tap():locator.click()
+ const point=async locator=>locator.evaluate(el=>{
+   const r=el.getBoundingClientRect()
+   return {x:r.left+r.width/2,y:r.top+r.height/2}
+ })
+ const position=locator=>locator.evaluate(el=>[el.parentElement.style.left,el.parentElement.style.top])
+ const app=await visit()
+ const find=s=>app.locator(s)
+ const tool=id=>find('[data-zen="'+id+'"]')
+ const funds=async()=>Number((await find('[data-funds]').innerText()).replace(/\D/g,''))
+ const hint=()=>find('.zen-hint').innerText()
+ const climate=()=>app.evaluate(()=>[document.documentElement.dataset.weather,document.querySelector('.conservatory').dataset.climate])
+ const camera=()=>find('.zen-bed').evaluate(b=>b.style.transform)
+ const pot=find('[data-pot="0"]')
+ const effect=async selector=>assert(await find(selector).evaluateAll(nodes=>
+   nodes.some(el=>el.getAnimations().some(a=>a.id==='sanctuary-action'))),name+' missing '+selector)
+ try{
+   await ready(app)
+   const sky=await climate()
+   assert.deepEqual(sky,['clear','clear'])
+   const pill=find('[data-weather-pill]')
+   assert.equal(await pill.getAttribute('role'),'status')
+   if(await pill.isVisible())await press(pill)
+   await pill.evaluate(b=>b.click())
+   assert.deepEqual(await climate(),sky)
+   assert.equal(await find('dialog[open]').count(),0)
+   const misses=await find('.landmark').evaluateAll(buttons=>buttons.flatMap(b=>{
+     const r=b.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2
+     const stack=document.elementsFromPoint(x,y)
+     return stack[0]===b&&stack.filter(e=>e.matches('.landmark')).length===1?[]:
+       [[b.title,Math.round(x),Math.round(y),stack[0]?.className]]
+   }))
+   assert.deepEqual(misses,[],name+' blocked landmarks '+JSON.stringify(misses))
+   const balance=await funds()
+   await press(tool('orrery'))
+   assert.equal(await funds(),balance+2)
+   await effect('.star-map')
+   for(const wind of ['vane','turbine']){
+     await press(tool(wind))
+     assert.match(await hint(),/Wind gust/)
+     await effect('.wind-streak')
+     await effect(wind==='vane'?'.vane-arrow':'.wind-spin')
+     assert.deepEqual(await climate(),sky)
+   }
+   for(let i=1;i<=3;i++){
+     await press(tool('chime'))
+     assert((await hint()).includes(i===3?'Harmonic Bloom':i+' / 3'))
+   }
+   await effect('.bloom-wave')
+   const lamps=tool('lantern')
+   assert(await lamps.count()>=2)
+   for(const lamp of await lamps.all()){
+     const before=await lamp.getAttribute('aria-pressed')
+     await press(lamp)
+     assert.notEqual(await lamp.getAttribute('aria-pressed'),before)
+   }
+   await press(tool('fountain'))
+   assert.match(await hint(),/Lucky splash|Make a wish/)
+   await effect('.splash-wave')
+   console.log('PASS',name,'landmarks, all lanterns, three-chime bloom, read-only weather')
+
+   const start=await point(pot),original=await position(pot),view=await camera()
+   const session=touch?await app.context().newCDPSession(app):null
+   const send=(type,...touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
+   const moveTo=({x,y})=>touch?send('touchMove',{x,y}):app.mouse.move(x,y,{steps:5})
+   if(touch)await send('touchStart',start)
+   else{await app.mouse.move(start.x,start.y);await app.mouse.down()}
+   await moveTo({...start,x:start.x+22})
+   await app.waitForSelector('.drag-pot')
+   const landing=find('.zen-landing').first()
+   const destination=await point(landing)
+   await moveTo(destination)
+   await app.waitForSelector('.zen-landing.is-over')
+   if(touch)await send('touchEnd')
+   else await app.mouse.up()
+   await app.waitForSelector('.drag-pot',{state:'detached'})
+   assert.match(await hint(),/moved\./)
+   assert.equal(await camera(),view)
+   const moved=await position(pot)
+   assert.notDeepEqual(moved,original)
+   assert(await app.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('skillgrid.garden.layout.')&&JSON.parse(localStorage[k]).welcome)))
+   await press(pot)
+   const glaze=find('[data-glaze="1"]')
+   await press(glaze)
+   const checkGlaze=async()=>{
+     assert.equal(await glaze.getAttribute('aria-pressed'),'true')
+     assert.equal(await find('.glaze-title').innerText(),'Sage Celadon')
+     assert.equal(await find('.zen-planter').first().evaluate(el=>getComputedStyle(el).backgroundPositionX),'-128px')
+   }
+   await checkGlaze()
+   await app.reload()
+   await ready(app)
+   assert.deepEqual(await position(pot),moved)
+   await press(pot)
+   await checkGlaze()
+   await press(tool('close'))
+   console.log('PASS',name,'pot drag without camera drift, saved terrace position and rendered glaze')
+
+   // Grow a coin naturally, then press the plant rather than the floating button.
+   await press(tool('music'))
+   await app.waitForSelector('.zen-position:has([data-zen=coin]) [data-pot="0"]')
+   const before=await funds()
+   await press(pot)
+   assert.equal(await funds(),before+2)
+   assert.equal(await tool('coin').count(),0)
+   await effect('.garden-spark[data-color=coin]')
+   await press(tool('close'))
+   await press(tool('music'))
+   console.log('PASS',name,'direct harvest, +2 HUD balance and coin particles')
+
+   // A second finger must hand the pending drag off to the camera.
+   const anchor=await point(pot),initial=await camera()
+   if(touch){
+     const finger={...anchor,id:1}
+     await send('touchStart',finger)
+     await send('touchStart',finger,{x:anchor.x+54,y:anchor.y,id:2})
+     await send('touchMove',finger,{x:anchor.x+98,y:anchor.y,id:2})
+     await send('touchEnd')
+   }else{
+     await app.mouse.move(anchor.x,anchor.y)
+     await app.mouse.wheel(0,-180)
+   }
+   await app.waitForFunction(old=>document.querySelector('.zen-bed').style.transform!==old,initial)
+   assert.deepEqual(await position(pot),moved)
+   assert.equal(await find('.drag-pot,[data-lifted]').count(),0)
+   await press(tool('fit'))
+   await app.waitForFunction(old=>document.querySelector('.zen-bed').style.transform===old,initial)
+
+   // Run the real scheduler with a controlled random stream and elapsed time.
+   // No application test hooks, direct event setters or weather clicks.
+   const drops=await tool('water').locator('small').innerText()
+   for(const [event,roll] of [['rain',.1],['mist',.5],['leaves',.9],['clear',.1]]){
+     await app.evaluate(r=>{window.savedRandom=Math.random;Math.random=()=>r},roll)
+     try{await app.clock.fastForward(240100)}
+     finally{await app.evaluate(()=>{Math.random=window.savedRandom;delete window.savedRandom})}
+     await app.waitForSelector('.conservatory[data-climate='+event+']')
+     assert.deepEqual(await climate(),[event,event])
+     if(event==='rain'){
+       assert(await tool('water').isDisabled())
+       assert.equal(await tool('water').locator('small').innerText(),'Rain-Watered')
+       assert.equal(await find('[data-pot]:not([data-watered])').count(),0)
+       assert(await find('[data-raining] .basin-ring').count()>0)
+       await press(tool('vane'))
+       assert.deepEqual(await climate(),['rain','rain'])
+     }else{
+       assert(await tool('water').isEnabled())
+       assert.equal(await tool('water').locator('small').innerText(),drops)
+     }
+     if(event==='mist')assert(await find('canvas.clay-terrain').evaluate(canvas=>{
+       const ctx=canvas.getContext('2d')
+       return getComputedStyle(canvas).filter==='none'&&ctx.imageSmoothingEnabled&&ctx.imageSmoothingQuality==='high'
+     }))
+   }
+   console.log('PASS',name,'camera zoom, automatic event timing, free rain hydration and clear mist rendering')
+ }finally{await app.close()}
+
+ const multi=await visit(capstones)
+ try{
+   await ready(multi)
+   const a=multi.locator('[data-pot="0"]'),b=multi.locator('[data-pot="1"]')
+   await b.waitFor()
+   const from=await position(a),to=await position(b)
+   assert.notEqual(from[0],to[0])
+   await press(multi.locator('[data-zen=move]'))
+   await press(a)
+   await multi.waitForSelector('[data-lifted]')
+   await press(b)
+   assert.match(await multi.locator('.zen-hint').innerText(),/Plants swapped/)
+   assert.equal((await position(a))[0],to[0])
+   assert.equal((await position(b))[0],from[0])
+   const swapped=[await position(a),await position(b)]
+   await multi.reload()
+   await ready(multi)
+   assert.deepEqual([await position(a),await position(b)],swapped)
+ }finally{await multi.close()}
+ assert.deepEqual(failures,[],name+' '+JSON.stringify(failures))
+ console.log('PASS',name,'tap-to-swap and reload, zero console, runtime or response errors')
+}
 async function solve(id){
  await page.evaluate(answer=>{
   const els=Array.from(document.querySelectorAll('#controls [data-i]'))
@@ -89,37 +289,7 @@ try{
  console.log('PASS placement, career routes, mastery and portfolio privacy')
  await openGarden()
  const firstPot='[data-pot="0"]'
- // Legacy saved drizzle and a new shower both water every pot for free.
- const openingWeather=async weather=>{
-   await click('button.profile')
-   await page.waitForSelector('dialog [data-g=settings]')
-   await panel('settings')
-   await page.selectOption('dialog [data-setting=weather]',weather)
-   await close()
-   await page.waitForFunction(w=>document.documentElement.dataset.weather===w,weather==='auto'?'clear':weather)
- }
- const checkRain=async()=>{
-   await gardenReady()
-   const water=first('[data-zen=water]')
-   assert(await water.isDisabled())
-   assert.equal(await water.locator('small').innerText(),'Rain-Watered')
-   assert.equal(await page.locator('[data-pot]:not([data-watered])').count(),0)
-   assert(await page.locator('[data-raining] .basin-ring').count()>0)
- }
- await openingWeather('drizzle')
- await checkRain()
- await openingWeather('auto')
- for(const event of ['rain','mist','leaves','clear']){
-   await click('[data-weather-pill]')
-   await page.waitForSelector('.conservatory[data-climate='+event+']')
-   if(event==='rain')await checkRain()
-   else assert(await first('[data-zen=water]').isEnabled())
-   if(event==='mist')assert(await first('canvas.clay-terrain').evaluate(canvas=>{
-     const ctx=canvas.getContext('2d')
-     return getComputedStyle(canvas).filter==='none'&&ctx.imageSmoothingEnabled&&ctx.imageSmoothingQuality==='high'
-   }))
- }
- await gardenReady()
+ assert.equal(await first('[data-weather-pill]').getAttribute('role'),'status')
  const mood=()=>first(firstPot).getAttribute('data-mood')
  const stage=()=>first(firstPot+' .botanical').getAttribute('data-stage')
  assert.equal(await mood(),'thirsty')
@@ -185,6 +355,9 @@ try{
  assert.equal(readFileSync(await pdf.path()).subarray(0,5).toString(),'%PDF-')
  await snap('certificate');await close()
  console.log('PASS 8 capstones with resumable stages and printable PDF')
+ const capstones=await page.context().storageState()
+ await verifySanctuary(1280,800,false,capstones)
+ await verifySanctuary(390,844,true,capstones)
  await tab('map');await panel('daily');await action('open',0)
  const correct=await page.evaluate(async()=>{
   const {prepare}=await import('./course.js'),d=prepare(await (await fetch('./data/roadmap.json')).json())
