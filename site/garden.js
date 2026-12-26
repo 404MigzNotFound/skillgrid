@@ -497,14 +497,15 @@ function windChimes(host){
      }
      if(now-last<.065)return
      last=now
-     const notes=kind==='beacon'?[783.99]:kind==='gust'?[659.25,987.77]:[523.25,587.33,659.25,783.99,880]
+     const beacon=kind==='beacon'||kind==='dim'
+     const notes=beacon?[kind==='dim'?587.33:783.99]:kind==='gust'?[659.25,987.77]:[523.25,587.33,659.25,783.99,880]
      for(const [i,hz] of notes.entries()){
        const start=now+i*.098
-       for(const [ratio,volume,duration] of [[1,.034,1.65],[2.71,.006,.43]]){
+       for(const [ratio,volume,duration] of [[1,.034,beacon?.34:1.65],[2.71,.006,beacon?.09:.43]]){
          const tone=context.createOscillator(),gain=context.createGain()
          tone.frequency.value=hz*ratio
          gain.gain.setValueAtTime(0,start)
-         gain.gain.linearRampToValueAtTime(kind==='beacon'?volume*.5:volume,start+.012)
+         gain.gain.linearRampToValueAtTime(beacon?volume*.5:volume,start+(beacon?.005:.012))
          gain.gain.exponentialRampToValueAtTime(.0001,start+duration)
          tone.connect(gain).connect(context.destination)
          tone.start(start)
@@ -613,8 +614,8 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
    plan.groundAt(px,py,ground)
    const dx=ground.x-px,dy=ground.y-py
    const distance=Math.hypot(dx*zoom/halfW,dy*zoom/halfH)
-   if(distance<=.72)return
-   const shift=zoom*(1-.72/distance)
+   if(distance<=.5)return
+   const shift=zoom*(1-.5/distance)
    x=clamp(x-dx*shift,minX,maxX)
    y=clamp(y-dy*shift,minY,maxY)
  }
@@ -639,6 +640,7 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
    const previous=unit
    unit=clamp(natural/minZoom,.4,1)
    bed.style.zoom=String(unit)
+   terrain.resolution(maxZoom*unit)
    fit=clamp(natural/unit,minZoom,1)*unit
    viewZoom=null
    if(initial)return reset()
@@ -784,6 +786,17 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
    point(e,wheelAt)
    draw()
  },{passive:false})
+ // Keep keyboard navigation in the same bounded coordinate system as taps.
+ listen(viewport,'focusin',e=>{
+   const target=e.target.closest('.landmark')
+   if(!target||!target.matches(':focus-visible')||!box)return
+   const cx=parseFloat(target.style.left)*zoom,cy=parseFloat(target.style.top)*zoom
+   if(Math.abs(cx+x-box.x)>box.width/2-22||Math.abs(cy+y-box.y)>box.height/2-22){
+     x=box.x-cx
+     y=box.y-cy
+     draw()
+   }
+ })
  listen(viewport,'keydown',e=>{
    const delta={ArrowLeft:[64,0],ArrowRight:[-64,0],ArrowUp:[0,64],ArrowDown:[0,-64]}[e.key]
    if(delta){x+=delta[0];y+=delta[1];draw()}
@@ -861,7 +874,7 @@ export function mountGarden(c,host,state){
        <p>Each achievement grows a different plant. First lessons, capstones and Project Phoenix also earn seeds.</p>
        <p>Drag to pan. Pinch or scroll to zoom. Use the center view button to see all your plants.</p>
        <p>Spin the orrery for a discovery bonus. Tap the solar vane or turbine for a quick spin and a chime.</p>
-       <p>Ring the chimes three times for a Harmonic Bloom. Tap a lantern or use the Lanterns button beside zoom to switch them all. Your choices stay on this device. Toss a coin at the fountain for a chance at a bonus. Enable sound in the top bar.</p>
+       <p>Ring the chimes three times for a Harmonic Bloom. Tap a copper lantern to switch its light. The Lanterns button beside zoom turns every light on or off. Your choices stay on this device. Toss a coin at the fountain for a chance at a bonus. Enable sound in the top bar.</p>
        <p>Tap a plant to collect its coins and clear mites. Unlock a glaze once to use it on any pot. Glazes and landmark bonuses stay on this device.</p>
        <p>Tap a pot to inspect it. Pick up a tool and tap a plant to use it. To put it back, tap its shelf spot, right-click or press Escape.</p>
        <p>Drag a pot with a finger or mouse, or pick up the gloves and tap a plant. Choose limestone or timber in the sanctuary or any of its four courtyards. A green ring marks open ground, coral marks a blocked spot. Tap another plant to swap, or the same one to cancel. Layouts stay on this device.</p>
@@ -1008,7 +1021,7 @@ export function mountGarden(c,host,state){
  function playLandmark(action,button){
    if(action==='lantern'){
      const lit=terrain.beacon(+button.dataset.lamp)
-     chimes.play('beacon')
+     chimes.play(lit?'beacon':'dim')
      notice('Beacon '+(+button.dataset.lamp+1)+(lit?' lit':' dimmed')+' · Circuit pulse')
    }else if(action==='orrery'){
      terrain.action('orrery')
@@ -1308,7 +1321,7 @@ export function mountGarden(c,host,state){
    if(b.classList.contains('landmark'))return playLandmark(action,b)
    if(action==='lanterns'){
      const lit=terrain.toggleAll()
-     chimes.play('beacon')
+     chimes.play(lit?'beacon':'dim')
      return notice(lit?'All lanterns lit.':'All lanterns off.')
    }
    if(action==='water'&&raining)return
