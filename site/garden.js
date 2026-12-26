@@ -637,7 +637,7 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
    // magnification. Keep the garden controls usable on narrow phones.
    const natural=Math.min(box.width/plan.width,box.height/plan.height)
    const previous=unit
-   unit=clamp(natural/minZoom,.4,1)
+   unit=clamp(natural/minZoom,.2,1)
    bed.style.zoom=String(unit)
    terrain.resolution(maxZoom*unit)
    fit=clamp(natural/unit,minZoom,1)*unit

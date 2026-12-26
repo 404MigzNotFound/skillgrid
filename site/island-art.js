@@ -477,7 +477,7 @@ const gardenLighting=portraitLighting+`
 .basin-surface svg{position:absolute;inset:0;width:100%;height:100%}
 .basin-waves{position:absolute;inset:-56px 0 0;background:var(--waves) 0 0/160px 56px;opacity:.48;
  animation:basin-flow 7.4s linear infinite;transition:opacity .65s}
-.conservatory:not([data-raining]) :is(.basin-impacts,.splash-wave){display:none}
+.conservatory:not([data-raining]) .basin-impacts{display:none}
 .basin-surface .basin-ring{opacity:0;transform-origin:0 0;translate:none;animation:none}
 [data-raining] .basin-waves{opacity:.24}
 [data-raining] .basin-impacts{animation:shower-in .45s ease-out}
@@ -536,6 +536,11 @@ const gardenLighting=portraitLighting+`
  background:radial-gradient(ellipse,transparent 54%,#ffe78d50 68%,transparent 72%)
 }
 .splash-wave{width:86px;height:38px;border-color:#edfffe;background:none}
+.conservatory:not([data-raining]) .splash-wave{
+ border:none;border-radius:0;transform-origin:50% 100%;translate:-50% -100%;
+ background:linear-gradient(#efffff,#86eff4);
+ clip-path:polygon(26% 100%,0 39%,35% 67%,40% 0,57% 59%,100% 23%,73% 100%)
+}
 .prop-fx.toss-coin{
  display:grid;place-items:center;width:31px;height:31px;translate:-50% -50%;
  border-radius:50%;background:radial-gradient(circle at 28% 19%,#fff7a6,#fabc2e 54%,#bc5a19);
@@ -1844,7 +1849,7 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
      animate(layer.querySelector('.toss-coin'),[{opacity:0,transform:'translate(-65px,15px)'},
        {opacity:1,transform:'translate(-33px,-70px) rotate(180deg)',offset:.38},
        {opacity:1,transform:`translate(${plan.splash[0]-plan.spout[0]}px,${plan.splash[1]-plan.spout[1]}px) rotate(360deg) scaleY(.4)`}],580)
-     if(host.hasAttribute('data-raining'))animate(layer.querySelector('.splash-wave'),[{opacity:1,scale:.15},{opacity:0,scale:1.25}],520,560)
+     animate(layer.querySelector('.splash-wave'),[{opacity:1,scale:.15},{opacity:0,scale:1.25}],520,560)
      scatter(plan.splash,'water',8,540)
    }
  }
