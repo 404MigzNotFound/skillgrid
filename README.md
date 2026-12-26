@@ -32,12 +32,13 @@
 <table>
   <tr>
     <td width="60%">
-      <a href="https://404migznotfound.github.io/skillgrid/#/garden"><img src="docs/media/botanical-garden.png" width="100%" alt="Day and night views of the stepped clay garden with the Watering Can lifted from the workbench and lanterns illuminating a newly watered crocus"></a>
+      <a href="https://404migznotfound.github.io/skillgrid/#/garden"><img src="docs/media/botanical-garden.png" width="100%" alt="The clay sanctuary in sunshine and a night shower. A brass orrery, chimes and turbine overlook the turquoise basins, where waves give way to raindrop rings."></a>
     </td>
     <td width="40%" valign="middle">
       <h3><a href="https://404migznotfound.github.io/skillgrid/#/garden">3D Clay Botanical Garden</a></h3>
-      <p>Each achievement unlocks a unique species of eye-free clay plant. Earn <em>Explorer</em> to grow an Atlas Compass Rose in the standalone, stepped isometric diorama at <code>#/garden</code>.</p>
-      <p>Choose a <strong>Watering Can</strong>, <strong>Fertilizer</strong>, <strong>Music Box</strong> or <strong>Bug Net</strong> from the flat 3D workbench. The tool follows your cursor to the plant. Rain waters the garden automatically.</p>
+      <p>Each achievement unlocks a unique sculpted plant in <code>#/garden</code>. Pick up the Watering Can, Fertilizer, Music Box or Bug Net from the 3D workbench. The tool follows your cursor.</p>
+      <p><strong>Sanctuary miniatures</strong> · Watch the brass orrery turn, tap the wind chimes and see the turbine spin faster in a breeze beside the solar weather vane. At night, copper lanterns light the timber steps and brass circuit inlays.</p>
+      <p><strong>Weather-reactive water</strong> · A tiered copper spout feeds turquoise basins. Light drifts across gentle waves and shimmers along the shore. Concentric ripples appear only when rain falls, watering every plant.</p>
     </td>
   </tr>
   <tr>
