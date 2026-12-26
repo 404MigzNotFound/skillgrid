@@ -28,7 +28,12 @@ const gardenReady=async()=>{
  assert.equal(new URL(page.url()).hash,'#/garden')
  assert.equal(await first('nav [aria-current=page]').getAttribute('data-page'),'garden')
  assert.equal(await page.locator('dialog[open]').count(),0)
- assert.equal(await first('.conservatory h1').innerText(),'Outdoor Garden')
+ assert.equal(await first('.conservatory h1').innerText(),'Botanical Garden')
+ const terrain=await page.waitForSelector('.zen-bed[data-ready] canvas.clay-terrain')
+ assert(await terrain.evaluate(canvas=>{
+   const {width,height}=canvas
+   return width>1&&height>1&&canvas.getContext('2d').getImageData(width>>1,height>>1,1,1).data[3]>0
+ }),'Garden terrain must be painted before deployment')
  assert.equal(await page.locator('.zen-tools [data-zen]').count(),4)
 }
 const openGarden=async()=>{await tab('garden');await gardenReady()}
@@ -84,6 +89,24 @@ try{
  console.log('PASS placement, career routes, mastery and portfolio privacy')
  await openGarden()
  const firstPot='[data-pot="0"]'
+ const setWeather=async weather=>{
+   await click('[data-weather-pill]')
+   await page.selectOption('dialog [data-setting=weather]',weather)
+   await close()
+   await page.waitForFunction(w=>document.documentElement.dataset.weather===w,weather)
+ }
+ // Timed weather can change during CI. Check free hydration first, then
+ // use clear skies for the manual watering and persistence checks.
+ for(const weather of ['rain','drizzle']){
+   await setWeather(weather)
+   await gardenReady()
+   const water=first('[data-zen=water]')
+   assert(await water.isDisabled())
+   assert.equal(await water.locator('small').innerText(),'Rain-Watered')
+   assert.equal(await page.locator('[data-pot]:not([data-watered])').count(),0)
+ }
+ await setWeather('clear')
+ await gardenReady()
  const mood=()=>first(firstPot).getAttribute('data-mood')
  const stage=()=>first(firstPot+' .botanical').getAttribute('data-stage')
  assert.equal(await mood(),'thirsty')
