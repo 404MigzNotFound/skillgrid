@@ -507,13 +507,15 @@ const gardenLighting=portraitLighting+`
 .orrery-inner .orrery-counter{animation-direction:normal;animation-duration:18s}
 .wind-rotor{animation-duration:5.4s}
 .wind-spin,.vane-arrow{transform-origin:0 0}
-.conservatory .zen-viewport :is(.zen-slot,.landmark,.zen-landing){touch-action:none}
+.conservatory .zen-viewport :is(.zen-slot,.landmark){touch-action:none}
 .conservatory[data-carry=move] .zen-bed .landmark{pointer-events:none}
 .chime-pipe{transform-origin:0 0;animation:brass-sway 3.7s ease-in-out infinite alternate}
-.fountain-current{animation:spout-flow 1.18s linear infinite}
+.fountain-current{animation:spout-flow .76s linear infinite}
+.jet-foam{transform-origin:0 0;animation:jet-ring 1.3s ease-out infinite}
+@keyframes jet-ring{from{transform:scale(.32);opacity:.95}to{transform:scale(1.24);opacity:0}}
 @keyframes sanctuary-spin{to{transform:rotate(360deg)}}
 @keyframes brass-sway{from{transform:rotate(-4deg)}to{transform:rotate(5deg)}}
-@keyframes spout-flow{to{stroke-dashoffset:-32}}
+@keyframes spout-flow{to{stroke-dashoffset:-46}}
 .conservatory .zen-bed .landmark{
  position:absolute;translate:-50% -50%;transform:none;border:0;background:none;box-shadow:none;padding:0;
  width:max(var(--w),var(--chime-hit,44px));height:max(var(--h),var(--chime-hit,44px));
@@ -539,7 +541,6 @@ const gardenLighting=portraitLighting+`
 .zen-position.drag-pot{z-index:4000!important;cursor:grabbing}
 .zen-position.drag-pot .zen-slot,.zen-position.drag-pot .zen-drop{pointer-events:none}
 .zen-position.drag-pot .botanical{translate:-50% 0!important}
-.conservatory .zen-bed .zen-landing.is-over:after{background:#ffbf48;color:#413527;scale:1.16}
 .prop-fx,.garden-spark{position:absolute;pointer-events:none;opacity:0;overflow:visible}
 .prop-fx{z-index:2}
 .prop-fx:is(.wind-streak,.signal){translate:-50% -50%}
@@ -593,37 +594,101 @@ export function botanicalStyles(){
 // A tile measures one unit along each of the two diagonal axes. The camera,
 // hit targets, lanterns and animated parts share this orthographic projection.
 const X=78,Y=48,Z=87
+const nozzle={u:-.302,v:.253,z:.77,length:.276}
 const project=([u,v,h])=>[(u-v)*X,(u+v)*Y-h*Z]
 const potHeight=[.39,.31,.52,.19]
 export const gardenPot=index=>[2,2,1,0,3,1,0,3][index%8]
-function potPosition(site,pot,size){
- const [x,y]=project([site.u,site.v,site.h+potHeight[pot]])
- return {x,y:y+32*size,size,pot,site}
+// Project onto the frontmost tile, including its vertical riser. Testing the
+// same height field as the mesh avoids pixel reads and rounding to tile centres.
+function surfaceAt(plan,x,y){
+ if(!Number.isFinite(x)||!Number.isFinite(y))return null
+ const side=(x-plan.cx)/(2*X),forward=(y-plan.cy)/(2*Y)
+ const a=forward+side,b=forward-side
+ if(Math.max(Math.abs(a),Math.abs(b))>Number.MAX_SAFE_INTEGER-8)return null
+ let depth=-Infinity,top
+ // The tallest central tile is 1.46 units high. Outer courses are lower.
+ for(let u=Math.round(a);u<=a+2;u++)for(let v=Math.round(b);v<=b+2;v++){
+   const near=Math.min(u+.5-a,v+.5-b)
+   if(near<=depth||near<Math.max(u-.5-a,v-.5-b))continue
+   const t=u>=0&&v>=0&&u<plan.n&&v<plan.n?plan.tiles[v*plan.n+u]:landscapeTile(u,v)
+   const h=u===plan.n&&v===plan.n-3?.09:t.h
+   const height=h*Z/(2*Y),hit=Math.min(near,height)
+   if(hit<=depth||hit<Math.max(u-.5-a,v-.5-b))continue
+   depth=hit
+   top=hit===height?t:null
+ }
+ if(!top||!['p','d'].includes(top.code))return null
+ if(top.v===plan.n-3&&(top.u===plan.n-1||top.u===plan.n))return null
+ for(const [,,[cx,cy],w,h] of plan.targets)
+   if(((x-cx)/(w*.52+10))**2+((y-cy)/(h*.54+7))**2<1)return null
+ if(beaconDistance(plan,x,y)<54**2)return null
+ return {x,y,h:top.h,u:a+depth,v:b+depth}
+}
+function spaced(plots,x,y,ignore){
+ return !plots.some((p,i)=>p&&i!==ignore&&((p.site.x-x)/91)**2+((p.site.y-y)/84)**2<1)
 }
 
-// The planter travels with its foliage. Match the light and camera anchor
-// to the new tile, including when two different pot heights swap.
+export function placementAt(plan,index,x,y){
+ if(!spaced(plan.plots,x,y,index))return null
+ return surfaceAt(plan,x,y)
+}
+
+function planted(site,pot,size){
+ return {x:site.x,y:site.y-potHeight[pot]*Z+32*size,site,pot,size}
+}
+
+// A deliberate tap on another pot exchanges two already occupied positions.
 export function movePlant(plan,index,to){
- const from=plan.plots[index]?.site
- if(!from||from===to||!plan.sites.includes(to))return []
- const other=to.plot
- function place(i,site){
-   site.plot=i
-   const {pot,size}=plan.plots[i]
-   const p=potPosition(site,pot,size)
-   p.x+=plan.cx
-   p.y+=plan.cy
-   plan.plots[i]=p
- }
- place(index,to)
- if(other==null){delete from.plot;return [index]}
- place(other,from)
+ const plots=plan.plots,from=plots[index]?.site
+ if(!from||!to||from===to)return []
+ const other=plots.findIndex(p=>p.site===to)
+ const target=other<0?placementAt(plan,index,to.x,to.y):to
+ if(!target)return []
+ plots[index]=planted(target,plots[index].pot,plots[index].size)
+ if(other<0)return [index]
+ plots[other]=planted(from,plots[other].pot,plots[other].size)
  return [index,other]
 }
-export function gardenPlan(count){
- const n=count<=4?6:Math.ceil(Math.sqrt(count*3.5+27+Math.max(0,count-32)*1.8))
+
+// Grow the collection outwards into the repeating landscape. The sanctuary
+// origin never shifts when another achievement is unlocked.
+function populate(plan,count,saved){
+ const plots=plan.plots
+ const put=(i,site)=>{plots[i]=planted(site,gardenPot(i),1.28)}
+ // Reserve restored positions first so a newly unlocked seed cannot take one.
+ for(let i=0;i<count;i++){
+   const item=saved[i]
+   if(!item)continue
+   const legacy=typeof item==='string'?plan.tiles.find(t=>t.key===item):null
+   const {x,y}=legacy||item
+   const site=placementAt(plan,i,x,y)
+   if(site)put(i,site)
+ }
+ function* terraces(){
+   for(const [u,v] of [[3,3],[1,3],[4,2],[1,1],[3,4]])yield plan.tiles[v*plan.n+u]
+   for(let r=0;;r++){
+     for(let u=-r;u<plan.n+r;u++)for(let v=-r;v<plan.n+r;v++){
+       if(!r)yield plan.tiles[v*plan.n+u]
+       else if(u===-r||v===-r||u===plan.n+r-1||v===plan.n+r-1)yield landscapeTile(u,v)
+     }
+   }
+ }
+ const locations=terraces()
+ for(let i=0;i<count;i++){
+   if(plots[i])continue
+   for(;;){
+     const {u,v,h,code}=locations.next().value
+     if(code!=='p'&&code!=='d')continue
+     const [x,y]=project([u,v,h])
+     const site=placementAt(plan,i,x+plan.cx,y+plan.cy)
+     if(site){put(i,site);break}
+   }
+ }
+}
+
+export function gardenPlan(count,saved=[]){
+ const n=6,mid=3
  const tiles=[],plots=[],lights=[],pools=[]
- const inset=n-6,mid=Math.floor(n/2)
  const layout=[
    'tsgftr',
    'cdgwjs',
@@ -633,11 +698,7 @@ export function gardenPlan(count){
    'wbbwag'
  ]
  for(let v=0;v<n;v++)for(let u=0;u<n;u++){
-   const i=u>=mid?u-inset:u,j=v>=mid?v-inset:v
-   let code=layout[j]?.[i]
-   if((u>=3&&u<3+inset)||(v>=3&&v<3+inset))
-     code=v===0||u===0?((u+v)%4?'r':'t'):v===n-1||u===n-1?((u+v)%5?'g':'w'):
-       (u+2*v)%7===0?'d':(u+v)%5===0?'s':(u+v)%3?'p':'g'
+   const code=layout[v][u]
    const kind=({c:'s',t:'g',f:'g',r:'s',l:'d',b:'g',a:'g',j:'g'})[code]||code
    let h=.44+Math.max(0,Math.floor((n-1-u-v)/3))*.23
    if(code==='t')h+=.31
@@ -656,54 +717,36 @@ export function gardenPlan(count){
  const stairs=cell(n-1,n-3)
  const beacons=[-.41,.41].map(side=>[stairs.u+.36,stairs.v+side,stairs.h])
  for(const [u,v,h] of beacons)lights.push([u,v,h+.32])
- const preferred=[[mid,mid],[0,n-2],[n-2,2],[mid,n-2],[1,1],[n-1,n-2],[n-1,1],[1,mid]]
- const sites=tiles.filter(t=>'psdg'.includes(t.code)&&!(t.u<=2&&t.v===0)&&!(t.u===n-1&&t.v===n-3))
- const candidates=sites.map(tile=>({tile,distance:Infinity}))
- // Spread large collections over successive terraces. Prefer empty sight
- // lines in screen space to prevent pots from obscuring shorter specimens.
- const order=preferred.map(([u,v])=>cell(u,v))
- const size=n===6?1.28:n<=8?1.15:1.02
- for(let k=0;k<count;k++){
-   const pot=gardenPot(k)
-   const position=t=>potPosition(t,pot,size)
-   let t=order[k]
-   if(n>6&&k)t=candidates.reduce((a,b)=>a.distance>=b.distance?a:b).tile
-   candidates.splice(candidates.findIndex(p=>p.tile===t),1)
-   t.plot=k
-   const point=position(t)
-   plots.push(point)
-   // Maintain each remaining site's nearest neighbour incrementally.
-   for(const p of candidates){
-     const {x,y}=position(p.tile)
-     p.distance=Math.min(p.distance,((point.x-x)/112)**2+((point.y-y)/156)**2)
-   }
- }
  const left=-n*X-12,right=n*X+12
- const top=Math.min(...tiles.map(t=>project([t.u,t.v,t.h])[1]-(t.code==='t'?204:92)),
-   ...plots.map(p=>p.y-143*p.size))-6
+ const top=Math.min(...tiles.map(t=>project([t.u,t.v,t.h])[1]-(t.code==='t'?204:92)))-6
  const bottom=(2*n-1)*Y+18
  const place=point=>{const [x,y]=project(point);return [x-left,y-top]}
- // Outer terraces retain their coordinates when the garden expands.
+ // Old layouts used tile keys relative to the two ends of each axis.
  const axis=k=>k>=n-3?k-n:k
- for(const site of sites){
+ for(const site of tiles){
    const {u,v,h}=site
    const [x,y]=place([u,v,h])
    Object.assign(site,{x,y,key:axis(u)+','+axis(v)})
  }
  const anchor=(u,v,dz,du=0,dv=0)=>place([u+du,v+dv,cell(u,v).h+dz])
  const orrery=anchor(0,0,1.39),rotor=anchor(n-2,0,1.46,.1,.1)
- const vane=anchor(2,0,.82),chime=anchor(0,2,1.04,.08,.08),spout=anchor(0,n-1,.77,.01,.11)
+ const vane=anchor(2,0,.82),chime=anchor(0,2,1.04,.08,.08)
+ const spout=anchor(0,n-1,nozzle.z,nozzle.u+nozzle.length,nozzle.v)
+ const splash=anchor(0,n-1,0,nozzle.u+nozzle.length+.124,nozzle.v)
  const circuits=tiles.filter(t=>!((t.u===0&&t.v===0)||(t.u===n-2&&t.v===0)||(t.u===2&&t.v===0)||(t.u===0&&t.v===2)||'ljcb'.includes(t.code))
    &&('artf'.includes(t.code)||t.kind==='g'&&(t.u+t.v)%3===0)).map(t=>anchor(t.u,t.v,.016))
- return {n,mid,tiles,sites,lights,beacons,orrery,rotor,vane,chime,spout,circuits,cx:-left,cy:-top,width:right-left,height:Math.ceil(bottom-top),
-   plots:plots.map(p=>({...p,x:p.x-left,y:p.y-top})),pools:pools.map(place),lamps:lights.map(place)}
+ const plan={n,mid,tiles,plots,lights,beacons,orrery,rotor,vane,chime,spout,splash,circuits,
+   cx:-left,cy:-top,width:right-left,height:Math.ceil(bottom-top),pools:pools.map(place),lamps:lights.map(place)}
+ plan.targets=mechanismTargets(plan)
+ populate(plan,count,saved)
+ return plan
 }
 
 // Animate the small moving parts independently of the cached height buffer.
 function movingPart(name,[x,y],w,h,art){
  return `<svg class="${name}" aria-hidden="true" viewBox="0 0 ${w} ${h}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" stroke-linecap="round" stroke-linejoin="round">${at(w/2,h/2,art)}</svg>`
 }
-function basinSurface(point,index){
+function basinSurface(point,index,splash){
  const bands=repeat(5,i=>at(0,(i-3)*36,
    path('M-62 1Q-46-4-29 0T3 0T35 0T67 0Q50 6 35 3T3 4T-29 2T-62 1','#bdffef')+
    line('M-50 15Q-37 11-23 15T6 16M18 19Q32 14 47 18','#f5fff8',1.6)))
@@ -715,8 +758,12 @@ function basinSurface(point,index){
      ${oval(0,0,15,9,'none','#d1fffa',1.55)+oval(0,0,8.4,5,'none','#f4ffff',1.1)}
    </g>`)).join('')
  const flow=`<g transform="matrix(1 .615 -1 .615 0 0)" opacity=".43"><g class="basin-drift" style="animation-delay:-${index*1.31}s">${bands}</g></g>`
+ // The foam inherits the water mask, including the balustrade in front.
+ const foam=splash?at(splash[0]-point[0],splash[1]-point[1],
+   oval(0,0,8,3.6,'#bbfff3a6')+oval(0,0,4,2.2,'#ecfffa')+
+   repeat(2,i=>`<g class="jet-foam" style="animation-delay:-${i*.65}s">${oval(0,0,11,5,'none','#dbfff9',1.5)}</g>`)):''
  return movingPart('basin-surface',point,X*2,Y*2,
-   layer('basin-waves',flow+layer('basin-light',caustics))+layer('basin-shore',shore)+layer('basin-impacts',impacts))
+   layer('basin-waves',flow+layer('basin-light',caustics))+layer('basin-shore',shore)+layer('basin-impacts',impacts)+foam)
 }
 function mechanisms(plan){
  const bead=(x,y,r,base,lit)=>dot(x,y+1,r+.8,'#754031')+dot(x,y,r,base)+dot(x-r*.22,y-r*.28,r*.63,lit)+dot(x-r*.44,y-r*.5,r*.19,ivory)
@@ -740,7 +787,10 @@ function mechanisms(plan){
      box(-3,15,4,h-6,'#ffe794',2)+box(-6,17,12,3,'#297672',1)+
      oval(0,h+11,6,3,'#ffcf65')+oval(0,h+11,4,1.6,'#81492a')+'</g>')
  })
- const flow='M0 1Q16 12 18 64'
+ const [sx,sy]=plan.spout,dx=plan.splash[0]-sx,dy=plan.splash[1]-sy
+ // Horizontal exit velocity follows the pipe's projected axis. Gravity
+ // supplies the remaining vertical displacement at the water line.
+ const flow=`M0 0Q${dx/2} ${dx*Y/(2*X)} ${dx} ${dy}`
  return movingPart('sanctuary-part astrolabe',plan.orrery,146,136,orbit(34,44,true)+orbit(-24,57,false))+
    movingPart('sanctuary-part turbine',plan.rotor,130,130,
      layer('wind-spin',layer('wind-rotor',radial(3,blade,23)))+bead(0,0,10,'#a85029','#ffc14c'))+
@@ -750,15 +800,16 @@ function mechanisms(plan){
        path('M-23 0L-45-11L-39 0L-45 11Z','#408c7d')+path('M-23 0L-45-11L-39 0Z','#87c8a4')+
        bead(0,0,5,'#a85029','#ffc14c')))+
    movingPart('sanctuary-part wind-chimes',plan.chime,115,112,pipes)+
-   movingPart('sanctuary-part fountain-jet',[plan.spout[0]+9,plan.spout[1]+34],58,84,
-     at(-9,-34,line(flow,'#358f9e',9)+line(flow,'#77dedf',6)+
-       `<path class="fountain-current" d="${flow}" stroke="#defff9" fill="none" stroke-dasharray="9 7" stroke-width="3"/>`+
-       line('M7 64L14 66L20 63L24 65L29 62','#d4fff6',3)))
+   movingPart('sanctuary-part fountain-jet',[sx+dx/2,sy+dy/2],48,104,
+     at(-dx/2,-dy/2,line(flow,'#288d9fd9',7.8)+line(flow,'#6bdded',5.7)+
+       at(-.9,0,line(flow,'#c8fff7a8',2.35))+
+       `<path class="fountain-current" d="${flow}" stroke="#f2fffe" fill="none" stroke-dasharray="8 15" stroke-width="2.2"/>`+
+       at(dx,dy,line('M-6 -2Q-3 1 0 0T6 -1','#d4fff6',2.7))))
 }
 
-function landmarkTargets(plan){
+function mechanismTargets(plan){
  const {orrery,rotor,vane,chime,spout,lamps}=plan
- const targets=[
+ return [
    ['orrery','Spin the brass orrery',[orrery[0],orrery[1]+26],135,168],
    ['vane','Spin the solar weather-vane',vane,105,105],
    ['turbine','Spin the wind turbine',[rotor[0],rotor[1]+30],112,171],
@@ -766,6 +817,9 @@ function landmarkTargets(plan){
    ['fountain','Toss a Skill Coin into the fountain',[spout[0]-16,spout[1]+19],86,106],
    ...lamps.map((p,i)=>['lantern','Toggle copper lantern '+(i+1),p,62,78,'data-lamp="'+i+'"'])
  ]
+}
+
+function landmarkTargets({targets}){
  // Split expanded touch targets at the midpoint of adjacent mechanisms.
  // Bed coordinates stay valid through zoom, without measuring each frame.
  return targets.map(([id,name,at,w,h,extra=''])=>{
@@ -797,11 +851,11 @@ function landmarkArt(plan){
    [vane,rotor].map(pt=>movingPart('prop-fx wind-streak',pt,220,108,gust)).join('')+
    plan.circuits.map(pt=>movingPart('prop-fx signal',pt,140,90,line(trace,'#fff098',6))).join('')+
    pin('bloom-wave',chime)+pin('toss-coin',spout,'✦')+
-   pin('splash-wave',[spout[0]+10,spout[1]+62])
+   pin('splash-wave',plan.splash)
 }
 
 // One soft sprite for all the beacons, including the warm spill on the ground.
-let lightTexture
+let lightTexture,lightStamp
 function lampTexture(){
  if(lightTexture)return lightTexture
  const sprite=document.createElement('canvas')
@@ -816,6 +870,7 @@ function lampTexture(){
  }
  pool(128,146,127,75,[[0,'#ffbd51dc'],[.46,'#ff9f366e'],[1,'#f9831800']])
  pool(128,112,66,66,[[0,'#fffedb'],[.17,'#ffdc73ed'],[.46,'#ffb82c68'],[1,'#ff981600']])
+ lightStamp=sprite
  lightTexture='url("'+sprite.toDataURL()+'")'
  return lightTexture
 }
@@ -826,7 +881,7 @@ export function outdoorGarden(plan){
  return `<div class="garden-ground" style="width:${width}px;height:${height}px" aria-hidden="true">
    <div class="garden-expanse"></div>
    <canvas class="clay-terrain"></canvas>
-   ${pools.map(basinSurface).join('')}
+   ${pools.map((p,i)=>basinSurface(p,i,Math.abs(p[0]-plan.splash[0])<X/2&&Math.abs(p[1]-plan.splash[1])<Y?plan.splash:null)).join('')}
    ${mechanisms(plan)}
    ${lamps.map(([x,y],i)=>pin('lantern-glow',x,y,`animation-delay:-${i*.34}s`)).join('')}
    ${landmarkArt(plan)}
@@ -854,6 +909,25 @@ const courses=[
  'ppsppgrgwp'
 ]
 const wrap=k=>(k%period+period)%period
+// Place small copper beacons along the bridge entrances and patio corners.
+const beacons=new Set([12,26,30,44,69,84,93])
+const beaconHeight=.35
+function beaconAt(plan,u,v){
+ if(!plan.repeat&&(u>=0&&v>=0&&u<plan.n&&v<plan.n||u===plan.n&&v===plan.n-3))return false
+ return beacons.has(wrap(v)*period+wrap(u))
+}
+function beaconDistance(plan,x,y){
+ // Sample only the nearby courses, even after travelling many repeats.
+ const side=(x-plan.cx)/(2*X),forward=(y-plan.cy)/(2*Y)
+ const a=Math.round(forward+side),b=Math.round(forward-side)
+ let distance=Infinity
+ for(let u=a-2;u<=a+3;u++)for(let v=b-2;v<=b+3;v++){
+   if(!beaconAt(plan,u,v))continue
+   const [px,py]=project([u,v,landscapeTile(u,v).h+beaconHeight])
+   distance=Math.min(distance,(x-plan.cx-px)**2+(y-plan.cy-py)**2)
+ }
+ return distance
+}
 function landscapeTile(u,v){
  const i=wrap(u),j=wrap(v),code=courses[j][i]
  const h=code==='w'?.18:code==='d'?.41:
@@ -871,7 +945,7 @@ function landscapeChunk(){
 
 // Model the static clay once per exposure, independently of camera movement.
 // All surfaces use actual height, including the inside of each basin.
-function sculpture(plan){
+function sculpture(plan,glows){
  const mesh=[]
  let state=19937
  const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
@@ -1012,15 +1086,16 @@ function sculpture(plan){
    }
  }
  function fountain(x,y,z){
-   const u=x-.286,v=y+.11
+   const u=x+nozzle.u,v=y+nozzle.v
    plinth(u,v,z,.212)
    turn(u,v,z,16,[[.27,.133],[.345,.14,copper],[.41,.213,brass],[.46,.229,gilt],
      [.49,.196,patina],[.57,.12,teal],[.634,.186,copper],[.69,.198,gilt],
      [.701,.124,bronze],[.826,.131,copper],[.9,.157,patina],[.96,.056,teal]])
    ball(u,v,z+.993,.069,.069,.075,gilt)
-   shoot(u,v,z+.77,.286,0,0,.075,.066,copper,14)
-   shoot(u+.22,v,z+.77,.08,0,0,.093,.091,gilt,14)
-   shoot(u+.3,v,z+.77,.005,0,0,.059,.059,teal,12)
+   const end=u+nozzle.length,height=z+nozzle.z
+   shoot(u,v,height,nozzle.length-.019,0,0,.075,.066,copper,14)
+   shoot(end-.085,v,height,.08,0,0,.093,.091,gilt,14)
+   shoot(end-.005,v,height,.005,0,0,.059,.059,teal,12)
  }
  function rail(x,y,z){
    brick(x,y,z,.999,.232,.102,rock)
@@ -1112,7 +1187,11 @@ function sculpture(plan){
      brick(x,y,z-.063,.995,.995,.063,rock,.012,pick([0xe4d2ba,0xe8d7c0,0xe7d4be,0xe3cdb6]))
    }
    if(outer){
-     if(code==='r')inlay(x,y,z)
+     if(beaconAt(plan,x,y)){
+       lamp(x,y,z,true)
+       const [a,b]=project([x,y,z+beaconHeight])
+       glows.push([plan.cx+a,plan.cy+b])
+     }else if(code==='r')inlay(x,y,z)
    }else if(x===0&&y===0)orrery(x,y,z)
    else if(x===plan.n-2&&y===0)turbine(x,y,z)
    else if(x===2&&y===0)solarVane(x,y,z)
@@ -1191,10 +1270,14 @@ function patina(kind,u,v,z){
 }
 
 // Soft shafts from upper left to lower right, sampled by the foliage too.
+// One vertical repeat shifts the shafts by exactly half a horizontal
+// texture. The sanctuary apron and every copy share phase at both seams.
+const sunSlope=spanX/(2*spanY)
 function shaft(x,y){
- const d=x-.74*y
+ const d=x-sunSlope*(y-4*Y)
  const beam=(center,width)=>{
-   const t=Math.max(0,1-Math.abs(d-center)/width)
+   const delta=d-center
+   const t=Math.max(0,1-Math.abs(delta-Math.round(delta/(spanX/2))*(spanX/2))/width)
    return t*t*(3-2*t)
  }
  return Math.min(1,beam(-306,98)*.73+beam(-245,21)*.32+beam(-68,150)*.81+
@@ -1202,8 +1285,8 @@ function shaft(x,y){
 }
 export function plantLight(plan,p){
  const x=p.x-plan.cx,y=p.y-p.size*65-plan.cy
- const light=shaft(x,y-(plan.n-2)*Y)
- let glow=0
+ const light=shaft(x,y)
+ let glow=1/(1+beaconDistance(plan,p.x,y+plan.cy)/13000)
  for(const [a,b] of plan.lamps){
    const dx=a-p.x,dy=b-y-plan.cy
    const power=1/(1+(dx*dx+dy*dy)/13000)
@@ -1224,13 +1307,13 @@ function clayImage(plan,night,scale,region,low){
  const spanTiles=plan.repeat?period*3+6:n+2*pad
  const res=Math.min(130,Math.round((low?880:1440)/spanTiles)),span=res*spanTiles
  const sun=night?null:new Float32Array(span*span).fill(-1)
- const mesh=sculpture(plan),faces=new Float32Array(mesh.length*7)
+ const glows=[],mesh=sculpture(plan,glows),faces=new Float32Array(mesh.length*7)
  preparePigment()
  const types=new Array(mesh.length)
  const sunX=.86,sunY=-.25
- const beamOffset=Math.ceil(height*.74)
- const beams=night||plan.repeat?null:Float32Array.from({length:Math.ceil(width)+beamOffset+2},
-   (_,i)=>shaft(i-beamOffset-cx,-cy-(n-2)*Y))
+ const beamOffset=Math.ceil(height*sunSlope)
+ const beams=night||plan.vessels?null:Float32Array.from({length:Math.ceil(width)+beamOffset+2},
+   (_,i)=>shaft(i-beamOffset-cx,-cy))
  for(let id=0;id<mesh.length;id++){
    const [[x,y,z],[u,v,r],[a,b,c],color]=mesh[id]
    const A=(v-y)*(c-z)-(r-z)*(b-y),B=(r-z)*(a-x)-(u-x)*(c-z),C=(u-x)*(b-y)-(v-y)*(a-x)
@@ -1300,7 +1383,7 @@ function clayImage(plan,night,scale,region,low){
        if(sun[offset+(a*span+b)*spread]>bias)shadow++
      }
      const direct=faces[k+6]*(1-shadow*.103)
-     const beam=plan.repeat?.15:beams[Math.round(i/scale-.74*(j/scale)+beamOffset)]
+     const beam=plan.vessels?.15:beams[Math.round((i-sunSlope*j)/scale+beamOffset)]
      lit=Math.min(1,direct*(.93+.22*beam))
      const cool=(1-lit)*ambient
      const key=(ceramic?.29:.545)*lit*ambient
@@ -1344,7 +1427,7 @@ function clayImage(plan,night,scale,region,low){
    }
    return alpha
  })
- return {pixels,w,h,masks}
+ return {pixels,w,h,masks,glows}
 }
 
 // The worker owns the depth buffers. Only the finished surfaces cross threads.
@@ -1543,9 +1626,9 @@ export function renderGarden(bed,plan,quality,enter){
    }else if(kind==='fountain'){
      animate(layer.querySelector('.toss-coin'),[{opacity:0,transform:'translate(-65px,15px)'},
        {opacity:1,transform:'translate(-33px,-70px) rotate(180deg)',offset:.38},
-       {opacity:1,transform:'translate(10px,60px) rotate(360deg) scaleY(.4)'}],580)
+       {opacity:1,transform:`translate(${plan.splash[0]-plan.spout[0]}px,${plan.splash[1]-plan.spout[1]}px) rotate(360deg) scaleY(.4)`}],580)
      animate(layer.querySelector('.splash-wave'),[{opacity:1,scale:.15},{opacity:0,scale:1.25}],520,560)
-     scatter([plan.spout[0]+10,plan.spout[1]+60],'water',8,540)
+     scatter(plan.splash,'water',8,540)
    }
  }
  const windRates={clear:.73,mist:.42,leaves:2.35,rain:1.86,drizzle:1.36,snow:1.12,flies:.59,calm:.35,off:.35}
@@ -1607,6 +1690,17 @@ export function renderGarden(bed,plan,quality,enter){
    if(disposed)return
    const job=active,canvas=surface(data)
    const {w,h,masks}=data
+   // Stamp static pools only once per cached exposure. The repeated sheet
+   // includes the neighbours' spill, so no outer light nodes need updating.
+   const ctx=canvas.getContext('2d')
+   const rect=job.outer?{x:0,y:0,width:spanX,height:spanY}:region
+   ctx.save()
+   ctx.scale(w/rect.width,h/rect.height)
+   ctx.translate(-rect.x,-rect.y)
+   ctx.globalCompositeOperation='source-atop'
+   ctx.globalAlpha=job.night?.86:.16
+   for(const [x,y] of data.glows)ctx.drawImage(lightStamp,x-128,y-112)
+   ctx.restore()
    if(data.sheet){
      bed.style.setProperty('--pot-sheet','url("'+surface(data.sheet).toDataURL()+'")')
      hasSheet=true
@@ -1672,12 +1766,19 @@ export function renderGarden(bed,plan,quality,enter){
  // reads during a gesture. Offscreen subtrees keep their state and stop paint.
  const moving=Array.from(layer.querySelectorAll('.basin-surface,.sanctuary-part,.garden-firefly,.lantern-glow,.signal,.wind-streak,.toss-coin,.splash-wave'),el=>
    ({el,x:parseFloat(el.style.left),y:parseFloat(el.style.top),pad:el.matches('.garden-firefly')?48:el.matches('.lantern-glow')?128:84}))
- const pots=Array.from(bed.querySelectorAll('.zen-position'),(el,i)=>({el,i,pad:125}))
+ const pots=Array.from(bed.querySelectorAll('.zen-position'),(el,i)=>({el,i,pad:125,hidden:true}))
+ // Depth is relative to other pots, never an unbounded world coordinate.
+ function orderPots(){
+   const ordered=pots.slice().sort((a,b)=>plan.plots[a.i].site.y-plan.plots[b.i].site.y)
+   ordered.forEach(({el},i)=>el.style.setProperty('--depth',String(i+10)))
+ }
+ orderPots()
  function cull(){
    const {left,right,top,bottom}=view
    function show(item,x,y){
      const p=item.pad
-     const hidden=x<left-p||x>right+p||y<top-p||y>bottom+p
+     const outside=x<left-p||x>right+p||y<top-p||y>bottom+p
+     const hidden=outside&&(item.i==null||!item.el.classList.contains('drag-pot'))
      if(item.hidden===hidden)return
      if(item.hidden&&item.i!=null)enter(item.i,item.el.querySelector('[data-pot]'))
      item.hidden=hidden
@@ -1709,7 +1810,7 @@ export function renderGarden(bed,plan,quality,enter){
  return {
    get paced(){return paced},
    throttle,
-   replant(){if(view)cull()},
+   replant(){orderPots();if(view)cull()},
    action,beacon,scatter,
    light(dark){
      night=dark
@@ -1919,21 +2020,6 @@ const toolMotion=`
 .conservatory[data-carry=move] .zen-drop{visibility:hidden}
 .conservatory .zen-slot:is([data-lifted],.is-over){filter:drop-shadow(0 2px 4px #ffdf77)}
 .conservatory .zen-slot[data-lifted] .botanical{translate:-50% -7%}
-.conservatory .zen-bed .zen-landing{
- position:absolute;translate:-50% -50%;z-index:3000;pointer-events:auto;touch-action:manipulation;
- display:grid;place-items:center;width:142px;height:90px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
- min-width:0;min-height:0;padding:0;background:none;border:0;box-shadow:none;color:#fff6ce
-}
-.zen-landing:before,.zen-landing:after{content:"";position:absolute;pointer-events:none}
-.zen-landing:before{
- width:104px;height:64px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
- background:#f9ffccba
-}
-.zen-landing:after{
- content:"+";display:grid;place-items:center;width:40px;height:40px;font:bold 36px/1 system-ui;
- background:#126457;border:3px solid #fff6ce;border-radius:50%;box-shadow:0 5px 0 #103e36
-}
-.zen-landing:is(:hover,:focus-visible):after{background:#ffbf48;color:#413527;scale:1.16}
 .zen-tools .care-icon{overflow:visible;pointer-events:none}
 .gram-disc,.gram-horn,.gram-note{transform-box:fill-box;transform-origin:center}
 .gram-horn{transform-origin:right bottom}
