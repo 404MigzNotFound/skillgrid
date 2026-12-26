@@ -10,7 +10,8 @@ const key='skillgrid.lighting'
 const root=document.documentElement
 const themeColor=document.querySelector('meta[name=theme-color]')
 let mode='auto',preference,override,scheduled='clear',due=Infinity,weatherTimer
-const inGarden=()=>location.hash==='#/garden'
+const inGarden=()=>document.querySelector('#app')?.dataset.view==='garden'
+let watchingView=false,showingGarden=false
 try{const saved=localStorage.getItem(key);if(themes.includes(saved))mode=saved}catch{}
 
 export const sky={night:false,weather:'clear',sunset:0}
@@ -38,6 +39,7 @@ function update(){
  const date=new Date(),hour=date.getHours()
  const night=mode==='moon'||mode==='auto'&&(hour<6||hour>=18)
  const garden=inGarden()
+ showingGarden=garden
  const weather=garden?scheduled:override||scheduled
  sky.weather=weather
  const sunset=new Date(date).setHours(18,0,0,0)
@@ -85,6 +87,14 @@ function update(){
 }
 
 export function wireClimate(setting){
+ // The router also uses pushState, which does not emit a hashchange.
+ // Follow the mounted view even when navigation reuses the existing HUD.
+ const app=document.querySelector('#app')
+ if(app&&!watchingView){
+  watchingView=true
+  new MutationObserver(()=>{if(inGarden()!==showingGarden)update()})
+   .observe(app,{attributes:true,attributeFilter:['data-view']})
+ }
  const value=Object.hasOwn(labels,setting)&&!themes.includes(setting)?setting:'auto'
  if(preference!==value){
   preference=value
@@ -125,5 +135,4 @@ function clock(){
 }
 document.addEventListener('visibilitychange',clock)
 window.addEventListener('pageshow',clock)
-window.addEventListener('hashchange',()=>{if(preference)update()})
 clock()
