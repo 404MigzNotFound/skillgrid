@@ -8,7 +8,7 @@ import {missionList,play,bosses,career,paths} from './missions.js'
 import {portfolio} from './portfolio.js'
 import {sandbox} from './free.js'
 import {graphics,setGraphics,careIcon,gardenCamera,gardenWeather} from './world.js'
-import {gardenSeeds} from './vault.js'
+import {gardenSeeds,takeVaultSeed} from './vault.js'
 import {campus,raiseBuilding} from './scenery.js'
 import {particles,reduced,soundEnabled,windMusicBox,
   gardenSound,gardenEarnings,wateringCan,canSize,bugXP} from './game.js'
@@ -410,6 +410,8 @@ export function mountGarden(c,host,state){
  const {j}=c,scope=j.scope
  const phases=phoenixProgress(j).phases.filter(p=>p.complete).map(p=>({...p,kind:cases[p.ids[0]].track}))
  const seeds=gardenSeeds(c,tracks,phases)
+ const fromVault=takeVaultSeed()
+ if(fromVault)state.seed=fromVault
  state.selected=seeds.find(s=>s.id===state.seed)||seeds[0]
  const tools=Object.keys(toolNames)
  const room=gardenPlan(seeds.length)
@@ -747,7 +749,10 @@ export function mountGarden(c,host,state){
    notice(message())
  })
  showBed()
- inspect(state.inspect)
+ if(fromVault===state.selected.id){
+   camera.focus(selected())
+   inspect('plant')
+ }else inspect(state.inspect)
  notice(message())
  sound()
  const timer=setInterval(()=>{
