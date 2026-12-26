@@ -528,13 +528,21 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
  let first,second
  let travelling=false
  let area,box,fit,x=0,y=0,zoom=0,raf=0,last=-Infinity,suppress=false,slow=0
- let wheelDelta=0,viewX,viewY,viewZoom
+ let wheelDelta=0,viewX,viewY,viewZoom,nextFrame=0
  const clamp=(n,min,max)=>Math.min(max,Math.max(min,n))
  const edge=(p,length)=>clamp(38-p,0,38)-clamp(p-length+38,0,38)
  function render(time){
    if(document.hidden||!viewport.isConnected){raf=0;return}
    const elapsed=time-last
-   if(terrain.paced&&elapsed<1000/30-.2){raf=requestAnimationFrame(render);return}
+   // Keep a 30 Hz deadline rather than losing a whole frame on displays
+   // reporting two 16 ms ticks. Discrete zoom/fit commands need one paint.
+   const interval=1000/30
+   if(terrain.paced&&time>=last&&time+2<nextFrame){
+     raf=requestAnimationFrame(render)
+     return
+   }
+   nextFrame=terrain.paced&&time>=last&&Math.abs(time-nextFrame)<interval/2
+     ?nextFrame+interval:time+interval
    if(auto&&!terrain.paced){
      // Ignore idle time. Only a sustained run of late frames during input
      // can reduce the budget, never a single slow tap or a theme switch.
@@ -587,6 +595,7 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
    if(!raf&&!document.hidden&&!controller.signal.aborted)raf=requestAnimationFrame(render)
  }
  function reset(){
+   nextFrame=0
    wheelDelta=0
    let left=0,top=0,right=plan.width,bottom=plan.height
    for(const p of plan.plots){
@@ -622,7 +631,12 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
    zoom=next
    draw()
  }
+ function zoomBy(factor){
+   nextFrame=0
+   scaleAt(factor,box)
+ }
  function focus(i){
+   nextFrame=0
    const p=plan.plots[i]
    if(!p)return
    zoom=Math.max(zoom,Math.min(1.15,box.y/210))
@@ -723,7 +737,7 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
  }
  listen(window,'blur',release)
  listen(document,'visibilitychange',()=>{
-   if(!document.hidden){last=-Infinity;draw();return}
+   if(!document.hidden){last=-Infinity;nextFrame=0;draw();return}
    cancelAnimationFrame(raf)
    raf=0
    release()
@@ -744,8 +758,8 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
  listen(viewport,'keydown',e=>{
    const delta={ArrowLeft:[64,0],ArrowRight:[-64,0],ArrowUp:[0,64],ArrowDown:[0,-64]}[e.key]
    if(delta){x+=delta[0];y+=delta[1];draw()}
-   else if(e.key==='+'||e.key==='=')scaleAt(1.35,box)
-   else if(e.key==='-')scaleAt(1/1.35,box)
+   else if(e.key==='+'||e.key==='=')zoomBy(1.35)
+   else if(e.key==='-')zoomBy(1/1.35)
    else if(e.key==='Home')reset()
    else return
    e.preventDefault()
@@ -755,7 +769,7 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
  observer.observe(frame)
  listen(window,'resize',measure)
  measure()
- return {draw,reset,focus,world,zoomBy:factor=>scaleAt(factor,box),
+ return {draw,reset,focus,world,zoomBy,
    dispose(){controller.abort();observer.disconnect();cancelAnimationFrame(raf)}}
 }
 

@@ -1620,7 +1620,7 @@ export function renderGarden(bed,plan,quality,enter,dprCap=2){
  const low=quality==='low'||!!navigator.connection?.saveData,balanced=quality==='balanced'
  const density=Math.min(devicePixelRatio||1,dprCap,low?1:balanced?1.5:2)
  const outerScale=low?.5:balanced?.625:.75
- const pixelBudget=low?1150000:balanced?2550000:5200000
+ const pixelBudget=low?1350000:balanced?2550000:5200000
  const region={x:-156,y:-96,width:plan.width+312,height:plan.height+192}
  let scale=Math.min(density,Math.sqrt(pixelBudget/(region.width*region.height)))
  const expanse=layer.querySelector('.garden-expanse')
