@@ -333,7 +333,7 @@ function clayFinish(art,prefix){
    return 'fill="url(#'+colors.get(color)+')"'
  })
  const defs=Array.from(colors,([color,id])=>
-   `<radialGradient id="${id}" cx="36%" cy="24%" fx="26%" fy="18%" r="83%" style="color:${color}">
+   `<radialGradient id="${id}" cx="36%" cy="24%" fx="26%" fy="18%" r="83%" color="${color}" style="color:color-mix(in srgb,${color},#929775 var(--dry-tone,0%))">
      <stop class="bud-glint" stop-color="currentColor"/>
      <stop class="bud-light" offset=".29" stop-color="currentColor"/>
      <stop offset=".49" stop-color="currentColor"/>
@@ -868,9 +868,12 @@ export function plantLight(plan,p){
  return `--sun-kiss:${Math.round(28+light*32)}%;--lamp-kiss:${Math.round(7+glow*83)}%`
 }
 
-function clayImage(plan,night,wet,scale){
- const {width,height,n,lights,cx,cy}=plan
+function clayImage(plan,night,wet,scale,region){
+ const {n,lights}=plan
+ const {x=0,y=0,width,height}=region||plan
+ const cx=plan.cx-x,cy=plan.cy-y
  const w=Math.ceil(width*scale),h=Math.ceil(height*scale)
+ const stride=Math.ceil(plan.width*scale),origin=Math.round(y*scale)*stride+Math.round(x*scale)
  const pixels=new Uint8ClampedArray(w*h*4)
  const depth=new Float32Array(w*h).fill(-1),ids=new Uint32Array(w*h)
  const res=Math.min(150,Math.round(1440/(n+4))),span=res*(n+4)
@@ -992,7 +995,7 @@ function clayImage(plan,night,wet,scale){
    if(kind==='flame'){
      red=255;green=night?234:215;blue=night?154:108
    }
-   const p=index*4,grain=((Math.imul(index,0x9e3779b1)>>>28)-7.5)*.19
+   const p=index*4,grain=((Math.imul(origin+j*stride+i,0x9e3779b1)>>>28)-7.5)*.19
    pixels[p]=red+grain;pixels[p+1]=green+grain;pixels[p+2]=blue+grain;pixels[p+3]=255
  }
  return {pixels,w,h}
@@ -1014,35 +1017,50 @@ export function renderGarden(bed,plan){
  })
  const tile=`<svg xmlns="http://www.w3.org/2000/svg" width="375" height="360" stroke="#c5e4df" stroke-linecap="round">${streaks}</svg>`
  sheet.style.setProperty('--rain-sheet','url("data:image/svg+xml,'+encodeURIComponent(tile)+'")')
- let worker,disposed=false,busy=false,latest,active,shown,zoom=1,timer
+ let worker,disposed=false,active,timer,overview,detail,view,zoom=1,density=1.5
  let night=false,wet=false
- function start(){
-   if(disposed||busy||!latest)return
-   active=latest
-   latest=null
-   if(active.key===shown)return
-   busy=true
-   if(worker)worker.postMessage(active.args)
-   else timer=setTimeout(()=>finish(clayImage(...active.args)),0)
+ const sameLight=job=>job&&job.night===night&&job.wet===wet
+ function start(scale,region){
+   active={scale,region,night,wet}
+   const args=[plan,night,wet,scale,region]
+   if(worker)worker.postMessage(args)
+   else timer=setTimeout(()=>finish(clayImage(...args)),0)
  }
  function finish({pixels,w,h}){
-   busy=false
    if(disposed)return
-   if(latest&&shown)return start()
-   const old=layer.querySelector('canvas')
+   const job=active
+   active=null
+   if(!sameLight(job))return refresh()
    const next=document.createElement('canvas')
    next.className='clay-terrain'
    next.width=w;next.height=h
-   next.getContext('2d').putImageData(new ImageData(pixels,w,h),0,0)
-   old.before(next)
-   if(shown&&old.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-     old.getAnimations().forEach(a=>a.finish())
-     const fade=old.animate([{opacity:1},{opacity:0}],{duration:480,fill:'forwards'})
-     fade.onfinish=fade.oncancel=()=>old.remove()
-   }else old.remove()
-   bed.setAttribute('data-ready','')
-   shown=active.key
-   start()
+   const ctx=next.getContext('2d')
+   ctx.imageSmoothingEnabled=true
+   ctx.imageSmoothingQuality='high'
+   ctx.putImageData(new ImageData(pixels,w,h),0,0)
+   job.canvas=next
+   if(job.region){
+     const {x,y,width,height}=job.region
+     // The extra border supplies the shader's 18-unit occlusion samples.
+     Object.assign(next.style,{left:x+'px',top:y+'px',width:width+'px',height:height+'px',
+       clipPath:`inset(${y?20:0}px ${x+width<plan.width?20:0}px ${y+height<plan.height?20:0}px ${x?20:0}px)`})
+     detail?.canvas.remove()
+     overview.canvas.className='clay-overview'
+     overview.canvas.after(next)
+     detail=job
+   }else{
+     detail?.canvas.remove()
+     detail=null
+     const old=overview?.canvas||layer.querySelector('canvas')
+     old.before(next)
+     if(overview&&!sameLight(overview)&&old.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+       const fade=old.animate([{opacity:1},{opacity:0}],{duration:480,fill:'forwards'})
+       fade.onfinish=fade.oncancel=()=>old.remove()
+     }else old.remove()
+     overview=job
+     bed.setAttribute('data-ready','')
+   }
+   refresh()
  }
  try{
    worker=new Worker(new URL('./island-art.js',import.meta.url),{type:'module',name:'skillgrid-garden'})
@@ -1051,21 +1069,40 @@ export function renderGarden(bed,plan){
      e.preventDefault()
      worker.terminate()
      worker=null
-     if(busy){busy=false;latest=latest||active;start()}
+     if(active){active=null;refresh()}
    }
  }catch{}
  function refresh(){
-   const mobile=matchMedia('(max-width: 760px)').matches
-   const limit=Math.sqrt((mobile?2300000:3800000)/(plan.width*plan.height))
-   const scale=Math.min(limit,Math.max(1.5,Math.ceil(zoom*devicePixelRatio*1.55*2)/2))
-   const key=[night,wet,scale].join('/')
-   if(key===active?.key){latest=null;return}
-   latest={args:[plan,night,wet,scale],key}
-   start()
+   if(active||disposed)return
+   const scale=Math.max(density,Math.ceil(zoom*density*4)/4)
+   const {width,height}=plan
+   // Retain the whole garden for immediate pans. At close zoom, supersample
+   // just the visible beds instead of allocating a 70-megapixel depth buffer.
+   const cropped=view&&scale>density&&width*height*scale*scale>6000000
+   const base=cropped?density:scale
+   if(!sameLight(overview)||overview.scale!==base)return start(base)
+   if(!cropped){
+     overview.canvas.className='clay-terrain'
+     detail?.canvas.remove()
+     detail=null
+     return
+   }
+   const x=Math.max(0,Math.floor((view.left-24)/64)*64)
+   const y=Math.max(0,Math.floor((view.top-24)/64)*64)
+   const w=Math.min(width,Math.ceil((view.right+24)/64)*64)-x
+   const h=Math.min(height,Math.ceil((view.bottom+24)/64)*64)-y
+   const r=detail?.region
+   if(w>0&&h>0&&(!r||detail.scale!==scale||x!==r.x||y!==r.y||w!==r.width||h!==r.height))
+     start(scale,{x,y,width:w,height:h})
  }
  return {
    light(dark,rain){night=dark;wet=rain;refresh()},
-   detail(factor){zoom=factor;if(active)refresh()},
+   detail(factor,bounds,ratio){
+     zoom=factor
+     view=bounds
+     density=ratio
+     if(overview)refresh()
+   },
    dispose(){disposed=true;worker?.terminate();clearTimeout(timer)}
  }
 }
@@ -1076,8 +1113,9 @@ const plantMotion=`
 [data-mood=thirsty] .botanical .face-thirsty,
 [data-mood=bug] .botanical .face-bug,
 [data-mood=happy] .botanical .face-happy{display:inline}
-[data-mood=thirsty] .bot-foliage{filter:saturate(.64)}
-[data-mood=thirsty] .bot-stem{filter:saturate(.74)}
+/* Shade the paint stops directly. Filtering animated SVG groups produces
+   a soft bitmap of the leaves even when the SVG itself is full size. */
+[data-mood=thirsty] .botanical{--dry-tone:16%}
 .botanical :is(.bot-pot,.bot-shoot,.bot-stem,.bot-leaf,.bot-face,.bot-spring,.bot-flutter,.bot-blink){
  transform-box:fill-box;transform-origin:50% 100%
 }

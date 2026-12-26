@@ -138,8 +138,8 @@ function settings(c){
  <label>Graphics quality<select data-setting="graphics">${['auto','low','balanced','high'].map((id,i)=>`<option value="${id}" ${preference===id?'selected':''}>${['Automatic','Low','Balanced','High'][i]}</option>`).join('')}</select></label>
  <small data-quality-note>Current quality · ${quality}. This setting stays on this device.</small>
  ${select(markerPreference,'Quest marker',{always:'Show selected landmark',hints:'Show after selection',hidden:'Hidden'},'always')}
- ${select('weather','Environmental effects',{auto:'Local weather or timed cycle',clear:'Clear',mist:'Mist',drizzle:'Drizzle',snow:'Snow',calm:'Lighting only',rain:'Soft rain',leaves:'Drifting leaves',flies:'Fireflies',off:'Off'},'auto')}
- <small>Auto uses your approximate location with permission. Without it, the weather changes every four minutes. Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>.</small>
+ ${select('weather','Starting weather',{auto:'Automatic',clear:'Sunny / Clear',rain:'Rain Shower',mist:'Light Mist',leaves:'Golden Breeze',drizzle:'Drizzle',snow:'Snow',flies:'Fireflies',calm:'Lighting only',off:'Off'},'auto')}
+ <small>Weather changes every 2–4 minutes. Tap the weather pill to cycle events. Lighting only and Off pause the cycle.</small>
  ${select('shield','Streak protection',{0:'Off',1:'Bridge one missed day'},0)}
  <p>Changes apply on return. Your display name appears on local exports.</p>${button('back','Done')}`,{back:()=>c.dialog.querySelector('[data-action=close]').click()},root=>{
   root.onchange=e=>{
@@ -345,6 +345,9 @@ export function mountGarden(c,host,state){
    </div>
    <div class="zen-viewport" role="region" aria-label="Garden beds. Drag to pan, pinch or scroll to zoom." tabindex="0">
      <div class="zen-frame"></div>
+     <div class="garden-vapour" aria-hidden="true"></div>
+     <div class="garden-breeze" aria-hidden="true">${Array.from({length:10},(_,i)=>
+       `<i style="top:${6+i*8.6}%;animation-delay:-${i*5.37}s;animation-duration:${11+i%4*2}s"></i>`).join('')}</div>
      <div class="zen-rain" aria-hidden="true"></div>
      <div class="zen-bed${seeds.length>6?' crowded':''}" style="width:${room.width}px;height:${room.height}px">
        ${outdoorGarden(room)}
@@ -367,7 +370,7 @@ export function mountGarden(c,host,state){
        <p>Each achievement grows a different plant. First lessons, capstones and Project Phoenix also earn seeds.</p>
        <p>Drag to pan. Pinch or scroll to zoom. Use the center view button to see all your plants.</p>
        <p>Tap a pot to inspect it. Choose the Watering Can or Fertilizer and tap a plant to grow it. Select the tool again to put it away.</p>
-       <p>Your ${canSize} drops refill daily and after a scheduled review. Rain and drizzle water every plant for free while they last. Watered plants drop coins. The music box doubles the rate for all plants.</p>
+       <p>Your ${canSize} drops refill daily and after a scheduled review. Rain showers and drizzle water every plant for free. Tap the weather pill to switch events. Watered plants drop coins. The music box doubles the rate for all plants.</p>
        <p>Use the Bug Net on amber Glitch-Mites. Catch up to two and collect six floating coins each day.</p>
      </div>
      <div class="plant-info" aria-live="polite">

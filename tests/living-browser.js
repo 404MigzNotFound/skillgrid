@@ -89,23 +89,36 @@ try{
  console.log('PASS placement, career routes, mastery and portfolio privacy')
  await openGarden()
  const firstPot='[data-pot="0"]'
- const setWeather=async weather=>{
-   await click('[data-weather-pill]')
+ // Legacy saved drizzle and a new shower both water every pot for free.
+ const openingWeather=async weather=>{
+   await click('button.profile')
+   await page.waitForSelector('dialog [data-g=settings]')
+   await panel('settings')
    await page.selectOption('dialog [data-setting=weather]',weather)
    await close()
-   await page.waitForFunction(w=>document.documentElement.dataset.weather===w,weather)
+   await page.waitForFunction(w=>document.documentElement.dataset.weather===w,weather==='auto'?'clear':weather)
  }
- // Timed weather can change during CI. Check free hydration first, then
- // use clear skies for the manual watering and persistence checks.
- for(const weather of ['rain','drizzle']){
-   await setWeather(weather)
+ const checkRain=async()=>{
    await gardenReady()
    const water=first('[data-zen=water]')
    assert(await water.isDisabled())
    assert.equal(await water.locator('small').innerText(),'Rain-Watered')
    assert.equal(await page.locator('[data-pot]:not([data-watered])').count(),0)
+   assert(await page.locator('[data-raining] .basin-ring').count()>0)
  }
- await setWeather('clear')
+ await openingWeather('drizzle')
+ await checkRain()
+ await openingWeather('auto')
+ for(const event of ['rain','mist','leaves','clear']){
+   await click('[data-weather-pill]')
+   await page.waitForSelector('.conservatory[data-climate='+event+']')
+   if(event==='rain')await checkRain()
+   else assert(await first('[data-zen=water]').isEnabled())
+   if(event==='mist')assert(await first('canvas.clay-terrain').evaluate(canvas=>{
+     const ctx=canvas.getContext('2d')
+     return getComputedStyle(canvas).filter==='none'&&ctx.imageSmoothingEnabled&&ctx.imageSmoothingQuality==='high'
+   }))
+ }
  await gardenReady()
  const mood=()=>first(firstPot).getAttribute('data-mood')
  const stage=()=>first(firstPot+' .botanical').getAttribute('data-stage')

@@ -286,10 +286,12 @@ try{
  await page.evaluate(()=>document.querySelector('[data-path=cloud]').click())
  await page.waitForSelector(ready)
  console.log('PASS two-finger anchoring and coalesced camera movement')
- // Exercise manual watering independently of the timed weather cycle.
- await page.locator('[data-weather-pill]').evaluate(el=>el.click())
- await page.selectOption('dialog [data-setting=weather]','clear')
- await page.click('dialog [data-action=close]')
+ // Cycle to clear skies without changing the saved weather preference.
+ for(let i=0;i<4;i++){
+  await page.locator('[data-weather-pill]').evaluate(el=>el.click())
+  if(await page.evaluate(()=>document.documentElement.dataset.weather==='clear'))break
+ }
+ assert.equal(await page.evaluate(()=>document.documentElement.dataset.weather),'clear')
  await page.locator('nav [data-page=garden]').tap()
  const garden=page.locator('#app[data-view=garden] .conservatory')
  const plant=garden.locator('[data-pot]').first()
