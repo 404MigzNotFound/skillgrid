@@ -1,67 +1,40 @@
-<div align="center">
-  <a href="https://404migznotfound.github.io/skillgrid/"><img src="site/mark.svg" width="76" alt="Skillgrid"></a>
-  <h1>Skillgrid 5.0</h1>
-  <p>Explore 32 islands, solve hands-on challenges and grow a botanical garden with every achievement.</p>
-  <p>
-    <a href="https://404migznotfound.github.io/skillgrid/"><img src="https://img.shields.io/badge/Play-Skillgrid%205.0-16785F?style=flat-square" alt="Play Skillgrid 5.0"></a>
-    <a href="#8-certification-aligned-tracks"><img src="https://img.shields.io/badge/Tracks-8-276486?style=flat-square" alt="8 certification-aligned tracks"></a>
-    <a href="https://404migznotfound.github.io/skillgrid/#/net/labs"><img src="https://img.shields.io/badge/Guided%20labs-340-B64D27?style=flat-square" alt="340 guided labs"></a>
-    <a href="#curriculum"><img src="https://img.shields.io/badge/Modules-114-635B92?style=flat-square" alt="114 modules"></a>
-    <a href="https://github.com/404MigzNotFound/skillgrid/actions"><img src="https://img.shields.io/badge/GitHub-Pages-24292F?style=flat-square&amp;logo=github" alt="GitHub Pages workflow"></a>
-  </p>
-  <p><a href="https://404migznotfound.github.io/skillgrid/">Launch Skillgrid</a> · <a href="https://404migznotfound.github.io/skillgrid/#/garden">Visit the garden</a> · <a href="#curriculum">Browse the curriculum</a></p>
-</div>
+# Skillgrid 5.0
 
-<a href="https://404migznotfound.github.io/skillgrid/#/game"><img src="docs/media/hero-island.png" width="100%" alt="Game Dev &amp; Physics on the Space Station map with the XP bar, eight-track switcher and a live projectile trajectory in the lesson preview"></a>
+Explore 32 islands, solve a problem in a hands-on lab, then grow the plant you earned. Skillgrid connects 340 guided labs across eight tracks with a garden that records your achievements.
 
-<table>
-  <tr>
-    <td width="60%">
-      <a href="https://404migznotfound.github.io/skillgrid/"><img src="docs/media/demo-walkthrough.gif" width="100%" alt="Zoom out and pan between Cybersecurity islands, switch to Cloud, then water the Starling Pea and play the Music Box at night"></a>
-    </td>
-    <td width="40%" valign="middle">
-      <h3>Adaptive Mastery Loop &amp; Spaced Repetition</h3>
-      <p>Set a career goal and take a short skill assessment. Open <strong>Recommended next</strong> for a personalized quest.</p>
-      <p>Miss a question? Try a drill focused on that mistake. A miss or a hint schedules a review for tomorrow. Recall the answer unaided and the next review moves further out.</p>
-    </td>
-  </tr>
-</table>
+[Play Skillgrid](https://404migznotfound.github.io/skillgrid/) · [Open the Botanical Garden](https://404migznotfound.github.io/skillgrid/#/garden) · [Browse the curriculum](#curriculum) · [Developer guide](#developer-guide)
 
-## Feature & World Showcase
+[![The Game Dev and Physics Space Station with eight track tabs and a live trajectory exercise](docs/media/hero-island.png)](https://404migznotfound.github.io/skillgrid/#/game)
 
-<table>
-  <tr>
-    <td width="60%">
-      <a href="https://404migznotfound.github.io/skillgrid/#/garden"><img src="docs/media/botanical-garden.png" width="100%" alt="The clay sanctuary in sunshine and a night shower. A brass orrery, chimes and turbine overlook the turquoise basins, where waves give way to raindrop rings."></a>
-    </td>
-    <td width="40%" valign="middle">
-      <h3><a href="https://404migznotfound.github.io/skillgrid/#/garden">3D Clay Botanical Garden</a></h3>
-      <p>Each achievement unlocks a unique sculpted plant in <code>#/garden</code>. Pick up the Watering Can, Fertilizer, Music Box or Bug Net from the 3D workbench. The tool follows your cursor.</p>
-      <p><strong>Sanctuary miniatures</strong> · Watch the brass orrery turn, tap the wind chimes and see the turbine spin faster in a breeze beside the solar weather vane. At night, copper lanterns light the timber steps and brass circuit inlays.</p>
-      <p><strong>Weather-reactive water</strong> · A tiered copper spout feeds turquoise basins. Light drifts across gentle waves and shimmers along the shore. Concentric ripples appear only when rain falls, watering every plant.</p>
-    </td>
-  </tr>
-  <tr>
-    <td>
-      <a href="https://404migznotfound.github.io/skillgrid/#/net/labs"><img src="docs/media/labs-sandbox.png" width="100%" alt="Networking practice lab following a message to layer 3 of the OSI model, where an IP address identifies its destination"></a>
-    </td>
-    <td valign="middle">
-      <h3><a href="https://404migznotfound.github.io/skillgrid/#/net/labs">Practice labs &amp; workshops</a></h3>
-      <p>Select layer 3 to see how an IP address identifies a packet’s destination. Try another case in <strong>Quick play</strong>, race the clock or save an experiment in the free sandbox.</p>
-      <p>Put those skills to work in 32 scenarios and eight capstones. Daily challenges and a rotating weekly event give you more ways to practice.</p>
-    </td>
-  </tr>
-  <tr>
-    <td>
-      <a href="https://404migznotfound.github.io/skillgrid/#/cyber/badges"><img src="docs/media/vault-achievements.png" width="100%" alt="Trophy Vault with unlocked clay specimens beside the Cybersecurity Analyst career roadmap and its Cloud &amp; DevOps milestone"></a>
-    </td>
-    <td valign="middle">
-      <h3><a href="https://404migznotfound.github.io/skillgrid/#/cyber/badges">Vault &amp; achievements</a></h3>
-      <p>Inspect the animated 3D clay specimen paired with each trophy or study badge. See which milestones remain on a career roadmap, then open the next lesson.</p>
-      <p>Use <strong>Knowledge Radar</strong> to spot weak topics. Export a progress report or an earned PDF certificate from your <strong>Portfolio</strong>.</p>
-    </td>
-  </tr>
-</table>
+## A tour of Skillgrid
+
+[![Looping tour of the Space Station, recommended quests, Project Phoenix, a networking lab, the Trophy Vault and plant care in sunshine and a night shower](docs/media/demo-walkthrough.gif)](https://404migznotfound.github.io/skillgrid/)
+
+### Adaptive Mastery Loop
+
+Choose a career goal and take a short skills assessment. **Recommended next** suggests a quest based on your progress. A missed answer leads to a focused drill. A miss or a hint schedules a review for tomorrow. Recall the answer unaided and the next review moves further out.
+
+Try a [Networking lab](https://404migznotfound.github.io/skillgrid/#/net/labs) to decide which device connects a phone to the local network. Switch to Quick play, experiment in the free sandbox or test yourself in 32 scenarios and eight capstones.
+
+## 3D Clay Botanical Garden
+
+[![A sunlit garden of clay plants, turquoise canals and copper lanterns with five tools on the potting shelf](docs/media/botanical-garden.png)](https://404migznotfound.github.io/skillgrid/#/garden)
+
+In [Botanical Garden](https://404migznotfound.github.io/skillgrid/#/garden) (`#/garden`), drag a pot onto a limestone terrace or timber deck, or use the Gloves to swap two plants. Pick up the Watering Can, Fertilizer or Bug Net and tap a plant to use it. Play the Music Box to double the coin drop rate.
+
+Spin the brass orrery, toss a coin into the copper fountain or ring the wind chimes three times for a Harmonic Bloom. Your layout and pot glazes stay on this device.
+
+### Day/Night lighting and dynamic weather
+
+Switch from sunlight to lantern light or let Auto follow the time of day. Every two to four minutes, the game randomly changes the weather between clear skies, a rain shower, light mist and a golden breeze. During rain, rings spread across the pools and every plant gets water. The can reads **Rain-Watered** and keeps its charges.
+
+## Animated 3D Vault botanical rewards
+
+[![Trophy Vault with a Firstlight Crocus, Streak Flame-Lily and Atlas Compass Rose in bloom beside a locked Citadel Agave](docs/media/vault-achievements.png)](https://404migznotfound.github.io/skillgrid/#/cyber/badges)
+
+Each achievement in the [Trophy Vault](https://404migznotfound.github.io/skillgrid/#/cyber/badges) has its own plant. Locked cards show the species you can earn. Unlocked cards show its growth stage and a clay miniature that sways in place. Select the specimen to find that exact plant in the Garden.
+
+Use Knowledge Radar to spot weak topics, follow a career roadmap or export a progress report and earned PDF certificates from Portfolio.
 
 ## 8 Certification-Aligned Tracks
 
@@ -78,13 +51,13 @@ Each track has four islands, from Beginner through Mastery. Pick a landmark to p
 | [Game Dev & Physics](https://404migznotfound.github.io/skillgrid/#/game) | Visit the Space Station and tune launch speed and gravity to clear a wall. |
 | [Cloud & DevOps](https://404migznotfound.github.io/skillgrid/#/cloud) | Connect a release pipeline and repair a deployment on the Sky-Cloud Islands. |
 
-## Project Phoenix
+## Project Phoenix Global Expedition
 
 Open **Project Phoenix** on the map to start *Rebuild a Digital City*, a six-phase Global Expedition across disciplines. Reconnect the dispatch office, secure the network, deploy cloud services, build an AI assistant, restore the virtual economy and reopen the interactive entertainment district.
 
 ## Living World Engine
 
-To target **60 FPS** on HiDPI screens, the Canvas engine caches scenery in offscreen layers. Workers prepare skies and terrain while the renderer redraws changed regions as your character walks behind landmarks. Day/night lighting and random weather events change the view across the islands and garden. Choose `Auto`, `Low`, `Balanced` or `High` in graphics settings.
+The Garden reuses baked terrain, lanterns and water textures as you move. Auto adapts to your device. On lower-powered devices, the renderer limits animation to 30 frames per second and spends its budget on what you can see. Choose `Auto`, `Low`, `Balanced` or `High` in graphics settings.
 
 Skillgrid runs on GitHub Pages. After the first successful load, the offline PWA keeps the map, lessons and Web Audio instruments available. Guest progress stays in your browser. Transfer it with a private Save Code or sign in with GitHub or email for optional Supabase sync.
 
@@ -149,7 +122,7 @@ Click the boat, lighthouse, radio tower and buildings to discover their reaction
 - Open **Daily challenges** for three activities and a rotating weekly event. Replaying a cleared activity preserves its reward without awarding it twice.
 - In **Vault**, open **My Island** to choose a piece, then tap a free plot. You can also use the arrow buttons, select a piece, flip it, move it, store it or undo an edit. Skill Coins buy cosmetic items. Course requirements are the same for everyone.
 - Use **Knowledge Radar** to find weak topics. Follow a career route, tackle multi-stage capstones, or open **Portfolio** to export a local report and earned PDF certificates. These are personal study records. Exports stay private until you share them.
-- In **Profile / Sync**, open settings to customize Sprig, weather and your display name.
+- In **Profile / Sync**, open settings to customize Sprig and your display name.
 
 #### Engineering workshops
 
@@ -219,6 +192,16 @@ node serve.js --dist
 ```
 
 The browser suite uses Google Chrome by default. Set `CHROME_BIN` to select a local Chromium executable. Open [the production preview](http://127.0.0.1:4173/) after starting the last command. Stop the server with Ctrl+C before benchmarking.
+
+#### Refresh the README media
+
+Install FFmpeg with its GIF palette filters and put `ffmpeg` on your PATH. Use the Chrome setup above. Run this command from the repository root.
+
+```powershell
+node tests/capture.js --readme
+```
+
+This starts an isolated guest session against `site`, captures three 2× screenshots and encodes a looping GIF in `docs/media/`. The tour advances the test browser’s clock to a scheduled shower. The default `node tests/capture.js` command still produces the comparison fixtures.
 
 #### Rendering and performance checks
 
@@ -321,7 +304,7 @@ tests/
   core.test.js                  Logic, migration and lab regression tests
   journey.test.js               Progress, mission and merge tests
   living-browser.js             Browser journeys, fog and responsive checks
-  capture.js                    Before and after fixtures for visual comparison
+  capture.js                    Comparison fixtures and README media
   browser.js                    Chrome end-to-end checks
   frames.js                     Desktop and emulated touch frame measurements
   scenarios.js                  Sample actions for every challenge
