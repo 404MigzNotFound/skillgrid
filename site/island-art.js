@@ -2073,12 +2073,20 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
    const pond=pondDistance(u,v)<.62
    const radius=Math.min(pond?265:115,(pond?64:26)/zoom)
    let best=radius*radius,site=null
+   const origin=plan.plots[i].site
    for(const tile of plan.tiles){
-     const dx=tile.x-x,dy=tile.y-y,d=dx*dx+dy*dy
-     if(d>=best||!spaced(plan.plots,tile.x,tile.y,i))continue
-     if(!surfaceAt(plan,tile.x,tile.y,scratch))continue
-     best=d
-     site=scratch
+     if(Math.abs(tile.x-x)>radius+X/2||Math.abs(tile.y-y)>radius+Y/2)continue
+     // Sample the open portions of a slab as well as its centre. A drop
+     // beside the original pot shouldn't snap straight back to its base.
+     for(let k=0;k<5;k++){
+       const px=tile.x+(k===1?-X/2:k===2?X/2:0)
+       const py=tile.y+(k===3?-Y/2:k===4?Y/2:0)
+       const d=(px-x)**2+(py-y)**2
+       if(d>=best||(px-origin.x)**2+(py-origin.y)**2<16**2)continue
+       if(!spaced(plan.plots,px,py,i)||!surfaceAt(plan,px,py,scratch))continue
+       best=d
+       site=scratch
+     }
    }
    return site
  }
@@ -2265,25 +2273,29 @@ const plantMotion=`
 .zen-slot:is([data-mood=happy],[data-mood=bug]) .zen-thirst{display:none}
 @keyframes want-water{0%,100%{transform:scale(.94)}50%{transform:translateY(-10%) scale(1.06)}}
 .conservatory .zen-drop:is([data-zen=catch],.pest-pop){
- --flight:52px;position:absolute;left:50%;right:auto;top:var(--canopy,41%);bottom:auto;
- translate:-50% -50%;width:78px;height:60px;overflow:visible;animation:none;line-height:0
+ /* The alert catches the pest. The moving artwork leaves the plant's
+    own inspect, harvest, care and catch target accessible underneath. */
+ --flight:52px;position:absolute;left:50%;right:auto;top:calc(var(--canopy,41%) - 58px);bottom:auto;
+ translate:-50% -100%;width:calc(var(--chime-hit,44px)*.63 + 9px);height:auto;
+ min-width:0;min-height:0;overflow:visible;animation:none;line-height:0
 }
 .zen-position:has(> [data-stage="0"]){--canopy:53%}
 .zen-position:has(> [data-stage="1"]){--canopy:46%}
 .zen-position:has(> [data-stage="3"]){--canopy:35%}
 .conservatory .zen-drop .mite-flight{
- margin:auto;width:var(--flight);height:var(--flight);overflow:visible;filter:none;
+ position:absolute;left:50%;top:calc(100% + 58px);translate:-50% -50%;pointer-events:none;
+ width:var(--flight);height:var(--flight);overflow:visible;filter:none;
  animation:mite-crawl 3.35s ease-in-out infinite
 }
 .mite-legs,.mite-wing{transform-origin:4px 1px;animation:mite-scuttle .17s alternate infinite}
 .mite-wing{animation:mite-flap .115s ease-in-out infinite alternate}
 .mite-zap{opacity:0;animation:mite-static 1.41s steps(5) infinite}
 .mite-alert{
- position:absolute;bottom:calc(100% + 28px);left:50%;translate:-50% 0;
- width:calc(var(--chime-hit,44px)*.63 + 9px);animation:mite-bob .88s ease-in-out infinite alternate
+ display:block;width:100%;animation:mite-bob .88s ease-in-out infinite alternate
 }
 .conservatory .mite-alert svg{width:100%;height:auto;filter:none;overflow:visible}
-.pest-pop .mite-alert{display:none}
+.pest-pop .mite-alert{visibility:hidden}
+.conservatory .zen-drop[data-zen=catch]:before{width:var(--chime-hit);height:var(--chime-hit)}
 @keyframes mite-crawl{
  0%{transform:translate(-19px,7px) rotate(-27deg)}
  19%{transform:translate(-7px,-13px) rotate(16deg)}
