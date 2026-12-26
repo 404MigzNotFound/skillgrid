@@ -405,22 +405,21 @@ body:has(.map-window) .sea>i:not(.ripple){display:none}
 #app[data-view=garden]>[role=status]{position:absolute;left:50%;top:70px;translate:-50%;z-index:8;background:var(--panel);border-radius:1rem;padding:5px 10px}
 body:has(#app[data-view=garden]){overflow:hidden}
 .conservatory{
- --edge:#714932;--label:#422f24;--sheet:#fff6df;--green:#285e50;
- --lift:calc(var(--dock,0px) + var(--safe-bottom,0px));--glass:#abdfd8ae;--lamp:#fff1b1;
+ --edge:#714932;--label:#422f24;--sheet:#F7F3E8;--green:#1D3A3F;
+ --lift:calc(var(--dock,0px) + var(--safe-bottom,0px));
+ --lawn:#a8c88b;--panes:#a3d6bf;
  color:var(--label);position:relative;isolation:isolate;container-type:size;
- width:100%;height:100%;overflow:hidden;
- background:radial-gradient(ellipse at 48% 41%,#fffbd55c,transparent 64%),#7bc9b93d
+ width:100%;height:100%;overflow:hidden
 }
 :root[data-theme=night] .conservatory{
- --glass:#438399d4;--lamp:#ffdc62;--sheet:#f7eacb;
- background:radial-gradient(ellipse at center,#2e688470,transparent 68%),#132f544d
+ --lawn:#547d71;--panes:#ffda8c;--sheet:#f7eacb
 }
-.night-glass,:root[data-theme=night] .sun-glass{display:none}
-:root[data-theme=night] .night-glass{display:inline}
-:root[data-theme=night] .architecture{filter:brightness(.78) saturate(.86)}
+.isle-halo{display:var(--lamp-halo,none)}
+:root[data-theme=night] .isle-ground{--lamp-halo:inline;--cast-direction:-1;filter:brightness(.77) saturate(.88)}
+.isle-shadow{transform:scaleX(var(--cast-direction,1))}
 :root[data-theme=night] .zen-position:before{
- content:"";position:absolute;inset:5% -14% -13%;
- background:radial-gradient(closest-side,color-mix(in srgb,var(--aura,#a3ffcd) 40%,transparent),transparent)
+ content:"";position:absolute;inset:3% -10% -8%;
+ background:radial-gradient(closest-side,color-mix(in srgb,var(--aura,#a3ffcd) 32%,transparent),transparent)
 }
 .conservatory [hidden]{display:none!important}
 .conservatory button{color:inherit;touch-action:manipulation;font-family:inherit;letter-spacing:inherit}
@@ -453,10 +452,9 @@ body:has(#app[data-view=garden]){overflow:hidden}
  -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .zen-viewport:focus-visible{outline:3px solid var(--green);outline-offset:-3px}
 .zen-frame{position:absolute;inset:clamp(47px,7cqh,68px) 2% clamp(112px,16cqh,148px);pointer-events:none}
-.zen-bed,.house-floor{position:absolute;inset:0;transform-origin:0 0;pointer-events:none;max-width:none;max-height:none}
-.zen-viewport.panning,.zen-viewport.panning .zen-slot{cursor:grabbing}
-.panning .zen-bed{will-change:transform}
-.panning .zen-position *{animation-play-state:paused!important}
+.zen-bed,.isle-ground{position:absolute;inset:0;transform-origin:0 0;pointer-events:none;max-width:none;max-height:none}
+.zen-viewport:active{cursor:grabbing}
+.zen-bed{cursor:default}
 /* Animate distant silhouettes as a single composited unit. Tended plants
    and the inspector keep their independent petals, stems and faces. */
 .crowded .zen-slot[aria-pressed=false]:not(:hover) .botanical g{
@@ -475,7 +473,7 @@ body:has(#app[data-view=garden]){overflow:hidden}
 .conservatory .zen-slot{padding:0;position:absolute;width:78%;height:77%;bottom:0;left:11%;
  border:0;background:none;box-shadow:none;min-width:0;min-height:0;pointer-events:auto;touch-action:none;
  overflow:visible;cursor:pointer;transition:translate .16s ease-out}
-.zen-slot[aria-pressed=true]:after{content:"";position:absolute;left:4%;right:4%;bottom:-6%;height:24%;
+.zen-slot:is(:focus-visible,:hover,[aria-pressed=true]):after{content:"";position:absolute;left:8%;right:8%;bottom:-5%;height:22%;
  border:2px solid #fffad0;border-radius:50%;box-shadow:0 0 0 1px #dc9d3f;z-index:-1}
 .botanical{width:100%;height:auto;max-height:100%;display:block;overflow:visible;pointer-events:none;transform-origin:center 88%}
 .zen-slot .botanical{position:absolute;bottom:0;left:50%;translate:-50%;width:128.205%;height:auto;max-width:none;max-height:none}
@@ -519,7 +517,7 @@ body:has(#app[data-view=garden]){overflow:hidden}
 @media(hover:hover){
  .zen-tools button:hover:not([aria-pressed=true]),.plant-card button[data-zen=close]:hover{background:#ffe2a7}
  .zen-tools button:hover svg{transform:translateY(-3px) rotate(-7deg)}
- .zen-viewport:not(.panning) .zen-slot:hover{translate:0 -3%;background:none}
+ .zen-viewport:not(:active) .zen-slot:hover{translate:0 -3%;background:none}
 }
 @container (max-width:1120px){
  .zen-camera{bottom:calc(var(--lift) + 137px)}
