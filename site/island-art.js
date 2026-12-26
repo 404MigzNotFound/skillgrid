@@ -455,23 +455,19 @@ const gardenLighting=portraitLighting+`
 .conservatory[data-raining] .zen-rain{background-color:#497e9e21}
 .canal-flow{width:86px;height:38px;translate:-50% -40%;overflow:hidden;clip-path:polygon(0 50%,50% 0,100% 50%,50% 100%)}
 .canal-flow:before,.canal-flow:after{content:"";position:absolute;animation-delay:var(--lag)!important}
-.canal-flow:before,.canal-flow:after{
- top:12px;left:20px;width:33px;height:5px;border-radius:50%;border-top:2px solid #d1fff498;
- animation:canal-drift 4.6s ease-in-out infinite alternate
+.canal-flow:before{
+ inset:-56px 0 0;background:var(--waves) -32px 0/160px 56px;opacity:.6;animation:basin-flow 6.4s linear infinite
 }
-.canal-flow:after{top:21px;left:36px;width:21px;animation-direction:alternate-reverse;animation-duration:3.2s}
 [data-raining] .canal-flow:before,[data-raining] .canal-flow:after{
- top:10px;left:24px;width:31px;height:16px;border:1.6px solid #d8fffc;animation:drop-impact 1.7s ease-out infinite
+ inset:10px auto auto 24px;width:31px;height:16px;border-radius:50%;background:none;border:1.6px solid #d8fffc;animation:drop-impact 1.7s ease-out infinite
 }
 [data-raining] .canal-flow:after{top:14px;left:31px;width:17px;height:8px}
-@keyframes canal-drift{from{transform:translate(-11px,3px);opacity:.25}to{transform:translate(11px,-3px);opacity:.94}}
 :root[data-theme=night] .canal-flow{opacity:.55}
 @media(prefers-reduced-motion:reduce){.canal-flow:before,.canal-flow:after{animation:none!important}}
 .conservatory[data-garden-quality=low] .garden-firefly:nth-child(even){display:none}
 .conservatory[data-garden-quality=low] .garden-breeze i:nth-child(even){display:none}
 .conservatory[data-garden-quality=low] .zen-bed .botanical stop{transition:none}
-.conservatory[data-garden-quality=low] .canal-flow:before{animation-timing-function:steps(138,end)}
-.conservatory[data-garden-quality=low] .canal-flow:after{animation-timing-function:steps(96,end)}
+.conservatory[data-garden-quality=low] .canal-flow:before{animation-timing-function:steps(128,end)}
 .conservatory[data-garden-quality=low][data-raining] .canal-flow:before,.conservatory[data-garden-quality=low][data-raining] .canal-flow:after{animation-timing-function:steps(51,end)}
 .botanical stop{transition:stop-color .48s}
 [data-raining] .botanical .bud-glint{stop-color:color-mix(in srgb,currentColor,#d7f8ee 36%)}
@@ -484,18 +480,15 @@ const gardenLighting=portraitLighting+`
 }
 .zen-bed:not([data-ready]) :is(.sanctuary-part,.basin-surface,.chime-target){visibility:hidden}
 .garden-ground .basin-surface{overflow:hidden;mask-size:100% 100%;mask-repeat:no-repeat}
-.basin-drift{animation:basin-flow 6.8s linear infinite}
-.basin-light{animation:basin-light 5.7s ease-in-out infinite alternate}
-.basin-shore{animation:shore-light 4s ease-in-out infinite alternate}
+.basin-surface svg{position:absolute;inset:0;width:100%;height:100%}
+.basin-waves{position:absolute;inset:-56px 0 0;background:var(--waves) 0 0/160px 56px;opacity:.48;
+ animation:basin-flow 7.4s linear infinite;transition:opacity .65s}
 .conservatory:not([data-raining]) .basin-impacts{display:none}
 .basin-surface .basin-ring{opacity:0;transform-origin:0 0;translate:none;animation:none}
-.basin-waves{transition:opacity .65s}
 [data-raining] .basin-waves{opacity:.24}
 [data-raining] .basin-impacts{animation:shower-in .45s ease-out}
 [data-raining] .basin-surface .basin-ring{animation:drop-impact 1.9s ease-out infinite}
-@keyframes basin-flow{to{transform:translateY(36px)}}
-@keyframes basin-light{0%{transform:translate(-14px,1px);opacity:.2}100%{transform:translate(18px,8px);opacity:.64}}
-@keyframes shore-light{from{opacity:.26;stroke-dashoffset:0}to{opacity:.7;stroke-dashoffset:-45}}
+@keyframes basin-flow{to{transform:translate3d(0,56px,0)}}
 @keyframes shower-in{from{opacity:0}}
 @keyframes drop-impact{0%{opacity:.08;transform:scale(.08)}10%{opacity:.93}74%,100%{opacity:0;transform:scale(1.48)}}
 .sanctuary-part{transition:filter .48s}
@@ -594,7 +587,8 @@ export function botanicalStyles(){
 // A tile measures one unit along each of the two diagonal axes. The camera,
 // hit targets, lanterns and animated parts share this orthographic projection.
 const X=78,Y=48,Z=87
-const nozzle={u:-.302,v:.253,z:.77,length:.276}
+// The shell, bore, jet and splash share one horizontal axis in tile space.
+const nozzle={u:-.307,v:.203,z:.79,du:.265,dv:.041,run:.52}
 const project=([u,v,h])=>[(u-v)*X,(u+v)*Y-h*Z]
 const potHeight=[.39,.31,.52,.19]
 export const gardenPot=index=>[2,2,1,0,3,1,0,3][index%8]
@@ -731,11 +725,16 @@ export function gardenPlan(count,saved=[]){
  const anchor=(u,v,dz,du=0,dv=0)=>place([u+du,v+dv,cell(u,v).h+dz])
  const orrery=anchor(0,0,1.39),rotor=anchor(n-2,0,1.46,.1,.1)
  const vane=anchor(2,0,.82),chime=anchor(0,2,1.04,.08,.08)
- const spout=anchor(0,n-1,nozzle.z,nozzle.u+nozzle.length,nozzle.v)
- const splash=anchor(0,n-1,0,nozzle.u+nozzle.length+.124,nozzle.v)
+ const outlet=(t,z)=>anchor(0,n-1,z,nozzle.u+t*nozzle.du,nozzle.v+t*nozzle.dv)
+ const spout=outlet(1,nozzle.z),splash=outlet(1+nozzle.run,0)
+ // Extend the limestone walks with four lamp plinths on unoccupied edges.
+ const terraceLights=[[-1,3],[0,n],[4,n],[n,0]].map(([u,v])=>{
+   const [x,y]=place([u,v,landscapeTile(u,v).h+beaconHeight])
+   return {u,v,x,y}
+ })
  const circuits=tiles.filter(t=>!((t.u===0&&t.v===0)||(t.u===n-2&&t.v===0)||(t.u===2&&t.v===0)||(t.u===0&&t.v===2)||'ljcb'.includes(t.code))
    &&('artf'.includes(t.code)||t.kind==='g'&&(t.u+t.v)%3===0)).map(t=>anchor(t.u,t.v,.016))
- const plan={n,mid,tiles,plots,lights,beacons,orrery,rotor,vane,chime,spout,splash,circuits,
+ const plan={n,mid,tiles,plots,lights,beacons,orrery,rotor,vane,chime,spout,splash,circuits,terraceLights,
    cx:-left,cy:-top,width:right-left,height:Math.ceil(bottom-top),pools:pools.map(place),lamps:lights.map(place)}
  plan.targets=mechanismTargets(plan)
  populate(plan,count,saved)
@@ -746,24 +745,48 @@ export function gardenPlan(count,saved=[]){
 function movingPart(name,[x,y],w,h,art){
  return `<svg class="${name}" aria-hidden="true" viewBox="0 0 ${w} ${h}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" stroke-linecap="round" stroke-linejoin="round">${at(w/2,h/2,art)}</svg>`
 }
+// Bake one seamless sheet of translucent streaks and glints. Both the
+// masked basins and distant canals scroll this texture by one row.
+let waveURL
+function waveTexture(){
+ if(waveURL)return waveURL
+ const tile=document.createElement('canvas')
+ tile.width=320;tile.height=112
+ const ctx=tile.getContext('2d')
+ ctx.scale(2,2)
+ ctx.lineCap='round'
+ const band=new Path2D('M-32 0Q-23 -3 -13 0T6 0T25 0L32 0Q24 3 8 1T-10 1T-32 0')
+ const glint=new Path2D('M-14 -2Q-4 1 0 -5Q-2 0 10 3Q0 0 -5 5Q-2 0 -14 -2')
+ ctx.fillStyle='#befff5ba'
+ ctx.strokeStyle='#efffffb0'
+ ctx.lineWidth=1.15
+ for(const [x,y] of [[43,8],[123,16],[72,36],[118,46]]){
+   ctx.save()
+   ctx.translate(x,y)
+   ctx.fill(band)
+   ctx.fill(glint)
+   ctx.beginPath()
+   ctx.moveTo(-31,6)
+   ctx.quadraticCurveTo(-19,3,-11,6)
+   ctx.stroke()
+   ctx.restore()
+ }
+ waveURL='url("'+tile.toDataURL()+'")'
+ return waveURL
+}
 function basinSurface(point,index,splash){
- const bands=repeat(5,i=>at(0,(i-3)*36,
-   path('M-62 1Q-46-4-29 0T3 0T35 0T67 0Q50 6 35 3T3 4T-29 2T-62 1','#bdffef')+
-   line('M-50 15Q-37 11-23 15T6 16M18 19Q32 14 47 18','#f5fff8',1.6)))
- const caustics=repeat(4,i=>at((i%2)*49-27,Math.floor(i/2)*29-17,
-   path('M-24-3Q-7 0-3-8Q-6 2 15 3Q-8 1-10 11Q-10 1-24-3','#b7fff1'),i*37))
- const shore='<path d="M-67 0L0-41L67 0L0 41Z" fill="none" stroke="#e9fff4" stroke-width="3" stroke-dasharray="20 8 6 14 28 9"/>'
  const impacts=[[-32,-4],[16,-14],[4,12],[37,3],[-9,-8]].map(([a,b],i)=>
    at(a,b,`<g class="basin-ring" style="animation-delay:-${(i*.71+index*.39)%1.9}s">
      ${oval(0,0,15,9,'none','#d1fffa',1.55)+oval(0,0,8.4,5,'none','#f4ffff',1.1)}
    </g>`)).join('')
- const flow=`<g transform="matrix(1 .615 -1 .615 0 0)" opacity=".43"><g class="basin-drift" style="animation-delay:-${index*1.31}s">${bands}</g></g>`
  // The foam inherits the water mask, including the balustrade in front.
  const foam=splash?at(splash[0]-point[0],splash[1]-point[1],
    oval(0,0,8,3.6,'#bbfff3a6')+oval(0,0,4,2.2,'#ecfffa')+
    repeat(2,i=>`<g class="jet-foam" style="animation-delay:-${i*.65}s">${oval(0,0,11,5,'none','#dbfff9',1.5)}</g>`)):''
- return movingPart('basin-surface',point,X*2,Y*2,
-   layer('basin-waves',flow+layer('basin-light',caustics))+layer('basin-shore',shore)+layer('basin-impacts',impacts)+foam)
+ return `<div class="basin-surface" style="left:${point[0]}px;top:${point[1]}px;width:${2*X}px;height:${2*Y}px">
+   <div class="basin-waves" style="animation-delay:-${index*1.31}s"></div>
+   <svg viewBox="0 0 ${2*X} ${2*Y}">${at(X,Y,layer('basin-impacts',impacts)+foam)}</svg>
+ </div>`
 }
 function mechanisms(plan){
  const bead=(x,y,r,base,lit)=>dot(x,y+1,r+.8,'#754031')+dot(x,y,r,base)+dot(x-r*.22,y-r*.28,r*.63,lit)+dot(x-r*.44,y-r*.5,r*.19,ivory)
@@ -790,7 +813,7 @@ function mechanisms(plan){
  const [sx,sy]=plan.spout,dx=plan.splash[0]-sx,dy=plan.splash[1]-sy
  // Horizontal exit velocity follows the pipe's projected axis. Gravity
  // supplies the remaining vertical displacement at the water line.
- const flow=`M0 0Q${dx/2} ${dx*Y/(2*X)} ${dx} ${dy}`
+ const flow=`M0 0Q${dx/2} ${(dy-nozzle.z*Z)/2} ${dx} ${dy}`
  return movingPart('sanctuary-part astrolabe',plan.orrery,146,136,orbit(34,44,true)+orbit(-24,57,false))+
    movingPart('sanctuary-part turbine',plan.rotor,130,130,
      layer('wind-spin',layer('wind-rotor',radial(3,blade,23)))+bead(0,0,10,'#a85029','#ffc14c'))+
@@ -856,9 +879,9 @@ function landmarkArt(plan){
 
 // One soft sprite for all the beacons, including the warm spill on the ground.
 let lightTexture,lightStamp
-function lampTexture(){
- if(lightTexture)return lightTexture
- const sprite=document.createElement('canvas')
+function lampSprite(){
+ if(lightStamp)return lightStamp
+ const sprite=typeof document==='undefined'?new OffscreenCanvas(256,224):document.createElement('canvas')
  sprite.width=256;sprite.height=224
  const ctx=sprite.getContext('2d')
  function pool(x,y,r,h,stops){
@@ -871,7 +894,10 @@ function lampTexture(){
  pool(128,146,127,75,[[0,'#ffbd51dc'],[.46,'#ff9f366e'],[1,'#f9831800']])
  pool(128,112,66,66,[[0,'#fffedb'],[.17,'#ffdc73ed'],[.46,'#ffb82c68'],[1,'#ff981600']])
  lightStamp=sprite
- lightTexture='url("'+sprite.toDataURL()+'")'
+ return sprite
+}
+function lampTexture(){
+ if(!lightTexture)lightTexture='url("'+lampSprite().toDataURL()+'")'
  return lightTexture
 }
 
@@ -921,6 +947,7 @@ function beaconDistance(plan,x,y){
  const side=(x-plan.cx)/(2*X),forward=(y-plan.cy)/(2*Y)
  const a=Math.round(forward+side),b=Math.round(forward-side)
  let distance=Infinity
+ for(const lamp of plan.terraceLights)distance=Math.min(distance,(lamp.x-x)**2+(lamp.y-y)**2)
  for(let u=a-2;u<=a+3;u++)for(let v=b-2;v<=b+3;v++){
    if(!beaconAt(plan,u,v))continue
    const [px,py]=project([u,v,landscapeTile(u,v).h+beaconHeight])
@@ -1092,10 +1119,12 @@ function sculpture(plan,glows){
      [.49,.196,patina],[.57,.12,teal],[.634,.186,copper],[.69,.198,gilt],
      [.701,.124,bronze],[.826,.131,copper],[.9,.157,patina],[.96,.056,teal]])
    ball(u,v,z+.993,.069,.069,.075,gilt)
-   const end=u+nozzle.length,height=z+nozzle.z
-   shoot(u,v,height,nozzle.length-.019,0,0,.075,.066,copper,14)
-   shoot(end-.085,v,height,.08,0,0,.093,.091,gilt,14)
-   shoot(end-.005,v,height,.005,0,0,.059,.059,teal,12)
+   const {du,dv}=nozzle
+   const pipe=(a,b,r,s,metal)=>shoot(u+a*du,v+a*dv,z+nozzle.z,
+     (b-a)*du,(b-a)*dv,0,r,s,metal,16)
+   pipe(0,.94,.075,.066,copper)
+   pipe(.69,.985,.093,.091,gilt)
+   pipe(.985,1,.059,.059,teal)
  }
  function rail(x,y,z){
    brick(x,y,z,.999,.232,.102,rock)
@@ -1167,6 +1196,10 @@ function sculpture(plan,glows){
    for(let u=-3;u<plan.n+3;u++)for(let v=-3;v<plan.n+3;v++){
      if(u>=0&&v>=0&&u<plan.n&&v<plan.n)continue
      const t=landscapeTile(u,v)
+     if(plan.terraceLights.some(l=>l.u===u&&l.v===v)){
+       t.kind='p'
+       t.code='l'
+     }
      if(u===plan.n&&v===plan.n-3){t.kind='p';t.h=.09}
      tiles.push(t)
    }
@@ -1187,7 +1220,7 @@ function sculpture(plan,glows){
      brick(x,y,z-.063,.995,.995,.063,rock,.012,pick([0xe4d2ba,0xe8d7c0,0xe7d4be,0xe3cdb6]))
    }
    if(outer){
-     if(beaconAt(plan,x,y)){
+     if(code==='l'||beaconAt(plan,x,y)){
        lamp(x,y,z,true)
        const [a,b]=project([x,y,z+beaconHeight])
        glows.push([plan.cx+a,plan.cy+b])
@@ -1439,10 +1472,37 @@ function bake({plan,night,scale,low,region,vessels}){
  }
  return image
 }
+// Composite the carved surface and the fixed amber pools together once.
+// The fallback uses the same pass on a detached HTML canvas.
+function paintChunk(canvas,image,night,region){
+ const {w,h,pixels,glows}=image
+ const ctx=canvas.getContext('2d')
+ ctx.imageSmoothingEnabled=true
+ ctx.imageSmoothingQuality='high'
+ ctx.putImageData(new ImageData(pixels,w,h),0,0)
+ if(!glows.length)return
+ const rect=region||{x:0,y:0,width:spanX,height:spanY}
+ ctx.save()
+ ctx.scale(w/rect.width,h/rect.height)
+ ctx.translate(-rect.x,-rect.y)
+ ctx.globalCompositeOperation='source-atop'
+ ctx.globalAlpha=night?.91:.16
+ const stamp=lampSprite()
+ for(const [x,y] of glows)ctx.drawImage(stamp,x-128,y-112)
+ ctx.restore()
+}
 if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope&&self.name==='skillgrid-garden'){
  self.onmessage=({data})=>{
    const result=bake(data)
-   const buffers=[result.pixels.buffer,...(result.masks||[]).map(m=>m.buffer)]
+   const buffers=(result.masks||[]).map(m=>m.buffer)
+   if(typeof OffscreenCanvas!=='undefined'&&OffscreenCanvas.prototype.transferToImageBitmap){
+     const canvas=new OffscreenCanvas(result.w,result.h)
+     paintChunk(canvas,result,data.night,data.region)
+     result.bitmap=canvas.transferToImageBitmap()
+     delete result.pixels
+     delete result.glows
+     buffers.push(result.bitmap)
+   }else buffers.push(result.pixels.buffer)
    if(result.sheet)buffers.push(result.sheet.pixels.buffer)
    self.postMessage(result,buffers)
  }
@@ -1458,7 +1518,15 @@ function canals(layer,plan){
    const x0=Math.floor((left-plan.cx)/X)-1,x1=Math.ceil((right-plan.cx)/X)+1
    const y0=Math.floor((top-plan.cy)/Y)-1,y1=Math.ceil((bottom-plan.cy)/Y)+2
    const key=[x0,x1,y0,y1,zoom<.25,limit].join()
-   if(previous===key)return
+   // The cached candidates include edge tiles. Disable animated sprites as
+   // soon as their last visible pixels leave the viewport.
+   function clip(){
+     for(const {el,x,y} of visible.values()){
+       const hidden=x+43<left||x-43>right||y+23<top||y-16>bottom
+       if(hidden!==el.hidden)el.hidden=hidden
+     }
+   }
+   if(previous===key)return clip()
    previous=key
    const targets=new Map()
    if(zoom>=.25){
@@ -1474,7 +1542,7 @@ function canals(layer,plan){
      const distant=[...targets].sort((a,b)=>a[1].distance-b[1].distance).slice(limit)
      for(const [id] of distant)targets.delete(id)
    }
-   for(const [id,el] of visible)if(!targets.has(id)){
+   for(const [id,{el}] of visible)if(!targets.has(id)){
      el.hidden=true
      pool.push(el)
      visible.delete(id)
@@ -1487,8 +1555,9 @@ function canals(layer,plan){
      el.style.top=y+'px'
      el.style.setProperty('--lag',-Math.abs(x*3+y)%7+'s')
      if(!el.parentElement)layer.append(el)
-     visible.set(id,el)
+     visible.set(id,{el,x,y})
    }
+   clip()
  }
  return update
 }
@@ -1496,12 +1565,12 @@ function canals(layer,plan){
 // Keep only the last pair of compressed landscape tiles across visits.
 // No canvases, player data or object URLs are held by this cache.
 const landscapeCache=new Map()
-export function renderGarden(bed,plan,quality,enter){
+export function renderGarden(bed,plan,quality,enter,dprCap=2){
  const layer=bed.querySelector('.garden-ground')
  const sheet=bed.parentElement.querySelector('.zen-rain')
  const host=bed.closest('.conservatory')||bed.parentElement
- const low=quality==='low',balanced=quality==='balanced'
- const density=Math.min(devicePixelRatio||1,low?1:balanced?1.5:2)
+ const low=quality==='low'||!!navigator.connection?.saveData,balanced=quality==='balanced'
+ const density=Math.min(devicePixelRatio||1,dprCap,low?1:balanced?1.5:2)
  const outerScale=low?.5:balanced?.625:.75
  const pixelBudget=low?1150000:balanced?2550000:5200000
  const region={x:-156,y:-96,width:plan.width+312,height:plan.height+192}
@@ -1545,19 +1614,25 @@ export function renderGarden(bed,plan,quality,enter){
    bed.append(el)
    return {el}
  })
+ const activeSparks=new Set()
  let cursor=0,orbitTimer
  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
- const inView=(x,y,pad=48)=>!view||x>=view.left-pad&&x<=view.right+pad&&y>=view.top-pad&&y<=view.bottom+pad
+ const inView=(x,y,pad=0)=>!view||x>=view.left-pad&&x<=view.right+pad&&y>=view.top-pad&&y<=view.bottom+pad
  function animate(el,frames,ms,delay=0){
-   if(!el||reducedMotion.matches||document.hidden)return
+   if(!el||reducedMotion.matches||document.hidden||el.closest('[data-culled]'))return
    for(const a of el.getAnimations())if(a.id==='sanctuary-action')a.cancel()
    return el.animate(frames,{id:'sanctuary-action',duration:ms,delay,
      easing:paced?'steps('+Math.max(1,Math.floor(ms*.03))+',end)':'ease-out'})
  }
  function scatter([x,y],color,count,delay=0){
-   if(reducedMotion.matches||!inView(x,y))return
+   if(reducedMotion.matches||document.hidden||!inView(x,y))return
    for(let i=0;i<(paced?Math.ceil(count/2):count);i++){
      const s=sparks[cursor++%sparks.length],{el}=s
+     if(s.animation){
+       s.animation.onfinish=s.animation.oncancel=null
+       s.animation.cancel()
+       activeSparks.delete(s)
+     }
      s.x=x;s.y=y
      el.dataset.color=color
      el.style.left=x+'px';el.style.top=y+'px'
@@ -1566,12 +1641,17 @@ export function renderGarden(bed,plan,quality,enter){
      s.animation=animate(el,[{transform:'scale(.35)',opacity:0},
        {transform:'translate('+dx*.55+'px,'+dy+'px)',opacity:1,offset:.38},
        {transform:'translate('+dx+'px,15px) scale(.6)',opacity:0}],680,delay+i*14)
+     if(s.animation){
+       activeSparks.add(s)
+       s.animation.onfinish=s.animation.oncancel=()=>activeSparks.delete(s)
+     }
    }
  }
  const lamps=Array.from(layer.querySelectorAll('.lantern-glow'))
  const lanterns=Array.from(bed.querySelectorAll('[data-lamp]'))
  const switches=new Map()
  layer.style.setProperty('--beacon',lampTexture())
+ layer.style.setProperty('--waves',waveTexture())
  function illuminate(i){
    const on=switches.get(i)??night
    lanterns[i].setAttribute('aria-pressed',String(on))
@@ -1657,23 +1737,40 @@ export function renderGarden(bed,plan,quality,enter){
  // showers and pot changes never invalidate geometry.
  const backgrounds=new Map(),surfaces=new Map()
  let worker,disposed=false,active,timer,night=false,hasSheet=false
- let view,zoom,chunkKey='',currentSurface
+ let view,zoom,chunkKey='',currentSurface,targetSize
+ // Use power-saving hints where provided. Battery status is optional and
+ // event driven, so unsupported devices never need a timer or a permission.
+ const power=new AbortController()
+ function conserve(){
+   if(navigator.connection?.saveData)throttle()
+ }
  if(low)throttle()
+ else{
+   navigator.connection?.addEventListener?.('change',conserve,{signal:power.signal})
+   navigator.getBattery?.().then(battery=>{
+     if(disposed)return
+     const check=()=>{if(!battery.charging&&battery.level<=.2)throttle()}
+     for(const name of ['levelchange','chargingchange'])
+       battery.addEventListener(name,check,{signal:power.signal})
+     check()
+   }).catch(()=>{})
+ }
  function request(outer){
    const data=outer?{night,low:paced,scale:outerScale}:
-     {plan,night,low:paced,scale,region,vessels:hasSheet?0:paced?1:density}
+     {plan:{...plan,plots:[],targets:[]},night,low:paced,scale,region,vessels:hasSheet?0:paced?1:density}
    active={outer,night}
    if(worker)worker.postMessage(data)
    else timer=setTimeout(()=>finish(bake(data)),0)
  }
- function surface({pixels,w,h}){
+ function surface(data,job){
    const canvas=document.createElement('canvas')
-   canvas.width=w
-   canvas.height=h
-   const ctx=canvas.getContext('2d')
-   ctx.imageSmoothingEnabled=true
-   ctx.imageSmoothingQuality='high'
-   ctx.putImageData(new ImageData(pixels,w,h),0,0)
+   canvas.width=data.w
+   canvas.height=data.h
+   if(data.bitmap){
+     const ctx=canvas.getContext('2d')
+     ctx.drawImage(data.bitmap,0,0)
+     data.bitmap.close()
+   }else paintChunk(canvas,data,job?.night,job?.outer?null:region)
    return canvas
  }
  function capSurface(canvas){
@@ -1687,20 +1784,9 @@ export function renderGarden(bed,plan,quality,enter){
    canvas.getContext('2d').drawImage(copy,0,0)
  }
  function finish(data){
-   if(disposed)return
-   const job=active,canvas=surface(data)
+   if(disposed){data.bitmap?.close();return}
+   const job=active,canvas=surface(data,job)
    const {w,h,masks}=data
-   // Stamp static pools only once per cached exposure. The repeated sheet
-   // includes the neighbours' spill, so no outer light nodes need updating.
-   const ctx=canvas.getContext('2d')
-   const rect=job.outer?{x:0,y:0,width:spanX,height:spanY}:region
-   ctx.save()
-   ctx.scale(w/rect.width,h/rect.height)
-   ctx.translate(-rect.x,-rect.y)
-   ctx.globalCompositeOperation='source-atop'
-   ctx.globalAlpha=job.night?.86:.16
-   for(const [x,y] of data.glows)ctx.drawImage(lightStamp,x-128,y-112)
-   ctx.restore()
    if(data.sheet){
      bed.style.setProperty('--pot-sheet','url("'+surface(data.sheet).toDataURL()+'")')
      hasSheet=true
@@ -1720,9 +1806,8 @@ export function renderGarden(bed,plan,quality,enter){
    capSurface(canvas)
    canvas.className='clay-terrain'
    Object.assign(canvas.style,{left:region.x+'px',top:region.y+'px',width:region.width+'px',height:region.height+'px'})
-   // Keep both lighting variants on modest beds. Large or low-memory
-   // gardens retain only the current exposure to bound backing-store size.
-   if(paced||w*h>2700000)surfaces.clear()
+   // Reuse both exposures when their combined pixel buffers fit in 16 MiB.
+   if(w*h>2097152||navigator.deviceMemory<=2)surfaces.clear()
    surfaces.set(job.night,{canvas,masks})
    refresh()
  }
@@ -1764,36 +1849,62 @@ export function renderGarden(bed,plan,quality,enter){
  }catch{}
  // Cache coordinates in garden space. No rectangle measurements or style
  // reads during a gesture. Offscreen subtrees keep their state and stop paint.
- const moving=Array.from(layer.querySelectorAll('.basin-surface,.sanctuary-part,.garden-firefly,.lantern-glow,.signal,.wind-streak,.toss-coin,.splash-wave'),el=>
-   ({el,x:parseFloat(el.style.left),y:parseFloat(el.style.top),pad:el.matches('.garden-firefly')?48:el.matches('.lantern-glow')?128:84}))
- const pots=Array.from(bed.querySelectorAll('.zen-position'),(el,i)=>({el,i,pad:125,hidden:true}))
- // Depth is relative to other pots, never an unbounded world coordinate.
+ const moving=Array.from(layer.querySelectorAll('.basin-surface,.sanctuary-part,.garden-firefly,.lantern-glow,.signal,.wind-streak,.toss-coin,.splash-wave'),el=>{
+   const x=parseFloat(el.style.left),y=parseFloat(el.style.top)
+   const lamp=el.matches('.lantern-glow'),fly=el.matches('.garden-firefly')
+   const w=lamp?128:fly?84:parseFloat(el.style.width)/2||44
+   const h=lamp?112:fly?58:parseFloat(el.style.height)/2||40
+   return {el,left:x-w,right:x+w,top:y-h,bottom:y+h}
+ })
+ const visiblePots=new Set()
+ const pots=Array.from(bed.querySelectorAll('.zen-position'),(el,i)=>
+   ({el,i,button:el.querySelector('[data-pot]'),hidden:true}))
+ // Rebuild the pot bounds only on placement. Depth is relative to the
+ // other pots, never an unbounded world coordinate.
  function orderPots(){
-   const ordered=pots.slice().sort((a,b)=>plan.plots[a.i].site.y-plan.plots[b.i].site.y)
-   ordered.forEach(({el},i)=>el.style.setProperty('--depth',String(i+10)))
+   pots.sort((a,b)=>plan.plots[a.i].site.y-plan.plots[b.i].site.y)
+   pots.forEach((item,i)=>{
+     const p=plan.plots[item.i],w=59*p.size
+     item.left=p.x-w
+     item.right=p.x+w
+     item.top=p.y-141*p.size
+     item.bottom=p.site.y+32
+     item.el.style.setProperty('--depth',String(i+10))
+   })
  }
  orderPots()
  function cull(){
    const {left,right,top,bottom}=view
-   function show(item,x,y){
-     const p=item.pad
-     const outside=x<left-p||x>right+p||y<top-p||y>bottom+p
-     const hidden=outside&&(item.i==null||!item.el.classList.contains('drag-pot'))
+   function show(item){
+     let hidden=item.right<left||item.left>right||item.bottom<top||item.top>bottom
      if(item.hidden===hidden)return
-     if(item.hidden&&item.i!=null)enter(item.i,item.el.querySelector('[data-pot]'))
+     if(hidden&&item.button&&item.el.classList.contains('drag-pot'))return
      item.hidden=hidden
      item.el.toggleAttribute('data-culled',hidden)
+     if(item.button){
+       if(hidden)visiblePots.delete(item.button)
+       else{
+         visiblePots.add(item.button)
+         enter(item.i,item.button)
+       }
+     }
    }
-   for(const item of moving)show(item,item.x,item.y)
-   for(const item of pots){
-     const p=plan.plots[item.i]
-     show(item,p.x,p.y-68*p.size)
+   for(const item of moving)show(item)
+   for(const item of pots)show(item)
+   for(const s of activeSparks)if(!inView(s.x,s.y)){
+     s.animation.cancel()
+     activeSparks.delete(s)
    }
-   for(const s of sparks)if(s.animation?.playState==='running'&&!inView(s.x,s.y,100))s.animation.cancel()
    water(view,zoom,paced)
  }
  function detail(factor,bounds){
-   if(zoom!==factor)bed.style.setProperty('--chime-hit',Math.ceil(44/factor)+'px')
+   if(zoom!==factor){
+     const hit=Math.ceil(44/factor)
+     if(hit!==targetSize){
+       bed.style.setProperty('--chime-hit',hit+'px')
+       targetSize=hit
+     }
+   }
    zoom=factor
    view=bounds
    const {left,right,top,bottom}=bounds
@@ -1811,7 +1922,7 @@ export function renderGarden(bed,plan,quality,enter){
    get paced(){return paced},
    throttle,
    replant(){orderPots();if(view)cull()},
-   action,beacon,scatter,
+   visiblePots,action,beacon,scatter,
    light(dark){
      night=dark
      lamps.forEach((_,i)=>illuminate(i))
@@ -1820,12 +1931,16 @@ export function renderGarden(bed,plan,quality,enter){
    detail,
    dispose(){
      disposed=true
+     power.abort()
      host.removeEventListener('animationstart',started)
      climate.disconnect()
      clearTimeout(orbitTimer)
      worker?.terminate()
      clearTimeout(timer)
      for(const url of backgrounds.values())URL.revokeObjectURL(url)
+     for(const s of activeSparks)s.animation.cancel()
+     activeSparks.clear()
+     visiblePots.clear()
      surfaces.clear()
    }
  }

@@ -462,7 +462,7 @@ body:has(.map-window) .sea>i:not(.ripple){display:none}
 @media(max-width:1340px){
  #header [data-weather-pill] span{display:none}
 }
-/* The garden is a finite model. Keep the surrounding paper clear. */
+/* The garden fills the camera, including the extended terrace network. */
 body:has(#app[data-view=garden]) .sea{display:none}
 body:has(#app[data-view=garden]) #header{position:relative;z-index:6}
 body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:background-color .55s}
@@ -479,15 +479,9 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
  width:100%;height:100%;overflow:visible
 }
 :root[data-theme=night] .conservatory{--sheet:#f7eacb}
-.garden-shadow,.clay-terrain,.clay-overview,.garden-ground i{position:absolute;pointer-events:none}
-.garden-shadow{left:4%;width:95%;bottom:-1%;filter:blur(21px);transform:translateY(2%) rotate(-1deg)}
-.garden-shadow:after{content:"";position:absolute;inset:0;background:#67442756;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
-:root[data-theme=night] .garden-shadow:after{background:#0b1514c2}
-.clay-terrain,.clay-overview{display:block;inset:0;width:100%;height:100%;max-width:none}
+.clay-terrain,.garden-ground i{position:absolute;pointer-events:none}
+.clay-terrain{display:block;inset:0;width:100%;height:100%;max-width:none}
 .garden-ground i{display:block;translate:-50% -50%}
-.lantern-glow{width:115px;height:115px;background:radial-gradient(#fff9acdb 0%,#ffbf4169 19%,#ff8f101a 54%,transparent 70%);opacity:.36}
-:root[data-theme=night] .lantern-glow{animation:lantern-warmth 1.83s ease-in-out infinite alternate}
-@keyframes lantern-warmth{from{opacity:.8;transform:scale(1.26)}to{opacity:1;transform:scale(1.37)}}
 .garden-firefly{width:5px;height:5px;border-radius:50%;background:#fff9c7;
  box-shadow:0 0 5px 2px #ffd561,0 0 12px 4px #ffbd33aa,-5px 2px 2px #fff7bc80,-9px 4px 3px #ffcf5588;
  opacity:0}
@@ -500,14 +494,6 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
  48%{transform:translate(16px,-7px) rotate(47deg);opacity:.51}
  73%{transform:translate(46px,-39px) rotate(-21deg);opacity:1}
  94%{transform:translate(74px,-47px);opacity:0}
-}
-.basin-ring{width:38px;height:20px;border-radius:50%;border:1.8px solid #e0ffff;opacity:0}
-[data-raining] .basin-ring{animation:basin-drop 2.13s ease-out infinite}
-[data-climate=drizzle] .basin-ring{animation-duration:3.76s}
-@keyframes basin-drop{
- 0%{transform:scale(.08);opacity:0}
- 5%{opacity:.9}
- 57%,100%{transform:scale(1.12);opacity:0}
 }
 .zen-rain,.garden-breeze,.garden-vapour{
  position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2;
@@ -612,6 +598,15 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
 .crowded [data-mood=happy][aria-pressed=false]:not(:hover) .botanical{animation-duration:.66s}
 :root[data-theme=night] .crowded .zen-slot[aria-pressed=false] .botanical{filter:none}
 .crowded .zen-slot .zen-thirst{animation:none}
+/* Low keeps a single swaying silhouette per idle plant. The workbench,
+   the selected plant and its care feedback retain their own animations. */
+[data-garden-quality=low] .zen-slot[aria-pressed=false] .botanical g{animation:none;filter:none}
+[data-garden-quality=low] .zen-slot[aria-pressed=false] .botanical{
+ transform-origin:50% 73%;animation:bed-sway var(--cycle) var(--phase) ease-in-out infinite alternate
+}
+[data-garden-quality=low] .zen-rain:after{display:none}
+[data-garden-quality=low][data-climate=drizzle] .zen-rain:before{display:block}
+[data-garden-quality=low] .garden-firefly{box-shadow:0 0 5px 2px #ffd561}
 @keyframes bed-sway{
  from{transform:rotate(-1.45deg) scaleY(.99)}
  to{transform:rotate(1.45deg) scaleY(1.018)}
