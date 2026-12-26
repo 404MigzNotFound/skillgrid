@@ -371,12 +371,18 @@ function coinBalance(c){
 // The hand lives in viewport space, outside the panned and zoomed bed.
 // Never capture a pointer here: plants, camera gestures and the dock still
 // receive native clicks, touch taps and keyboard activation.
-function gardenHand(host,state,update,clearMove){
+function gardenHand(host,state,update,clearMove,terrain){
  const events=new AbortController()
  const listen=(target,name,fn)=>target.addEventListener(name,fn,{signal:events.signal})
  const dock=host.querySelector('.zen-dock')
  const slot=tool=>dock.querySelector('[data-zen="'+tool+'"]')
- let hand,frame,point,returnTimer
+ let hand,frame,point,returnTimer,last=-Infinity
+ function follow(time){
+   if(terrain.paced&&time-last<1000/30-.2){frame=requestAnimationFrame(follow);return}
+   last=time
+   hand.classList.remove('parked')
+   position()
+ }
  function position(){
    frame=0
    const {x,y}=point
@@ -439,9 +445,9 @@ function gardenHand(host,state,update,clearMove){
  }
  listen(document,'pointermove',e=>{
    if(!state.tool||e.pointerType==='touch')return
-   if(hand.classList.contains('parked'))hand.classList.remove('parked')
-   point={x:e.clientX,y:e.clientY}
-   if(!frame)frame=requestAnimationFrame(position)
+   point.x=e.clientX
+   point.y=e.clientY
+   if(!frame)frame=requestAnimationFrame(follow)
  })
  listen(document,'contextmenu',cancel)
  listen(document,'keydown',e=>{if(e.key==='Escape')cancel(e)})
@@ -520,13 +526,14 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
  const frame=viewport.querySelector('.zen-frame')
  const controller=new AbortController()
  const listen=(target,name,fn,options={})=>target.addEventListener(name,fn,{...options,signal:controller.signal})
- const pointers=new Map()
+ const pointers=new Map(),segments=[]
+ let travelling=false
  let area,box,fit,x=0,y=0,zoom=0,raf=0,last=-Infinity,suppress=false,gesture,slow=0
  let wheelDelta=0,wheelAt,viewX,viewY,viewZoom
  const clamp=(n,min,max)=>Math.min(max,Math.max(min,n))
  function render(time){
    const elapsed=time-last
-   if(terrain.paced&&elapsed<32){raf=requestAnimationFrame(render);return}
+   if(terrain.paced&&elapsed<1000/30-.2){raf=requestAnimationFrame(render);return}
    if(auto&&!terrain.paced){
      // Ignore idle time. Only a sustained run of late frames during input
      // can reduce the budget, never a single slow tap or a theme switch.
@@ -534,6 +541,9 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
      if(slow>=12)terrain.throttle()
    }
    last=time
+   finishSegment()
+   for(const [from,to] of segments)scaleAt(to.span?to.span/from.span:1,from,to)
+   segments.length=0
    if(wheelDelta){
      // Combine a trackpad burst into a single anchored scale operation.
      scaleAt(Math.exp(-wheelDelta*.002),wheelAt)
@@ -568,10 +578,9 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
    viewY=y
    viewZoom=zoom
    bed.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+zoom+')'
-   const margin=70
    terrain.detail(zoom,{
-     left:(-area.left-x-margin)/zoom,top:(-area.top-y-margin)/zoom,
-     right:(area.right-x+margin)/zoom,bottom:(area.bottom-y+margin)/zoom
+     left:(-area.left-x)/zoom,top:(-area.top-y)/zoom,
+     right:(area.right-x)/zoom,bottom:(area.bottom-y)/zoom
    })
  }
  function draw(){if(!raf)raf=requestAnimationFrame(render)}
@@ -621,8 +630,17 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
  }
  function anchor(){
    const [a,b]=pointers.values()
-   if(!b)return a
+   if(!b)return a&&{...a}
    return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,span:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
+ }
+ // Retain the last sample across a finger handoff, even between frames.
+ // Only the render callback applies the camera transforms.
+ function finishSegment(){
+   if(!travelling)return
+   const next=anchor()
+   segments.push([gesture,next])
+   gesture=next
+   travelling=false
  }
  const point=e=>({x:e.clientX-area.left,y:e.clientY-area.top})
  function world(e){
@@ -639,7 +657,10 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
      if(slot&&arrange.canDrag(+slot.dataset.pot)){
        drag={index:+slot.dataset.pot,event:e,start:point(e)}
      }
-   }else cancelDrag()
+   }else{
+     finishSegment()
+     cancelDrag()
+   }
    pointers.set(e.pointerId,point(e))
    gesture=anchor()
    if(pointers.size===2)suppress=true
@@ -652,25 +673,29 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
      }
      return
    }
-   pointers.set(e.pointerId,point(e))
-   const next=anchor()
-   if(!suppress&&Math.hypot(next.x-gesture.x,next.y-gesture.y)<(e.pointerType==='touch'?8:5))return
-   suppress=true
+   const p=pointers.get(e.pointerId)
+   p.x=e.clientX-area.left
+   p.y=e.clientY-area.top
+   if(!suppress){
+     const threshold=e.pointerType==='touch'?8:5
+     if((p.x-gesture.x)**2+(p.y-gesture.y)**2<threshold**2)return
+     suppress=true
+     if(drag&&!viewport.hasPointerCapture(e.pointerId))viewport.setPointerCapture(e.pointerId)
+   }
    if(drag){
      drag.moving=true
-     drag.point=next
-     if(!viewport.hasPointerCapture(e.pointerId))viewport.setPointerCapture(e.pointerId)
-     return draw()
-   }
-   scaleAt(next.span?next.span/gesture.span:1,gesture,next)
-   gesture=next
+     drag.point=p
+   }else travelling=true
+   draw()
  })
  function cancelDrag(){
    if(drag?.started)arrange.finish(true)
    drag=null
  }
  function end(e){
-   if(!pointers.delete(e.pointerId))return
+   if(!pointers.has(e.pointerId))return
+   finishSegment()
+   pointers.delete(e.pointerId)
    if(drag?.moving&&e.type==='pointerup'){
      drag.done=true
      drag.point=point(e)
@@ -680,7 +705,7 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
  }
  listen(window,'pointerup',end)
  listen(window,'pointercancel',end)
- listen(window,'blur',()=>{pointers.clear();cancelDrag()})
+ listen(window,'blur',()=>{travelling=false;segments.length=0;pointers.clear();cancelDrag()})
  listen(window,'keydown',e=>{if(e.key==='Escape')cancelDrag()})
  listen(window,'contextmenu',cancelDrag)
  listen(viewport,'click',e=>{
@@ -808,11 +833,13 @@ export function mountGarden(c,host,state){
  let day=dayNumber(),plants,can,coin=null,mite=null,coinTime=0,bugTime=0,stopMusic
  let nextBug=12+Math.random()*8
  let funds=collection.balance(c)
- const hand=gardenHand(host,state,()=>{caption();notice(message())},clearMove)
  const {preference,quality}=graphics()
- const weak=preference==='auto'&&(navigator.hardwareConcurrency<=4||navigator.deviceMemory<=4)
- const preset=weak?'low':quality
- const terrain=renderGarden(bed,room,preset,updatePot)
+ const auto=preference==='auto'
+ const weak=navigator.hardwareConcurrency<=4||navigator.deviceMemory<=4
+ const mobile=navigator.maxTouchPoints>0||navigator.userAgentData?.mobile||matchMedia('(pointer:coarse)').matches
+ const preset=auto&&weak?'low':quality
+ const terrain=renderGarden(bed,room,preset,updatePot,auto&&(mobile||weak)?1.25:2)
+ const hand=gardenHand(host,state,()=>{caption();notice(message())},clearMove,terrain)
  const chimes=windChimes(host)
  let destination,highlight
  const ring=document.createElement('i')
@@ -838,7 +865,7 @@ export function mountGarden(c,host,state){
    destination=target?room.plots[other].site:placementAt(room,lifted,x,y)
    ring.classList.toggle('is-over',!!destination)
  }
- const camera=landscapeCamera(find('.zen-viewport'),bed,room,terrain,preference==='auto',{
+ const camera=landscapeCamera(find('.zen-viewport'),bed,room,terrain,auto,{
    canDrag:i=>active()&&(!state.tool||
      state.tool==='move'&&(lifted===null||lifted===i)),
    start(i,e){
@@ -927,10 +954,10 @@ export function mountGarden(c,host,state){
        chimeCount=0
        terrain.action('bloom')
        const [x,y]=room.chime
-       for(const [i,p] of room.plots.entries()){
+       for(const b of terrain.visiblePots){
+         const p=room.plots[+b.dataset.pot]
          const d=Math.hypot(p.x-x,(p.y-y)*1.5)
-         const b=plot(i)
-         if(d<650&&!b.parentElement.hasAttribute('data-culled'))react(b,true,Math.round(d*1.2))
+         if(d<650)react(b,true,Math.round(d*1.2))
        }
        notice('Harmonic Bloom · The garden is singing!')
      }else notice('Wind chimes · '+chimeCount+' / 3'+(soundEnabled()?'':' · Turn on sound to hear them.'))
@@ -973,7 +1000,7 @@ export function mountGarden(c,host,state){
      b.setAttribute('aria-pressed',String(tool==='music'?!!state.music:state.tool===tool))
      b.querySelector('small').textContent=tags[tool]
    }
-   for(const b of bed.querySelectorAll('.zen-position:not([data-culled]) [data-pot]'))updatePot(+b.dataset.pot,b)
+   for(const b of terrain.visiblePots)updatePot(+b.dataset.pot,b)
  }
  function updatePot(k,b){
    if(!plants)return
@@ -1124,7 +1151,7 @@ export function mountGarden(c,host,state){
  function spawn(kind){
    const bug=kind==='bug',count=j.keys(dropKey(kind)).length
    if(count>=(bug?2:6))return
-   const available=Array.from(bed.querySelectorAll('.zen-position:not([data-culled]) [data-pot]')).filter(b=>
+   const available=Array.from(terrain.visiblePots).filter(b=>
      bug||b.classList.contains('zen-happy'))
    if(!available.length)return
    const b=available[Math.floor(Math.random()*available.length)]
@@ -1253,7 +1280,7 @@ export function mountGarden(c,host,state){
    if(document.hidden||c.dialog.open)return
    weather.read()
    updateDay()
-   if(!coin&&(state.music||bed.querySelector('.zen-happy'))){
+   if(!coin&&terrain.visiblePots.size&&(state.music||bed.querySelector('.zen-position:not([data-culled]) .zen-happy'))){
      coinTime+=state.music?2:1
      if(coinTime>=16){spawn('coin');coinTime=0}
    }
