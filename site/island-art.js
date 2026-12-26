@@ -437,72 +437,38 @@ export function botanicalStyles(){
   return parts+plantMotion+toolMotion
 }
 
-// Project the two ground axes at ±30°. Each row climbs slightly toward
-// the back, so a mature canopy never covers the pot in the row behind it.
-export function gardenPlan(count){
- const grid=[],extent=Math.ceil(Math.sqrt(count)*1.55)
- for(let v=-extent;v<=extent;v++)for(let u=-extent;u<=extent;u++){
-   if((u+v)%2)continue
-   const a=Math.abs(u),b=Math.abs(v)
-   grid.push({u,v,d:Math.max(a,b*1.54,.78*(a+1.24*b))+.01*(a+b)})
+// Use the diagonal axes for both the planting positions and the timber
+// surrounds. Leave the crossing open for the birdbath and its two walks.
+export function gardenPlan(count,aspect=2){
+ const slots=[],radius=Math.ceil(Math.sqrt(count))+1
+ const pitch=118,size=1.18
+ const ratio=Math.max(.76,Math.min(2.25,aspect))
+ for(let i=1;i<=radius;i++)for(let j=1;j<=radius;j++){
+   for(const a of [-i,i])for(const b of [j,-j]){
+     const u=(a+Math.sign(a)*.14)*pitch,v=(b+Math.sign(b)*.14)*pitch
+     const x=u-v,y=(u+v)*slope
+     const d=Math.hypot(x/ratio,y)
+     slots.push({a,b,x,y,d,size})
+   }
  }
- const inner=grid.sort((a,b)=>a.d-b.d).slice(0,count)
- const pitch=count<=5?102:91
- const size=count===1?1.12:pitch/101
- const plots=inner.map(({u,v})=>({
-   x:u*pitch,y:v*(pitch*slope+9)+12,size
- }))
- const w=Math.max(346,...plots.map(p=>Math.abs(p.x)+228))
- const h=Math.ceil(Math.max(169,...plots.map(p=>Math.abs(p.y)+133)))
- const cut=Math.floor(Math.min(w*.68,(h-32)/slope,...plots.map(p=>
-    w-Math.abs(p.x)+(h-Math.abs(p.y))/slope-236)))
- const cx=w+210,cy=h+122
- return {w,h,cut,cx,cy,width:2*cx,height:cy+h+96,
-   plots:plots.map(p=>({...p,x:p.x+cx,y:p.y+cy}))}
+ let beds=slots.sort((a,b)=>a.d-b.d).slice(0,count)
+ if(count===1)beds=[{x:-195,y:39,a:-1,b:1,size:1.45}]
+ if(count===2)beds=[-1,1].map(i=>({x:200*i,y:5,a:i,b:-i,size:1.32}))
+ if(count===3)beds=[{x:-211,y:20,a:-1,b:1,size},{x:211,y:20,a:1,b:-1,size},{x:0,y:-156,a:-1,b:-1,size}]
+ const west=Math.min(-86,...beds.map(p=>p.x-75*p.size))
+ const east=Math.max(86,...beds.map(p=>p.x+75*p.size))
+ const north=Math.min(-112,...beds.map(p=>p.y-142*p.size))
+ const south=Math.max(80,...beds.map(p=>p.y+46*p.size))
+ const width=Math.max(820,east-west+96),height=Math.max(393,south-north+42)
+ const cx=(width-east-west)/2,cy=(height-south-north)/2
+ return {cx,cy,width,height,span:east-west+24,
+   plots:beds.map(p=>({...p,x:p.x+cx,y:p.y+cy}))}
 }
-const ref=(id,x,y,s=1)=>at(x,y,`<use href="#isle-${id}"/>`,0,s)
-const trail=pts=>pts.map(p=>p.join(' ')).join('L')
+const ref=(id,x,y,s=1)=>at(x,y,`<use href="#garden-${id}"/>`,0,s)
 const sunShade=(x,y,r)=>at(x,y,
   oval(0,0,r,r*.34,'#1d3a3f28','none')+
-  layer('isle-shadow',polygon([[-r,0],[r*.33,-r*.44],[r*2.4,-r*.05],[r*2.05,r*.32],[0,r*.33]],'#163b393b')))
-function coast(w,h,c){
- const y=h-c*slope,b=w-c
- // Recessed coves and split strata break up the silhouette at sea level.
- return [[-w,-y],[-w+c*.18,-h+c*.82*slope],[-w+c*.23,-h+c*.83*slope],
-   [-w+c*.39,-h+c*.67*slope],[-w+c*.39,-h+c*.59*slope],[-b,-h],
-   [-b*.37,-h-3],[-b*.28,-h-11],[b*.23,-h-11],[b*.39,-h],[b,-h],
-   [w-c*.59,-h+c*.41*slope],[w-c*.52,-h+c*.4*slope],[w-c*.32,-h+c*.6*slope],
-   [w-c*.3,-h+c*.7*slope],[w,-y],[w+5,y*.24],[w,y],
-   [w-c*.19,y+c*.19*slope],[w-c*.25,y+c*.17*slope],[w-c*.45,y+c*.37*slope],
-   [w-c*.46,y+c*.46*slope],[b,h],[b*.45,h],[b*.32,h-9],[-b*.11,h-9],
-   [-b*.19,h],[-b*.83,h],[-b,h-5],[-b-c*.28,h-c*.28*slope],
-   [-b-c*.38,h-c*.28*slope],[-b-c*.58,h-c*.48*slope],[-b-c*.59,h-c*.59*slope],
-   [-w,y],[-w-9,y*.16],[-w-8,-y*.42]]
-}
-function shore(points,depth){
- const waterline=shifted(points,depth+5)
- const loop='M'+trail(waterline)+'Z'
- const reflection=polygon(shifted(waterline,5,6),'#285f6d40','#a7f6e95c',7)+
-   line(loop,'#ebfff689',2)+
-   `<path d="${loop}" fill="none" stroke="#effff6" stroke-width="2.6" stroke-dasharray="22 7 4 12 40 18"/>`+
-   waterline.map(([x,y],i)=>i%2?'':line(`M${x-15} ${y+10}h16m4 3h9`,'#ecfff8b0',1.6)).join('')
- const cliff=points.map(([x,y],i)=>{
-   const [u,v]=points[(i+1)%points.length]
-   if(u>=x)return ''
-   const n=Math.ceil((x-u)/24),dx=(u-x)/n,dy=(v-y)/n
-   return repeat(n,k=>{
-     const a=x+k*dx,b=y+k*dy,j=(i+k*7)%3
-     const stone=(dy>0?['#856950','#786456','#796958']:['#b38762','#be946b','#a77b59'])[j]
-     const edge=[[a,b],[a+dx,b+dy]]
-     return rim(edge,depth,stone,stone)+
-       polygon([[a,b+depth],[a+dx,b+dy+depth],[a+dx,b+dy+depth*.64]],'#24473f30')+
-       line(`M${a} ${b+9}v${depth-10}`,'#563f3726',1)
-   })
- }).join('')
- return reflection+cliff+rim(points,depth*.40,'#e2bb83','#b38d61')+
-   rim(points,6,'#669260','#4e7860')+polygon(points,'var(--lawn)','#dbdf9d',1.1)+
-   polygon(points,'url(#isle-sward)')
-}
+  layer('garden-shadow',polygon([[-r,0],[r*.33,-r*.44],[r*2.4,-r*.05],[r*2.05,r*.32],[0,r*.33]],'#163b393b')))
+const facing=(x,y,dir,art)=>`<g transform="translate(${x} ${y}) scale(${dir} 1)">${art}</g>`
 function stone(x,y,k){
  return at(x,y,oval(2,1,14,5,'#253f393d','none')+
   path('M-13 0L-8-10 1-14 12-8 14 0 4 4-7 3Z','#849389','none')+
@@ -520,112 +486,58 @@ function groveTree(){
  return sunShade(0,0,20)+box(-4,-30,8,31,'#805638',1)+box(-4,-30,3,31,'#af8150',0)+fronds
 }
 function shrubs(){
- return oval(1,1,27,8,'#395c4930','none')+repeat(7,i=>at((i%3-1)*13,-i%2*6,
-   leaf(0,0,i*29-84,.47+i%4*.084,i%2?'#4E856B':'#78a45a')))+
-   repeat(5,i=>at(-19+i*9,-9-(i*11)%15,flower(0,0,5,i%2?'#ea8e56':'#fff2cb',.27)))
+ // A small shared wildflower clump for the sleepers and verges.
+ return oval(1,1,27,8,'#395c4930','none')+
+   path('M-26-8L-15-9-17-23-6-16 2-24 8-11 19-19 17-7 28-10 17 1 3 4-12 2Z','#457652')+
+   path('M-26-8L-11-6-17-23-4-6 2-24 5-6 19-19 12-4 28-10 17 1 3 0-12 2Z','#75a159','none')+
+   path('M-19-3L-6-7 1 1 5-7 23-6 11 4-7 4Z','#a5bb65')+
+   repeat(5,i=>at(-17+i*9,-10-(i*11)%13,
+     path('M0-2Q-4-7-5-1L-2 1Q-6 6-1 5L1 2Q6 5 6 1L3-1Q6-6 1-6Z',i%2?'#ef9561':'#fff3d1','none')+
+     dot(0,0,1.8,'#edb23c','none')))
 }
-function beacon(){
- return sunShade(0,0,7)+box(-5,-8,10,10,ink,1)+box(-2,-46,4,43,'#2d5050')+
-   path('M-8-53H8L5-38H-5Z','#f9d585',ink,1.5)+line('M0-51V-39','#84682b',1)+
-   path('M-11-51L0-60 11-51Z',ink)+path('M-10-52L0-60-2-52Z','#62897c','none')+
-   dot(0,-61,2.4,gold)+layer('isle-halo',dot(0,-46,46,'url(#isle-light)','none'))
+function oak(){
+ const crown=(x,y,r,lit,mid,shade)=>at(x,y,
+    path('M-48-3L-36-26-9-40 24-36 44-17 49 9 24 30-9 34-38 23Z',mid)+
+    path('M-48-3L-36-26-9-40 24-36 12-17-10-10-15 4Z',lit,'none')+
+    path('M12-17L24-36 44-17 49 9 24 30-9 34 11 18Z',shade,'none')+
+    path('M-48-3L-15 4 11 18-9 34-38 23Z','#244c4036','none')+
+    path('M-31-15l8-9 7 3-5 6Zm17-13 8-5 7 2-9 7ZM2-9l8-4-2 7-7 2Z','#f8efad71','none'),0,r)
+ return crownWood('M-3 0L3-35-3-85M0-36L-27-68M-2-26L27-50 30-76')+
+   path('M-12 0L-4-18 0-41 5-42 3-16 10 0 0 3Z','#885833')+
+   path('M-12 0L-4-18 0-41-2-11-2 1Z','#bd8751','none')+
+   crown(-10,-76,1.1,'#96b961','#658e56','#416e58')+
+   crown(30,-63,.8,'#86b362','#598854','#346b57')+
+   crown(-36,-64,.76,'#acd36b','#7da253','#517e58')+
+   crown(2,-100,.98,'#c1d979','#88b75d','#5c9356')
 }
-function footbridge(x,y,length){
- const axis=(u,v,z=0)=>[x+u+v,y+(v-u)*slope-z]
- const edge=(u,v)=>axis(u,v,6*Math.sin(Math.PI*u/length))
- const n=Math.ceil(length/10),step=length/n
- const piles=v=>repeat(4,i=>{
-   const u=i*length/3,[a,b]=edge(u,v)
-   const foot=axis(u,v,-18)
-   return line(`M${a} ${b-11}V${foot[1]}`,'#694835',7)+line(`M${a-1.5} ${b-12}V${foot[1]}`,'#b97d4a',2)+
-     oval(a,b-12,4.6,2.6,'#f7d38d')+line(`M${a-3} ${b-6}h6`,'#e2b16b',2)
- })
- const rail=v=>line('M'+trail(Array.from({length:4},(_,i)=>{
-   const [a,b]=edge(i*length/3,v);return [a,b-8]
- })),'#84593e',3)
- return polygon([axis(0,-14,-24),axis(length,-14,-24),axis(length,24,-24),axis(0,24,-24)],'#17464b45')+
-   piles(-19)+rail(-19)+repeat(n,i=>{
-     const a=i*step,b=a+step
-     return slab([edge(a,-18),edge(b,-18),edge(b,18),edge(a,18)],5,
-       ['#e4b675','#d79b5e','#edbc7d','#dca667'][i%4],'#97663f','#754d35','#895635')
-   })+rail(19)+piles(19)
+function lamp(){
+ return sunShade(0,0,9)+
+   layer('garden-halo',oval(0,0,65,39,'url(#garden-light)','none'))+
+   slab(diamond(0,-5,11),7,'#637974','#364e49',ink)+
+   box(-3,-60,6,56,'#25413e')+box(-2,-59,1.6,52,'#799574')+
+   line('M-8-52Q-7-44 0-43Q7-44 8-52','#294341',2.1)+
+   box(-5,-15,10,4,'#c99356')+box(-5,-47,10,3,'#b98b4f')+
+   path('M-11-69H11L7-51H-7Z','var(--lamp)',ink,1.6)+
+   line('M-2-68L-1-51','#496358',1.7)+
+   path('M-14-68L0-78 14-68 0-65Z',ink)+path('M-14-68L0-78-2-66Z','#648579','none')+
+   dot(0,-79,2.6,gold)+layer('garden-halo',dot(0,-59,53,'url(#garden-light)','none'))
 }
-// A small seed house is set into the far grove. Its footprint, walls and roof
-// share a local pair of 30 degree axes with the bridges and the planting rows.
-function seedHouse(){
- const point=(u,v,z)=>[u-v,(u+v)*slope-z]
- const face=(ps,color,edge)=>polygon(ps.map(p=>point(...p)),color,edge)
- const rib=(a,b,c=ink,r=2)=>line('M'+trail([point(...a),point(...b)]),c,r)
- const base=[[-44,-30],[44,-30],[44,30],[-44,30]].map(([a,b])=>point(a,b,0))
- const wall=(x,y)=>face([[-44,30,x],[44,30,x],[44,30,y],[-44,30,y]],'#ebba80')+
-   face([[44,30,x],[44,-30,x],[44,-30,y],[44,30,y]],'#ad674b')
- return polygon(shifted(base,9,28),'#2d493e42')+
-   slab(base,5,'#ece2c7','#c09573','#8e7058')+wall(1,13)+
-   face([[-44,30,13],[44,30,13],[44,30,53],[-44,30,53]],'var(--panes)')+
-   face([[44,30,13],[44,-30,13],[44,-30,53],[44,0,83],[44,30,53]],'#488078')+
-   repeat(7,i=>rib([-43+i*14.4,30,13],[-43+i*14.4,30,53],'#345b52',2.4))+
-   repeat(5,i=>rib([44,i*15-30,13],[44,i*15-30,53],ink,2.3))+
-   rib([-44,30,40],[44,30,40],'#47735e')+rib([44,30,40],[44,-30,40])+
-   face([[-35,30,14],[-28,30,14],[-18,30,51],[-27,30,51]],'#f7fff452')+
-   face([[44,12,1],[44,-12,1],[44,-12,34],[44,12,34]],'#284c45')+
-   face([[44,9,15],[44,-9,15],[44,-9,32],[44,9,32]],'var(--panes)')+
-   rib([44,0,1],[44,0,32])+
-   face([[-48,0,85],[48,0,85],[48,-34,51],[-48,-34,51]],'#4d9287',ink)+
-   face([[-48,0,85],[48,0,85],[48,34,51],[-48,34,51]],'#b5dfcf',ink)+
-   face([[-48,4,81],[48,4,81],[48,17,68],[-48,17,68]],'#d6f2dc')+
-   repeat(7,i=>{
-     const u=i*16-48
-     return rib([u,0,85],[u,34,51],'#3f7161',2.6)+rib([u,0,85],[u,-34,51],'#366056',2.4)
-   })+rib([-48,0,85],[48,0,85],'#986635',4)+rib([-48,34,51],[48,34,51],ink,4)+
-   rib([48,-34,51],[48,0,85],ink,3)+rib([48,34,51],[48,0,85],ink,3)+
-   at(44,-32,dot(0,0,9,'#eec374',ink)+leaf(0,4,29,.34,pine))+
-   line('M-32-105V-136','#375954',2.4)+path('M-32-135L-7-128-32-120Z','#C96A42')+
-   dot(-32,-137,3,'#f4d284')
-}
-function herbBeds(points,single){
- const rows=new Map()
- for(const p of points){
-   if(!rows.has(p.y))rows.set(p.y,[])
-   rows.get(p.y).push(p)
- }
- return [...rows].sort(([a],[b])=>a-b).map(([y,row],i)=>{
-   const xs=row.map(p=>p.x),lo=Math.min(...xs),hi=Math.max(...xs)
-   const r=single?94:62,d=r*slope
-   const bed=[[lo-r,y+2],[lo-r*.46,y-d*.55],[lo+r*.09,y-d*.69],[hi+r*.62,y-d*.38],
-     [hi+r,y+2],[hi+r*.46,y+d*.52],[hi-r*.15,y+d*.63],[lo-r*.56,y+d*.38]]
-   const soil=bed.map(([a,b])=>[a+(a===lo-r?7:a===hi+r?-7:0),y+(b-y)*.79])
-   return polygon(shifted(bed,10,4),'#394e4236')+
-     slab(bed,single?3:7,'#d5ba8d','#ad8057','#89674d')+
-     polygon(soil,'#90644d','#e2cb9e')+
-     polygon(soil,'url(#isle-loam)')+
-     ref('flowers',lo-r+14,y+5,.78)+ref('flowers',hi+r-13,y+2,.64)+
-     row.map(({x,size},k)=>sunShade(x,y,31*size)+
-       oval(x,y,24*size,9*size,'#432b254d','none')+
-       (k?ref('flowers',x-88,y-2,.91)+stone(x-72,y+6,.6):'')+
-       ref('grass',x+31,y+9,.47)+stone(x-37,y+5,.37)).join('')
- }).join('')
-}
-function paths(w,h,c){
- const x=w-104,y=h-66,b=w-c+10,f=y-(x-b)*slope
- const loop=`M${-x} 0Q${-x} ${-f} ${-x+31} ${-f-18}L${-b} ${-y}L${b} ${-y}L${x} ${-f}V${f}L${b} ${y}H${-b}L${-x} ${f}Z`
- const track=loop+`M${-x} 0L${-w+48} ${56*slope}M${x} 0L${w-48} ${-56*slope}`
- return line(track,'#527757',36)+line(track,'#dfcc9d',33)+line(track,'url(#isle-cobble)',29)
-}
-// A short rill runs under the east path and spills over the cliff.
-// The bridge crosses at the path's inset on the same two axes as the bank.
-function runnel(w,h,c){
- const x=w-c*.56,y=h-c*.44*slope
- const stream=path('M-91-43Q-97-67-70-60L-50-48-18-21 16-10-16 10-44-14Z','#446e5a')+
-   path('M-88-45Q-88-64-71-56L-48-43-12-19 15-9-15 9-38-13Z','#77c4ba')+
-   line('M-80-47h10M-18-9h14m-5 4h9','#d3f1cf',1.6)+
-   polygon([[-15,8],[15,-10],[18,26],[-18,44]],'#519b97')+
-   path('M-15 8L-6 3-8 36-17 44ZM0 0L15-10 18 26 8 31Z','#99d9c8')+
-   line('M-14 9L15-8M-9 6l-2 24M6-2l2 17M12 1l2 21','#e8fae6',2)+
-   repeat(5,i=>oval(-14+i*8,44-i*4.6,9,3.6,i%2?'#e0f7e7':'#b5efdf','none'))+
-   line('M-18 50h8m5-3h8m13-14h11','#f3fff2',1.8)
- return at(x,y,stream+stone(-22,7,.76)+stone(19,-12,.92)+ref('grass',27,-14,.72)+
-   ref('flowers',-57,-65,.68)+stone(-77,-37,.63)+
-   footbridge(-91,-13*slope,78))
+function birdbath(){
+ const oct=(r,y)=>[[-r,y],[-.7*r,y-.39*r],[0,y-r*slope],[.7*r,y-.39*r],[r,y],
+   [.7*r,y+.39*r],[0,y+r*slope],[-.7*r,y+.39*r]]
+ const limestone=(r,y,h)=>slab(oct(r,y),h,'#f7ebc8','#cbbe9c','#978f7c','#8b85665c')
+ const pool=polygon(oct(35,-45),'#548d88')+polygon(oct(32,-43),'#85c2b3')+
+   line('M-24-41h12M14-46h15M-7-32h11M-19-51h6','#e0f9d9',1.8)+
+   oval(0,-43,18,8,'none','#d4f4d8',1.3)
+ const finch=path('M-2-2L10-1 19-6 12 3 4 6-4 4-8 0-6-7-1-8Z','#b24e2f')+
+   path('M-6-2L1-2 8 4-3 5Z','#eda447')+path('M1 0L13-3 9 2 3 3Z','#824832')+
+   path('M-7-6L-12-4-7-3Z',gold)+dot(-4,-5,1.2,ink)
+ return sunShade(0,0,33)+limestone(32,-7,8)+limestone(24,-13,6)+
+   limestone(14,-32,19)+limestone(21,-37,7)+
+   limestone(37,-40,7)+limestone(42,-46,7)+pool+
+   limestone(10,-46,6)+limestone(6,-55,9)+
+   path('M-1-54Q-13-79-20-46M1-54Q14-75 21-41M0-55Q5-76-6-77','none','#c4f4e5',2.2)+
+   dot(-6,-77,2.4,cream)+dot(-20,-45,2,cream)+at(32,-57,finch)
 }
 function gardenSeat(x,y){
  const plank=(v,z)=>[[-24,v],[24,v],[24,v+5],[-24,v+5]].map(([a,b])=>[a-b,(a+b)*slope-z])
@@ -637,75 +549,224 @@ function gardenSeat(x,y){
    slab(plank(-8,22),5,'#ecbe7b','#9c5c35','#825236')+
    repeat(3,i=>slab(plank(-8+i*6,11),2,'#d7985a','#965332','#724732')))
 }
-function landscape(plan){
- const {w,h,cut}=plan,b=w-cut,x=w-62,y=h-32
- const house=[-b-43,-h+73]
- const shorePlants=repeat(10,i=>{
-   const a=b*(i/4.5-1)
-   const herb=i%3?'flowers':'grass',k=.54+(i*7%5)*.1
-   return (Math.abs(a)>42?ref(herb,a,y+8*Math.sin(i*4),k):'')+
-     ref(i%4?'grass':'flowers',a+8,-y+Math.cos(i*7)*8,.52+i%3*.17)+
-     (i%2?stone(a-13,y+9,.39+i%3*.13):'')
+// A bed follows one diagonal, with hand-cut sleepers and an inset soil plane.
+// Joining neighbors keeps the whole bed continuous as more plants unlock.
+function timberBed(length,wide){
+ const corner=(u,v)=>[u-v,(u+v)*slope]
+ const frame=(a,b,r)=>[corner(a,-r),corner(b,-r),corner(b,r),corner(a,r)]
+ const a=-wide,b=length+wide
+ const base=frame(a,b,wide)
+ const timber=slab(base,13,'#edbf7f','#b87744','#7e4e35','#98643e')+
+   polygon(frame(a+5,b-5,wide-5),'#835638','#ffd992',1)+
+   polygon(frame(a+8,b-8,wide-8),'#906247')+
+   polygon(frame(a+8,b-8,wide-8),'url(#garden-loam)')+
+   line(`M${a-wide} ${(a+wide)*slope+7}l${b-a} ${(b-a)*slope}l${wide*2} ${-wide*2*slope}`,'#5b342b6e',1.2)
+ const spans=1+Math.round(length/110)
+ const posts=repeat(spans+1,i=>{
+   const u=a+i*(b-a)/spans
+   const [x,y]=corner(u,wide)
+   return slab(diamond(x,y-3,5),18,'#f5cf91','#c88b55','#925d3d')+dot(x,y+5,1.2,'#755037')
  })
- return paths(w,h,cut)+shorePlants+
-   ref('pine',house[0]-66,house[1]-7,1.12)+ref('pine',house[0]-91,house[1]+15,.73)+
-   ref('glass',...house)+ref('flowers',house[0]-41,house[1]+28)+
-   ref('lightpost',house[0]+65,house[1]+38,.88)+
-   ref('pine',b-15,-y+1,1.24)+ref('pine',b+23,-y+27,.85)+
-   ref('pine',b+75,-y+43,1.03)+ref('flowers',b-10,-y+20,1.1)+
-   ref('pine',-x,-21,.88)+ref('pine',-x+34,-6,.65)+
-   ref('lightpost',-x+45,47)+ref('lightpost',x-5,-34)+
-   runnel(w,h,cut)+gardenSeat(-8,y+1)+
-   ref('flowers',b-17,y-11)+ref('lightpost',b-30,y-12,.75)+
-   ref('flowers',-b-27,y-22)+stone(-b-49,y-28,.74)+
-   ref('grass',x+14,-17,.9)+stone(x+30,-7,.85)
+ return polygon(shifted(base,18,9),'#31554040')+timber+posts+
+   slab(diamond(b+wide,length*slope-3,5),18,'#f5cf91','#c88b55','#925d3d')
 }
-function rocks(x,y,s){
- return at(x,y,oval(2,2,29,10,'#23576247','#d9fff3b3',2)+
-   stone(-4,0,1.43)+stone(12,4,.63)+stone(-20,4,.43)+
-   line('M-34 5h10M5 14h18','#e1f8ef',1.7),0,s)
+function herbBeds(points){
+ const rows=new Map()
+ for(const p of points){
+   const key=p.a>0?p.b+'-east':p.b+'-west'
+   if(!rows.has(key))rows.set(key,[])
+   rows.get(key).push(p)
+ }
+ const beds=[...rows.values()].map(row=>{
+   row.sort((a,b)=>a.x-b.x)
+   const first=row[0],last=row.at(-1),length=last.x-first.x
+   const margin=points.length===1?29:0,wide=points.length<3?51:46
+   const border=at(first.x-margin,first.y-margin*slope,timberBed(length+2*margin,wide))
+   const herbs=row.map(({x,y,size},i)=>
+     sunShade(x,y,31*size)+oval(x,y,26*size,10*size,'#432b254d','none')+
+     (i?ref('flowers',x-56,y-29,.8):'')+
+     ref('grass',x-39,y+4,.48)+stone(x+38,y+5,.42)).join('')
+   const fringe=repeat(margin?5:1,i=>{
+     const k=margin?i*8:0
+     return ref(i%2?'grass':'flowers',first.x-49-k,first.y-7-k*slope,.58+i%3*.15)+
+       ref(i%2?'flowers':'grass',last.x+49+k,last.y+7+k*slope,.67+i%2*.22)
+   })
+   return {y:first.y,art:border+fringe+herbs}
+ })
+ return beds.sort((a,b)=>a.y-b.y).map(b=>b.art).join('')
 }
-function islets(w,h){
- const offset=134,dy=(56+offset)*slope
- const left=at(-w-86,dy,shore(coast(94,52,66),21)+ref('pine',-32,-9,1.08)+
-    ref('pine',-55,9,.75)+ref('flowers',-14,18)+ref('grass',47,9)+stone(18,22,.81))
- const right=at(w+86,-dy,shore(coast(96,53,73),24)+
-    ref('pine',9,-8,1.27)+ref('pine',40,7,.83)+ref('lightpost',-21,4)+ref('flowers',10,15)+stone(-43,-4,.77))
- return right+left+rocks(-w-87,-52,.76)+rocks(w+72,86,1.04)+
-    rocks(-w*.55,h+40,.71)+rocks(w*.74,-h+6,.88)+
-    footbridge(-w-67,dy-19*slope,offset-17)+footbridge(w-48,-56*slope,offset-20)
+function walks(single){
+ // The paths curve away from the axes after they pass the raised beds.
+ const branch=(dx,dy,turn)=>{
+   const start=single&&dx<0&&dy>0?'M0 0C-28 203-238 252-374 222':
+     `M0 0C${dx*140} ${dy*(80+turn*45)} ${dx*218} ${dy*(122-turn*52)} ${dx*374} ${dy*222}`
+   const d=start+`c${dx*178} ${dy*151} ${dx*305} ${dy*112} ${dx*505} ${dy*295}s${dx*238} ${dy*71} ${dx*421} ${dy*233}l${dx*760} ${dy*439}`
+   return line(d,'#365d4236',64)+line(d,'#98825f',54)+line(d,'#fae2ae',51)+
+     line(d,'url(#garden-cobble)',44)
+ }
+ const mosaic=oval(0,0,99,56,'#52683c47','none')+oval(0,-2,94,54,'#f3d9a4','#947b57',1.4)+
+   oval(0,-2,87,50,'url(#garden-cobble)','#b99668',1.4)+
+   oval(0,-2,55,32,'#c3b894','#ffedc3',2.5)+oval(0,-3,49,28,'#e4d6ad','#957256',1)
+ return branch(-1,-1,1)+branch(-1,1,-1)+branch(1,-1,-1)+branch(1,1,1)+mosaic
+}
+function steppingStones(x,y,side){
+ return facing(x,y,side,repeat(6,i=>{
+   const dx=i*30+Math.sin(i*2)*3,dy=i*8+Math.sin(i*.74)*14
+   return at(dx,dy,slab([[-14,0],[-5,-7],[9,-6],[15,1],[4,7],[-10,6]],3,
+     i%2?'#e8d9ac':'#d6c69e','#afa47c','#8a8668','#9887687a')+
+     line('M-10-1l7-4h6','#fff0cc',1.3),0,.8+(i%3)*.08)
+ }))
+}
+// Clusters sit outside the tending area, leaving clear sight lines even
+// when the back row contains a tall Masterwork.
+function borders(plan,plants){
+ const single=plants.length===1
+ const left=Math.min(-368,...plants.map(p=>p.x-150)),right=Math.max(single?242:368,...plants.map(p=>p.x+150))
+ const rear=Math.min(-178,...plants.map(p=>p.y-157))
+ const front=Math.max(175,...plants.map(p=>p.y+164))
+ const grove=[],floor=[],lights=[]
+ const tree=(x,y,k,kind)=>{
+   const size=kind==='oak'?47:35
+   floor.push(sunShade(x,y,size*k)+
+     at(x,y,layer('garden-shadow',polygon([[0,0],[65*k,13*k],[104*k,0],[58*k,-14*k]],'#23484233')))+
+     ref('grass',x-21*k,y+5,.94)+stone(x+30*k,y+2,.72))
+   grove.push({x,y,k,kind})
+ }
+ const thicket=(x,y,side,scale)=>{
+   tree(x+side*54*scale,y-44*scale,scale*1.45,'pine')
+   tree(x,y,scale,'oak')
+   tree(x+side*78*scale,y+14*scale,.95*scale,'pine')
+   floor.push(ref('flowers',x-side*38,y+12,1.13)+ref('flowers',x+side*19,y+18,.72))
+ }
+ const lampAt=(x,y)=>{
+   floor.push(ref('flowers',x+14,y+8,.76))
+   lights.push(ref('lamp',x,y))
+ }
+ thicket(left,9,-1,1.07)
+ thicket(right,-12,1,1.06)
+ thicket(-65,rear,-1,.97)
+ tree(62,rear+3,1.31,'pine')
+ tree(103,rear+16,.79,'pine')
+ // Keep the outer woods clear of the winding walks when zoomed out.
+ const back=Math.min(rear-105,-Math.abs(left)*slope-192)
+ const far=Math.max(front+130,right*slope+194)
+ thicket(left-49,back,-1,1.2)
+ thicket(right+31,back+46,1,1.24)
+ thicket(left-22,far+31,-1,1.28)
+ thicket(right+32,far+49,1,1.15)
+ thicket(-61,front+131,-1,1.2)
+ tree(48,front+106,1.32,'pine')
+ tree(114,front+135,1.2,'oak')
+ for(const side of [-1,1]){
+   const x=side===1?right:left
+   const edge=x+side*122
+   floor.push(steppingStones(x-side*56,single&&side>0?35:68,side)+
+     steppingStones(edge,-143,side)+
+     ref('grass',x-side*54,54,.88)+ref('flowers',x+17,124,.85)+
+     stone(x+42,130,.78)+ref('grass',side*57,rear+30,.72))
+   if(single&&side>0)lampAt(149,-35)
+   if(!single){
+     const offset=Math.abs(x)*.53
+     let y=offset*slope+93
+     // Move the seating bays around the nearest mature plant.
+     while(plants.some(p=>Math.abs(p.x-side*offset)<158&&Math.abs(p.y-y)<126))y+=40
+     floor.push(facing(side*offset,y,side,gardenSeat(0,0))+
+       ref('flowers',side*(offset+29),y+22,.92)+ref('grass',side*(offset-39),y-9,.8))
+     lampAt(side*(offset+60),y+12)
+     lampAt(side*(offset+34),-y-8)
+   }
+   lampAt(edge+side*70,85)
+   thicket(edge+side*238,-27,side,1.35)
+   if(Math.abs(x)>450){
+     thicket(x+side*69,-153,side,.94)
+     tree(x+side*16,164,.94,'pine')
+   }
+   for(let a=215;a<Math.abs(x)-80;a+=169){
+     const y=rear+((a*(side+7))%97)-55
+     if(Math.abs(y+a*slope)>77)tree(side*a,y,1+(a%3)*.1,(a+side)%3?'oak':'pine')
+   }
+ }
+ floor.push(facing(42,rear+56,-1,gardenSeat(0,0))+
+   gardenSeat(-39,front-28)+ref('flowers',-88,front-51,.93)+
+   ref('grass',58,front-47,.9)+stone(77,front-42,.77))
+ if(single){
+   floor.push(steppingStones(-306,-28,1)+
+     facing(130,30,-1,gardenSeat(0,0))+ref('flowers',166,10,.83))
+   lampAt(-272,-50)
+ }
+ lampAt(-91,rear+56)
+ lampAt(11,front-38)
+ const trees=grove.sort((a,b)=>a.y-b.y).map(({x,y,k,kind},i)=>{
+   const baseX=plan.cx+x,baseY=plan.cy+y
+   // Keep the distant groves on the static ground layer.
+   if(Math.abs(x)>plan.width/2+135||Math.abs(y)>plan.height/2+110){
+     floor.push(ref(kind,x,y,k))
+     return ''
+   }
+   return `<svg class="garden-tree" aria-hidden="true" viewBox="-78 -160 156 168"
+     style="left:${baseX-78*k}px;top:${baseY-160*k}px;width:${156*k}px;height:${168*k}px;animation-delay:-${(i*17)%37/6}s;animation-duration:${5+(i%5)*.76}s">
+      <use href="#garden-${kind}"/>
+    </svg>`
+ }).join('')
+ return {ground:floor.join(''),lamps:lights.join(''),trees}
+}
+function meadow(){
+ // All details are inset into the repeat. The pattern shares the garden
+ // transform, so the turf stays planted under the moving camera.
+ return `<pattern id="garden-meadow" width="604" height="362" patternUnits="userSpaceOnUse">
+    <rect width="604" height="362" fill="var(--lawn)"/>
+    <path d="M13 89l93-57 84 15 76 41-115 56-73-16ZM280 268l119-72 68 12 78 47-72 38-92 26Z" fill="#fff39910"/>
+    <path d="M68 262l52-27 57-6 51 23-39 33-78 9ZM354 61l72-30 61 16 54 40-75 42-74-21Z" fill="#1867470c"/>
+    ${repeat(65,i=>{
+     const x=18+i*173%568,y=14+(i*67+i*i*13)%332
+     return polygon(diamond(x,y,6+(i*17)%12),i%3?'#ffffc017':'#2d755016')
+    })}
+    ${repeat(50,i=>at(12+(i*71+i*i*9)%580,11+i*83%340,
+     path('M-6-3L-2-1 0-7 1-1 6-4 3 1-4 1Z','#326d4c52','none')+
+     line('M2-5l2-2','#fffbc17d',1.4),0,.48+(i%7)*.11))}
+    ${repeat(14,i=>at(20+(i*83)%564,15+(i*79+i*i*17)%324,
+     flower(0,0,5,i%2?'#fff4c5':'#ffd065',.18)+flower(8,4,5,cream,.12)))}
+    ${ref('flowers',90,172,.57)+ref('grass',68,179,.46)+ref('grass',358,296,.65)+
+       ref('flowers',423,64,.61)+stone(459,77,.45)+ref('grass',288,130,.56)}
+  </pattern>`
 }
 function materials(){
  return `<defs>
-   <pattern id="isle-sward" patternUnits="userSpaceOnUse" width="103" height="61">
-    <path d="M3 34l19-11 14 8-19 11Zm62-12 24-14 8 5-24 14Z" fill="#fff6b21c"/>
-    <path d="M12 43l20-12 17 10-21 12ZM47 11l11-6 9 6-11 6Z" fill="#38775912"/>
-    <path d="M48 30l3-6 1 6 5-4-4 6ZM77 56l1-5 3 4 3-3-2 5Z" fill="#4e856b55"/>
-   </pattern>
-   <pattern id="isle-cobble" width="32" height="18.48" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+   ${meadow()}
+   <pattern id="garden-cobble" width="32" height="18.48" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
     <rect width="32" height="18.48" fill="#b2aa86"/>
     <path d="M.6.4h14.8v8H.6Zm16 0h14.8v8H16.6Zm-16 9H7v8H.6Zm24 0h7v8h-7Z" fill="#e6d6ae"/>
     <rect x="8.5" y="9.5" width="15" height="8" rx="1" fill="#f7e9c4"/>
    </pattern>
-   <pattern id="isle-loam" patternUnits="userSpaceOnUse" width="24" height="14">
+   <pattern id="garden-loam" patternUnits="userSpaceOnUse" width="24" height="14">
     <path d="M1 6l4-2 5 3-4 2ZM19 3l2-1 2 2-2 2Z" fill="#623f3361"/>
     <path d="M13 12l3-2 4 2-4 1ZM9 2l3-2 2 2-2 1Z" fill="#f2b57973"/>
    </pattern>
-   <radialGradient id="isle-light"><stop stop-color="#ffdf78" stop-opacity=".84"/><stop offset="1" stop-color="#ffe095" stop-opacity="0"/></radialGradient>
-   <g id="isle-flowers">${shrubs()}</g>
-   <g id="isle-grass">${repeat(5,i=>spear(0,0,i*29-58,.58+i%2*.22,i%2?'#87b773':'#50876c'))}</g>
-   <g id="isle-pine">${groveTree()}</g>
-   <g id="isle-lightpost">${beacon()}</g>
-   <g id="isle-glass">${seedHouse()}</g>
+   <radialGradient id="garden-light"><stop stop-color="#ffed9e" stop-opacity=".96"/><stop offset=".42" stop-color="#ffc04a" stop-opacity=".35"/><stop offset="1" stop-color="#ffe095" stop-opacity="0"/></radialGradient>
+   <g id="garden-flowers">${shrubs()}</g>
+   <g id="garden-grass">${repeat(5,i=>spear(0,0,i*29-58,.58+i%2*.22,i%2?'#87b773':'#50876c'))}</g>
+   <g id="garden-pine">${groveTree()}</g>
+   <g id="garden-oak">${oak()}</g>
+   <g id="garden-lamp">${lamp()}</g>
  </defs>`
 }
-export function botanicalIsland(plan){
- const {w,h,cut,cx,cy,width,height,plots}=plan
- const garden=plots.map(p=>({...p,x:p.x-cx,y:p.y-cy}))
- const land=shore(coast(w,h,cut),30)+landscape(plan)+islets(w,h)+herbBeds(garden,plots.length===1)
- return `<svg class="isle-ground" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">
-   ${materials()}${at(cx,cy,land)}
- </svg>`
+export function outdoorGarden(plan){
+ const {cx,cy,width,height,plots}=plan
+ const local=plots.map(p=>({...p,x:p.x-cx,y:p.y-cy}))
+ const {ground,lamps,trees}=borders(plan,local)
+ const landscape=walks(local.length===1)+ground+birdbath()+herbBeds(local)
+ const fireflies=repeat(17,i=>{
+   const x=(i*137+83)%width,y=(i*211+59)%height
+   return `<i class="garden-firefly" aria-hidden="true" style="left:${x}px;top:${y}px;animation-duration:${4+i%7}s;animation-delay:-${i*.83}s"></i>`
+ })
+ return `<svg class="garden-ground" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">
+   ${materials()}
+   <defs><rect id="garden-turf" class="garden-grass"/></defs>
+   <use href="#garden-turf" fill="url(#garden-meadow)"/>
+   ${at(cx,cy,landscape)}
+   <use href="#garden-turf" fill="var(--sky-tint)"/>
+   ${at(cx,cy,lamps)}
+ </svg>${trees}${fireflies}`
 }
 
 const plantMotion=`

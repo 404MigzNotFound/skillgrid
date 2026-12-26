@@ -423,15 +423,14 @@ document.head.append(effects)
 
 
 
-// The whole conservatory moves as one layer. Keep the camera out of the save
+// The meadow and its beds move together. Keep the camera out of the save
 // journal and read geometry only when the available screen area changes.
 export function gardenCamera(view,scene,room){
   const bounds=view.querySelector('.zen-frame')
   const fingers=new Map(),events=new AbortController()
   const listen=(name,fn)=>view.addEventListener(name,fn,{signal:events.signal,passive:false})
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
-  // In portrait, frame the collection first. Zooming out still reveals both islets.
-  const span=2*Math.max(...room.plots.map(p=>Math.abs(p.x-room.width/2)+69*p.size))
+  const turf=scene.querySelector('.garden-grass')
   let w,h,left,top,cx,cy,scale,fit,min,max,x,y,frame,idle,moved=false
   function paint(){
     frame=0
@@ -455,9 +454,15 @@ export function gardenCamera(view,scene,room){
     left=rect.left;top=rect.top
     w=Math.max(1,bounds.clientWidth);h=Math.max(1,bounds.clientHeight)
     cx=bounds.offsetLeft+w/2;cy=bounds.offsetTop+h/2
-    min=Math.min(w/room.width,h/room.height)
-    const width=w<h*1.18?Math.max(span,room.width*.43):room.width
+    const width=w<h*1.18?Math.max(room.span,435):room.width
     fit=Math.min(w/width,h/room.height)
+    min=fit*.62
+    // Pan limits let any part of the beds reach the center. Overscan by
+    // the full viewport at the widest zoom, including under the HUD.
+    const padX=Math.ceil(innerWidth/min)+4,padY=Math.ceil(innerHeight/min)+4
+    turf.setAttribute('x',-padX);turf.setAttribute('y',-padY)
+    turf.setAttribute('width',room.width+2*padX)
+    turf.setAttribute('height',room.height+2*padY)
     max=Math.max(fit*2.5,Math.min(2.5,w/162))
     if(!zoom)return reset()
     scale=clamp(zoom*fit,min,max)

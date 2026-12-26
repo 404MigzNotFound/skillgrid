@@ -2,7 +2,7 @@ import {needsContent,withContent} from './catalog.js'
 import {dayNumber} from './core.js'
 import {escapeText as esc} from './widgets.js'
 import {mastery,study,careerMap,careers,nextQuest,reviewDate,markerPreference} from './journey.js'
-import {plantArt,botanicalStyles,botanicalIsland,gardenPlan,toolIcon,careEffect} from './island-art.js'
+import {plantArt,botanicalStyles,outdoorGarden,gardenPlan,toolIcon,careEffect} from './island-art.js'
 import {cases,tracks,phoenixProgress,restoreDistrict,defaults} from './cases.js'
 import {missionList,play,bosses,career,paths} from './missions.js'
 import {portfolio} from './portfolio.js'
@@ -329,9 +329,9 @@ export function mountGarden(c,host,state){
  const seeds=gardenSeeds(c,tracks,phases)
  state.selected=seeds.find(s=>s.id===state.seed)||seeds[0]
  const tools=Object.keys(toolNames)
- const room=gardenPlan(seeds.length)
+ const room=gardenPlan(seeds.length,innerWidth/Math.max(1,innerHeight-230))
  host.innerHTML=`
-   <div class="glass-sign"><h1>Glass Conservatory</h1></div>
+   <div class="garden-sign"><h1>Outdoor Garden</h1></div>
    <div class="zen-catalog">
      <label title="Find a plant">
        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21Q7 17 2 18V4Q8 3 12 7Q16 3 22 4V18Q17 17 12 21V7"/></svg>
@@ -346,7 +346,7 @@ export function mountGarden(c,host,state){
    <div class="zen-viewport" role="region" aria-label="Garden beds. Drag to pan, pinch or scroll to zoom." tabindex="0">
      <div class="zen-frame"></div>
      <div class="zen-bed${seeds.length>8?' crowded':''}" style="width:${room.width}px;height:${room.height}px">
-       ${botanicalIsland(room)}
+       ${outdoorGarden(room)}
        ${room.plots.map(({x,y,size},i)=>`<div class="zen-position" style="left:${x}px;top:${y}px;width:${118*size}px;--depth:${Math.round(y)}">
          <button type="button" class="zen-slot" data-pot="${i}"></button>
        </div>`).join('')}
