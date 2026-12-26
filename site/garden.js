@@ -936,14 +936,17 @@ export function mountGarden(c,host,state){
  ring.setAttribute('aria-hidden','true')
  function preview(x,y,dragging=false){
    if(lifted===null)return
-   // The ring is centred on the actual contact point, independent of the
-   // point on the foliage where the drag began.
+   // Show the exact landing site, including any correction at the water's edge.
+   const drop=terrain.dropAt(lifted,x,y)
+   if(drop.site){
+     x=drop.site.x
+     y=drop.site.y
+   }
    const held=room.plots[lifted]
    if(dragging){
      plot(lifted).parentElement.style.transform='translate3d('+(x-held.site.x)+'px,'+(y-held.site.y-10)+'px,0)'
    }
    ring.style.transform='translate3d('+x+'px,'+y+'px,0)'
-   const drop=terrain.dropAt(lifted,x,y)
    const target=drop.button
    if(highlight!==target){
      highlight?.classList.remove('is-over')
@@ -1132,13 +1135,14 @@ export function mountGarden(c,host,state){
    lifted=null
    terrain.replant()
  }
- function lift(i,event){
+ function lift(i){
    inspect(null)
    lifted=i
    choose(i)
    plot(i).setAttribute('data-lifted','')
    bed.append(ring)
-   const {x,y}=event?.detail?camera.world(event):room.plots[i].site
+   // A tap on a tall crown can project into the pond behind the pot.
+   const {x,y}=room.plots[i].site
    preview(x,y)
  }
  function place(site){
@@ -1201,7 +1205,7 @@ export function mountGarden(c,host,state){
    if(!card.hidden&&i===selected())react(find('.plant-portrait'),growing,delay)
  }
  function care(i,event){
-   if(state.tool==='move')return lifted===null?lift(i,event):place(room.plots[i].site)
+   if(state.tool==='move')return lifted===null?lift(i):place(room.plots[i].site)
    funds=collection.balance(c)
    plants=plantStatus(j,seeds,day,raining)
    can=wateringCan(j,day)

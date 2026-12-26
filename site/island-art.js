@@ -2064,6 +2064,24 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
  // Use the same buckets for swaps and clearance. This is scratch space
  // for pointer previews only. movePlant validates and owns the saved site.
  const drop={button:null,site:null},scratch={}
+ // A zoomed-out fingertip can cover both water and turf. Preserve exact
+ // free placement on land and guide near misses onto the closest open bank.
+ function nearbyGround(i,x,y){
+   const side=(x-plan.cx)/(2*X),forward=(y-plan.cy+lawnHeight*Z)/(2*Y)
+   const u=forward+side,v=forward-side
+   if(!plan.rows.get(Math.round(v))?.has(Math.round(u)))return null
+   const pond=pondDistance(u,v)<.62
+   const radius=Math.min(pond?265:115,(pond?64:26)/zoom)
+   let best=radius*radius,site=null
+   for(const tile of plan.tiles){
+     const dx=tile.x-x,dy=tile.y-y,d=dx*dx+dy*dy
+     if(d>=best||!spaced(plan.plots,tile.x,tile.y,i))continue
+     if(!surfaceAt(plan,tile.x,tile.y,scratch))continue
+     best=d
+     site=scratch
+   }
+   return site
+ }
  function dropAt(i,x,y){
    const cell=cells.get(Math.floor(y/ch))?.get(Math.floor(x/cw))
    let blocked=false
@@ -2079,7 +2097,7 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
      }
      if(((p.site.x-x)/91)**2+((p.site.y-y)/84)**2<1)blocked=true
    }
-   drop.site=blocked?null:surfaceAt(plan,x,y,scratch)
+   drop.site=blocked?null:surfaceAt(plan,x,y,scratch)||nearbyGround(i,x,y)
    return drop
  }
  function cull(){
