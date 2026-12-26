@@ -356,8 +356,12 @@ try{
  await snap('certificate');await close()
  console.log('PASS 8 capstones with resumable stages and printable PDF')
  const capstones=await page.context().storageState()
- await verifySanctuary(1280,800,false,capstones)
- await verifySanctuary(390,844,true,capstones)
+ const gardenFailures=[]
+ for(const [width,height,touch] of [[1280,800,false],[390,844,true]]){
+   try{await verifySanctuary(width,height,touch,capstones)}
+   catch(error){console.error('Garden '+width+'x'+height,error);gardenFailures.push(error)}
+ }
+ if(gardenFailures.length)throw gardenFailures[0]
  await tab('map');await panel('daily');await action('open',0)
  const correct=await page.evaluate(async()=>{
   const {prepare}=await import('./course.js'),d=prepare(await (await fetch('./data/roadmap.json')).json())
