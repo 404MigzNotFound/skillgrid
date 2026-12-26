@@ -671,6 +671,12 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
    const p=point(e)
    return {x:(p.x-x)/zoom,y:(p.y-y)/zoom}
  }
+ // Claim pinches before the browser starts its own zoom/fling recognizer.
+ // Otherwise Chromium can swallow the first tap after a two-finger release.
+ // Single taps keep native clicks and pointer moves remain passive.
+ listen(viewport,'touchstart',e=>{
+   if(e.touches.length>1&&e.cancelable)e.preventDefault()
+ },{passive:false})
  listen(viewport,'pointerleave',()=>{hover=null})
  listen(viewport,'pointerdown',e=>{
    if(e.button!==0||!area||second)return
