@@ -505,6 +505,30 @@ const X=78,Y=48,Z=87
 const project=([u,v,h])=>[(u-v)*X,(u+v)*Y-h*Z]
 const potHeight=[.39,.31,.52,.19]
 export const gardenPot=index=>[2,2,1,0,3,1,0,3][index%8]
+function potPosition(site,pot,size){
+ const [x,y]=project([site.u,site.v,site.h+potHeight[pot]])
+ return {x,y:y+32*size,size,pot,site}
+}
+
+// A planter belongs to the terrain mesh. Keep its foliage, light and camera
+// anchor on the same tile, including when two different pot heights swap.
+export function movePlant(plan,index,to){
+ const from=plan.plots[index]?.site
+ if(!from||from===to||!plan.sites.includes(to))return []
+ const other=to.plot
+ function place(i,site){
+   site.plot=i
+   const {pot,size}=plan.plots[i]
+   const p=potPosition(site,pot,size)
+   p.x+=plan.cx
+   p.y+=plan.cy
+   plan.plots[i]=p
+ }
+ place(index,to)
+ if(other==null){delete from.plot;return [index]}
+ place(other,from)
+ return [index,other]
+}
 export function gardenPlan(count){
  const n=count<=8?6:Math.max(7,Math.ceil(Math.sqrt(count*1.75+23)))
  const tiles=[],plots=[],lights=[],pools=[]
@@ -542,17 +566,15 @@ export function gardenPlan(count){
  const beacons=[-.41,.41].map(side=>[stairs.u+.36,stairs.v+side,stairs.h])
  for(const [u,v,h] of beacons)lights.push([u,v,h+.32])
  const preferred=[[mid,mid],[0,n-2],[n-2,2],[mid,n-2],[1,1],[n-1,n-2],[n-1,1],[1,mid]]
- const candidates=tiles.filter(t=>'psdg'.includes(t.code)&&!(t.u<=2&&t.v===0)&&!(t.u===n-1&&t.v===n-3))
+ const sites=tiles.filter(t=>'psdg'.includes(t.code)&&!(t.u<=2&&t.v===0)&&!(t.u===n-1&&t.v===n-3))
+ const candidates=sites.slice()
  // Spread large collections over successive terraces. Prefer empty sight
  // lines in screen space to prevent pots from obscuring shorter specimens.
  const order=preferred.map(([u,v])=>cell(u,v))
  const size=n===6?1.28:n<=8?1.15:1.02
  for(let k=0;k<count;k++){
    const pot=gardenPot(k)
-   const position=t=>{
-     const [x,y]=project([t.u,t.v,t.h+potHeight[pot]])
-     return {x,y:y+32*size,size,pot}
-   }
+   const position=t=>potPosition(t,pot,size)
    let t=order[k]
    if(n>6&&k){
      let best=-1
@@ -572,10 +594,17 @@ export function gardenPlan(count){
    ...plots.map(p=>p.y-143*p.size))-6
  const bottom=(2*n-1)*Y+18
  const place=point=>{const [x,y]=project(point);return [x-left,y-top]}
+ // Outer terraces retain their coordinates when the garden expands.
+ const axis=k=>k>=n-3?k-n:k
+ for(const site of sites){
+   const {u,v,h}=site
+   const [x,y]=place([u,v,h])
+   Object.assign(site,{x,y,key:axis(u)+','+axis(v)})
+ }
  const anchor=(u,v,dz,du=0,dv=0)=>place([u+du,v+dv,cell(u,v).h+dz])
  const orrery=anchor(0,0,1.39),rotor=anchor(n-2,0,1.46,.1,.1)
  const chime=anchor(0,2,1.04,.08,.08),spout=anchor(0,n-1,.77,.01,.11)
- return {n,mid,tiles,lights,beacons,orrery,rotor,chime,spout,cx:-left,cy:-top,width:right-left,height:Math.ceil(bottom-top),
+ return {n,mid,tiles,sites,lights,beacons,orrery,rotor,chime,spout,cx:-left,cy:-top,width:right-left,height:Math.ceil(bottom-top),
    plots:plots.map(p=>({...p,x:p.x-left,y:p.y-top})),pools:pools.map(place),lamps:lights.map(place)}
 }
 
@@ -871,7 +900,11 @@ function sculpture(plan,wet){
      brick(x,y,0,1,1,z-.062,0x92684f)
      brick(x,y,z-.063,.995,.995,.063,rock,.012,pick([0xe4d2ba,0xe8d7c0,0xe7d4be,0xe3cdb6]))
    }
-   if(plot!=null)planter(x,y,z,plan.plots[plot].pot)
+   if(plot!=null){
+     const palette=state
+     planter(x,y,z,plan.plots[plot].pot)
+     state=palette // Soil flecks must not recolor the rest of the terrace.
+   }
    else if(x===0&&y===0)orrery(x,y,z)
    else if(x===plan.n-2&&y===0)turbine(x,y,z)
    else if(x===2&&y===0)solarVane(x,y,z)
@@ -1143,9 +1176,10 @@ export function renderGarden(bed,plan){
  sheet.style.setProperty('--rain-sheet','url("data:image/svg+xml,'+encodeURIComponent(tile)+'")')
  let worker,disposed=false,active,timer,overview,detail,view,zoom=1,density=1.5
  let night=false,wet=false,masked=false
- const sameLight=job=>job&&job.night===night&&job.wet===wet
+ let layout=0,onPlaced
+ const current=job=>job&&job.layout===layout&&job.night===night&&job.wet===wet
  function start(scale,region){
-   active={scale,region,night,wet}
+   active={scale,region,night,wet,layout}
    const args=[plan,night,wet,scale,region,!masked&&!region]
    if(worker)worker.postMessage(args)
    else timer=setTimeout(()=>finish(clayImage(...args)),0)
@@ -1154,7 +1188,7 @@ export function renderGarden(bed,plan){
    if(disposed)return
    const job=active
    active=null
-   if(!sameLight(job))return refresh()
+   if(!current(job))return refresh()
    if(masks){
      const mask=document.createElement('canvas')
      mask.width=X*2;mask.height=Y*2
@@ -1187,12 +1221,14 @@ export function renderGarden(bed,plan){
      detail=null
      const old=overview?.canvas||layer.querySelector('canvas')
      old.before(next)
-     if(overview&&!sameLight(overview)&&old.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+     if(overview?.layout===layout&&!current(overview)&&old.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
        const fade=old.animate([{opacity:1},{opacity:0}],{duration:480,fill:'forwards'})
        fade.onfinish=fade.oncancel=()=>old.remove()
      }else old.remove()
      overview=job
      bed.setAttribute('data-ready','')
+     onPlaced?.()
+     onPlaced=null
    }
    refresh()
  }
@@ -1214,7 +1250,7 @@ export function renderGarden(bed,plan){
    // just the visible beds instead of allocating a 70-megapixel depth buffer.
    const cropped=view&&scale>density&&width*height*scale*scale>6000000
    const base=cropped?density:scale
-   if(!sameLight(overview)||overview.scale!==base)return start(base)
+   if(!current(overview)||overview.scale!==base)return start(base)
    if(!cropped){
      overview.canvas.className='clay-terrain'
      detail?.canvas.remove()
@@ -1230,6 +1266,14 @@ export function renderGarden(bed,plan){
      start(scale,{x,y,width:w,height:h})
  }
  return {
+   replant(placed){
+     // Ignore stale worker replies and update foliage on the very frame
+     // the new terrain appears. A moved pot can also change basin masks.
+     layout++
+     masked=false
+     onPlaced=placed
+     refresh()
+   },
    light(dark,rain){night=dark;wet=rain;refresh()},
    detail(factor,bounds,ratio){
      zoom=factor
@@ -1303,8 +1347,16 @@ const plantMotion=`
 // The shelf and the tool in hand share one sculpture, with independent
 // paint servers so a second instance can be tilted about its working end.
 const ivory='#fff4c4',brass='#ffbe3e'
+const glove=path('M-13 15Q-17 9-16-2L-15-16C-15-22-9-22-9-17L-8-8L-8-24C-8-30-1-30-1-24V-10L0-28C1-34 8-33 8-27L7-10L9-23C10-28 17-27 16-21L14-1Q22-12 26-6C28-2 22 2 19 7L12 16Z','#e89330','#97562e',1.2)+
+  repeat(4,i=>at([-12,-4.6,4,12.6][i],[-16,-23,-27,-21][i],
+    box(-3.55,-4.6,7.1,11,'#329b85',3.5)+line('M-1.6 1V-1.5','#ade4b9',1.2),[4,0,3,9][i]))+
+  path('M17-5C24-13 30-6 24 0L22 2Z','#329b85')+
+  path('M-11-4Q0-8 10-4L8 9Q0 14-10 9Z','#ffc75d')+
+  line('M-7 0V6M-3-1V6M1-1V6','#fff2ab',1.3)+
+  box(-15,12,29,13,'#20796c',4)+box(-15,12,29,5,'#58bf9d',2.5)+dot(8,19,3,brass)
 const musicNote=path('M-2 1V-11L6-9V-5L1-7V3C0 8-8 8-8 4Q-8 1-2 1',brass,'#fff2bc',1.25)
 const careTools={
+ move:at(47,35,'<g transform="scale(-1 1)">'+glove+'</g>',18,.94)+at(23,41,glove,-15,1.04),
  water:tube('M49 27C69 5 77 46 52 50',7,'#216362','#59bca0')+
    path('M29 52Q21 47 11 25L5 28Q13 55 25 61Z','#31a68c')+
    line('M11 31Q17 47 24 51','#8de3bd',2.1)+
@@ -1408,6 +1460,44 @@ export function careEffect(tool,growth,count){
 }
 
 const toolMotion=`
+.conservatory .zen-dock{grid-template-columns:4% repeat(5,minmax(0,1fr)) 4%;column-gap:0}
+.conservatory .zen-dock .zen-hint{grid-column:1/-1}
+.conservatory .zen-dock .zen-tools{grid-area:2/1/3/-1;grid-template-columns:repeat(5,minmax(0,1fr))}
+.conservatory .zen-dock button[data-zen=move]{
+ grid-area:2/6;position:relative;display:grid;contain:size;width:100%;grid-template-rows:minmax(0,1fr) 43px;align-items:center;
+ pointer-events:auto;cursor:grab;touch-action:manipulation;padding:0;background:none;border:0;box-shadow:none;
+ color:#fff9dc;font-size:clamp(10px,2.87vw,14px);font-weight:800;line-height:1.08;text-shadow:0 1px 2px #562812
+}
+.zen-dock [data-zen=move] .tool-rest{position:relative;align-self:stretch}
+.zen-dock [data-zen=move] .care-icon{
+ position:absolute;inset:0;margin:auto;height:100%;width:auto;max-width:100%;translate:0 -11%;
+ overflow:visible;pointer-events:none;filter:drop-shadow(2px 3px 1px #63351542)
+}
+.zen-dock [data-zen=move] small{display:block;margin-top:2px;font-size:clamp(9px,2.6vw,12px);font-weight:700;line-height:1.1;color:#ffdc94}
+.zen-dock [data-zen=move][data-away] .care-icon{opacity:.3;filter:brightness(.4)}
+.zen-dock [data-zen=move]:is(:hover,:focus-visible) .tool-rest{translate:0 -5%}
+@media(max-width:410px){
+ .conservatory .zen-dock .tool-label{font-size:clamp(8px,2.55vw,10px)}
+ .conservatory .zen-dock .tool-label small{font-size:clamp(8px,2.45vw,10px)}
+}
+.conservatory[data-carry=move] .zen-drop{visibility:hidden}
+.conservatory .zen-slot[data-lifted]{filter:drop-shadow(0 2px 4px #ffdf77)}
+.conservatory .zen-slot[data-lifted] .botanical{translate:-50% -7%}
+.conservatory .zen-bed .zen-landing{
+ position:absolute;translate:-50% -50%;z-index:3000;pointer-events:auto;touch-action:manipulation;
+ display:grid;place-items:center;width:142px;height:90px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+ min-width:0;min-height:0;padding:0;background:none;border:0;box-shadow:none;color:#fff6ce
+}
+.zen-landing:before,.zen-landing:after{content:"";position:absolute;pointer-events:none}
+.zen-landing:before{
+ width:104px;height:64px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+ background:#f9ffccba
+}
+.zen-landing:after{
+ content:"+";display:grid;place-items:center;width:40px;height:40px;font:bold 36px/1 system-ui;
+ background:#126457;border:3px solid #fff6ce;border-radius:50%;box-shadow:0 5px 0 #103e36
+}
+.zen-landing:is(:hover,:focus-visible):after{background:#ffbf48;color:#413527;scale:1.16}
 .zen-tools .care-icon{overflow:visible;pointer-events:none}
 .gram-disc,.gram-horn,.gram-note{transform-box:fill-box;transform-origin:center}
 .gram-horn{transform-origin:right bottom}

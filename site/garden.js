@@ -2,7 +2,7 @@ import {needsContent,withContent} from './catalog.js'
 import {dayNumber} from './core.js'
 import {escapeText as esc} from './widgets.js'
 import {mastery,study,careerMap,careers,nextQuest,reviewDate,markerPreference} from './journey.js'
-import {plantArt,plantLight,botanicalStyles,outdoorGarden,renderGarden,gardenPlan,toolIcon,pottingShelf,careEffect} from './island-art.js'
+import {plantArt,plantLight,botanicalStyles,outdoorGarden,renderGarden,gardenPlan,movePlant,toolIcon,pottingShelf,careEffect} from './island-art.js'
 import {cases,tracks,phoenixProgress,restoreDistrict,defaults} from './cases.js'
 import {missionList,play,bosses,career,paths} from './missions.js'
 import {portfolio} from './portfolio.js'
@@ -286,11 +286,31 @@ function mission(c){
 
 
 const growth=['Sprout','Bud','Bloom','Radiant Masterwork']
-const toolNames={water:'Watering Can',feed:'Fertilizer',music:'Music Box',bug:'Bug Net'}
+const toolNames={water:'Watering Can',feed:'Fertilizer',music:'Music Box',bug:'Bug Net',move:'Gloves'}
 const toolTips={
  water:'Tap a thirsty plant. Refill daily or with a due review.',
  feed:'Tap a plant to grow one stage for 4 coins.',
- bug:'Tap a Glitch-Mite or its plant.'
+ bug:'Tap a Glitch-Mite or its plant.',
+ move:'Tap the plant you want to move.'
+}
+
+// The layout is a local display preference, separate from progress and SG4
+// records. Use stable seed IDs so new unlocks never inherit another pot's spot.
+function gardenLayout(scope,seeds,room){
+ const key='skillgrid.garden.layout.'+scope
+ const sites=new Map(room.sites.map(site=>[site.key,site]))
+ try{
+   const saved=JSON.parse(localStorage.getItem(key)||'{}')
+   seeds.forEach(({id},i)=>{
+     const site=sites.get(saved?.[id])
+     if(site)movePlant(room,i,site)
+   })
+ }catch{} // Storage may be unavailable or corrupt.
+ return ()=>{
+   const layout=Object.fromEntries(seeds.map(({id},i)=>[id,room.plots[i].site.key]))
+   try{localStorage.setItem(key,JSON.stringify(layout));return true}
+   catch{return false}
+ }
 }
 function plantStatus(j,seeds,day,raining){
  const stages=new Map()
@@ -320,10 +340,10 @@ function coinBalance(c){
 // The hand lives in viewport space, outside the panned and zoomed bed.
 // Never capture a pointer here: plants, camera gestures and the dock still
 // receive native clicks, touch taps and keyboard activation.
-function gardenHand(host,state,update){
+function gardenHand(host,state,update,clearMove){
  const events=new AbortController()
  const listen=(target,name,fn)=>target.addEventListener(name,fn,{signal:events.signal})
- const dock=host.querySelector('.zen-tools')
+ const dock=host.querySelector('.zen-dock')
  const slot=tool=>dock.querySelector('[data-zen="'+tool+'"]')
  let hand,frame,point,returnTimer
  function position(){
@@ -346,6 +366,7 @@ function gardenHand(host,state,update){
    clearTimeout(returnTimer)
    cancelAnimationFrame(frame)
    frame=0
+   if(state.tool==='move')clearMove()
    state.tool=null
    delete host.dataset.carry
    if(!hand)return
@@ -456,6 +477,10 @@ export function mountGarden(c,host,state){
  state.selected=seeds.find(s=>s.id===state.seed)||seeds[0]
  const tools=Object.keys(toolNames)
  const room=gardenPlan(seeds.length)
+ const saveLayout=gardenLayout(scope,seeds,room)
+ const position=p=>`left:${p.x}px;top:${p.y}px;width:${118*p.size}px;--depth:${Math.round(p.y)};${plantLight(room,p)}`
+ const toolButton=tool=>`<button type="button" data-zen="${tool}" aria-pressed="false">
+   <span class="tool-rest">${toolIcon(tool)}</span><span class="tool-label">${toolNames[tool]}<small></small></span></button>`
  host.innerHTML=`
    <div class="garden-sign"><h1>Botanical Garden</h1></div>
    <div class="zen-catalog">
@@ -477,7 +502,7 @@ export function mountGarden(c,host,state){
      <div class="zen-rain" aria-hidden="true"></div>
      <div class="zen-bed${seeds.length>6?' crowded':''}" style="width:${room.width}px;height:${room.height}px">
        ${outdoorGarden(room)}
-       ${room.plots.map(({x,y,size},i)=>`<div class="zen-position" style="left:${x}px;top:${y}px;width:${118*size}px;--depth:${Math.round(y)};${plantLight(room,room.plots[i])}">
+       ${room.plots.map((p,i)=>`<div class="zen-position" style="${position(p)}">
          <button type="button" class="zen-slot" data-pot="${i}"></button>
        </div>`).join('')}
      </div>
@@ -497,6 +522,7 @@ export function mountGarden(c,host,state){
        <p>Drag to pan. Pinch or scroll to zoom. Use the center view button to see all your plants.</p>
        <p>Tap the hanging brass chimes to ring them. Enable sound in the top bar to hear them.</p>
        <p>Tap a pot to inspect it. Pick up a tool and tap a plant to use it. To put it back, tap its shelf spot, right-click or press Escape.</p>
+       <p>Pick up the gloves and tap a plant. Tap a + to move it or another plant to swap pots. Tap the same plant to cancel. Layouts stay on this device.</p>
        <p>Your ${canSize} drops refill daily and after a scheduled review. Rain showers and drizzle water every plant for free. Tap the weather pill to switch events. Watered plants drop coins. The music box doubles the rate for all plants.</p>
        <p>Use the Bug Net on amber Glitch-Mites. Catch up to two and collect six floating coins each day.</p>
      </div>
@@ -511,11 +537,11 @@ export function mountGarden(c,host,state){
    </aside>
    <div class="zen-dock">
      <div class="zen-hint" role="status"></div>
-     <div class="zen-tools" role="group" aria-label="Garden tools">
+     <div class="zen-tools" role="group" aria-label="Plant care tools">
        ${pottingShelf()}
-       ${tools.map(tool=>`<button type="button" data-zen="${tool}" aria-pressed="false">
-          <span class="tool-rest">${toolIcon(tool)}</span><span class="tool-label">${toolNames[tool]}<small></small></span></button>`).join('')}
+       ${tools.filter(tool=>tool!=='move').map(toolButton).join('')}
      </div>
+     ${toolButton('move')}
    </div>`
  const find=selector=>host.querySelector(selector)
  const bed=find('.zen-bed'),picker=find('select'),card=find('.plant-card')
@@ -524,11 +550,13 @@ export function mountGarden(c,host,state){
  const plot=i=>find('[data-pot="'+i+'"]')
  const notice=message=>{find('.zen-hint').textContent=message}
  const inspectTip=seeds.length===1?'Complete a lesson to grow your collection.':'Tap a plant to inspect it.'
- const message=()=>toolTips[state.tool]||(state.music?'Happy plants · Double coin rate'+(soundEnabled()?'':' · Sound muted'):inspectTip)
+ let lifted=null
+ const message=()=>lifted!==null?(seeds.length>1?'Tap + to move or another plant to swap.':'Tap + to move. Tap the plant to cancel.'):
+   toolTips[state.tool]||(state.music?'Happy plants · Double coin rate'+(soundEnabled()?'':' · Sound muted'):inspectTip)
  let day=dayNumber(),plants,can,coin=null,mite=null,coinTime=0,bugTime=0,stopMusic
  let nextBug=12+Math.random()*8
  let funds=coinBalance(c)
- const hand=gardenHand(host,state,()=>{caption();notice(message())})
+ const hand=gardenHand(host,state,()=>{caption();notice(message())},clearMove)
  const terrain=renderGarden(bed,room)
  const chimes=windChimes(host)
  const camera=gardenCamera(find('.zen-viewport'),bed,room,terrain.detail)
@@ -573,7 +601,7 @@ export function mountGarden(c,host,state){
    find('progress').value=p.stage
    find('[data-funds]').textContent=funds.toLocaleString()
    find('.zen-purse').setAttribute('aria-label',funds+' Skill Coins')
-   const tags={water:raining?'Rain-Watered':can.left+' / '+canSize,feed:'4 coins',music:state.music?(soundEnabled()?'Playing':'Muted'):'Off',bug:'+'+bugXP+' XP'}
+   const tags={water:raining?'Rain-Watered':can.left+' / '+canSize,feed:'4 coins',music:state.music?(soundEnabled()?'Playing':'Muted'):'Off',bug:'+'+bugXP+' XP',move:'Move plant'}
    for(const tool of tools){
      const b=find('[data-zen="'+tool+'"]')
      if(tool==='water')b.disabled=raining
@@ -586,7 +614,7 @@ export function mountGarden(c,host,state){
      const posture=mood(k)
      b.dataset.mood=posture
      b.toggleAttribute('data-watered',plants[k].watered)
-     b.setAttribute('aria-label',label(k))
+     b.setAttribute('aria-label',lifted===null?label(k):k===lifted?'Cancel move of '+plants[k].seed.name:'Swap with '+plants[k].seed.name)
      b.classList.toggle('zen-happy',posture==='content'||posture==='happy')
    }
  }
@@ -608,6 +636,53 @@ export function mountGarden(c,host,state){
    state.seed=state.selected.id
    caption()
    notice(message())
+ }
+ function clearMove(){
+   if(lifted===null)return
+   plot(lifted).removeAttribute('data-lifted')
+   bed.querySelectorAll('.zen-landing').forEach(el=>el.remove())
+   lifted=null
+ }
+ function lift(i){
+   inspect(null)
+   lifted=i
+   choose(i)
+   plot(i).setAttribute('data-lifted','')
+   const spots=document.createDocumentFragment()
+   room.sites.forEach(({x,y,u,v,plot:occupant},index)=>{
+     if(occupant!=null)return
+     // Leave the pot tappable for cancel/swap. Skip directly occluded tiles.
+     if(room.plots.some(p=>p.x===x&&y<p.site.y&&p.site.y-y<135))return
+     const target=document.createElement('button')
+     target.type='button'
+     target.className='zen-landing'
+     target.dataset.site=index
+     target.style.left=x+'px'
+     target.style.top=y+'px'
+     target.setAttribute('aria-label',`Move ${seeds[i].name} to row ${v+1}, column ${u+1}`)
+     spots.append(target)
+   })
+   bed.append(spots)
+ }
+ function place(site){
+   if(lifted===null||state.tool!=='move')return
+   const i=lifted,changed=movePlant(room,i,site)
+   hand.putBack()
+   caption()
+   plot(i).focus({preventScroll:true})
+   if(!changed.length)return notice('Move cancelled.')
+   const gloves=find('[data-zen="move"]')
+   gloves.disabled=true
+   terrain.replant(()=>{
+     for(const k of changed){
+       const b=plot(k)
+       b.parentElement.style.cssText=position(room.plots[k])
+       react(b)
+     }
+     gloves.disabled=false
+   })
+   const moved=changed.length===2?'Plants swapped.':seeds[i].name+' moved.'
+   notice(saveLayout()?moved:moved+' Storage unavailable. This layout is temporary.')
  }
  // Play on nested groups, leaving the idle joints and the tap target alone.
  function react(root,growing=false,delay=0){
@@ -649,6 +724,7 @@ export function mountGarden(c,host,state){
    if(!card.hidden&&i===selected())react(find('.plant-portrait'),growing,delay)
  }
  function care(i,event){
+   if(state.tool==='move')return lifted===null?lift(i):place(room.plots[i].site)
    funds=coinBalance(c)
    plants=plantStatus(j,seeds,day,raining)
    can=wateringCan(j,day)
@@ -739,7 +815,13 @@ export function mountGarden(c,host,state){
    coin=mite=null;coinTime=bugTime=0
    showBed();notice('New day! The watering can is full.')
  }
- picker.onchange=()=>{if(active()){choose(picker.selectedIndex);camera.focus(selected());inspect('plant')}}
+ picker.onchange=()=>{
+   if(!active())return
+   const i=picker.selectedIndex
+   if(state.tool==='move'){clearMove();lift(i)}
+   else{choose(i);inspect('plant')}
+   camera.focus(i)
+ }
  function speaker(e){
    if(e.composedPath().some(el=>el.hasAttribute?.('data-sound'))){
      sound();caption();notice(message())
@@ -754,6 +836,7 @@ export function mountGarden(c,host,state){
    }
    weather.read()
    updateDay()
+   if(b.dataset.site!=null)return place(room.sites[+b.dataset.site])
    if(b.dataset.pot!=null)return care(+b.dataset.pot,e)
    const action=b.dataset.zen
    if(action==='chime'){
