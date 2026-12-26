@@ -17,10 +17,10 @@ export function industrialSpots(id,tier){
 // perspective stay fixed when the same art is enlarged in the field guide.
 const ink='#1D3A3F',cream='#F7F3E8',mint='#a4e1bf',ice='#a6dddf',gold='#e8b74f'
 const pine='#316753',grass='#96b761',blue='#42769f',rose='#d87573',lilac='#ac97c8'
-const path=(d,fill,stroke='#1d3a3f33',w=.82)=>`<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${w}"/>`
+const path=(d,fill,stroke='none',w=.82)=>`<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${w}"/>`
 const line=(d,color=ink,w=2.5)=>path(d,'none',color,w)
-const oval=(x,y,a,b,fill,stroke='#1d3a3f29',w=.8)=>`<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${fill}" stroke="${stroke}" stroke-width="${w}"/>`
-const dot=(x,y,r,color,edge='#38203536')=>oval(x,y,r,r,color,edge)
+const oval=(x,y,a,b,fill,stroke='none',w=.8)=>`<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${fill}" stroke="${stroke}" stroke-width="${w}"/>`
+const dot=(x,y,r,color,edge='none')=>oval(x,y,r,r,color,edge)
 const box=(x,y,w,h,color,r=2)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${color}"/>`
 const at=(x,y,art,a=0,s=1)=>`<g transform="translate(${x} ${y}) rotate(${a}) scale(${s})">${art}</g>`
 const layer=(name,art)=>`<g class="${name}">${art}</g>`
@@ -41,12 +41,13 @@ const repeat=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join('')
 const mirror=art=>art+'<g transform="scale(-1 1)">'+art+'</g>'
 const radial=(n,art,offset=0)=>repeat(n,i=>at(0,0,art,offset+360*i/n))
 const leaf=(x,y,a,size,color=grass)=>at(x,y,
- path('M0 0L-9-9-11-20-6-29 3-36 10-23 10-12Z',color,'#2448326b',.9)+
- path('M0 0L-1-15 3-36 10-23 10-12Z','#123e5052','none')+
- path('M-11-20L-6-29 3-36-1-16Z','#fff99c50','none')+
- line('M0-2L-1-15 2-30M-1-15L-7-20','#f8efadad',1.1),a,size)
-const spear=(x,y,a,size,color)=>at(x,y,path('M0 0Q-7-6-9-15L0-37 8-16Q7-7 0 0',color)+
- path('M0 0V-35L7-16Z','#3618513d','none')+line('M-6-16L-1-32','#fff4d8a5',1.5),a,size)
+ path('M0 0C-8-4-13-14-9-23Q-6-31 2-36C13-26 15-10 0 0',color)+
+ path('M0 0Q-4-14 2-35C13-26 15-10 0 0','#183a4930')+
+ path('M-7-11Q-12-24 2-35Q-2-22-7-11','#ffe89733')+
+ line('M-8-18Q-9-26 1-34M0-3Q-2-13 1-29M-1-15L-6-21','#fff8c881',.94),a,size)
+const spear=(x,y,a,size,color)=>at(x,y,path('M0 0Q-15-9 0-37Q15-9 0 0',color)+
+ path('M0 0Q15-9 0-37Q5-10 0 0','#16394230')+
+ line('M-6-14Q-5-23-1-32','#fff5bb9c',1.17),a,size)
 const shine=(x,y,r,color)=>at(x,y,path('M-9-3L-3-9H4L10-2 8 5 2 9-6 7-10 2Z',color)+
  path('M-8-3L-3-8H3L0-2-6 1Z','#fff9b99c','none')+path('M-6 7L3 2 9-2 8 5 2 9Z','#2b354b47','none'),0,r*.1)
 const light=(x,y,r=4,color=mint)=>motion('light',shine(x,y,r,color),Math.abs(x)*.09)
@@ -56,36 +57,21 @@ const flower=(x,y,n,color,r=1)=>at(x,y,radial(n,oval(0,-9,5,8,color))+dot(0,0,6,
 const pixel=path('M-3-8H3V-3H8V3H3V8H-3V3H-8V-3H-3Z',gold)
 const crown=path('M-14 0L-18-17-7-10 0-23 7-10 18-17 14 0Z',gold)+line('M-12-4H12','#fff4a5')+shine(0,-9,3,rose)
 const halo=(x,y,w)=>oval(x,y,w,w*.28,'none',gold,3)
-// Leaves are folded along their veins. The same lit, middle and shaded
-// planes describe the woody crowns, flower heads and smaller seed pods.
 const jade='#4E856B',sage='#7FA89E',fern='#6FA384',clayRed='#C96A42'
 const coral='#df7956',ochre='#cc8d36',violet='#7665a5'
-const facet=(x,y,r,color,aspect=.7)=>at(x,y,
-  `<g transform="scale(1 ${aspect})">`+
-  path('M-10-1L-5-9 4-10 10-3 8 6 0 10-8 6Z',color)+
-  path('M-10-1L-5-9 4-10 10-3 0 0Z','#fff3c34a','none')+
-  path('M0 0L10-3 8 6 0 10Z','#17384356','none')+
-  path('M-10-1L0 0V10L-8 6Z','#2543391a','none')+'</g>',0,r/10)
+const facet=(x,y,r,color,aspect=.7)=>oval(x,y,r,r*aspect,color)
 const spray=(n,a,spread,size,color)=>repeat(n,i=>leaf(0,-4,a+(i-(n-1)/2)*spread,
   size*(1-.09*Math.abs(i-(n-1)/2)),color[i%color.length]))
 const crownWood=d=>line(d,'#674e3d',8)+line(d,'#aa7951',6)+line(d,'#d2a173',1.5)
-const branch=d=>line(d,'#315e4f',4.4)+line(d,fern,2)
-const bud=(x,y,color,s=1)=>at(x,y,
-  path('M0 0L-7-7-5-17 1-22 8-14 6-5Z',color)+
-  path('M0 0L1-22 8-14 6-5Z','#24355547','none')+
-  path('M-5-17L1-22 0-11-6-7Z','#fff3cb64','none')+
-  path('M0 1L-11-10 0-5 10-12Z',jade),0,s)
+const branch=d=>line(d,'#365f43',4.4)+at(-.48,-.35,line(d,'#86ad59',2.7))+at(-1,-.65,line(d,'#fff0a47d',.85))
+const bud=(x,y,color,s=1)=>at(x,y,path('M0 0C-8-4-11-15 0-23C11-17 9-5 0 0',color)+path('M0 1Q-6 0-9-11L0-5 9-11Q6 0 0 1',jade),0,s)
 const rosette=(n,color,inner,s=1)=>at(0,0,
   radial(n,leaf(0,-1,0,.94,color))+
   radial(n,leaf(0,0,0,.62,inner),180/n)+facet(0,0,8,gold,1),0,s)
 const petalHead=(x,y,n,color,inner,s=1)=>at(x,y,rosette(n,color,inner,s))
 const cluster=(x,y,color,s=1)=>at(x,y,facet(-10,0,13,color)+facet(10,-3,14,color)+
   facet(-3,-11,15,color)+facet(0,0,15,color),0,s)
-const column=(x,y,width,height,color)=>at(x,y,
-  box(-width/2,-height,width,height,color,1)+
-  path(`M0 0l${width/2} -2v${-height}l${-width/2} 2Z`,'#1d3a3f52','none')+
-  path(`M0 0l${-width/2} -2v${-height}l${width/2} 2Z`,'#f7f3e822','none')+
-  polygon(diamond(0,-height-2,width*.5),color)+polygon(diamond(0,-height-2,width*.5),'#fff2c553'))
+const column=(x,y,width,height,color)=>at(x,y,box(-width/2,-height,width,height,color,width*.32)+oval(0,-height+width*.12,width*.45,width*.167,'#fff5c652'))
 const torch=path('M0 0L-19-12-22-36-11-28-3-61 11-43 13-29 23-38 18-12Z',clayRed)+
   path('M0 0L-12-17 1-45 4-26 13-20Z','#ee9c46')+path('M0 0L-6-13 4-26 7-11Z',gold)
 const pendant=path('M0-14L14-9 13 4 0 18-13 4-14-9Z','#3a746b')+
@@ -99,10 +85,10 @@ const pad=(x,y,color)=>at(x,y,path('M-27 0L-14-11 10-12 27-4 27 4 10 11-9 10-1 1
   path('M-27 0L-14-11 10-12 27-4 0 0Z','#fffad843','none')+line('M0 0L18-7M0 0L12 6M0 0L-12-9','#fff7bc80',1))
 const stolon=(x,y,angle)=>at(x,y,branch('M0 0Q-8-35 0-61')+
   repeat(5,k=>mirror(leaf(-3,-6-10*k,55,.49-k*.037,k%2?fern:jade))),angle)
-const seedpod=(x,y,a,s=1)=>at(x,y,path('M0 0L-13-11-14-33 1-56 4-40 12-25 9-10Z','#437e55')+
-  path('M1-3L-8-16-10-30 0-48 7-26 7-16Z','#295944')+
-  repeat(3,i=>facet(-1,-14-10*i,6.1,'#c7d86e',1))+
-  line('M0-2L9-13 10-25 1-50','#97bb54',3),a,s)
+const seedpod=(x,y,a,s=1)=>at(x,y,path('M0 0C-17-16-16-38 1-56C16-34 15-14 0 0','#83a93b')+
+ path('M1-3C-11-15-11-33 0-48Q19-21 1-3','#43702c')+
+ repeat(3,i=>facet(-1,-14-10*i,5.75,'#c7d86e',1))+
+ line('M0-2Q17-19 1-50','#97bb54',3),a,s)
 const aster=(x,y,color,s=1)=>at(x,y,
   petalHead(0,0,6,color,'#f1db94',.37)+facet(0,0,3.6,ochre,1),0,s)
 const designs={
@@ -127,12 +113,11 @@ const designs={
  'first-cyber':()=>spray(4,0,34,1.84,[pine,jade])+leaf(-3,-18,10,1.84,'#42687a')+
    motion('peek',at(3,-47,padlock,0,1.4))+mirror(bud(25,-14,fern,.7)),
  'tier-cyber-0':()=>branch('M0 0L-7-33 1-52')+mirror(leaf(0,-9,61,1.23,pine))+
-   path('M-38-50L-14-41 15-43 37-52 24-34 0-24-26-34Z','#287058')+
-   path('M-34-48L-11-59 33-52 20-37-5-32Z','#602f40')+
-   path('M-30-43L-20-50-16-38-7-47 0-35 9-46 16-39 24-49 27-43 6-30-15-35Z',mint)+
-   motion('snap',path('M-41-53L-30-73-17-69-6-87 11-78 25-80 39-56 12-49-11-48Z','#328963')+
-     path('M-41-53L-6-87-12-52Z','#6fa384')+path('M-12-52L11-78 39-56Z','#236f59')+
-     path('M-32-54L-23-44-18-53-9-42-3-52 5-42 13-54 20-46 28-55Z','#93e4b6')+
+   path('M-38-50Q0-29 37-52Q2 2-38-50','#44934c')+
+   oval(0,-47,36,12,'#ae4733')+
+   path('M-30-43L-20-50-16-38-7-47 0-35 9-46 16-39 24-49 27-43Q0-22-30-43',cream)+
+   motion('snap',path('M-40-53C-32-95 28-101 39-56Q0-44-40-53','#5ea539')+
+     path('M-32-54L-23-44-18-53-9-42-3-52 5-42 13-54 20-46 28-55Z',cream)+
      at(-1,-70,padlock)) +mirror(at(26,-20,pendant,32,.63)),
  'tier-cyber-1':()=>branch('M0 0L-32-43-21-72M-7-18L26-42 37-62M0-11L3-72')+
    repeat(5,i=>leaf((i-2)*12,-20-i%3*10,i%2?47:-47,.95,jade))+
@@ -174,10 +159,10 @@ const designs={
    light(0,-68,4,gold)+mirror(leaf(0,-5,62,.94,gold)),
  'first-trade':()=>branch('M0-3L-3-40 5-61')+mirror(leaf(0,-14,63,1.25,fern)+
    leaf(1,-29,42,1.13,'#a8bd65')+leaf(0,-47,48,.84,grass))+motion('balance',coin(3,-71)),
- 'tier-trade-0':()=>column(0,-1,23,64,ochre)+path('M-8-15L-33-22-39-31V-47H-24V-36L-8-32Z','#e2a447')+
-   path('M8-10L32-14 39-21V-44H24V-29L8-24Z','#b36f31')+
-   line('M-6-12V-61M1-10V-62M7-12V-62','#f3d58a',1.4)+line('M-31-26V-67M31-18V-74',ink,2)+
-   column(-31,-36,16,17,'#c95448')+column(31,-30,16,31,'#328563')+
+ 'tier-trade-0':()=>path('M-7-18Q-41-17-40-44Q-33-53-24-47Q-26-31-7-31','#73a851')+
+   path('M8-11Q40-8 40-36L24-38Q25-23 8-25','#649845')+column(0,-1,27,68,'#84af3f')+
+   line('M-7-12V-57M1-11V-63M7-12V-59','#eff1aa96',1.4)+line('M-31-30V-67M31-19V-74','#755137',2)+
+   column(-31,-36,16,17,'#d85743')+column(31,-30,16,31,'#328563')+
    motion('market',aster(0,-76,gold,.94)+facet(-31,-64,4,rose,1))+facet(31,-72,5,mint,1),
  'tier-trade-1':()=>motion('tide',pad(-15,-13,'#bc9d44')+pad(18,-22,'#85a35f'))+
    at(0,-21,spray(7,0,21,1.64,[gold,ochre,'#f6dc8a']))+mirror(leaf(0,-24,67,.92,cream))+facet(0,-31,9,ochre),
@@ -303,69 +288,77 @@ const designs={
    repeat(3,i=>column(14*i-14,-5,12,i===1?35:23,gold)+line(`M${14*i-16}-12v-9`,cream,1.5))
 }
 
-// Nine ceramic profiles. Each achievement gets a distinct profile and trim
-// pairing, including separate pots for the six night-blooming rewards.
-// Width of the foot and the chamfer of the top lip by discipline.
-const pots=[[25,14],[21,20],[26,18],[23,13],[19,19],[27,10],[20,9],[22,23],[24,16]]
-const trims=[
- line('M-22 9Q0 27 22 9',cream,3),
- repeat(5,i=>dot(8*i-16,13+3*(i%2),2.3,cream,'none')),
- mirror(path('M-22 9L-8 13-14 19Z',cream,'none'))+dot(0,17,3,gold),
- mirror(line('M-25 8L-12 18-4 10',cream,3)),
- repeat(5,i=>line(`M${i*8-16} 11v8`,cream,3)),
- at(0,16,pixel,0,.56)+mirror(line('M9 14H24',cream,2)),
- mirror(oval(30,8,9,8,'none',gold,4))+star(0,15,.64),
- mirror(line('M-22 12Q-15 20-8 11',mint,3))+star(0,16,.6,ice)
-]
 const families=['cyber','net','trade','ai','music','software','game','cloud']
 const bands=[pine,blue,ochre,coral,'#9a643f',jade,violet,sage,clayRed]
 const specials=['welcome','badge-bolt','badge-flame','badge-map','badge-trophy','speed-clock']
 
-// A pair of small markings sits on a folded bract at the stem, leaving
-// the full crown and its discipline-specific silhouette visible.
+// The same clay profile and soil line are used in the guide and on the model.
 function bract(tone,tilt){
- const eyes=mirror(oval(4,-2,1.3,2.1,ink,'none'))
- return at(0,-5,
-   path('M-13-8L-2-12 12-7 8 1 1 5-9 2Z',tone)+
-   path('M-13-8L-2-12 12-7 1-5Z','#f7f3e854','none')+
-   path('M1-5L12-7 8 1 1 5Z','#1d3a3f21','none')+
+ const eyes=mirror(oval(4.6,-2,1.55,2.3,'#352d25')+dot(4.2,-2.94,.49,ivory))
+ return at(0,-7,
+   path('M-12-3Q-11-13 0-12C15-13 16 5 1 6Q-11 6-12-3',tone)+
    layer('face-content',layer('bot-blink',eyes))+
-   layer('face-thirsty',mirror(line('M2-2L6-1',ink,1.4)))+
+   layer('face-thirsty',mirror(oval(4.5,-1,1.5,1.85,'#352d25')))+
    layer('face-bug',eyes+mirror(line('M2-4L6-6',ink,1.1)))+
    layer('face-happy',mirror(line('M2-1Q4-5 6-1',ink,1.5))),tilt)
 }
-function planter(id){
+function potPortrait(pot){
+ const rim=pot===1?'#e2d4bf':pot===0?'#ad6b3b':'#eb883c'
+ const body=[
+   path('M-32-8Q-39 9-28 20Q0 35 28 20Q39 9 32-8Z','#a76a39')+
+     repeat(6,i=>line(`M${i*10-25}-3v24`,'#5e342a66',1))+
+     line('M-32 0Q0 19 32 0M-30 13Q0 31 30 13','#665548',4),
+   path('M-38-6L-23 19Q0 32 23 19L38-6Z','#c8b69d')+
+     path('M16 3L38-6 23 19 9 24Z','#84736470'),
+   oval(0,21,28,8,'#bba48b')+oval(0,18,28,7,'#e2d4bf')+
+     path('M-31-8L-22 14Q0 26 22 14L31-8Z','#c46332'),
+   slab(diamond(0,-4,41),16,'#ca8746','#be7138','#804329')+
+     polygon(diamond(0,-4,34),'#84462c')
+ ][pot]
+ return body+(pot===3?'':oval(0,-3,36,14,rim)+oval(0,-8,36,14,rim)+oval(0,-8,30,11,'#834b2b'))
+}
+function soilLine(pot,field){
+ const r=field?[23,26,23,30][pot]:29
+ const surface=pot===3?polygon(diamond(0,-6,r),'#361e19bf'):oval(0,-7,r,r*(field?.61:.38),'#361e19a8')
+ return (field?'':potPortrait(pot))+layer('moist-soil',surface)+
+   oval(3,-5,r*.74,6,'#301b1a51')+oval(1,-6,12,4,'#301b1a66')
+}
+
+// Each original species keeps its own silhouette. Soft highlights, leaf
+// undersides and sky reflections share the illumination of its planting spot.
+function clayFinish(art,prefix){
+ const colors=new Map()
+ const body=art.replace(/fill="(#[0-9a-f]{6})"/gi,(_,color)=>{
+   if(!colors.has(color))colors.set(color,prefix+'-'+colors.size)
+   return 'fill="url(#'+colors.get(color)+')"'
+ })
+ const defs=Array.from(colors,([color,id])=>
+   `<radialGradient id="${id}" cx="36%" cy="24%" fx="26%" fy="18%" r="83%" style="color:${color}">
+     <stop class="bud-glint" stop-color="currentColor"/>
+     <stop class="bud-light" offset=".29" stop-color="currentColor"/>
+     <stop offset=".49" stop-color="currentColor"/>
+     <stop class="bud-shade" offset=".83" stop-color="currentColor"/>
+     <stop class="bud-bounce" offset="1" stop-color="currentColor"/>
+   </radialGradient>`).join('')
+ const glaze=`<linearGradient id="${prefix}-rim" x2="44%" y2="100%">
+   <stop stop-color="#fff5b6" stop-opacity=".8"/>
+   <stop offset=".53" stop-color="#fffbc2" stop-opacity="0"/>
+   <stop offset="1" stop-color="#8cdae2" stop-opacity=".38"/>
+ </linearGradient>`
+ return '<defs>'+defs+glaze+'</defs>'+body.replaceAll('stroke="none" stroke-width="0.82"',
+   `stroke="url(#${prefix}-rim)" stroke-width=".83"`)
+}
+export function plantArt({id},stage,pot=2,field=false){
  const [type,family,tier]=id.split('-'),rare=type==='boss',night=type==='phoenix'
  const profile=night?+family:families.includes(family)?families.indexOf(family):8
  const trim=night?7:rare?6:({first:0,tier:1+Number(tier),master:5})[type]??specials.indexOf(id)
- const band=night?ice:rare?gold:bands[profile]
- const [foot,cut]=pots[profile]
- const oct=(radius,y)=>[[-radius,y],[-cut*.48,y-radius*.4],[cut*.48,y-radius*.4],[radius,y],
-    [radius*.77,y+radius*.25],[cut*.63,y+radius*.41],[-cut*.63,y+radius*.41],[-radius*.77,y+radius*.25]]
- const top=oct(33,-3),base=oct(foot,17)
- const pot=oval(1,22,foot+5,8,'#3f2e3240','none')+
-   ['#884735','#a45037',clayRed,'#df8859','#eba376'].map((color,i)=>{
-     const k=i+3,l=(k+1)%8
-     return polygon([top[k],top[l],base[l],base[k]],color,'#934e392e',.8)
-   }).join('')+
-   at(0,6,trims[trim],0,.76)+
-   slab(oct(37,-8),7,'#eda676',clayRed,'#af5939','#934d35')+
-   rim(oct(37,-5),3,band,band)+
-   polygon(oct(32,-8),'#814732','#f6c794',1.05)+
-   polygon(oct(29,-7),'#5b3931')+
-   oval(2,-6,20,8,'#2a252890','none')+
-   repeat(9,i=>oval(-23+i*5.6,-5+Math.sin(i*4)*3.2,1.9,1.08,i%2?'#956148':'#bd8854','none'))
- return {pot,rare,night,profile,trim}
-}
-export function plantArt({id},stage){
- const {pot,rare,night,profile,trim}=planter(id)
- const tone=night?'#87b8bd':rare?'#dcb358':[fern,'#70a7b2','#b0bd76','#8eb18c',grass,sage,'#a3acb5',fern,grass][profile]
- const span=[.62,.77,.95,1][stage],lean=(profile*3+trim*5)%9-4
- const side=leaf(1,-7,66,stage===0?.69:.88,stage===3?gold:fern)+
-   (stage>0?leaf(2,-8,42,stage===1?.63:1.07,jade):'')
+ const tone=night?'#87b8bd':rare?'#dcb358':['#8cb766','#6ebdb9','#bac958','#98be60','#a3bc45','#7ac496','#a7a6d6','#8accba','#a1bc48'][profile]
+ const span=[.61,.78,.98,1.1][stage],lean=(profile*3+trim*5)%9-4
+ const side=leaf(1,-7,66,stage===0?.53:.8,stage===3?gold:'#8aa835')+
+   (stage>0?leaf(2,-8,42,stage===1?.45:.79,'#649435'):'')
  const leaves=layer('bot-foliage',layer('bot-leaf',side)+
    `<g transform="scale(-1 1)">${layer('bot-leaf bot-far',side)}</g>`)
- const shoots=stage===0?'':mirror(bud(20,-12,night?ice:rare?gold:bands[profile],stage===1?.62:.77))
+ const shoots=stage===0?'':mirror(bud(18,-10,night?ice:rare?gold:bands[profile],stage===1?.48:.68))
  const crest=at(0,-6,designs[id](),lean,span)
  const award=rare||night?at(0,-6-93*span,crown,0,.52*span):''
  const radiance=stage===3?mirror(leaf(8,-12,53,1.07,gold)+
@@ -374,12 +367,12 @@ export function plantArt({id},stage){
  const shoot=layer('bot-shoot',leaves+stem+shoots+layer('bot-face',bract(tone,lean)))
  const song=layer('bot-song',at(30,-49,layer('note-a',musicNote))+
    at(-37,-40,layer('note-b',at(0,0,musicNote,-22,.86))))
- const art=layer('bot-pot',pot)+radiance+layer('bot-spring',at(0,-3,shoot))+song
+ const art=layer('bot-pot',soilLine(pot,field))+radiance+layer('bot-spring',at(0,-3,shoot))+song
  const phase=-((profile*17+trim*31)%49)/11
  const tempo=(2.64+profile*.19+trim*.087).toFixed(3)
- return `<svg class="botanical${night?' nocturne':rare?' gilt':''}" data-stage="${stage}" data-species="${id}"
-    viewBox="-59 -115 118 147" aria-hidden="true" style="--cycle:${tempo}s;--phase:${phase}s;--bio:${tone}" stroke-linejoin="round" stroke-linecap="round">
-   ${art}</svg>`
+ return `<svg class="botanical${night?' nocturne':rare?' gilt':''}" data-stage="${stage}" data-species="${id}" data-planter="${pot}"
+    viewBox="-59 -115 118 147" aria-hidden="true" style="--cycle:${tempo}s;--phase:${phase}s" stroke-linejoin="round" stroke-linecap="round">
+   ${clayFinish(art,'clay-'+id+(field?'-bed':'-guide'))}</svg>`
 }
 
 // Motion is attached to individual parts, so a mite, pot or tap target
@@ -423,6 +416,28 @@ const movements={
   lift:'transform:translateY(-7px) scale(.97)',ribbon:'transform:skewY(9deg) translateY(-2px)',
   moon:'transform:translate(5px,-5px) rotate(-8deg)',wings:'transform:rotate(-7deg) scaleY(1.12)'
 }
+const gardenLighting=`
+.botanical stop{transition:stop-color .48s}
+.botanical .bud-glint{stop-color:color-mix(in srgb,currentColor,#fff4b9 var(--sun-kiss,49%))}
+.botanical .bud-light{stop-color:color-mix(in srgb,currentColor,#ffda69 19%)}
+.botanical .bud-shade{stop-color:color-mix(in srgb,currentColor,#102f3d 43%)}
+.botanical .bud-bounce{stop-color:color-mix(in srgb,currentColor,#abd6ca 33%)}
+[data-raining] .botanical .bud-glint{stop-color:color-mix(in srgb,currentColor,#d7f8ee 36%)}
+:root[data-theme=night] .botanical .bud-glint{stop-color:color-mix(in srgb,currentColor,#ffdb7b var(--lamp-kiss,36%))}
+:root[data-theme=night] .botanical .bud-light{stop-color:color-mix(in srgb,currentColor,#ffae4e calc(var(--lamp-kiss,36%)*.54))}
+:root[data-theme=night] .botanical .bud-shade{stop-color:color-mix(in srgb,currentColor,#142945 57%)}
+:root[data-theme=night] .botanical .bud-bounce{stop-color:color-mix(in srgb,currentColor,#82bdde 36%)}
+.conservatory:not([data-raining]) .basin-ring{
+ animation:pond-glint 4.7s ease-out infinite;
+ width:34px;height:16px;border:1.5px solid #d9fffa;border-left-color:transparent;border-right-color:transparent
+}
+@keyframes pond-glint{
+ 0%{transform:scale(.14);opacity:0}
+ 16%{opacity:.64}
+ 68%,100%{transform:scale(1.23);opacity:0}
+}
+`
+
 export function botanicalStyles(){
   const parts=Object.entries(movements).map(([name,to])=>{
     const cycle=['orbit','wind','tick','turbine','rain','fiber','convey','packet'].includes(name)
@@ -434,339 +449,625 @@ export function botanicalStyles(){
     return `.botanical .petal-${name}{transform-box:fill-box;transform-origin:${origin};animation:bot-${name} calc(var(--cycle)*${time}) ${ease} infinite ${cycle?'normal':'alternate'};animation-delay:var(--phase)}
       @keyframes bot-${name}{${skip}%{transform:none}100%{${to}}}`
   }).join('')
-  return parts+plantMotion+toolMotion
+  return parts+plantMotion+toolMotion+gardenLighting
 }
 
-// Use the diagonal axes for both the planting positions and the timber
-// surrounds. Leave the crossing open for the birdbath and its two walks.
-export function gardenPlan(count,aspect=2){
- const slots=[],radius=Math.ceil(Math.sqrt(count))+1
- const pitch=118,size=1.18
- const ratio=Math.max(.76,Math.min(2.25,aspect))
- for(let i=1;i<=radius;i++)for(let j=1;j<=radius;j++){
-   for(const a of [-i,i])for(const b of [j,-j]){
-     const u=(a+Math.sign(a)*.14)*pitch,v=(b+Math.sign(b)*.14)*pitch
-     const x=u-v,y=(u+v)*slope
-     const d=Math.hypot(x/ratio,y)
-     slots.push({a,b,x,y,d,size})
+// A tile measures one unit along each of the two diagonal axes. The camera,
+// hit targets, lanterns and water rings share this orthographic projection.
+const X=78,Y=48,Z=87
+const project=([u,v,h])=>[(u-v)*X,(u+v)*Y-h*Z]
+const potHeight=[.39,.31,.52,.19]
+export function gardenPlan(count){
+ const n=count<=8?6:Math.max(7,Math.ceil(Math.sqrt(count*1.75+23)))
+ const tiles=[],plots=[],lights=[],pools=[]
+ const inset=n-6,mid=Math.floor(n/2)
+ const layout=[
+   'tsgftr',
+   'cdgwjs',
+   'tlpppg',
+   'gppppd',
+   'gjwpld',
+   'wbbwag'
+ ]
+ for(let v=0;v<n;v++)for(let u=0;u<n;u++){
+   const i=u>=mid?u-inset:u,j=v>=mid?v-inset:v
+   let code=layout[j]?.[i]
+   if((u>=3&&u<3+inset)||(v>=3&&v<3+inset))
+     code=v===0||u===0?((u+v)%4?'r':'t'):v===n-1||u===n-1?((u+v)%5?'g':'w'):
+       (u+2*v)%7===0?'d':(u+v)%5===0?'s':(u+v)%3?'p':'g'
+   const kind=({c:'s',t:'g',f:'g',r:'s',l:'d',b:'g',a:'g',j:'g'})[code]||code
+   let h=.44+Math.max(0,Math.floor((n-1-u-v)/3))*.23
+   if(code==='t')h+=.31
+   if(code==='w')h=.22
+   if(u===2&&v===0)h+=.56
+   if(u===1&&v===1)h+=.2
+   if(u===mid&&v===mid)h+=.28
+   if(u===n-1&&v===n-3)h=.44
+   const tile={u,v,h,code,kind}
+   tiles.push(tile)
+   if(code==='l'||code==='j'||code==='c')lights.push([u,v,h+(code==='l'?.29:code==='c'?.51:.22)])
+   if(code==='w')pools.push([u,v,h])
+ }
+ const cell=(u,v)=>tiles[v*n+u]
+ const preferred=[[mid,mid],[0,n-2],[n-2,2],[mid,n-2],[1,1],[n-1,n-2],[n-1,1],[1,mid]]
+ const candidates=tiles.filter(t=>'psdg'.includes(t.code)&&!(t.u===2&&t.v===0)&&!(t.u===n-1&&t.v===n-3))
+ // Spread large collections over successive terraces. Prefer empty sight
+ // lines in screen space to prevent pots from obscuring shorter specimens.
+ const order=preferred.map(([u,v])=>cell(u,v))
+ const size=n===6?1.28:n<=8?1.15:1.02
+ for(let k=0;k<count;k++){
+   const pot=[2,2,1,0,3,1,0,3][k%8]
+   const position=t=>{
+     const [x,y]=project([t.u,t.v,t.h+potHeight[pot]])
+     return {x,y:y+32*size,size,pot}
    }
- }
- let beds=slots.sort((a,b)=>a.d-b.d).slice(0,count)
- if(count===1)beds=[{x:-195,y:39,a:-1,b:1,size:1.45}]
- if(count===2)beds=[-1,1].map(i=>({x:200*i,y:5,a:i,b:-i,size:1.32}))
- if(count===3)beds=[{x:-211,y:20,a:-1,b:1,size},{x:211,y:20,a:1,b:-1,size},{x:0,y:-156,a:-1,b:-1,size}]
- const west=Math.min(-86,...beds.map(p=>p.x-75*p.size))
- const east=Math.max(86,...beds.map(p=>p.x+75*p.size))
- const north=Math.min(-112,...beds.map(p=>p.y-142*p.size))
- const south=Math.max(80,...beds.map(p=>p.y+46*p.size))
- const width=Math.max(820,east-west+96),height=Math.max(393,south-north+42)
- const cx=(width-east-west)/2,cy=(height-south-north)/2
- return {cx,cy,width,height,span:east-west+24,
-   plots:beds.map(p=>({...p,x:p.x+cx,y:p.y+cy}))}
-}
-const ref=(id,x,y,s=1)=>at(x,y,`<use href="#garden-${id}"/>`,0,s)
-const sunShade=(x,y,r)=>at(x,y,
-  oval(0,0,r,r*.34,'#1d3a3f28','none')+
-  layer('garden-shadow',polygon([[-r,0],[r*.33,-r*.44],[r*2.4,-r*.05],[r*2.05,r*.32],[0,r*.33]],'#163b393b')))
-const facing=(x,y,dir,art)=>`<g transform="translate(${x} ${y}) scale(${dir} 1)">${art}</g>`
-function stone(x,y,k){
- return at(x,y,oval(2,1,14,5,'#253f393d','none')+
-  path('M-13 0L-8-10 1-14 12-8 14 0 4 4-7 3Z','#849389','none')+
-  path('M-13 0L-8-10 1-14 4-4-6 2Z','#adc0ac','none')+
-  path('M-8-10L1-14 12-8 4-4Z','#d7d9b6','none')+
-  path('M4-4L12-8 14 0 4 4Z','#5a746d','none'),0,k)
-}
-function groveTree(){
- const fronds=repeat(3,i=>at(0,-14-i*22,
-   path('M-34-4L0-58 34-4 12 6-12 6Z','#367258','none')+
-   path('M-34-4L0-58-10-7-12 6Z','#76a86c','none')+
-   path('M0-58L-12 6 12 6Z','#4e856b','none')+
-   path('M0-58L34-4 12 6Z','#295a50','none')+
-   path('M-34-4L-12 6H12L34-4 12 0-12 0Z','#23483941','none'),0,1-i*.15))
- return sunShade(0,0,20)+box(-4,-30,8,31,'#805638',1)+box(-4,-30,3,31,'#af8150',0)+fronds
-}
-function shrubs(){
- // A small shared wildflower clump for the sleepers and verges.
- return oval(1,1,27,8,'#395c4930','none')+
-   path('M-26-8L-15-9-17-23-6-16 2-24 8-11 19-19 17-7 28-10 17 1 3 4-12 2Z','#457652')+
-   path('M-26-8L-11-6-17-23-4-6 2-24 5-6 19-19 12-4 28-10 17 1 3 0-12 2Z','#75a159','none')+
-   path('M-19-3L-6-7 1 1 5-7 23-6 11 4-7 4Z','#a5bb65')+
-   repeat(5,i=>at(-17+i*9,-10-(i*11)%13,
-     path('M0-2Q-4-7-5-1L-2 1Q-6 6-1 5L1 2Q6 5 6 1L3-1Q6-6 1-6Z',i%2?'#ef9561':'#fff3d1','none')+
-     dot(0,0,1.8,'#edb23c','none')))
-}
-function oak(){
- const crown=(x,y,r,lit,mid,shade)=>at(x,y,
-    path('M-48-3L-36-26-9-40 24-36 44-17 49 9 24 30-9 34-38 23Z',mid)+
-    path('M-48-3L-36-26-9-40 24-36 12-17-10-10-15 4Z',lit,'none')+
-    path('M12-17L24-36 44-17 49 9 24 30-9 34 11 18Z',shade,'none')+
-    path('M-48-3L-15 4 11 18-9 34-38 23Z','#244c4036','none')+
-    path('M-31-15l8-9 7 3-5 6Zm17-13 8-5 7 2-9 7ZM2-9l8-4-2 7-7 2Z','#f8efad71','none'),0,r)
- return crownWood('M-3 0L3-35-3-85M0-36L-27-68M-2-26L27-50 30-76')+
-   path('M-12 0L-4-18 0-41 5-42 3-16 10 0 0 3Z','#885833')+
-   path('M-12 0L-4-18 0-41-2-11-2 1Z','#bd8751','none')+
-   crown(-10,-76,1.1,'#96b961','#658e56','#416e58')+
-   crown(30,-63,.8,'#86b362','#598854','#346b57')+
-   crown(-36,-64,.76,'#acd36b','#7da253','#517e58')+
-   crown(2,-100,.98,'#c1d979','#88b75d','#5c9356')
-}
-function lamp(){
- return sunShade(0,0,9)+
-   layer('garden-halo',oval(0,0,65,39,'url(#garden-light)','none'))+
-   slab(diamond(0,-5,11),7,'#637974','#364e49',ink)+
-   box(-3,-60,6,56,'#25413e')+box(-2,-59,1.6,52,'#799574')+
-   line('M-8-52Q-7-44 0-43Q7-44 8-52','#294341',2.1)+
-   box(-5,-15,10,4,'#c99356')+box(-5,-47,10,3,'#b98b4f')+
-   path('M-11-69H11L7-51H-7Z','var(--lamp)',ink,1.6)+
-   line('M-2-68L-1-51','#496358',1.7)+
-   path('M-14-68L0-78 14-68 0-65Z',ink)+path('M-14-68L0-78-2-66Z','#648579','none')+
-   dot(0,-79,2.6,gold)+layer('garden-halo',dot(0,-59,53,'url(#garden-light)','none'))
-}
-function birdbath(){
- const oct=(r,y)=>[[-r,y],[-.7*r,y-.39*r],[0,y-r*slope],[.7*r,y-.39*r],[r,y],
-   [.7*r,y+.39*r],[0,y+r*slope],[-.7*r,y+.39*r]]
- const limestone=(r,y,h)=>slab(oct(r,y),h,'#f7ebc8','#cbbe9c','#978f7c','#8b85665c')
- const pool=polygon(oct(35,-45),'#548d88')+polygon(oct(32,-43),'#85c2b3')+
-   line('M-24-41h12M14-46h15M-7-32h11M-19-51h6','#e0f9d9',1.8)+
-   oval(0,-43,18,8,'none','#d4f4d8',1.3)
- const finch=path('M-2-2L10-1 19-6 12 3 4 6-4 4-8 0-6-7-1-8Z','#b24e2f')+
-   path('M-6-2L1-2 8 4-3 5Z','#eda447')+path('M1 0L13-3 9 2 3 3Z','#824832')+
-   path('M-7-6L-12-4-7-3Z',gold)+dot(-4,-5,1.2,ink)
- return sunShade(0,0,33)+limestone(32,-7,8)+limestone(24,-13,6)+
-   limestone(14,-32,19)+limestone(21,-37,7)+
-   limestone(37,-40,7)+limestone(42,-46,7)+pool+
-   limestone(10,-46,6)+limestone(6,-55,9)+
-   path('M-1-54Q-13-79-20-46M1-54Q14-75 21-41M0-55Q5-76-6-77','none','#c4f4e5',2.2)+
-   dot(-6,-77,2.4,cream)+dot(-20,-45,2,cream)+at(32,-57,finch)
-}
-function gardenSeat(x,y){
- const plank=(v,z)=>[[-24,v],[24,v],[24,v+5],[-24,v+5]].map(([a,b])=>[a-b,(a+b)*slope-z])
- const legs=repeat(2,i=>{
-   const a=i?18:-18
-   return line(`M${a-6} ${(a+6)*slope}v-11l12 -7v-12m0 12v11`,'#345c52',4)
- })
- return at(x,y,oval(2,0,31,10,'#24483b3b','none')+legs+
-   slab(plank(-8,22),5,'#ecbe7b','#9c5c35','#825236')+
-   repeat(3,i=>slab(plank(-8+i*6,11),2,'#d7985a','#965332','#724732')))
-}
-// A bed follows one diagonal, with hand-cut sleepers and an inset soil plane.
-// Joining neighbors keeps the whole bed continuous as more plants unlock.
-function timberBed(length,wide){
- const corner=(u,v)=>[u-v,(u+v)*slope]
- const frame=(a,b,r)=>[corner(a,-r),corner(b,-r),corner(b,r),corner(a,r)]
- const a=-wide,b=length+wide
- const base=frame(a,b,wide)
- const timber=slab(base,13,'#edbf7f','#b87744','#7e4e35','#98643e')+
-   polygon(frame(a+5,b-5,wide-5),'#835638','#ffd992',1)+
-   polygon(frame(a+8,b-8,wide-8),'#906247')+
-   polygon(frame(a+8,b-8,wide-8),'url(#garden-loam)')+
-   line(`M${a-wide} ${(a+wide)*slope+7}l${b-a} ${(b-a)*slope}l${wide*2} ${-wide*2*slope}`,'#5b342b6e',1.2)
- const spans=1+Math.round(length/110)
- const posts=repeat(spans+1,i=>{
-   const u=a+i*(b-a)/spans
-   const [x,y]=corner(u,wide)
-   return slab(diamond(x,y-3,5),18,'#f5cf91','#c88b55','#925d3d')+dot(x,y+5,1.2,'#755037')
- })
- return polygon(shifted(base,18,9),'#31554040')+timber+posts+
-   slab(diamond(b+wide,length*slope-3,5),18,'#f5cf91','#c88b55','#925d3d')
-}
-function herbBeds(points){
- const rows=new Map()
- for(const p of points){
-   const key=p.a>0?p.b+'-east':p.b+'-west'
-   if(!rows.has(key))rows.set(key,[])
-   rows.get(key).push(p)
- }
- const beds=[...rows.values()].map(row=>{
-   row.sort((a,b)=>a.x-b.x)
-   const first=row[0],last=row.at(-1),length=last.x-first.x
-   const margin=points.length===1?29:0,wide=points.length<3?51:46
-   const border=at(first.x-margin,first.y-margin*slope,timberBed(length+2*margin,wide))
-   const herbs=row.map(({x,y,size},i)=>
-     sunShade(x,y,31*size)+oval(x,y,26*size,10*size,'#432b254d','none')+
-     (i?ref('flowers',x-56,y-29,.8):'')+
-     ref('grass',x-39,y+4,.48)+stone(x+38,y+5,.42)).join('')
-   const fringe=repeat(margin?5:1,i=>{
-     const k=margin?i*8:0
-     return ref(i%2?'grass':'flowers',first.x-49-k,first.y-7-k*slope,.58+i%3*.15)+
-       ref(i%2?'flowers':'grass',last.x+49+k,last.y+7+k*slope,.67+i%2*.22)
-   })
-   return {y:first.y,art:border+fringe+herbs}
- })
- return beds.sort((a,b)=>a.y-b.y).map(b=>b.art).join('')
-}
-function walks(single){
- // The paths curve away from the axes after they pass the raised beds.
- const branch=(dx,dy,turn)=>{
-   const start=single&&dx<0&&dy>0?'M0 0C-28 203-238 252-374 222':
-     `M0 0C${dx*140} ${dy*(80+turn*45)} ${dx*218} ${dy*(122-turn*52)} ${dx*374} ${dy*222}`
-   const d=start+`c${dx*178} ${dy*151} ${dx*305} ${dy*112} ${dx*505} ${dy*295}s${dx*238} ${dy*71} ${dx*421} ${dy*233}l${dx*760} ${dy*439}`
-   return line(d,'#365d4236',64)+line(d,'#98825f',54)+line(d,'#fae2ae',51)+
-     line(d,'url(#garden-cobble)',44)
- }
- const mosaic=oval(0,0,99,56,'#52683c47','none')+oval(0,-2,94,54,'#f3d9a4','#947b57',1.4)+
-   oval(0,-2,87,50,'url(#garden-cobble)','#b99668',1.4)+
-   oval(0,-2,55,32,'#c3b894','#ffedc3',2.5)+oval(0,-3,49,28,'#e4d6ad','#957256',1)
- return branch(-1,-1,1)+branch(-1,1,-1)+branch(1,-1,-1)+branch(1,1,1)+mosaic
-}
-function steppingStones(x,y,side){
- return facing(x,y,side,repeat(6,i=>{
-   const dx=i*30+Math.sin(i*2)*3,dy=i*8+Math.sin(i*.74)*14
-   return at(dx,dy,slab([[-14,0],[-5,-7],[9,-6],[15,1],[4,7],[-10,6]],3,
-     i%2?'#e8d9ac':'#d6c69e','#afa47c','#8a8668','#9887687a')+
-     line('M-10-1l7-4h6','#fff0cc',1.3),0,.8+(i%3)*.08)
- }))
-}
-// Clusters sit outside the tending area, leaving clear sight lines even
-// when the back row contains a tall Masterwork.
-function borders(plan,plants){
- const single=plants.length===1
- const left=Math.min(-368,...plants.map(p=>p.x-150)),right=Math.max(single?242:368,...plants.map(p=>p.x+150))
- const rear=Math.min(-178,...plants.map(p=>p.y-157))
- const front=Math.max(175,...plants.map(p=>p.y+164))
- const grove=[],floor=[],lights=[]
- const tree=(x,y,k,kind)=>{
-   const size=kind==='oak'?47:35
-   floor.push(sunShade(x,y,size*k)+
-     at(x,y,layer('garden-shadow',polygon([[0,0],[65*k,13*k],[104*k,0],[58*k,-14*k]],'#23484233')))+
-     ref('grass',x-21*k,y+5,.94)+stone(x+30*k,y+2,.72))
-   grove.push({x,y,k,kind})
- }
- const thicket=(x,y,side,scale)=>{
-   tree(x+side*54*scale,y-44*scale,scale*1.45,'pine')
-   tree(x,y,scale,'oak')
-   tree(x+side*78*scale,y+14*scale,.95*scale,'pine')
-   floor.push(ref('flowers',x-side*38,y+12,1.13)+ref('flowers',x+side*19,y+18,.72))
- }
- const lampAt=(x,y)=>{
-   floor.push(ref('flowers',x+14,y+8,.76))
-   lights.push(ref('lamp',x,y))
- }
- thicket(left,9,-1,1.07)
- thicket(right,-12,1,1.06)
- thicket(-65,rear,-1,.97)
- tree(62,rear+3,1.31,'pine')
- tree(103,rear+16,.79,'pine')
- // Keep the outer woods clear of the winding walks when zoomed out.
- const back=Math.min(rear-105,-Math.abs(left)*slope-192)
- const far=Math.max(front+130,right*slope+194)
- thicket(left-49,back,-1,1.2)
- thicket(right+31,back+46,1,1.24)
- thicket(left-22,far+31,-1,1.28)
- thicket(right+32,far+49,1,1.15)
- thicket(-61,front+131,-1,1.2)
- tree(48,front+106,1.32,'pine')
- tree(114,front+135,1.2,'oak')
- for(const side of [-1,1]){
-   const x=side===1?right:left
-   const edge=x+side*122
-   floor.push(steppingStones(x-side*56,single&&side>0?35:68,side)+
-     steppingStones(edge,-143,side)+
-     ref('grass',x-side*54,54,.88)+ref('flowers',x+17,124,.85)+
-     stone(x+42,130,.78)+ref('grass',side*57,rear+30,.72))
-   if(single&&side>0)lampAt(149,-35)
-   if(!single){
-     const offset=Math.abs(x)*.53
-     let y=offset*slope+93
-     // Move the seating bays around the nearest mature plant.
-     while(plants.some(p=>Math.abs(p.x-side*offset)<158&&Math.abs(p.y-y)<126))y+=40
-     floor.push(facing(side*offset,y,side,gardenSeat(0,0))+
-       ref('flowers',side*(offset+29),y+22,.92)+ref('grass',side*(offset-39),y-9,.8))
-     lampAt(side*(offset+60),y+12)
-     lampAt(side*(offset+34),-y-8)
+   let t=order[k]
+   if(n>6&&k){
+     let best=-1
+     for(const tile of candidates){
+       const {x,y}=position(tile)
+       let nearest=Infinity
+       for(const p of plots)nearest=Math.min(nearest,((p.x-x)/105)**2+((p.y-y)/133)**2)
+       if(nearest>best){t=tile;best=nearest}
+     }
    }
-   lampAt(edge+side*70,85)
-   thicket(edge+side*238,-27,side,1.35)
-   if(Math.abs(x)>450){
-     thicket(x+side*69,-153,side,.94)
-     tree(x+side*16,164,.94,'pine')
-   }
-   for(let a=215;a<Math.abs(x)-80;a+=169){
-     const y=rear+((a*(side+7))%97)-55
-     if(Math.abs(y+a*slope)>77)tree(side*a,y,1+(a%3)*.1,(a+side)%3?'oak':'pine')
-   }
+   candidates.splice(candidates.indexOf(t),1)
+   t.plot=k
+   plots.push(position(t))
  }
- floor.push(facing(42,rear+56,-1,gardenSeat(0,0))+
-   gardenSeat(-39,front-28)+ref('flowers',-88,front-51,.93)+
-   ref('grass',58,front-47,.9)+stone(77,front-42,.77))
- if(single){
-   floor.push(steppingStones(-306,-28,1)+
-     facing(130,30,-1,gardenSeat(0,0))+ref('flowers',166,10,.83))
-   lampAt(-272,-50)
- }
- lampAt(-91,rear+56)
- lampAt(11,front-38)
- const trees=grove.sort((a,b)=>a.y-b.y).map(({x,y,k,kind},i)=>{
-   const baseX=plan.cx+x,baseY=plan.cy+y
-   // Keep the distant groves on the static ground layer.
-   if(Math.abs(x)>plan.width/2+135||Math.abs(y)>plan.height/2+110){
-     floor.push(ref(kind,x,y,k))
-     return ''
-   }
-   return `<svg class="garden-tree" aria-hidden="true" viewBox="-78 -160 156 168"
-     style="left:${baseX-78*k}px;top:${baseY-160*k}px;width:${156*k}px;height:${168*k}px;animation-delay:-${(i*17)%37/6}s;animation-duration:${5+(i%5)*.76}s">
-      <use href="#garden-${kind}"/>
-    </svg>`
- }).join('')
- return {ground:floor.join(''),lamps:lights.join(''),trees}
+ const left=-n*X-12,right=n*X+12
+ const top=Math.min(...tiles.map(t=>project([t.u,t.v,t.h])[1]-(t.code==='t'?204:92)),
+   ...plots.map(p=>p.y-143*p.size))-6
+ const bottom=(2*n-1)*Y+18
+ const place=point=>{const [x,y]=project(point);return [x-left,y-top]}
+ return {n,mid,tiles,lights,cx:-left,cy:-top,width:right-left,height:Math.ceil(bottom-top),
+   plots:plots.map(p=>({...p,x:p.x-left,y:p.y-top})),pools:pools.map(place),lamps:lights.map(place)}
 }
-function meadow(){
- // All details are inset into the repeat. The pattern shares the garden
- // transform, so the turf stays planted under the moving camera.
- return `<pattern id="garden-meadow" width="604" height="362" patternUnits="userSpaceOnUse">
-    <rect width="604" height="362" fill="var(--lawn)"/>
-    <path d="M13 89l93-57 84 15 76 41-115 56-73-16ZM280 268l119-72 68 12 78 47-72 38-92 26Z" fill="#fff39910"/>
-    <path d="M68 262l52-27 57-6 51 23-39 33-78 9ZM354 61l72-30 61 16 54 40-75 42-74-21Z" fill="#1867470c"/>
-    ${repeat(65,i=>{
-     const x=18+i*173%568,y=14+(i*67+i*i*13)%332
-     return polygon(diamond(x,y,6+(i*17)%12),i%3?'#ffffc017':'#2d755016')
-    })}
-    ${repeat(50,i=>at(12+(i*71+i*i*9)%580,11+i*83%340,
-     path('M-6-3L-2-1 0-7 1-1 6-4 3 1-4 1Z','#326d4c52','none')+
-     line('M2-5l2-2','#fffbc17d',1.4),0,.48+(i%7)*.11))}
-    ${repeat(14,i=>at(20+(i*83)%564,15+(i*79+i*i*17)%324,
-     flower(0,0,5,i%2?'#fff4c5':'#ffd065',.18)+flower(8,4,5,cream,.12)))}
-    ${ref('flowers',90,172,.57)+ref('grass',68,179,.46)+ref('grass',358,296,.65)+
-       ref('flowers',423,64,.61)+stone(459,77,.45)+ref('grass',288,130,.56)}
-  </pattern>`
-}
-function materials(){
- return `<defs>
-   ${meadow()}
-   <pattern id="garden-cobble" width="32" height="18.48" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
-    <rect width="32" height="18.48" fill="#b2aa86"/>
-    <path d="M.6.4h14.8v8H.6Zm16 0h14.8v8H16.6Zm-16 9H7v8H.6Zm24 0h7v8h-7Z" fill="#e6d6ae"/>
-    <rect x="8.5" y="9.5" width="15" height="8" rx="1" fill="#f7e9c4"/>
-   </pattern>
-   <pattern id="garden-loam" patternUnits="userSpaceOnUse" width="24" height="14">
-    <path d="M1 6l4-2 5 3-4 2ZM19 3l2-1 2 2-2 2Z" fill="#623f3361"/>
-    <path d="M13 12l3-2 4 2-4 1ZM9 2l3-2 2 2-2 1Z" fill="#f2b57973"/>
-   </pattern>
-   <radialGradient id="garden-light"><stop stop-color="#ffed9e" stop-opacity=".96"/><stop offset=".42" stop-color="#ffc04a" stop-opacity=".35"/><stop offset="1" stop-color="#ffe095" stop-opacity="0"/></radialGradient>
-   <g id="garden-flowers">${shrubs()}</g>
-   <g id="garden-grass">${repeat(5,i=>spear(0,0,i*29-58,.58+i%2*.22,i%2?'#87b773':'#50876c'))}</g>
-   <g id="garden-pine">${groveTree()}</g>
-   <g id="garden-oak">${oak()}</g>
-   <g id="garden-lamp">${lamp()}</g>
- </defs>`
-}
+
 export function outdoorGarden(plan){
- const {cx,cy,width,height,plots}=plan
- const local=plots.map(p=>({...p,x:p.x-cx,y:p.y-cy}))
- const {ground,lamps,trees}=borders(plan,local)
- const landscape=walks(local.length===1)+ground+birdbath()+herbBeds(local)
- const fireflies=repeat(17,i=>{
-   const x=(i*137+83)%width,y=(i*211+59)%height
-   return `<i class="garden-firefly" aria-hidden="true" style="left:${x}px;top:${y}px;animation-duration:${4+i%7}s;animation-delay:-${i*.83}s"></i>`
+ const {width,height,pools,lamps}=plan
+ const pin=(cls,x,y,style='')=>`<i class="${cls}" style="left:${x}px;top:${y}px;${style}"></i>`
+ return `<div class="garden-ground" style="width:${width}px;height:${height}px" aria-hidden="true">
+   <div class="garden-shadow" style="top:${plan.cy-46}px"></div>
+   <canvas class="clay-terrain"></canvas>
+   ${pools.map(([x,y])=>repeat(3,i=>pin('basin-ring',x+[6,-26,25][i],y+[-10,3,6][i],`animation-delay:-${i*.73}s`))).join('')}
+   ${lamps.map(([x,y],i)=>pin('lantern-glow',x,y,`animation-delay:-${i*.34}s`)).join('')}
+   ${repeat(16,i=>{
+     const [x,y]=lamps[i%lamps.length]
+     return pin('garden-firefly',x+Math.cos(i*2)*58,y-27+Math.sin(i*3)*62,`animation-duration:${4+i%5}s;animation-delay:-${i*1.23}s`)
+   })}
+ </div>`
+}
+
+// Model the static clay once per exposure, independently of camera movement.
+// All surfaces use actual height, including the inside of each basin.
+function sculpture(plan,wet){
+ const mesh=[]
+ let state=19937
+ const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
+ const pick=colors=>colors[Math.floor(rand()*colors.length)]
+ const tri=(a,b,c,color)=>mesh.push([a,b,c,color])
+ const quad=(a,b,c,d,color)=>{tri(a,b,c,color);tri(a,c,d,color)}
+ const ring=(x,y,z,r,sides,start=0,ry=r)=>Array.from({length:sides},(_,i)=>{
+   const a=i*2*Math.PI/sides+start
+   return [x+r*Math.cos(a),y+ry*Math.sin(a),z]
  })
- return `<svg class="garden-ground" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" aria-hidden="true" stroke-linejoin="round" stroke-linecap="round">
-   ${materials()}
-   <defs><rect id="garden-turf" class="garden-grass"/></defs>
-   <use href="#garden-turf" fill="url(#garden-meadow)"/>
-   ${at(cx,cy,landscape)}
-   <use href="#garden-turf" fill="var(--sky-tint)"/>
-   ${at(cx,cy,lamps)}
- </svg>${trees}${fireflies}`
+ function join(a,b,color){
+   for(let i=0;i<a.length;i++){
+     const j=(i+1)%a.length
+     quad(a[i],a[j],b[j],b[i],Array.isArray(color)?color[i%color.length]:color)
+   }
+ }
+ function lid(r,color){
+   for(let i=2;i<r.length;i++)tri(r[0],r[i-1],r[i],color)
+ }
+ function turn(x,y,z,sides,profile){
+   let last
+   for(const [h,r,color] of profile){
+     const next=ring(x,y,z+h,r,sides,Math.PI/sides)
+     if(last)join(last,next,color)
+     last=next
+   }
+   lid(last,profile.at(-1)[2])
+ }
+ function brick(x,y,z,w,d,h,color,bevel=.015,top=color){
+   const a=w/2,b=d/2,s=Math.min(a/2,b/2,h/2,bevel)
+   const rect=(u,v,H)=>[[x-u,y-v,H],[x+u,y-v,H],[x+u,y+v,H],[x-u,y+v,H]]
+   const edge=rect(a,b,z+h-s),cap=rect(a-s,b-s,z+h)
+   join(rect(a,b,z),edge,color)
+   join(edge,cap,top)
+   lid(cap,top)
+ }
+ // Tapered, oriented lengths for branches, stems and carved needles.
+ function shoot(x,y,z,dx,dy,dz,r,end,color,sides=7){
+   const l=Math.hypot(dx,dy,dz),a=Math.atan2(dy,dx)
+   const c=Math.cos(a),s=Math.sin(a),k=dz/l,t=Math.hypot(dx,dy)/l
+   const make=(f,r)=>Array.from({length:sides},(_,i)=>{
+     const q=i*2*Math.PI/sides,u=r*Math.cos(q),v=r*Math.sin(q)
+     return [x+dx*f+u*c*k-s*v,y+dy*f+u*s*k+c*v,z+dz*f-u*t]
+   })
+   const tip=make(1,end)
+   join(make(0,r),tip,color)
+   if(end)lid(tip,color)
+ }
+ function ball(x,y,z,rx,ry,rz,color,N=10){
+   let last
+   for(let i=0;i<=6;i++){
+     const a=(i/6-.5)*Math.PI
+     const row=ring(x,y,z+rz*Math.sin(a),rx*Math.cos(a),N,0,ry*Math.cos(a))
+     if(i)join(last,row,color)
+     last=row
+   }
+ }
+ const stone=0xebd9b9,rock=0xc7b69d,oak=0xd38a40,honey=0xe7ad57,wood=0x985631
+ const ivory=0xffedc9,iron=0x423731,brass=0xb87c37
+ const soil=wet?0x684231:0xad6742,loam=wet?0x4e3226:0x8b5036
+ function turf(x,y,z,density){
+   for(let i=0;i<density;i++){
+     const u=x+(rand()-.5)*.94,v=y+(rand()-.5)*.94
+     if(density<54&&Math.hypot(u-x,v-y)<.33)continue
+     const h=.052+rand()**2*.089
+     shoot(u,v,z-.017,.012+rand()*.028,rand()*.03,h,.049+rand()*.036,.023,
+       pick([0xc8d54c,0xc3d14d,0xb5c540,0xd5db56,0xabbf42]),5)
+   }
+ }
+ function patch(x,y,z,s=1){
+   for(let i=0;i<13;i++){
+     const a=2.4*i,d=(.25-.01*i)*s,h=(.13+.022*i)*s
+     const u=Math.cos(a)*d,v=Math.sin(a)*d,r=.067*s
+     const color=pick([0x729331,0xa4bf31,0x89aa26,0xa7c136,0x608539])
+     shoot(x,y,z,u,v,h,.025,r,color)
+     shoot(x+u,y+v,z+h,.4*u,.4*v,.35*h,r,.004,color)
+   }
+ }
+ function fir(x,y,z,s){
+   turn(x,y,z,9,[[0,.081*s],[1.2*s,.052*s,wood]])
+   for(let k=0;k<4;k++){
+     const radius=(.419-.057*k)*s,base=z+(.43+k*.32)*s
+     const colors=[[0x5b692e,0x55622c],[0x6b793b,0x627434],[0x7c8940,0x6d7d35],[0x85923c,0x738433]][k]
+     turn(x,y,base,10,[[0,radius*.74],[.63*s,.012,colors[1]]])
+     for(let i=0;i<7;i++){
+       const a=i*2*Math.PI/7+k*.35,u=radius*Math.cos(a),v=radius*Math.sin(a)
+       const h=.53*s
+       shoot(x,y,base+h,u*.71,v*.71,-h*.78,.036*s,.41*radius,colors[i%2])
+       shoot(x+u*.71,y+v*.71,base+h*.22,u*.27,v*.27,-s*(.24+rand()*.12),radius*.41,0,colors[i%2])
+     }
+   }
+   shoot(x,y,z+1.54*s,0,0,s*.61,s*.177,0,0x83943e,11)
+ }
+ function mushrooms(x,y,z,s){
+   for(const [a,b,k] of [[-.16,.08,.73],[.02,-.08,1],[.19,.12,.54]]){
+     const r=k*s
+     turn(x+a,y+b,z,9,[[0,.041*r],[.26*r,.027*r,ivory],[.26*r,.143*r,stone],[.345*r,.091*r,0xffcb7e],[.37*r,.03*r,0xffd590]])
+   }
+ }
+ function candle(x,y,z){
+   turn(x,y,z,12,[[0,.18],[.165,.302,0xb5471e],[.37,.267,0xde681c],[.44,.244,0xf4a128],[.44,.18,0xffc137],[.348,.156,0x953c1e]])
+   shoot(x,y,z+.35,0,0,.11,.018,.014,iron)
+   ball(x,y,z+.498,.058,.059,.099,0xffe978)
+   shoot(x,y,z+.53,.071,0,.151,.059,0,0xffe978)
+   for(let i=0;i<10;i++){
+     const a=i*.628
+     ball(x+.33*Math.cos(a),y+.33*Math.sin(a),z+.063,.086,.08,.092,i%3?ivory:stone,7)
+   }
+ }
+ function lamp(x,y,z,jar){
+   if(jar){
+     turn(x,y,z,14,[[0,.135],[.035,.177,stone],[.28,.177,0xffdaa0],[.345,.149,ivory],[.38,.158,brass],[.4,.138,0xe7bd74]])
+     ball(x+.121,y+.132,z+.171,.039,.039,.058,0xffe978)
+     shoot(x+.121,y+.132,z+.183,0,.024,.084,.038,0,0xffe978)
+     return
+   }
+   brick(x,y,z,.327,.327,.06,iron)
+   brick(x,y,z+.059,.246,.246,.328,0xffeb81)
+   for(const a of [-.14,.14])for(const b of [-.14,.14])brick(x+a,y+b,z+.05,.034,.034,.383,iron,.005)
+   brick(x,y,z+.397,.38,.38,.048,iron)
+   turn(x,y,z+.445,4,[[0,.267],[.164,.05,iron],[.186,.05,brass]])
+   ball(x,y,z+.67,.046,.046,.05,brass)
+ }
+ function gnome(x,y,z){
+   for(const side of [-1,1]){
+     ball(x+.11+side*.109,y+.11-side*.109,z+.055,.097,.085,.062,0x724a33)
+     ball(x+side*.17,y-side*.17,z+.225,.08,.08,.141,0x6d848a)
+   }
+   ball(x,y,z+.23,.244,.237,.246,0x59737d)
+   ball(x+.092,y+.105,z+.302,.178,.178,.182,ivory)
+   ball(x,y,z+.43,.187,.187,.162,0xf7ba87)
+   ball(x+.15,y+.155,z+.401,.072,.072,.068,0xe99c6e)
+   turn(x,y,z+.452,14,[[0,.215],[.066,.233,0xac3427],[.265,.139,0xd64831]])
+   shoot(x,y,z+.717,-.04,.065,.218,.139,.038,0xd64831,12)
+   ball(x-.04,y+.065,z+.932,.04,.04,.04,0xe65c41)
+ }
+ function rail(x,y,z){
+   brick(x,y,z,.999,.232,.102,rock)
+   for(let i=0;i<3;i++)turn(x-.333+i/3,y,z+.1,8,
+     [[0,.119],[.052,.125,stone],[.155,.063,stone],[.247,.11,stone],[.33,.06,stone],[.405,.112,stone]])
+   brick(x,y,z+.486,1,.238,.11,stone)
+   if(x===1||x===2){
+     const u=x===1?x-.4:x+.4
+     brick(u,y,z,.261,.277,.612,rock)
+     brick(u,y,z+.556,.32,.32,.112,stone)
+     brick(u,y,z,.32,.32,.099,stone)
+   }
+ }
+ function deck(x,y,z){
+   for(let j=0;j<4;j++)brick(x,y-.375+j*.25,z-.128,.998,.247,.128,oak,.012,j%2?honey:0xedb457)
+ }
+ function seat(x,y,z){
+   for(const s of [-1,1])for(const t of [-1,1])brick(x+.164*s,y+.164*t,z,.072,.072,.225,wood)
+   brick(x,y,z+.202,.58,.571,.103,wood)
+   brick(x,y,z+.3,.567,.563,.141,0xedaa22,.065,0xffc339)
+   for(let i=-1;i<2;i++)brick(x+.132*i,y,z+.437,.059,.41,.011,ivory)
+   for(let i=0;i<3;i++)brick(x+.662+.29*i,y,0,.293,.956,.38-.136*i,oak,.018,honey)
+ }
+ function planter(x,y,z,type){
+   if(type===0){
+     const staves=[0xa96131,0xbf7c41,0x975334,0xb26a38]
+     turn(x,y,z,16,[[0,.292],[.138,.354,staves],[.249,.36,staves],[.401,.323,staves],[.401,.282,honey],[.39,.281,loam]])
+     for(const h of [.095,.261])turn(x,y,z+h,16,[[0,.355],[.013,.367,iron],[.053,.366,0x6a5c4c],[.062,.354,iron],[.062,.348,iron]])
+   }else if(type===1){
+     turn(x,y,z,6,[[0,.218],[.247,.398,rock],[.306,.405,stone],[.334,.39,stone],[.334,.334,ivory],[.31,.319,loam]])
+   }else if(type===2){
+     turn(x,y,z,10,[[0,.317],[.05,.34,stone],[.101,.234,rock],[.145,.299,stone],[.184,.299,stone]])
+     turn(x,y,z+.184,14,[[0,.182],[.036,.205,0xbe572c],[.241,.292,0xcd622e],[.252,.337,0xb75427],[.345,.342,0xe98135],[.37,.325,0xf19641],[.37,.29,0xf9aa58],[.336,.285,loam]])
+   }else{
+     brick(x,y,z,.787,.787,.19,wood,.016,loam)
+     for(const s of [-1,1]){
+       brick(x+s*.397,y,z,.073,.868,.224,oak)
+       brick(x,y+s*.397,z,.72,.073,.224,oak)
+     }
+   }
+   // The last lid is soil, so the barrel hoops never cover its opening.
+   if(type!==3)lid(ring(x,y,z+potHeight[type]+.001,[.282,.319,.285][type],type===1?6:16,Math.PI/(type===1?6:16)),loam)
+   for(let i=0;i<11;i++){
+     const a=i*2.4,r=.06+rand()*.18
+     shoot(x+Math.cos(a)*r,y+Math.sin(a)*r,z+potHeight[type],0,0,.025,.031,.01,i%2?loam:soil,5)
+   }
+   return z+potHeight[type]
+ }
+ function pond(x,y,z){
+   brick(x,y,0,1,1,z,0x78aca2,.003,0x83bdb6)
+   for(const [a,b] of [[-.471,0],[0,-.471]])
+      brick(x+a,y+b,z-.01,a?.058:.998,b?.058:.998,.16,0xa9b3a3,.008,stone)
+   for(let i=0;i<4;i++){
+     const u=x-.25+rand()*.24,v=y+.2+rand()*.18
+     ball(u,v,z+.002,.045+rand()*.052,.064,.011,i%2?0x7ea437:0x99bd54,8)
+   }
+   for(let i=0;i<5;i++)brick(x+rand()*.47-.1,y+rand()*.5-.32,z,.051+rand()*.091,.013,.004,0xc3dfc9)
+ }
+ for(const {u:x,v:y,h:z,kind,code,plot} of plan.tiles){
+   if(kind==='w'){pond(x,y,z);continue}
+   if(kind==='d'){
+     brick(x,y,0,1,1,z-.121,wood)
+     deck(x,y,z)
+   }else if(kind==='g'){
+     brick(x,y,0,1,1,z,0xa1b33a,.006,pick([0xc1cf47,0xb8cb47,0xbdcc44]))
+     turf(x,y,z,plot==null?89:46)
+   }else if(kind==='s'){
+     brick(x,y,0,1,1,z,loam,.008,soil)
+     for(let i=0;i<28;i++)brick(x+rand()*.91-.46,y+rand()*.91-.46,z-.012,.025+rand()*.083,.07,.01+.03*rand(),i%3?soil:loam)
+   }else{
+     brick(x,y,0,1,1,z-.062,0x92684f)
+     brick(x,y,z-.063,.995,.995,.063,rock,.012,pick([0xe4d2ba,0xe8d7c0,0xe7d4be,0xe3cdb6]))
+   }
+   if(plot!=null){
+     planter(x,y,z,plan.plots[plot].pot)
+   }else if(code==='t')fir(x,y,z,x===0&&y===0?1.04:.89)
+   else if(code==='c')candle(x,y,z)
+   else if(code==='l'||code==='j')lamp(x,y,z,code==='j')
+   else if(code==='b')rail(x,y+.24,z)
+   else if(x===2&&y===0)gnome(x,y,z)
+   else if(x===plan.n-1&&y===plan.n-3)seat(x,y,z)
+   else if(x===0&&y===plan.n-2){
+     turn(x,y,z,9,[[0,.29],[.11,.32,stone],[.19,.224,rock],[.54,.213,stone],[.606,.308,stone],[.668,.31,stone]])
+     patch(x,y,planter(x,y,z+.67,2),.92)
+   }else if(x===1&&y===1)mushrooms(x,y,planter(x,y,z,1),.93)
+   else if(x===plan.n-1&&y===plan.n-2)patch(x,y,planter(x,y,z,1),.76)
+   else if(x===plan.mid&&y===plan.n-2){
+     const root=planter(x,y,z,0)
+     patch(x,y,root,.75)
+     shoot(x,y,root,0,0,.44,.033,.022,0x76972c)
+     for(let i=0;i<5;i++){
+       const a=1.257*i
+       shoot(x,y,root+.35,.105*Math.cos(a),.105*Math.sin(a),.21,.049,.068,i%2?0xe35362:0xfc8287)
+     }
+   }
+   else if(code==='s'&&x===1)mushrooms(x,y,z,1.16)
+   else if(code==='f'||code==='r'||code==='a'||code==='s')patch(x,y,z,1.08)
+   else if(code==='g'&&y!==plan.n-1)patch(x-.12,y+.12,z,.68)
+ }
+ return mesh
+}
+
+// Orthographic height buffers from the sun and the viewer. Rasterizing only
+// on mount, weather change or settled zoom keeps this off the animation path.
+function triangle(buffer,stride,ids,id,ax,ay,az,bx,by,bz,cx,cy,cz){
+ const dx=bx-ax,dy=by-ay,ex=cx-ax,ey=cy-ay,area=dx*ey-dy*ex
+ if(Math.abs(area)<.00001)return
+ const xmin=Math.max(0,Math.ceil(Math.min(ax,bx,cx))),xmax=Math.min(stride-1,Math.floor(Math.max(ax,bx,cx)))
+ const ymin=Math.max(0,Math.ceil(Math.min(ay,by,cy))),ymax=Math.min(buffer.length/stride-1,Math.floor(Math.max(ay,by,cy)))
+ const ds=ey/area,dt=-dy/area
+ for(let j=ymin;j<=ymax;j++){
+   let s=(xmin-ax)*ds-(j-ay)*ex/area,t=(xmin-ax)*dt+(j-ay)*dx/area
+   let index=j*stride+xmin
+   for(let i=xmin;i<=xmax;i++,index++,s+=ds,t+=dt){
+     if(s<-.00001||t<-.00001||s+t>1.00001)continue
+     const z=az+s*(bz-az)+t*(cz-az)
+     if(z>=buffer[index]){
+       buffer[index]=z
+       if(ids)ids[index]=id
+     }
+   }
+ }
+}
+
+// Surface response is independent of the model. Project the same brush
+// marks into world space at each resolution so they stay put during zoom.
+const material=new Map()
+for(const [name,colors] of Object.entries({
+ flame:[0xffeb81,0xffe978],glass:[0xffdaa0],
+ stone:[0xebd9b9,0xc7b69d,0xe4d2ba,0xe8d7c0,0xe7d4be,0xe3cdb6,0xa9b3a3],
+ soil:[0x684231,0xad6742,0x4e3226,0x8b5036,0x92684f],
+ grass:[0xc8d54c,0xc3d14d,0xb5c540,0xd5db56,0xabbf42,0xc1cf47,0xb8cb47,0xbdcc44,0xa1b33a],
+ leaves:[0x729331,0xa4bf31,0x89aa26,0xa7c136,0x608539,0x5b692e,0x55622c,0x6b793b,0x627434,
+   0x7c8940,0x6d7d35,0x85923c,0x738433,0x83943e,0x76972c,0x7ea437,0x99bd54],
+ wood:[0x985631,0xd38a40,0xe7ad57,0xedb457,0xa96131,0xbf7c41,0x975334,0xb26a38],
+ water:[0x83bdb6,0x78aca2,0xc3dfc9]
+}))for(const color of colors)material.set(color,name)
+
+let pigment
+function preparePigment(){
+ if(pigment)return
+ pigment=Float32Array.from({length:65536},(_,i)=>{
+   const n=Math.imul(i^0x516b,0x45d9f3b)
+   return (Math.imul(n^n>>>16,0x45d9f3b)>>>0)/2147483648-1
+ })
+}
+function brush(x,y){
+ const a=Math.floor(x),b=Math.floor(y)
+ const u=x-a,v=y-b
+ const k=(a&255)+((b&255)<<8),l=((a+1)&255)+((b&255)<<8)
+ const s=pigment[k]*(1-u)+pigment[l]*u
+ const t=pigment[(k+256)&65535]*(1-u)+pigment[(l+256)&65535]*u
+ return s+(t-s)*v
+}
+function patina(kind,u,v,z){
+ const x=u+.37*z,y=v-.72*z
+ const wash=brush(3.3*x,3.3*y)
+ if(kind==='stone'){
+   const vein=brush(9*x+wash,17*y)
+   const fleck=brush(47*x,72*y)
+   return wash*14+vein*8+fleck*4+(fleck>.69?7:0)
+ }
+ if(kind==='soil')return wash*14+brush(21*x,25*y)*18+brush(59*x,77*y)*8
+ if(kind==='wood')return wash*6+brush(4*x,65*y+wash*2)*11
+ if(kind==='leaves'||kind==='grass')
+   return wash*17+brush(32*(x-y),9*z+5*y)*10+brush(x*41,y*31)*6
+ return wash*4
+}
+
+// Soft shafts from upper left to lower right, sampled by the foliage too.
+function shaft(x,y){
+ const d=x-.74*y
+ const beam=(center,width)=>{
+   const t=Math.max(0,1-Math.abs(d-center)/width)
+   return t*t*(3-2*t)
+ }
+ return Math.min(1,beam(-306,98)*.73+beam(-245,21)*.32+beam(-68,150)*.81+
+   beam(-8,32)*.27+beam(174,63)*.68+beam(202,17)*.24+beam(396,142)*.54)
+}
+export function plantLight(plan,p){
+ const x=p.x-plan.cx,y=p.y-p.size*65-plan.cy
+ const light=shaft(x,y-(plan.n-2)*Y)
+ let glow=0
+ for(const [a,b] of plan.lamps){
+   const dx=a-p.x,dy=b-y-plan.cy
+   const power=1/(1+(dx*dx+dy*dy)/13000)
+   glow=Math.max(glow,power)
+ }
+ return `--sun-kiss:${Math.round(28+light*32)}%;--lamp-kiss:${Math.round(7+glow*83)}%`
+}
+
+function clayImage(plan,night,wet,scale){
+ const {width,height,n,lights,cx,cy}=plan
+ const w=Math.ceil(width*scale),h=Math.ceil(height*scale)
+ const pixels=new Uint8ClampedArray(w*h*4)
+ const depth=new Float32Array(w*h).fill(-1),ids=new Uint32Array(w*h)
+ const res=Math.min(150,Math.round(1440/(n+4))),span=res*(n+4)
+ const sun=night?null:new Float32Array(span*span).fill(-1)
+ const mesh=sculpture(plan,wet),faces=new Float32Array(mesh.length*7)
+ preparePigment()
+ const types=new Array(mesh.length)
+ const sunX=wet?.44:.86,sunY=-.25
+ const beamOffset=Math.ceil(height*.74)
+ const beams=night?null:Float32Array.from({length:Math.ceil(width)+beamOffset+2},
+   (_,i)=>shaft(i-beamOffset-cx,-cy-(n-2)*Y))
+ for(let id=0;id<mesh.length;id++){
+   const [[x,y,z],[u,v,r],[a,b,c],color]=mesh[id]
+   const A=(v-y)*(c-z)-(r-z)*(b-y),B=(r-z)*(a-x)-(u-x)*(c-z),C=(u-x)*(b-y)-(v-y)*(a-x)
+   const len=Math.hypot(A,B,C)
+   if(len<1e-8)continue
+   const sign=A+B+C*2*Y/Z<0?-1:1
+   const nx=A*sign/len,ny=B*sign/len,nz=C*sign/len
+   const k=id*7
+   faces[k]=nx;faces[k+1]=ny;faces[k+2]=nz
+   faces[k+3]=color>>16;faces[k+4]=(color>>8)&255;faces[k+5]=color&255
+   faces[k+6]=Math.max(0,(-sunX*nx-sunY*ny+nz)/Math.hypot(sunX,sunY,1))
+   types[id]=material.get(color)
+   triangle(depth,w,ids,id,
+     ((x-y)*X+cx)*scale,((x+y)*Y-z*Z+cy)*scale,z,
+     ((u-v)*X+cx)*scale,((u+v)*Y-r*Z+cy)*scale,r,
+     ((a-b)*X+cx)*scale,((a+b)*Y-c*Z+cy)*scale,c)
+   if(!night)triangle(sun,span,null,0,
+     (x+sunX*z+1)*res,(y+sunY*z+2)*res,z,
+     (u+sunX*r+1)*res,(v+sunY*r+2)*res,r,
+     (a+sunX*c+1)*res,(b+sunY*c+2)*res,c)
+ }
+ const samples=[]
+ for(let i=0;i<12;i++){
+   const radius=(i%2?6:18)*scale,dx=Math.round(Math.cos(i*2.4)*radius),dy=Math.round(Math.sin(i*2.4)*radius)
+   const u=dx/(2*X*scale),v=dy/(2*Y*scale)
+   samples.push([dx+dy*w,v+u,v-u])
+ }
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+   const index=j*w+i,z=depth[index]
+   if(z<0)continue
+   const k=ids[index]*7,nx=faces[k],ny=faces[k+1],nz=faces[k+2]
+   const side=(i/scale-cx)/(2*X),forward=(j/scale-cy+z*Z)/(2*Y)
+   const u=forward+side,v=forward-side
+   // Creases, contact shadows and the soft occlusion under overhangs.
+   let ao=0
+   for(let s=0;s<samples.length;s++){
+     const sample=samples[s],near=depth[index+sample[0]]
+     if(!(near>=0))continue
+     const dz=near-z,du=sample[1]+dz*Z/(2*Y),dv=sample[2]+dz*Z/(2*Y)
+     const d2=du*du+dv*dv+dz*dz
+     const dot=du*nx+dv*ny+dz*nz
+     if(dot>.002&&d2<.56)ao+=dot/(Math.sqrt(d2)*(1+10*d2))
+   }
+   const kind=types[ids[index]],grass=kind==='grass',leaf=kind==='leaves'
+   const ambient=Math.max(.45,1-(grass?.055:.1)*ao)
+   const paint=patina(kind,u,v,z)
+   const redBase=faces[k+3]+paint,greenBase=faces[k+4]+paint*.88,blueBase=faces[k+5]+paint*.66
+   const facing=Math.max(0,1-(nx+ny+nz*2*Y/Z)*.558)
+   const edge=facing*facing*(leaf||grass?1:.42)
+   let red,green,blue,glow=0,lit=0
+   if(night){
+     // Cool sky bounce remains visible between the overlapping lamp pools.
+     const moon=(.36+.103*nz+.098*nx-.037*ny)*ambient
+     for(let l=0;l<lights.length;l++){
+       const p=lights[l],dx=p[0]-u,dy=p[1]-v,dz=p[2]-z,d2=dx*dx+dy*dy+dz*dz
+       if(d2>5.2)continue
+       const diffuse=Math.max(0,(dx*nx+dy*ny+dz*nz)/Math.sqrt(.003+d2))
+       glow+=((1.5*diffuse+.34)/(1+3.3*d2))*(1-d2/5.2)
+     }
+     glow*=ambient
+     red=redBase*(moon*.68+glow*1.59)+glow*61+8+edge*14
+     green=greenBase*(moon*.97+glow*1.02)+glow*18+12+edge*29
+     blue=blueBase*(moon*1.18+glow*.31)+20+edge*45+11*moon
+   }else{
+     const offset=Math.floor((v+sunY*z+2)*res)*span+Math.floor((u+sunX*z+1)*res)
+     const bias=z+.029
+     // A small central kernel keeps contacts crisp. Distant casters
+     // get a wider penumbra on the walks and lower terraces.
+     let shadow=0
+     const spread=sun[offset]-z>.25?3:1
+     for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
+       if(sun[offset+(a*span+b)*spread]>bias)shadow++
+     }
+     const direct=faces[k+6]*(1-shadow*(wet?.055:.103))
+     const beam=beams[Math.round(i/scale-.74*(j/scale)+beamOffset)]
+     lit=Math.min(1,direct*(.93+.22*beam))
+     const cool=(1-lit)*ambient
+     const key=(grass?.29:.545)*lit*ambient
+     const fill=(grass?.656:.467+.065*nz+.045*ny)*ambient
+     const rim=edge*(.18+direct)*(wet?21:55)
+     const haze=beam*(wet?.14:1)*(.45+.55*ambient)
+     red=redBase*(fill+key*(wet?.9:1.11))+12+rim+37*haze
+     green=greenBase*(fill+key*(wet?.93:1.01))+14+rim*.88+29*haze+5*cool
+     blue=blueBase*(fill+key*(wet?.99:.63))+11+rim*.53+9*haze+29*cool
+     if(leaf||grass){
+       red-=cool*11;green+=lit*8;blue+=cool*5
+     }
+     // Soft compression retains the brushwork on pale, sun-facing limestone.
+     if(red>234)red=234+21*(red-234)/(red-213)
+     if(green>231)green=231+24*(green-231)/(green-207)
+   }
+   if(kind==='water'){
+     const x=u-Math.round(u),y=v-Math.round(v)
+     const distance=Math.max(0,Math.min(.5-Math.abs(x),.5-Math.abs(y)))
+     const warp=brush(9*u+z*3,9*v-z*5)
+     const shore=Math.max(0,1-distance*6+warp*.16)
+     const wave=brush(16*(u+v)+warp,4*(u-v)+12*z)
+     const sparkle=Math.max(0,wave-.36)*65+(z>.221?27:0)
+     const depthLight=(night?.52+glow*.21:.88+.12*lit)*(.72+.28*ambient)*(nz>.5?1:.47+z*1.18)
+     const foam=shore*shore*(nz>.5?108:35)+sparkle
+     red=(23+foam+21*wave)*depthLight+glow*42
+     green=(179+foam*.78+32*wave+12*warp)*depthLight+glow*29
+     blue=(198+foam*.62+19*wave+14*warp)*depthLight+(night?29:0)
+   }
+   if(night&&kind==='glass'){
+     red+=65;green+=41;blue+=8
+   }
+   if(kind==='flame'){
+     red=255;green=night?234:215;blue=night?154:108
+   }
+   const p=index*4,grain=((Math.imul(index,0x9e3779b1)>>>28)-7.5)*.19
+   pixels[p]=red+grain;pixels[p+1]=green+grain;pixels[p+2]=blue+grain;pixels[p+3]=255
+ }
+ return {pixels,w,h}
+}
+
+// Keep the live canvas composited while a higher detail bake is in flight.
+if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope&&self.name==='skillgrid-garden'){
+ self.onmessage=({data})=>{
+   const result=clayImage(...data)
+   self.postMessage(result,[result.pixels.buffer])
+ }
+}
+export function renderGarden(bed,plan){
+ const layer=bed.querySelector('.garden-ground')
+ const sheet=bed.parentElement.querySelector('.zen-rain')
+ const streaks=repeat(18,i=>{
+   const x=(i*137)%371,y=(i*87+i*i*31+17)%337
+   return `<path d="M${x} ${y}v${6+i%6*2}" stroke-width="${1+i%3*.46}"/>`
+ })
+ const tile=`<svg xmlns="http://www.w3.org/2000/svg" width="375" height="360" stroke="#c5e4df" stroke-linecap="round">${streaks}</svg>`
+ sheet.style.setProperty('--rain-sheet','url("data:image/svg+xml,'+encodeURIComponent(tile)+'")')
+ let worker,disposed=false,busy=false,latest,active,shown,zoom=1,timer
+ let night=false,wet=false
+ function start(){
+   if(disposed||busy||!latest)return
+   active=latest
+   latest=null
+   if(active.key===shown)return
+   busy=true
+   if(worker)worker.postMessage(active.args)
+   else timer=setTimeout(()=>finish(clayImage(...active.args)),0)
+ }
+ function finish({pixels,w,h}){
+   busy=false
+   if(disposed)return
+   if(latest&&shown)return start()
+   const old=layer.querySelector('canvas')
+   const next=document.createElement('canvas')
+   next.className='clay-terrain'
+   next.width=w;next.height=h
+   next.getContext('2d').putImageData(new ImageData(pixels,w,h),0,0)
+   old.before(next)
+   if(shown&&old.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+     old.getAnimations().forEach(a=>a.finish())
+     const fade=old.animate([{opacity:1},{opacity:0}],{duration:480,fill:'forwards'})
+     fade.onfinish=fade.oncancel=()=>old.remove()
+   }else old.remove()
+   bed.setAttribute('data-ready','')
+   shown=active.key
+   start()
+ }
+ try{
+   worker=new Worker(new URL('./island-art.js',import.meta.url),{type:'module',name:'skillgrid-garden'})
+   worker.onmessage=e=>finish(e.data)
+   worker.onerror=e=>{
+     e.preventDefault()
+     worker.terminate()
+     worker=null
+     if(busy){busy=false;latest=latest||active;start()}
+   }
+ }catch{}
+ function refresh(){
+   const mobile=matchMedia('(max-width: 760px)').matches
+   const limit=Math.sqrt((mobile?2300000:3800000)/(plan.width*plan.height))
+   const scale=Math.min(limit,Math.max(1.5,Math.ceil(zoom*devicePixelRatio*1.55*2)/2))
+   const key=[night,wet,scale].join('/')
+   if(key===active?.key){latest=null;return}
+   latest={args:[plan,night,wet,scale],key}
+   start()
+ }
+ return {
+   light(dark,rain){night=dark;wet=rain;refresh()},
+   detail(factor){zoom=factor;if(active)refresh()},
+   dispose(){disposed=true;worker?.terminate();clearTimeout(timer)}
+ }
 }
 
 const plantMotion=`
@@ -896,7 +1197,8 @@ export function careEffect(tool,growth,count){
  const sweep=tool==='bug',offset=sweep?340:tool==='coin'?0:480
  const prop=sweep?actionGroup('bug',at(-42,-47,careTools.bug,0,.78)):
    tool==='music'?'':careTools[tool]?at(36,-75,actionGroup(tool,at(-36,-36,careTools[tool])),0,.75):''
- const art=tool==='water'?pour():tool==='feed'?sprinkle():tool==='music'?waves():''
+ const mist=()=>repeat(9,i=>actionGroup('mist',oval(16-i*6,-37+i%3*4,10,6,'#dbfff8a1'),145+i*34))
+ const art=tool==='water'?pour():tool==='feed'?sprinkle():tool==='music'?waves():sweep?mist():''
  const burst=repeat(count,i=>{
    const leaflet=path('M0 0Q-9-5 0-13Q9-4 0 0',brass,'#ffffac',.9)
    const particle=growth&&i%2?leaflet:star(0,0,.3+i%3*.1,sweep?mint:gold)
@@ -933,7 +1235,9 @@ const toolMotion=`
 .fx-ring{transform-box:fill-box;transform-origin:center;animation-name:splash;animation-duration:.49s}
 .fx-spiral,.fx-tumble{animation-name:granule;animation-duration:.51s}
 .fx-tumble{animation-name:granule-back}
-.fx-note{animation-name:float-song;animation-duration:.78s}
+.fx-note{animation-name:float-song;animation-duration:.78s;filter:drop-shadow(0 0 4px #ffce50)}
+.fx-mist{transform-box:fill-box;transform-origin:center;animation-name:mist-sweep;animation-duration:.59s}
+@keyframes mist-sweep{0%{opacity:0;transform:translate(32px,-15px) scale(.3)}25%{opacity:1}100%{opacity:0;transform:translate(-20px,9px) scale(1.6)}}
 .fx-burst{animation-name:petal-pop;animation-duration:.65s}
 @keyframes water-tip{
  0%,100%{opacity:0;transform:translate(14px,-13px) scale(.65)}

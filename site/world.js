@@ -423,18 +423,47 @@ document.head.append(effects)
 
 
 
-// The meadow and its beds move together. Keep the camera out of the save
-// journal and read geometry only when the available screen area changes.
-export function gardenCamera(view,scene,room){
+// The HUD resolves both local and timed weather on the document element.
+// Watch the effective state so auto mode and manual switches behave alike.
+export function gardenWeather(host,j,change){
+  const root=document.documentElement
+  let last
+  function read(){
+    const weather=(root.dataset.weather||j.get('weather','auto')).toLowerCase()
+    const night=root.dataset.theme==='night'
+    const rain=weather==='rain'||weather==='drizzle'
+    const key=weather+'-'+night
+    if(last===key)return
+    last=key
+    host.dataset.climate=weather
+    host.toggleAttribute('data-raining',rain)
+    change(night,rain)
+  }
+  const observer=new MutationObserver(read)
+  observer.observe(root,{attributes:true,attributeFilter:['data-weather','data-theme']})
+  read()
+  return {read,dispose:()=>observer.disconnect()}
+}
+
+// Only transform the scene while interacting. Request new detail after zoom.
+export function gardenCamera(view,scene,room,detail){
   const bounds=view.querySelector('.zen-frame')
   const fingers=new Map(),events=new AbortController()
   const listen=(name,fn)=>view.addEventListener(name,fn,{signal:events.signal,passive:false})
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v))
-  const turf=scene.querySelector('.garden-grass')
+  let settled,renderScale
   let w,h,left,top,cx,cy,scale,fit,min,max,x,y,frame,idle,moved=false
   function paint(){
     frame=0
     scene.style.transform=`translate3d(${x}px,${y}px,0) scale(${scale})`
+    if(renderScale!==scale){
+      renderScale=scale
+      clearTimeout(settled)
+      settled=setTimeout(()=>{
+        scene.style.setProperty('--hit',Math.min(112,44/scale)+'px')
+        detail?.(scale)
+      },210)
+    }
   }
   function request(){
     const dx=room.width*scale*.5,dy=room.height*scale*.5
@@ -454,15 +483,8 @@ export function gardenCamera(view,scene,room){
     left=rect.left;top=rect.top
     w=Math.max(1,bounds.clientWidth);h=Math.max(1,bounds.clientHeight)
     cx=bounds.offsetLeft+w/2;cy=bounds.offsetTop+h/2
-    const width=w<h*1.18?Math.max(room.span,435):room.width
-    fit=Math.min(w/width,h/room.height)
-    min=fit*.62
-    // Pan limits let any part of the beds reach the center. Overscan by
-    // the full viewport at the widest zoom, including under the HUD.
-    const padX=Math.ceil(innerWidth/min)+4,padY=Math.ceil(innerHeight/min)+4
-    turf.setAttribute('x',-padX);turf.setAttribute('y',-padY)
-    turf.setAttribute('width',room.width+2*padX)
-    turf.setAttribute('height',room.height+2*padY)
+    fit=Math.min(w/room.width,h/room.height)
+    min=fit*.74
     max=Math.max(fit*2.5,Math.min(2.5,w/162))
     if(!zoom)return reset()
     scale=clamp(zoom*fit,min,max)
@@ -552,9 +574,10 @@ export function gardenCamera(view,scene,room){
   const observer=new ResizeObserver(resize)
   observer.observe(bounds)
   resize()
+  detail?.(scale)
   return {reset,zoomBy,focus,dispose(){
     observer.disconnect();events.abort()
-    cancelAnimationFrame(frame);clearTimeout(idle)
+    cancelAnimationFrame(frame);clearTimeout(idle);clearTimeout(settled)
   }}
 }
 
