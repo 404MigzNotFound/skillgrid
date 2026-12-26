@@ -451,11 +451,11 @@ const gardenLighting=portraitLighting+`
 .basin-light{animation:basin-light 5.7s ease-in-out infinite alternate}
 .basin-shore{animation:shore-light 4s ease-in-out infinite alternate}
 .conservatory:not([data-raining]) .basin-impacts{display:none}
-.basin-drop{opacity:0;transform-origin:0 0}
+.basin-surface .basin-ring{opacity:0;transform-origin:0 0;translate:none;animation:none}
 .basin-waves{transition:opacity .65s}
 [data-raining] .basin-waves{opacity:.24}
 [data-raining] .basin-impacts{animation:shower-in .45s ease-out}
-[data-raining] .basin-drop{animation:drop-impact 1.9s ease-out infinite}
+[data-raining] .basin-surface .basin-ring{animation:drop-impact 1.9s ease-out infinite}
 @keyframes basin-flow{to{transform:translateY(36px)}}
 @keyframes basin-light{0%{transform:translate(-14px,1px);opacity:.2}100%{transform:translate(18px,8px);opacity:.64}}
 @keyframes shore-light{from{opacity:.26;stroke-dashoffset:0}to{opacity:.7;stroke-dashoffset:-45}}
@@ -481,7 +481,7 @@ const gardenLighting=portraitLighting+`
 .conservatory .chime-target:focus-visible{outline:4px solid #f6bd54;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){
  .garden-ground :is(.sanctuary-part,.basin-surface) *{animation:none!important;transition:none}
- [data-raining] .basin-drop{opacity:.55}
+ [data-raining] .basin-surface .basin-ring{opacity:.55}
 }
 `
 
@@ -591,7 +591,7 @@ function basinSurface(point,index){
    path('M-24-3Q-7 0-3-8Q-6 2 15 3Q-8 1-10 11Q-10 1-24-3','#b7fff1'),i*37))
  const shore='<path d="M-67 0L0-41L67 0L0 41Z" fill="none" stroke="#e9fff4" stroke-width="3" stroke-dasharray="20 8 6 14 28 9"/>'
  const impacts=[[-32,-4],[16,-14],[4,12],[37,3],[-9,-8]].map(([a,b],i)=>
-   at(a,b,`<g class="basin-drop" style="animation-delay:-${(i*.71+index*.39)%1.9}s">
+   at(a,b,`<g class="basin-ring" style="animation-delay:-${(i*.71+index*.39)%1.9}s">
      ${oval(0,0,15,9,'none','#d1fffa',1.55)+oval(0,0,8.4,5,'none','#f4ffff',1.1)}
    </g>`)).join('')
  const flow=`<g transform="matrix(1 .615 -1 .615 0 0)" opacity=".43"><g class="basin-drift" style="animation-delay:-${index*1.31}s">${bands}</g></g>`
