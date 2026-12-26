@@ -398,8 +398,8 @@ export function plantSprite(seed,stage,pot,width,height){
 // Motion is attached to individual parts, so a mite, pot or tap target
 // never moves with the flower. Pauses and pivots follow the plant's form.
 const movements={
-  light:'opacity:.58;transform:scale(.77)',
-  twinkle:'transform:translateY(-5px);opacity:.56',bow:'transform:rotate(-8deg)',
+  light:'transform:scale(.77)',
+  twinkle:'transform:translateY(-5px) scale(1.025)',bow:'transform:rotate(-8deg)',
   unfold:'transform:scaleX(1.1) scaleY(.96)',spark:'transform:translateY(-4px) scale(1.09)',
   flame:'transform:scale(.86,1.09) skewX(-5deg)',compass:'transform:rotate(26deg)',
   drift:'transform:translate(9px,1px)',tick:'transform:rotate(360deg)',
@@ -408,8 +408,8 @@ const movements={
   guard:'transform:translateY(-5px) scaleX(1.08)',flash:'filter:brightness(1.38);transform:scaleY(1.07)',
   hover:'transform:translateY(-6px) rotate(4deg)',
   link:'transform:scaleX(.78) rotate(8deg)',fiber:'transform:translateY(-54px);opacity:.22',
-  packet:'transform:translateY(-20px)',signal:'opacity:.27;transform:scale(.98)',
-  pulse:'opacity:.18;transform:scaleY(.46)',relay:'transform:rotate(90deg)',beam:'transform:rotate(-17deg);opacity:.45',
+  packet:'transform:translateY(-20px)',signal:'transform:scale(.98)',
+  pulse:'transform:scaleY(.46)',relay:'transform:rotate(90deg)',beam:'transform:rotate(-17deg);opacity:.45',
   balance:'transform:rotateY(58deg)',market:'transform:translateY(-6px) rotate(6deg)',
   tide:'transform:scaleX(1.09) translateY(3px)',level:'transform:rotate(-6deg)',
   ripen:'transform:rotate(3deg) scale(1.05)',wheat:'transform:skewX(-8deg)',
@@ -420,17 +420,17 @@ const movements={
   tune:'transform:scaleX(.89)',beat:'transform:translateY(4px) rotate(-3deg)',pendulum:'transform:rotate(20deg)',
   notes:'transform:translateY(-8px);opacity:.36',bell:'transform:rotate(-15deg)',
   chord:'filter:brightness(1.35);transform:scale(1.08)',drum:'transform:translateY(-8px)',
-  echo:'transform:scale(1.14,.91)',harp:'transform:skewX(6deg);opacity:.7',
-  type:'opacity:.1',bracket:'transform:scaleX(1.19);opacity:.72',trail:'transform:rotate(9deg)',
+  echo:'transform:scale(1.14,.91)',harp:'transform:skewX(6deg)',
+  type:'transform:scaleX(.22)',bracket:'transform:scaleX(1.19)',trail:'transform:rotate(9deg)',
   indent:'transform:scaleX(.74)',lookup:'transform:translateY(11px) rotate(45deg)',
   stack:'transform:translateY(-5px) scaleX(.94)',keystone:'transform:translateY(4px);filter:brightness(1.24)',
   flag:'transform:skewY(12deg) scaleX(.89)',orbit:'transform:rotate(360deg)',
-  gravity:'transform:translateY(-10px) rotate(2deg)',outline:'opacity:.45;transform:scale(1.1)',
+  gravity:'transform:translateY(-10px) rotate(2deg)',outline:'transform:scale(1.1)',
   prism:'transform:rotate(31deg);filter:hue-rotate(42deg)',swing:'transform:rotate(-22deg)',
   victory:'transform:translateY(-4px) rotate(90deg)',
   rain:'transform:translateY(24px);opacity:0',mist:'transform:translate(-4px,-4px) scaleX(1.15)',
   turbine:'transform:rotate(360deg)',dock:'transform:translateX(4px) rotate(4deg)',
-  convey:'transform:translate(20px,-5px)',facet:'transform:scale(1.5) rotate(25deg);opacity:.57',
+  convey:'transform:translate(20px,-5px)',facet:'transform:scale(1.5) rotate(25deg)',
   wind:'transform:rotate(-360deg)',float:'transform:translateY(-6px) scaleY(1.06)',
   lantern:'transform:rotate(-12deg);filter:brightness(1.2)',starshine:'transform:scaleY(.64)',
   lift:'transform:translateY(-7px) scale(.97)',ribbon:'transform:skewY(9deg) translateY(-2px)',
@@ -443,6 +443,16 @@ const portraitLighting=`
 .botanical .bud-bounce{stop-color:color-mix(in srgb,currentColor,#c3db9e 19%)}
 `
 const gardenLighting=portraitLighting+`
+/* The live plants are SVG over a clay pot sprite. Only a moving pot's
+   wrapper may dim. Dew, soil tint, notes and sparks fade independently. */
+.conservatory .zen-bed[data-ready],
+.conservatory .zen-position:not(.drag-pot),
+.conservatory :is(.zen-planter,.zen-slot,.plant-portrait,.botanical),
+.conservatory .botanical :is(.bot-pot,.bot-spring,.bot-shoot,.bot-foliage,.bot-leaf,.bot-stem,.bot-fan,.bot-flutter){
+ opacity:1!important
+}
+.conservatory[data-carry=move] .zen-position.drag-pot{opacity:.82}
+.conservatory :is(.botanical,.care-fx,.garden-spark,.placement-ring,.basin-surface){isolation:isolate}
 .conservatory .zen-viewport{touch-action:none;overscroll-behavior:none;user-select:none}
 .conservatory .zen-bed{transform-origin:0 0;will-change:transform}
 .conservatory .zen-bed .garden-ground{overflow:visible;pointer-events:none}
@@ -757,24 +767,21 @@ function waveTexture(){
  if(waveURL)return waveURL
  const tile=document.createElement('canvas')
  tile.width=320;tile.height=112
- const ctx=tile.getContext('2d')
- ctx.scale(2,2)
- ctx.lineCap='round'
  const band=new Path2D('M-32 0Q-23 -3 -13 0T6 0T25 0L32 0Q24 3 8 1T-10 1T-32 0')
  const glint=new Path2D('M-14 -2Q-4 1 0 -5Q-2 0 10 3Q0 0 -5 5Q-2 0 -14 -2')
- ctx.fillStyle='#befff5ba'
- ctx.strokeStyle='#efffffb0'
- ctx.lineWidth=1.15
+ const crest=new Path2D('M-31 6Q-19 3-11 6')
  for(const [x,y] of [[43,8],[123,16],[72,36],[118,46]]){
-   ctx.save()
-   ctx.translate(x,y)
-   ctx.fill(band)
-   ctx.fill(glint)
-   ctx.beginPath()
-   ctx.moveTo(-31,6)
-   ctx.quadraticCurveTo(-19,3,-11,6)
-   ctx.stroke()
-   ctx.restore()
+   paintLayer(tile,ctx=>{
+     ctx.scale(2,2)
+     ctx.translate(x,y)
+     ctx.lineCap='round'
+     ctx.fillStyle='#befff5ba'
+     ctx.strokeStyle='#efffffb0'
+     ctx.lineWidth=1.15
+     ctx.fill(band)
+     ctx.fill(glint)
+     ctx.stroke(crest)
+   })
  }
  waveURL='url("'+tile.toDataURL()+'")'
  return waveURL
@@ -888,13 +895,15 @@ function lampSprite(){
  if(lightStamp)return lightStamp
  const sprite=typeof document==='undefined'?new OffscreenCanvas(256,224):document.createElement('canvas')
  sprite.width=256;sprite.height=224
- const ctx=sprite.getContext('2d')
  function pool(x,y,r,h,stops){
-   ctx.save();ctx.translate(x,y);ctx.scale(1,h/r)
-   const g=ctx.createRadialGradient(0,0,0,0,0,r)
-   stops.forEach(([t,c])=>g.addColorStop(t,c))
-   ctx.fillStyle=g;ctx.fillRect(-r,-r,2*r,2*r)
-   ctx.restore()
+   paintLayer(sprite,ctx=>{
+     ctx.translate(x,y)
+     ctx.scale(1,h/r)
+     const g=ctx.createRadialGradient(0,0,0,0,0,r)
+     stops.forEach(([t,c])=>g.addColorStop(t,c))
+     ctx.fillStyle=g
+     ctx.fillRect(-r,-r,2*r,2*r)
+   })
  }
  pool(128,146,127,75,[[0,'#ffbd51dc'],[.46,'#ff9f366e'],[1,'#f9831800']])
  pool(128,112,66,66,[[0,'#fffedb'],[.17,'#ffdc73ed'],[.46,'#ffb82c68'],[1,'#ff981600']])
@@ -1462,7 +1471,7 @@ function clayImage(plan,night,scale,region,low){
      blue=(198+foam*.62+19*wave+14*warp)*depthLight+(night?29:0)
    }
    const p=index*4,grain=((Math.imul(origin+j*stride+i,0x9e3779b1)>>>28)-7.5)*.19
-   const alpha=plan.repeat?1:Math.min(1,2.5-border,Math.min(i,j,w-1-i,h-1-j)/(45*scale))
+   const alpha=plan.vessels||plan.repeat?1:Math.min(1,2.5-border,Math.min(i,j,w-1-i,h-1-j)/(45*scale))
    pixels[p]=red+grain;pixels[p+1]=green+grain;pixels[p+2]=blue+grain;pixels[p+3]=255*alpha
  }
  // The waterline is partly hidden by stairs, retaining walls and the
@@ -1487,29 +1496,39 @@ function bake({plan,night,scale,low,region,vessels}){
  }
  return image
 }
-// Bitmap transfers and buffer resizes do not preserve the source context.
-function gardenContext(canvas){
+// All canvas passes, including the worker and the pot atlas, start at
+// full opacity. A light wash must never carry into the next sprite.
+function paintLayer(canvas,draw){
  const ctx=canvas.getContext('2d')
- ctx.imageSmoothingEnabled=true
- ctx.imageSmoothingQuality='high'
- return ctx
+ ctx.save()
+ try{
+   ctx.globalAlpha=1
+   ctx.globalCompositeOperation='source-over'
+   ctx.imageSmoothingEnabled=true
+   ctx.imageSmoothingQuality='high'
+   draw(ctx)
+ }finally{
+   ctx.restore()
+ }
+}
+function copySurface(canvas,source){
+ paintLayer(canvas,ctx=>ctx.drawImage(source,0,0,canvas.width,canvas.height))
 }
 // Composite the carved surface and the fixed amber pools together once.
 // The fallback uses the same pass on a detached HTML canvas.
 function paintChunk(canvas,image,night,region){
  const {w,h,pixels,glows}=image
- const ctx=gardenContext(canvas)
- ctx.putImageData(new ImageData(pixels,w,h),0,0)
+ paintLayer(canvas,ctx=>ctx.putImageData(new ImageData(pixels,w,h),0,0))
  if(!glows.length)return
  const rect=region||{x:0,y:0,width:spanX,height:spanY}
- ctx.save()
- ctx.scale(w/rect.width,h/rect.height)
- ctx.translate(-rect.x,-rect.y)
- ctx.globalCompositeOperation='source-atop'
- ctx.globalAlpha=night?.91:.16
  const stamp=lampSprite()
- for(const [x,y] of glows)ctx.drawImage(stamp,x-128,y-112)
- ctx.restore()
+ paintLayer(canvas,ctx=>{
+   ctx.scale(w/rect.width,h/rect.height)
+   ctx.translate(-rect.x,-rect.y)
+   ctx.globalCompositeOperation='source-atop'
+   ctx.globalAlpha=night?.91:.16
+   for(const [x,y] of glows)ctx.drawImage(stamp,x-128,y-112)
+ })
 }
 if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope&&self.name==='skillgrid-garden'){
  self.onmessage=({data})=>{
@@ -1802,8 +1821,7 @@ export function renderGarden(bed,plan,quality,enter,dprCap=2){
    canvas.width=data.w
    canvas.height=data.h
    if(data.bitmap){
-     gardenContext(canvas).drawImage(data.bitmap,0,0)
-     data.bitmap.close()
+     try{copySurface(canvas,data.bitmap)}finally{data.bitmap.close()}
    }else paintChunk(canvas,data,job?.night,job?.outer?null:region)
    return canvas
  }
@@ -1812,10 +1830,10 @@ export function renderGarden(bed,plan,quality,enter,dprCap=2){
    const copy=document.createElement('canvas')
    copy.width=region.width
    copy.height=region.height
-   gardenContext(copy).drawImage(canvas,0,0,copy.width,copy.height)
+   copySurface(copy,canvas)
    canvas.width=copy.width
    canvas.height=copy.height
-   gardenContext(canvas).drawImage(copy,0,0)
+   copySurface(canvas,copy)
  }
  function finish(data){
    if(disposed){data.bitmap?.close();return}
@@ -1860,9 +1878,8 @@ export function renderGarden(bed,plan,quality,enter,dprCap=2){
    if(!currentSurface){
      const mask=document.createElement('canvas')
      mask.width=X*2;mask.height=Y*2
-     const brush=mask.getContext('2d')
      layer.querySelectorAll('.basin-surface').forEach((surface,i)=>{
-       brush.putImageData(new ImageData(next.masks[i],mask.width,mask.height),0,0)
+       paintLayer(mask,ctx=>ctx.putImageData(new ImageData(next.masks[i],mask.width,mask.height),0,0))
        surface.style.maskImage='url("'+mask.toDataURL()+'")'
      })
    }
