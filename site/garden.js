@@ -1090,7 +1090,7 @@ export function mountGarden(c,host,state){
      const joint=root.querySelector(selector)
      if(!joint)return
      for(const a of joint.getAnimations())if(a.id==='garden-reaction')a.cancel()
-     joint.animate(poses.map(transform=>({transform})),{
+     joint.animate(poses.map(transform=>({transform,opacity:1})),{
        duration,delay,id:'garden-reaction',fill:'backwards',easing:'ease-out'
      })
    }
@@ -1117,12 +1117,15 @@ export function mountGarden(c,host,state){
    if(!b||reduced()||b.parentElement.hasAttribute('data-culled'))return
    const p=room.plots[i]
    terrain.scatter([p.x,p.y-46],tool,growing?12:7,tool==='coin'?0:300)
+   // Fade only the effect SVG, never a plant, pot or collectible.
    const parent=b.parentElement
-   parent.querySelector('.care-fx')?.remove()
+   parent.querySelector(':scope > .care-fx')?.remove()
    parent.insertAdjacentHTML('beforeend',careEffect(tool))
-   const fx=parent.lastElementChild
-   const fade=fx.animate([{opacity:1,offset:.88},{opacity:0}],tool==='coin'?820:1290)
-   fade.onfinish=fade.oncancel=()=>fx.remove()
+   const fx=parent.querySelector(':scope > .care-fx')
+   if(fx){
+     const fade=fx.animate([{opacity:1,offset:.88},{opacity:0}],tool==='coin'?820:1290)
+     fade.onfinish=fade.oncancel=()=>fx.remove()
+   }
    const delay=growing?400:tool==='bug'?310:0
    react(b,growing,delay)
    if(!card.hidden&&i===selected())react(find('.plant-portrait'),growing,delay)
