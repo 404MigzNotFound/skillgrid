@@ -28,7 +28,7 @@ const gardenReady=async()=>{
  assert.equal(new URL(page.url()).hash,'#/garden')
  assert.equal(await first('nav [aria-current=page]').getAttribute('data-page'),'garden')
  assert.equal(await page.locator('dialog[open]').count(),0)
- assert.equal(await first('.conservatory h1').innerText(),'Glass Conservatory')
+ assert.equal(await first('.conservatory h1').innerText(),'Outdoor Garden')
  assert.equal(await page.locator('.zen-tools [data-zen]').count(),4)
 }
 const openGarden=async()=>{await tab('garden');await gardenReady()}
