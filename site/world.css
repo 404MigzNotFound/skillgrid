@@ -462,7 +462,7 @@ body:has(.map-window) .sea>i:not(.ripple){display:none}
 @media(max-width:1340px){
  #header [data-weather-pill] span{display:none}
 }
-/* The garden fills the camera, including the extended terrace network. */
+/* A single stepped sanctuary on the warm day or charcoal night backdrop. */
 body:has(#app[data-view=garden]) .sea{display:none}
 body:has(#app[data-view=garden]) #header{position:relative;z-index:6}
 body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:background-color .55s}
@@ -479,8 +479,12 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
  width:100%;height:100%;overflow:visible
 }
 :root[data-theme=night] .conservatory{--sheet:#f7eacb}
-.clay-terrain,.garden-ground i{position:absolute;pointer-events:none}
-.clay-terrain{display:block;inset:0;width:100%;height:100%;max-width:none}
+.garden-shadow,.clay-terrain,.clay-detail,.garden-ground i{position:absolute;pointer-events:none}
+.garden-shadow{width:100%;height:100%;background:no-repeat center/100% 100%;opacity:.24;
+ translate:6px 21px;filter:blur(16px);transition:opacity .5s}
+:root[data-theme=night] .garden-shadow{opacity:.58;filter:brightness(.25) blur(18px)}
+.clay-terrain,.clay-detail{display:block;max-width:none;max-height:none;image-rendering:auto}
+.conservatory .clay-detail{clip-path:inset(0)}
 .garden-ground i{display:block;translate:-50% -50%}
 .garden-firefly{width:5px;height:5px;border-radius:50%;background:#fff9c7;
  box-shadow:0 0 5px 2px #ffd561,0 0 12px 4px #ffbd33aa,-5px 2px 2px #fff7bc80,-9px 4px 3px #ffcf5588;
@@ -571,6 +575,17 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
  box-shadow:none;width:44px;height:44px;padding:0;font:600 21px var(--display);border-radius:12px}
 .zen-camera button:is(:hover,:focus-visible){background:#eae3cf}
 .zen-camera button:active{translate:0 2px}
+.conservatory .zen-camera [data-zen=lanterns]{
+ display:flex;align-items:center;justify-content:center;gap:5px;width:144px;min-height:40px;
+ margin-inline-start:4px;padding:0 8px;color:var(--green);font:750 14px/1 var(--display);white-space:nowrap;
+ background:#efe6d5;box-shadow:inset 0 0 0 1px #946d4426;transition:background-color .25s
+}
+.zen-camera [data-zen=lanterns] svg{width:21px;height:21px;flex:none}
+.zen-camera .beacon-glass{fill:#d0c3a9}
+.conservatory .zen-camera [data-zen=lanterns][aria-pressed=true]{color:#713b17;background:#ffe19b}
+.zen-camera [aria-pressed=true] .beacon-glass{fill:#fff9c5}
+.zen-camera [aria-pressed=mixed] .beacon-glass{fill:#f6af4d}
+.conservatory .zen-camera [data-zen=lanterns]:is(:hover,:focus-visible){box-shadow:inset 0 0 0 2px #a17643}
 .zen-viewport{position:absolute;inset:0 0 var(--lift);cursor:grab;user-select:none;touch-action:none;overflow:visible;
  clip-path:inset(calc(0px - var(--hud) - var(--safe-top,0px)) 0 calc(0px - var(--lift)));
  -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -702,7 +717,7 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
  .zen-tools button:enabled:not([data-away]):hover .care-icon{transform:translateY(-5px) rotate(-5deg)}
  .zen-viewport:not(:active) .zen-slot:hover{background:none}
 }
-@container (max-width:1120px){
+@container (max-width:1360px){
  .zen-camera{bottom:calc(var(--lift) + 160px)}
 }
 @container (max-width:800px){
@@ -747,7 +762,12 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
  .zen-account{right:5px}
  .conservatory .zen-guide{position:absolute;top:49px;right:2px;min-height:40px;min-width:40px}
 }
+@container (max-width:340px){
+ .conservatory .zen-camera [data-zen=lanterns]{font-size:12px;width:116px;padding:0 3px}
+}
 @container (max-height:530px){
+ .conservatory .zen-camera [data-zen=lanterns]{width:44px;margin:0}
+ .zen-camera [data-zen=lanterns] span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
  .garden-sign{padding:6px 14px;top:6px}
  .garden-sign h1{font-size:16px}
  .zen-account{top:5px}
