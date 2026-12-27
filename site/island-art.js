@@ -1189,16 +1189,17 @@ function randomStream(seed){
  return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 }
 
-// Pack small stamps together to share one backing store and texture upload.
+// Keep the common paving and wildlife on one small texture. Separate sheets
+// for edge details, props and arches avoid a large contiguous allocation.
 // A transparent gutter isolates neighbouring bevels during minification.
 let cachedStamps
 function gardenStamps(scale,night){
  if(cachedStamps?.scale===scale&&cachedStamps.night===night)return cachedStamps.images
- const atlas=document.createElement('canvas'),images={},stamps=[]
- function add(name,w,h,x,y,draw){
-   stamps.push({name,w,h,x,y,draw})
+ const images={},ground=[],trim=[],props=[],arches=[]
+ function add(batch,name,w,h,x,y,draw){
+   batch.push({name,w,h,x,y,draw})
  }
- const c=atlas.getContext('2d')
+ let c
  const tone=(day,moon)=>night?moon:day
  const linear=(x,y,u,v,...colors)=>gradient(c.createLinearGradient(x,y,u,v),...colors)
  const vertical=(a,b,...colors)=>linear(0,a,0,b,...colors)
@@ -1224,7 +1225,7 @@ function gardenStamps(scale,night){
      stroke(c,flecks,j%2?'#fffcd640':'#42291d28',j<2?.67:1.25)
    }
  }
- for(let i=0;i<3;i++)add('p'+i,160,100,80,50,()=>{
+ for(let i=0;i<3;i++)add(i?trim:ground,'p'+i,160,100,80,50,()=>{
    fill(c,under,deep)
    fill(c,diamond,linear(-42,-26,51,32,
      tone(['#f5deba','#ecd0a6','#ffe5c5'][i],['#829399','#78888f','#889a9e'][i]),
@@ -1252,7 +1253,7 @@ function gardenStamps(scale,night){
      stroke(c,'M-37 24L39 -22.6',light,.88)
    }
  })
- add('m',160,106,80,56,()=>{
+ add(ground,'m',160,106,80,56,()=>{
    fill(c,under,tone('#90b74e','#45695a'))
    for(let j=0;j<14;j++){
      const a=rand()-.5,b=rand()-.5
@@ -1260,7 +1261,7 @@ function gardenStamps(scale,night){
    }
    grain(true)
  })
- add('mosaic',148,94,74,47,()=>{
+ add(ground,'mosaic',148,94,74,47,()=>{
    c.scale(1,Y/X)
    for(let i=0;i<4;i++){
      c.rotate(Math.PI/2)
@@ -1281,7 +1282,7 @@ function gardenStamps(scale,night){
    }
    disc(c,0,0,4,4,light)
  })
- add('r',144,80,72,40,()=>{
+ add(trim,'r',144,80,72,40,()=>{
    for(let j=0;j<2;j++){
      c.rotate(Math.PI)
      const track='M-58 -12.5L-12 15.6 2.3 6.7'
@@ -1292,12 +1293,12 @@ function gardenStamps(scale,night){
    }
  })
  // One edge faces screen right. Mirror it to make the left-hand course.
- add('wall',82,99,2,2,()=>{
+ add(trim,'wall',82,99,2,2,()=>{
    fill(c,'M-1 47L78 -1V46L-1 95Z',vertical(0,91,tone('#ba825d','#415166'),tone('#84543b','#302f40')))
    fill(c,'M-1 47L78 -1V10L-1 59Z',tone('#b19076','#536071'))
    stroke(c,'M0 60L78 12',deep,1.4)
  })
- add('curb',96,88,48,44,()=>{
+ add(ground,'curb',96,88,48,44,()=>{
    c.transform(1,-Y/X,0,1,0,0)
    fill(c,'M-45 -11H34V12H-45Z',tone('#b26440','#664a44'))
    fill(c,'M-45 -12H34L45 1H-34Z',rim,light,.85)
@@ -1306,7 +1307,7 @@ function gardenStamps(scale,night){
    stroke(c,'M-34 5H45M-34 18H45',brass,2.4)
    for(const k of [-23,4,31])fill(c,'M'+k+' 8l5 3 -5 3 -5 -3Z',rim)
  })
- add('water',160,104,80,52,()=>{
+ add(trim,'water',160,104,80,52,()=>{
    fill(c,under,vertical(-48,48,tone('#2fb3c1','#206579'),tone('#1c9fb7','#185369'),tone('#1facc1','#255e70')))
    for(let j=0;j<46;j++){
      const a=rand()-.5,b=rand()-.5,x=(a-b)*67,y=(a+b)*42
@@ -1314,13 +1315,13 @@ function gardenStamps(scale,night){
    }
    stroke(c,'M-52 5Q-31 -3 -11 4T25 4M-20 -18Q3 -26 26 -19M-19 24Q-9 19 6 23','#87faff47',1.4)
  })
- add('bank',124,102,62,51,()=>{
+ add(trim,'bank',124,102,62,51,()=>{
    c.transform(1,-Y/X,0,1,0,0)
    fill(c,'M-39 -1H40V26H-39Z',vertical(-1,26,'#cafff9c9','#56f4e695','#5df1e300'))
    stroke(c,'M-38 4Q-30 8 -16 4T9 5M16 5Q24 8 31 5','#ffffff8a',1.5)
  })
  function halo(name,w,h,...colors){
-   add(name,w,h,w/2,h/2,()=>{
+   add(name==='glow'?ground:props,name,w,h,w/2,h/2,()=>{
      c.scale(w/2,h/2)
      c.fillStyle=gradient(c.createRadialGradient(0,0,0,0,0,1),...colors)
      c.fillRect(-1,-1,2,2)
@@ -1330,14 +1331,14 @@ function gardenStamps(scale,night){
  halo('sunShadow',124,70,'#35263674','#3e303b61','#3b2a3900')
  halo('glow',144,144,'#fffddb','#ffcf58c0','#ffa42552','#ff981600')
  halo('spill',192,98,'#ffbf55eb','#ffa53482','#f9811800')
- add('stone',72,54,36,27,()=>{
+ add(trim,'stone',72,54,36,27,()=>{
    fill(c,'M-33 -2L-19 -14 5 -16 27 -10 33 1 27 13 6 21 -21 17 -32 10Z',shade,deep)
    fill(c,'M-33 -6L-19 -17 5 -20 27 -13 33 -3 25 9 5 15 -21 12 -32 6Z',
      linear(-23,-11,22,12,light,tone('#c4b396','#697981'),tone('#959485','#51606e')),rim,1.2)
    stroke(c,'M-28 -5L-18 -14 1 -17M-18 8L5 12 22 6',light,1.45)
    stroke(c,'M14 -14L11 -9 16 -7','#79564577',.9)
  })
- for(const gold of [false,true])add(gold?'goldKoi':'koi',56,36,28,18,()=>{
+ for(const gold of [false,true])add(ground,gold?'goldKoi':'koi',56,36,28,18,()=>{
    const mark=gold?'#fff3ac':'#ec5427'
    disc(c,-2,6,23,9,'#04496160')
    fill(c,'M9 -6Q3 -18 -6 -16L-2 -6M9 6Q3 18 -6 16L-2 6','#ffe9b4cf')
@@ -1380,8 +1381,8 @@ function gardenStamps(scale,night){
    stroke(c,'M0 -81V-52',brass,1.8)
    sphere(0,-85,6)
  }
- add('lamp',72,110,36,94,lantern)
- add('o',136,180,68,154,()=>{
+ add(props,'lamp',72,110,36,94,lantern)
+ add(props,'o',136,180,68,154,()=>{
    pedestal(46)
    drum(-25,24,19,verdigris(24),teal)
    drum(-44,20,9,goldMetal(20),brass)
@@ -1395,14 +1396,14 @@ function gardenStamps(scale,night){
    for(const x of [-58,58])sphere(x,-121,6)
    sphere(0,-121,25)
  })
- add('t',88,170,44,147,()=>{
+ add(props,'t',88,170,44,147,()=>{
    pedestal(39)
    fill(c,'M-20 -22L-8 -126H8L20 -22Q0 -6 -20 -22',metal(15,shade,light,shade),deep)
    drum(-23,21,20,verdigris(21),teal)
    drum(-43,21,7,goldMetal(21),brass)
    drum(-118,14,14,verdigris(14),brass)
  })
- add('h',146,174,73,151,()=>{
+ add(props,'h',146,174,73,151,()=>{
    c.translate(-52,8)
    pedestal(19)
    stroke(c,'M0 -20V-139',goldMetal(7),13)
@@ -1412,7 +1413,7 @@ function gardenStamps(scale,night){
    for(const x of [-10,114])disc(c,x,-135,7,7,verdigris(8),brass)
    sphere(0,-145,7)
  })
- add('v',100,136,50,117,()=>{
+ add(props,'v',100,136,50,117,()=>{
    pedestal(31)
    stroke(c,'M0 -18V-106',goldMetal(6),9)
    sphere(0,-106,8)
@@ -1424,7 +1425,7 @@ function gardenStamps(scale,night){
      stroke(c,'M'+(x+2)+' '+(y+16)+'l13 -13','#b1eff276')
    }
  })
- add('f',68,122,30,107,()=>{
+ add(props,'f',68,122,30,107,()=>{
    pedestal(23)
    drum(-24,15,11,goldMetal(15),brass)
    drum(-35,25,8,verdigris(25),brass)
@@ -1437,12 +1438,12 @@ function gardenStamps(scale,night){
    stroke(c,'M0 '+(-nozzle.z*Z-3)+'L'+dx+' '+(dy-3),rim,4)
    disc(c,dx,dy,6.5,8.7,teal,'#ffc56b',3)
  })
- add('pier',64,100,32,77,()=>{
+ add(trim,'pier',64,100,32,77,()=>{
    drum(0,22,54,metal(20,shade,light,shade),light)
    drum(-53,26,8,goldMetal(22),light)
    sphere(0,-65,9)
  })
- add('column',108,219,54,182,()=>{
+ add(arches,'column',108,219,54,182,()=>{
    const marble=metal(24,shade,light,tone('#b08c70','#536678'))
    drum(0,46,12,marble,rim)
    drum(-12,37,19,marble,light)
@@ -1458,7 +1459,7 @@ function gardenStamps(scale,night){
    drum(-153,42,10,marble,light)
    disc(c,0,-144,4,4,teal,rim,2)
  })
- add('arch',224,340,112,273,()=>{
+ add(arches,'arch',224,340,112,273,()=>{
    c.transform(1,Y/X,0,1,0,0)
    c.fillStyle=deep
    c.fillRect(-90,-126,180,125)
@@ -1486,32 +1487,35 @@ function gardenStamps(scale,night){
    }
    fill(c,'M0 -245L6 -237 0 -228 -6 -237Z',teal,light,1.25)
  })
- // Pack the widest remaining space in each row before opening another.
- const width=556,rows=[]
- let height=1
- for(const {name,w,h,x,y} of stamps.sort((a,b)=>b.h-a.h)){
-   let row=rows.find(r=>r.x+w<width)
-   if(!row){
-     row={x:1,y:height}
-     rows.push(row)
-     height+=h+3
+ // Sort within each sheet by height and reuse the first row that fits.
+ for(const batch of [ground,trim,props,arches]){
+   const atlas=document.createElement('canvas'),rows=[]
+   let height=1
+   for(const {name,w,h,x,y} of batch.sort((a,b)=>b.h-a.h)){
+     let row=rows.find(r=>r.x+w<480)
+     if(!row){
+       row={x:1,y:height}
+       rows.push(row)
+       height+=h+3
+     }
+     images[name]={atlas,sx:row.x*scale,sy:row.y*scale,sw:w*scale,sh:h*scale,w,h,x,y}
+     row.x+=w+3
    }
-   images[name]={atlas,sx:row.x*scale,sy:row.y*scale,sw:w*scale,sh:h*scale,w,h,x,y}
-   row.x+=w+3
+   atlas.width=scale*Math.max(...rows.map(r=>r.x))
+   atlas.height=height*scale
+   paintLayer(atlas,context=>{
+     c=context
+     c.lineJoin='round'
+     c.lineCap='round'
+     for(const {name,draw} of batch){
+       const a=images[name]
+       c.save()
+       c.setTransform(scale,0,0,scale,a.sx+a.x*scale,a.sy+a.y*scale)
+       draw()
+       c.restore()
+     }
+   })
  }
- atlas.width=width*scale
- atlas.height=height*scale
- paintLayer(atlas,c=>{
-   c.lineJoin='round'
-   c.lineCap='round'
-   for(const {name,draw} of stamps){
-     const a=images[name]
-     c.save()
-     c.setTransform(scale,0,0,scale,a.sx+a.x*scale,a.sy+a.y*scale)
-     draw()
-     c.restore()
-   }
- })
  cachedStamps={images,scale,night}
  return images
 }
