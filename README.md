@@ -1,50 +1,75 @@
-# Skillgrid 5.1
+<p align="center">
+  <img src="site/mark.svg" width="80" alt="Skillgrid" />
+</p>
+<h1 align="center">Skillgrid 5.0</h1>
+<p align="center">
+  <a href="https://github.com/404MigzNotFound/skillgrid/actions/workflows/deploy.yml"><img src="https://github.com/404MigzNotFound/skillgrid/actions/workflows/deploy.yml/badge.svg" alt="Build and browser checks" /></a>
+  <a href="#curriculum"><img src="https://img.shields.io/badge/tracks-8-256351" alt="8 tracks" /></a>
+  <a href="https://404migznotfound.github.io/skillgrid/"><img src="https://img.shields.io/badge/islands-32-217c83" alt="32 islands" /></a>
+  <a href="https://404migznotfound.github.io/skillgrid/#/net/labs"><img src="https://img.shields.io/badge/guided_labs-340-a6532b" alt="340 guided labs" /></a>
+</p>
+<p align="center">
+  <a href="https://404migznotfound.github.io/skillgrid/">Play Skillgrid</a> ·
+  <a href="https://404migznotfound.github.io/skillgrid/#/garden">Botanical Garden</a> ·
+  <a href="https://404migznotfound.github.io/skillgrid/#/cyber/badges">Trophy Vault</a> ·
+  <a href="#curriculum">Curriculum</a> ·
+  <a href="#developer-guide">Developer guide</a>
+</p>
 
-Explore 32 islands, solve a problem in a hands-on lab, then grow the plant you earned. Skillgrid connects 340 guided labs across eight tracks with a garden that records your achievements.
+Pick an island, try a lesson on the map, then solve the problem in a hands-on lab. Every achievement earns a different clay plant for your garden. Start as a guest and keep your progress in the browser.
 
-[Play Skillgrid](https://404migznotfound.github.io/skillgrid/) · [Open the Botanical Garden](https://404migznotfound.github.io/skillgrid/#/garden) · [Browse the curriculum](#curriculum) · [Developer guide](#developer-guide)
+[![Networking island with the eight-track switcher, quest landmarks and a live Wi-Fi device exercise](docs/media/hero-island.png)](https://404migznotfound.github.io/skillgrid/#/net)
 
-[![The Game Dev and Physics Space Station with eight track tabs and a live trajectory exercise](docs/media/hero-island.png)](https://404migznotfound.github.io/skillgrid/#/game)
-
-[![Build and browser checks](https://github.com/404MigzNotFound/skillgrid/actions/workflows/deploy.yml/badge.svg)](https://github.com/404MigzNotFound/skillgrid/actions/workflows/deploy.yml)
-
-## Race a friend
-
-1. Open [Practice labs](https://404migznotfound.github.io/skillgrid/#/net/labs), select **Timed challenge** and complete the lab.
-2. Select **Challenge a friend** and send the link. The recipient can inspect the target before starting the clock.
-3. Compare the gap in seconds. Replay, practice without a clock or follow the next quest based on your career goal and review history.
-
-This is an asynchronous race. Each player runs their own instance. The link carries the track, lab and self-reported time in the URL fragment. It excludes account details and save data. The receiving player earns progress through the existing lesson rules.
-
-## A tour of Skillgrid
-
-[![Looping tour of the Space Station, recommended quests, Project Phoenix, a networking lab, the Trophy Vault and plant care in sunshine and a night shower](docs/media/demo-walkthrough.gif)](https://404migznotfound.github.io/skillgrid/)
-
-### Adaptive Mastery Loop
-
-Choose a career goal and take a short skills assessment. **Recommended next** suggests a quest based on your progress. A missed answer leads to a focused drill. A miss or a hint schedules a review for tomorrow. Recall the answer unaided and the next review moves further out.
-
-Try a [Networking lab](https://404migznotfound.github.io/skillgrid/#/net/labs) to decide which device connects a phone to the local network. Switch to Quick play, experiment in the free sandbox or test yourself in 32 scenarios and eight capstones.
+<p align="center">
+  <a href="https://404migznotfound.github.io/skillgrid/#/garden"><img src="docs/media/demo-walkthrough.gif" width="800" alt="Explore two Networking islands, switch to Music, then water and move a Starling Pea in the Botanical Garden." /></a>
+</p>
 
 ## 3D Clay Botanical Garden
 
-[![A sunlit garden of clay plants, turquoise canals and copper lanterns with five tools on the potting shelf](docs/media/botanical-garden.png)](https://404migznotfound.github.io/skillgrid/#/garden)
+In the [Botanical Garden](https://404migznotfound.github.io/skillgrid/#/garden) (`#/garden`), four outer courtyards surround a central koi pond. Explore the whole sanctuary on one floating island, from the travertine paths and grass terraces to the timber bridges over turquoise canals.
 
-In [Botanical Garden](https://404migznotfound.github.io/skillgrid/#/garden) (`#/garden`), drag a pot onto a limestone terrace or timber deck, or use the Gloves to swap two plants. Pick up the Watering Can, Fertilizer or Bug Net and tap a plant to use it. Play the Music Box to double the coin drop rate.
+### Feature showcase
 
-Spin the brass orrery, toss a coin into the copper fountain or ring the wind chimes three times for a Harmonic Bloom. Your layout and pot glazes stay on this device.
+<table>
+  <tr>
+    <th width="50%">Day at the koi pond</th>
+    <th width="50%">Night on the terraces</th>
+  </tr>
+  <tr>
+    <td><a href="docs/media/botanical-garden-day.png"><img src="docs/media/botanical-garden-day.png" alt="Sunlit travertine arches, turquoise koi pools, clay flowers and the five tools on the garden workbench" /></a></td>
+    <td><a href="docs/media/botanical-garden-night.png"><img src="docs/media/botanical-garden-night.png" alt="Copper beacon lanterns cast amber pools of light across the blue stone and grass courtyards" /></a></td>
+  </tr>
+  <tr>
+    <td valign="top">Spin the Brass Orrery or Solar Wind Turbine, toss a coin into the Copper Fountain, or tap the Hanging Wind-Chime three times for a Harmonic Bloom.</td>
+    <td valign="top">Light one copper beacon at a time or toggle them all from the Garden controls. Switch from Day to Night to see how the paths look by lantern light.</td>
+  </tr>
+  <tr>
+    <th colspan="2">Animated 3D Vault rewards and career roadmaps</th>
+  </tr>
+  <tr>
+    <td colspan="2"><a href="docs/media/vault-achievements.png"><img src="docs/media/vault-achievements.png" alt="Trophy Vault specimens in bloom beside the Cybersecurity Analyst career roadmap and its completed objectives" /></a></td>
+  </tr>
+</table>
 
-### Day/Night lighting and dynamic weather
+### Tend your collection
 
-Switch from sunlight to lantern light or let Auto follow the time of day. Every two to four minutes, the game randomly changes the weather between clear skies, a rain shower, light mist and a golden breeze. During rain, rings spread across the pools and every plant gets water. The can reads **Rain-Watered** and keeps its charges.
+Pick up the **Watering Can**, **Fertilizer** or **Bug Net** from the brass-and-stone workbench. The tool follows your cursor until you apply it to a plant or return it. Play the **Music Box** to double the coin drop rate. Drag a pot to open ground or use the **Gloves** to swap two plants. Your layout and pot glazes stay on this device.
 
-## Animated 3D Vault botanical rewards
+### Day, night and dynamic weather
 
-[![Trophy Vault with a Firstlight Crocus, Streak Flame-Lily and Atlas Compass Rose in bloom beside a locked Citadel Agave](docs/media/vault-achievements.png)](https://404migznotfound.github.io/skillgrid/#/cyber/badges)
+Auto lighting follows the time of day. Weather runs on its own schedule. Every two to four minutes the game picks a new event from clear skies, rain showers, light mist and golden breezes. Rain waters every plant automatically. The can reads **Rain-Watered** and keeps its charges.
 
-Each achievement in the [Trophy Vault](https://404migznotfound.github.io/skillgrid/#/cyber/badges) has its own plant. Locked cards show the species you can earn. Unlocked cards show its growth stage and a clay miniature that sways in place. Select the specimen to find that exact plant in the Garden.
+### From the Vault to the Garden
 
-Use Knowledge Radar to spot weak topics, follow a career roadmap or export a progress report and earned PDF certificates from Portfolio.
+Every achievement in the [Trophy Vault](https://404migznotfound.github.io/skillgrid/#/cyber/badges) maps to one unique sculpted species. A locked card shows the plant you can earn. Unlock it to see a gently swaying clay miniature and its growth stage. Select the specimen to find that exact plant in the Garden.
+
+Use **Careers** to follow a roadmap, **Knowledge Radar** to spot weak topics and **Portfolio** to export a progress report or earned PDF certificates.
+
+### Living World Engine on low-end devices
+
+The Garden caches HiDPI tile stamps for repeated stone, grass and water details. Viewport frustum culling skips objects outside the camera view. In the Vault, only visible specimens animate. Low quality and reduced motion use still previews.
+
+Choose `Auto`, `Low`, `Balanced` or `High` in graphics settings. Auto uses adaptive device tiering to limit resolution and cap animation at 30 fps on lower-powered devices.
 
 ## 8 Certification-Aligned Tracks
 
@@ -55,19 +80,31 @@ Each track has four islands, from Beginner through Mastery. Pick a landmark to p
 | [Cybersecurity](https://404migznotfound.github.io/skillgrid/#/cyber) | Switch off integrity protection and watch a record change without permission. |
 | [Networking](https://404migznotfound.github.io/skillgrid/#/net) | Follow a packet through the seven OSI layers and test a route change. |
 | [Trading](https://404migznotfound.github.io/skillgrid/#/trade) | Move a limit order and replay a fictional market to see when it fills. |
-| [Artificial Intelligence](https://404migznotfound.github.io/skillgrid/#/ai) | Adjust model weights and compare prediction errors. |
+| [Artificial Intelligence (AI)](https://404migznotfound.github.io/skillgrid/#/ai) | Adjust model weights and compare prediction errors. |
 | [Music](https://404migznotfound.github.io/skillgrid/#/music) | Use the playable piano to see chords on the grand staff. Try guitar, ukulele, drums and ear training. |
 | [Software Engineering & System Design](https://404migznotfound.github.io/skillgrid/#/software) | Compare routing policies under load, replay a Git branch or inspect a SQL join. |
 | [Game Dev & Physics](https://404migznotfound.github.io/skillgrid/#/game) | Visit the Space Station and tune launch speed and gravity to clear a wall. |
 | [Cloud & DevOps](https://404migznotfound.github.io/skillgrid/#/cloud) | Connect a release pipeline and repair a deployment on the Sky-Cloud Islands. |
 
+### Adaptive Mastery Loop
+
+Choose a career goal and take a short skills assessment. **Recommended next** picks a personalized quest using your progress and review history. A missed answer leads to a focused drill. Spaced repetition brings the topic back tomorrow if you missed it or used a hint. Answer on your own to extend the interval.
+
+Try a [Networking lab](https://404migznotfound.github.io/skillgrid/#/net/labs) to decide which device connects a phone to the local network. Switch to Quick play, experiment in the free sandbox or test yourself in 32 scenarios and eight capstones.
+
 ## Project Phoenix Global Expedition
 
 Open **Project Phoenix** on the map to start *Rebuild a Digital City*, a six-phase Global Expedition across disciplines. Reconnect the dispatch office, secure the network, deploy cloud services, build an AI assistant, restore the virtual economy and reopen the interactive entertainment district.
 
-## Living World Engine
+## Race a friend
 
-The Garden reuses baked terrain, lanterns and water textures as you move. Auto adapts to your device. On lower-powered devices, the renderer limits animation to 30 frames per second and spends its budget on what you can see. Choose `Auto`, `Low`, `Balanced` or `High` in graphics settings.
+1. Open [Practice labs](https://404migznotfound.github.io/skillgrid/#/net/labs), select **Timed challenge** and complete the lab.
+2. Select **Challenge a friend** and send the link. The recipient can inspect the target before starting the clock.
+3. Compare the gap in seconds. Replay, practice without a clock or follow the next quest based on your career goal and review history.
+
+This is an asynchronous race. Each player runs their own instance. The link carries the track, lab and self-reported time in the URL fragment. It excludes account details and save data. The receiving player earns progress through the existing lesson rules.
+
+## Play offline or pick up on another device
 
 Skillgrid runs on GitHub Pages. After the first successful load, the offline PWA keeps the map, lessons and Web Audio instruments available. Guest progress stays in your browser. Transfer it with a private Save Code or sign in with GitHub or email for optional Supabase sync.
 
@@ -205,13 +242,15 @@ The browser suite uses Google Chrome by default. Set `CHROME_BIN` to select a lo
 
 #### Refresh the README media
 
-Install FFmpeg with its GIF palette filters and put `ffmpeg` on your PATH. Use the Chrome setup above. Run this command from the repository root.
+Build the site as above, then stop the preview server. Install FFmpeg with its palette filters and put `ffmpeg` on your PATH. Use the Chrome setup above and run this command from the repository root.
 
 ```powershell
 node tests/capture.js --readme
 ```
 
-This starts an isolated guest session against `site`, captures three 2× screenshots and encodes a looping GIF in `docs/media/`. The tour advances the test browser’s clock to a scheduled shower. The default `node tests/capture.js` command still produces the comparison fixtures.
+This opens an isolated guest session against `dist`, captures the map, both Garden lighting modes and the Vault at 2×, then encodes the walkthrough. To reuse a running production preview at `http://127.0.0.1:4173/`, set `SKILLGRID_CAPTURE_SERVER=1`.
+
+The script replaces the files in `docs/media/` only after all four palette PNGs are at most 1,280 pixels wide and under 450 KB each, and the 800-pixel, 10 fps looping GIF is under 3.5 MB. The default `node tests/capture.js` command still produces the comparison fixtures.
 
 #### Rendering and performance checks
 
