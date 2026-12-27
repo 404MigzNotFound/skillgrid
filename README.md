@@ -1,10 +1,20 @@
-# Skillgrid 5.0
+# Skillgrid 5.1
 
 Explore 32 islands, solve a problem in a hands-on lab, then grow the plant you earned. Skillgrid connects 340 guided labs across eight tracks with a garden that records your achievements.
 
 [Play Skillgrid](https://404migznotfound.github.io/skillgrid/) · [Open the Botanical Garden](https://404migznotfound.github.io/skillgrid/#/garden) · [Browse the curriculum](#curriculum) · [Developer guide](#developer-guide)
 
 [![The Game Dev and Physics Space Station with eight track tabs and a live trajectory exercise](docs/media/hero-island.png)](https://404migznotfound.github.io/skillgrid/#/game)
+
+[![Build and browser checks](https://github.com/404MigzNotFound/skillgrid/actions/workflows/deploy.yml/badge.svg)](https://github.com/404MigzNotFound/skillgrid/actions/workflows/deploy.yml)
+
+## Race a friend
+
+1. Open [Practice labs](https://404migznotfound.github.io/skillgrid/#/net/labs), select **Timed challenge** and complete the lab.
+2. Select **Challenge a friend** and send the link. The recipient can inspect the target before starting the clock.
+3. Compare the gap in seconds. Replay, practice without a clock or follow the next quest based on your career goal and review history.
+
+This is an asynchronous race. Each player runs their own instance. The link carries the track, lab and self-reported time in the URL fragment. It excludes account details and save data. The receiving player earns progress through the existing lesson rules.
 
 ## A tour of Skillgrid
 

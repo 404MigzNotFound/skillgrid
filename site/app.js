@@ -3,7 +3,7 @@ import {portrait} from './avatars.js'
 import {wireClimate} from './climate.js'
 import {atmosphere,focusSurface,mapBusy,pixelRatio} from './world.js'
 import {prepareTabs} from './tabs.js'
-import {board,labCard,records,budget,seconds,stopwatch} from './arcade.js'
+import {board,labCard,records,budget,seconds,stopwatch,raceLink,raceTarget,raceResult} from './arcade.js'
 import {trophies,vault,inspect,trackSeed,speedSeed} from './vault.js'
 import { accessible,progress } from './core.js'
 import {profilePanel} from './profile.js'
@@ -410,7 +410,7 @@ function switchUser(id){
   dialog.replaceChildren()
   stage='';labPassed=casePassed=false
   // Preserve direct lesson links on session restoration, but recheck access.
-  if(location.hash.split('/').length===3)loadRoute()
+  if(location.hash.split('/').length===3||location.hash.includes('/labs/race/'))loadRoute()
   else{select(path);render();route()}
 }
 function phase(active){
@@ -432,10 +432,20 @@ function loadRoute(){
   const found=!extra&&s.id===id&&(s.nodes.find(x=>x.id===part)||pick(s.nodes.filter(x=>x.module===part)))
   const history=window.history.state||{}
   const selected=s.nodes.find(x=>x.id===history.selected)
-  select(s,found||selected||current(s))
+  const race=raceTarget(location.hash,s)
+  select(s,race?.n||found||selected||current(s))
   screen=garden?'garden':part==='labs'||(found&&history.screen==='flask')?'flask':part==='badges'?'trophy':'map'
   list=!!history.list;stage=''
   render()
+  if(race){
+    modal('Friendly challenge',`<div class="modal-body result">
+      <h2>${esc(node.title)}</h2>
+      <p>Beat the shared time of <strong>${(race.ms/1000).toFixed(3)} s</strong>. The clock starts when the lab is ready.</p>
+      <p>Times are self-reported. Opening this link leaves your scores and progress unchanged.</p>
+      <button class="primary" data-timed="${node.id}" data-target="${race.ms}">Start challenge</button>
+      <button class="chip" data-action="close">Browse labs</button></div>`)
+    return
+  }
   if(found&&history.solo)training(found,history.solo,false)
   else if(found)start(found,false,history.stage)
   else route()
@@ -516,20 +526,20 @@ function predict(){
 }
 // Practice leaves quiz checkpoints alone. Only a first qualifying timed clear
 // of a previously completed lesson can add a capped bonus.
-function training(n,mode,push=true){
-  if(needsContent(n))return awaitLesson(n,()=>training(n,mode,push))
+function training(n,mode,push=true,target=0){
+  if(needsContent(n))return awaitLesson(n,()=>training(n,mode,push,target))
   stopRun()
   node=n
   stage='practice'
   practiceOnly=true
   clearCombo()
-  solo={mode,epoch:store.epoch,eligible:done(n)}
+  solo={mode,target,epoch:store.epoch,eligible:done(n)}
   route(push)
   practice()
 }
 function finishRun(expired=false){
   if(!solo)return
-  const {clock,mode}=solo
+  const {clock,mode,target}=solo
   const ms=expired?null:clock?.elapsed()
   if(clock&&!expired&&ms==null)return
   const combo=expired?0:nextCombo()
@@ -551,12 +561,17 @@ function finishRun(expired=false){
     clock?times().save(node.id,ms):'Free practice complete. Your quest progress is unchanged.'
   stopRun()
   stage='';route();render()
+  const next=expired?null:nextQuest(data,world,done,path)
   modal(expired?'Time’s up':'Mission clear',`<div class="modal-body result">
     <div class="prize">${icon(expired?'timer':'check',38)}</div>
     <h2>${ms?seconds(ms):esc(node.title)}</h2><p>${message}</p>
     ${ms?'<strong class="prize-text">'+combo+'× combo · '+(bonus?'+'+bonus+' XP speed bonus':p.speed[node.id]?'Bonus already earned':'Finish the quest to earn speed XP')+'</strong>':''}
     ${bonus&&firstSpeed?'<button class="chip" data-page="garden" data-seed="'+speedSeed().id+'">New seed · '+speedSeed().name+'</button>':''}
-    <button class="primary" data-${mode}="${node.id}">Play again</button>
+    ${ms&&target?'<p role="status">'+raceResult(ms,target)+'</p>':''}
+    <button class="primary" data-${mode}="${node.id}" data-target="${target}">Play again</button>
+    ${ms?`<button class="chip" data-share-time="${ms}">Challenge a friend</button>
+      <input aria-label="Challenge link" readonly hidden>`:''}
+    ${next?`<button class="chip" data-action="next-quest">${esc(next.reason)} · ${esc(next.n.title)} →</button>`:''}
     ${mode==='timed'?`<button class="chip" data-quick="${node.id}">Practice without a timer</button>`:''}
     <button class="chip" data-action="close">Back to ${screen==='map'?'skill tree':'arcade'}</button></div>`)
   if(!expired)celebrate(dialog.querySelector('.result'),bonus,false,'Mission clear')
@@ -818,8 +833,20 @@ document.addEventListener('click',e=>{
     if(!book.open)book.scrollIntoView({block:'nearest'})
     return
   }
+  if(d.shareTime){
+    const link=raceLink(location.href,path.id,node.id,d.shareTime)
+    const field=el.nextElementSibling
+    field.value=link
+    field.hidden=false
+    field.select()
+    el.textContent='Copy the selected link'
+    navigator.clipboard?.writeText(link).then(()=>{
+      el.textContent='Challenge link copied'
+    }).catch(()=>{})
+    return
+  }
   if(d.quick||d.timed){
-    training(path.nodes.find(n=>n.id===(d.quick||d.timed)),d.timed?'timed':'quick',!dialog.open)
+    training(path.nodes.find(n=>n.id===(d.quick||d.timed)),d.timed?'timed':'quick',!dialog.open,Number(d.target)||0)
     return
   }
   if(d.page){

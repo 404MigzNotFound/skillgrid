@@ -349,3 +349,20 @@ test('Launch trajectories and replica bounds track the sliders',()=>{
   assert.equal(desired({...scale,min:3,users:0}),3)
   assert.equal(desired({...scale,max:4,users:400}),4)
 })
+
+import {raceTarget,raceLink,budget,raceResult} from '../site/arcade.js'
+test('shared races use a known lab and valid time without inheriting the sender query or fragment',()=>{
+  for(const path of data.paths)for(const n of path.nodes){
+    const link=new URL(raceLink('https://example.org/sub/?source=a#other',path.id,n.id,1234))
+    assert.equal(link.search,'')
+    assert.equal(link.pathname,'/sub/')
+    assert.deepEqual(raceTarget(link.hash,path),{n,ms:1234})
+    for(const ms of [0,-1,1.5,budget(n)*1000,'01','1/2']){
+      assert.equal(raceTarget(link.hash.replace('/1234','/'+ms),path),undefined)
+    }
+    assert.equal(raceTarget(link.hash.replace('/'+n.id+'/', '/missing/'),path),undefined)
+  }
+  assert.match(raceResult(401,400),/0.001 s behind/)
+  assert.match(raceResult(400,401),/ahead/)
+  assert.match(raceResult(400,400),/tie/)
+})
