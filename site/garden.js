@@ -656,7 +656,7 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
    bed.style.zoom=String(unit)
    fit=clamp(natural/unit,minZoom,1)*unit
    opening=clamp(Math.min(box.width/plan.coreWidth,box.height/plan.coreHeight),fit,maxZoom*unit)
-   terrain.resolution(maxZoom*unit,minZoom*unit,area)
+   terrain.resolution(maxZoom*unit,minZoom*unit,unit)
    viewZoom=null
    if(initial)return reset()
    zoom=zoom/previous*unit

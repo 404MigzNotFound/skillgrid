@@ -454,8 +454,8 @@ const gardenLighting=portraitLighting+`
 .conservatory :is(.botanical,.care-fx,.garden-spark,.placement-ring,.basin-surface){isolation:isolate}
 .conservatory .zen-viewport{touch-action:none;overscroll-behavior:none;user-select:none}
 .conservatory .zen-bed{transform-origin:0 0;transition:none!important}
-.conservatory .zen-viewport>.clay-terrain{
- position:absolute;display:block;max-width:none;max-height:none;pointer-events:none;transform:none;image-rendering:auto
+.conservatory .zen-bed .garden-ground>.clay-terrain{
+ position:absolute;display:block;max-width:none;max-height:none;pointer-events:none;left:0;top:0;transform-origin:0 0;image-rendering:auto
 }
 .conservatory .zen-bed .garden-ground{overflow:visible;pointer-events:none}
 .conservatory .zen-bed [data-culled]{visibility:hidden;content-visibility:hidden;pointer-events:none}
@@ -2014,10 +2014,7 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
  let activeTiles,originX=0,originY=0,previousZoom=0
  const canvas=layer.querySelector('.clay-terrain')
  const ctx=canvas.getContext('2d')
- // Keep the only terrain canvas out of the scaled artboard. CSS zoom and
- // compositor texture limits cannot soften or resample the backing pixels.
- bed.before(canvas)
- let images
+ let images,unit=1
  function stampKoi(fish){
    const a=images[fish.dataset.koi]
    if(fish.width===a.sw)return
@@ -2050,7 +2047,8 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
    orderPots()
  }
  let density=1,padX=0,padY=0
- function resolution(peak,minimum,area){
+ function resolution(peak,minimum,layoutScale){
+   unit=layoutScale
    density=preference==='low'?1.25:Math.min(window.devicePixelRatio||1,2)
    // Reserve at most one tile for integer-pixel scrolling. The border
    // is drawn with the exact same projection as the visible pixels.
@@ -2060,13 +2058,22 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
    const w=Math.ceil(innerWidth*density)+2*padX,h=Math.ceil(innerHeight*density)+2*padY
    if(canvas.width!==w)canvas.width=w
    if(canvas.height!==h)canvas.height=h
-   Object.assign(canvas.style,{width:w/density+'px',height:h/density+'px',
-     left:(-area.left-padX/density)+'px',top:(-area.top-padY/density)+'px'})
+   // Cancel the bed's responsive CSS zoom before sizing in screen pixels.
+   Object.assign(canvas.style,{width:w/density+'px',height:h/density+'px',zoom:String(1/unit)})
    const next=Math.max(2,Math.min(3,Math.ceil(peak*density)))
    if(scale!==next){
      scale=next
      if(ready)prepare()
    }
+ }
+ // Keep the canvas in the same layer as the live mechanisms. Undo the
+ // camera transform here because the actual projection is baked into the
+ // draw coordinates. Reuse the margin only at whole backing-pixel offsets.
+ function align(dx,dy){
+   const inv=unit/zoom
+   const x=(view.left+X)*unit+(dx-padX)*inv/density
+   const y=(view.top+Y)*unit+(dy-padY)*inv/density
+   canvas.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+inv+')'
  }
  function repaint(){
    if(!view||!scene.length)return
@@ -2076,7 +2083,7 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
    originX=-factor*(view.left+X)
    originY=-factor*(view.top+Y)
    previousZoom=zoom
-   canvas.style.transform='none'
+   align(0,0)
    paintLayer(canvas,c=>{
      c.clearRect(0,0,canvas.width,canvas.height)
      c.setTransform(factor,0,0,factor,originX+padX,originY+padY)
@@ -2266,7 +2273,7 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
    cull()
    const dx=Math.round(-zoom*density*bounds.left-originX),dy=Math.round(-zoom*density*bounds.top-originY)
    if(previousZoom===zoom&&Math.abs(dx)<=padX&&Math.abs(dy)<=padY){
-     canvas.style.transform='translate3d('+dx/density+'px,'+dy/density+'px,0)'
+     align(dx,dy)
    }else repaint()
  }
  return {
