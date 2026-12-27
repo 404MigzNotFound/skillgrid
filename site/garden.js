@@ -532,7 +532,7 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
  let drag,hover,unit=1
  const minZoom=.45,maxZoom=2
  const limits=plan.bounds,ground={}
- const home={x:(limits.left+limits.right)/2,y:(limits.top+limits.bottom)/2}
+ const home=plan.home,overviewY=(limits.top+limits.bottom)/2
  const frame=viewport.querySelector('.zen-frame')
  const controller=new AbortController()
  const listen=(target,name,fn,options={})=>target.addEventListener(name,fn,{passive:name.startsWith('pointer'),...options,signal:controller.signal})
@@ -635,14 +635,14 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
    wheelDelta=0
    zoom=outside?fit:opening
    x=box.x-home.x*zoom
-   y=box.y-home.y*zoom
+   y=box.y-(outside?overviewY:home.y)*zoom
    draw()
  }
  function measure(){
    const r=viewport.getBoundingClientRect(),f=frame.getBoundingClientRect()
    if(!r.width||!r.height||!f.width||!f.height)return
    const old=box,initial=!zoom||(Math.abs(zoom-fit)<.0001||Math.abs(zoom-opening)<.0001)&&
-     Math.abs(x+home.x*zoom-old.x)<1&&Math.abs(y+home.y*zoom-old.y)<1
+     Math.abs(x+home.x*zoom-old.x)<1&&Math.abs(y+(zoom===fit?overviewY:home.y)*zoom-old.y)<1
    area={left:r.left,top:r.top,width:r.width,height:r.height,right:innerWidth-r.left,bottom:innerHeight-r.top}
    box={x:f.left-r.left+f.width/2,y:f.top-r.top+f.height/2,width:f.width,height:f.height}
    // Start close enough to tend the original pond garden. Fit and zoom
