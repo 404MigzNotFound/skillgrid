@@ -613,7 +613,7 @@ function surfaceAt(plan,x,y,site={}){
  if(pondDistance(u,v)<.4)return null
  // The fixed pedestals and visible mechanisms occupy space, not their
  // expanded touch targets or the row of open ground in front of them.
- if(!'pmr'.includes(tile.code))return null
+ if(!'pmrb'.includes(tile.code))return null
  for(const [,,[tx,ty],w,height] of plan.targets){
    if(((x-tx)/(.46*w))**2+((y-ty)/(.46*height))**2<1)return null
  }
@@ -676,6 +676,7 @@ function populate(plan,count,saved){
    if(site)put(i,site)
    else displaced.set(i,old)
  }
+ if(!displaced.size&&plots.length===count&&Object.keys(plots).length===count)return true
  const places=[]
  for(const tile of plan.tiles){
    const site=surfaceAt(plan,tile.x,tile.y)
@@ -733,7 +734,7 @@ const lampSites=[
 ]
 const landmarks=[['o',0,0],['v',2,-2],['t',5,-2],['h',-2,2]]
 export function gardenPlan(count,saved=[]){
- let margin=8,plan
+ let margin=24,plan
  do{
    plan=sanctuary(margin++)
  }while(!populate(plan,count,saved))
@@ -748,25 +749,47 @@ function sanctuary(margin){
    return [cx+x,cy+y]
  }
  const axis=k=>k>=n-3?k-n:k
- // Two recessed parterres flank each broad approach. Keep the rear
- // courses open for the colonnades and the perimeter walk.
- for(let v=lo;v<=hi;v++){
-   const row=new Map()
-   rows.set(v,row)
-   for(let u=lo;u<=hi;u++){
-     const du=Math.abs(u-2.5),dv=Math.abs(v-2.5)
-     const near=Math.min(du,dv),far=Math.max(du,dv)
-     if(near>5.5)continue
-     const arcade=u===lo||v===lo||u<=-3&&v<=-3
-     const bed=near>=1.5&&near<=4.5&&far>=6.5&&far<=8.5
-     const lawn=bed||far<=3.5
-     const h=lawn?lawnHeight:floorHeight,[x,y]=place(u,v,h)
-     const tile={u,v,x,y,h,code:arcade?'a':lawn?'m':'p'}
-     if(u>=0&&u<n&&v>=0&&v<n)tile.key=axis(u)+','+axis(v)
-     tiles.push(tile)
-     row.set(u,tile)
+ // Keep the original 22-by-22 cross at its saved origin. Each causeway
+ // spans four rows to an independent 24-wide court with a recessed lawn.
+ // Rectangles are inclusive tile coordinates, transposed for the other axis.
+ const zones=[]
+ function strip(from,to,left,right,kind){
+   for(const across of [true,false]){
+     const rect=across?[from,to,left,right]:[left,right,from,to]
+     zones.push(rect)
+     const [u0,u1,v0,v1]=rect
+     for(let v=v0;v<=v1;v++){
+       let row=rows.get(v)
+       if(!row)rows.set(v,row=new Map())
+       for(let u=u0;u<=u1;u++){
+         if(row.has(u))continue
+         const du=Math.abs(u-2.5),dv=Math.abs(v-2.5)
+         const near=Math.min(du,dv),far=Math.max(du,dv)
+         let code='p'
+         if(kind==='bridge')code='b'
+         else if(kind==='wing'){
+           if(u===lo||v===lo||u===-9||v===-9)code='a'
+           else if(near<=6.5&&far>=18.5&&far<=hi-5.5)code='m'
+         }else{
+           const wall=(u===-8||v===-8)&&near>2.5||u<=-3&&v<=-3
+           const bed=near>=1.5&&near<=4.5&&far>=6.5&&far<=8.5
+           if(wall)code='a'
+           else if(bed||far<=3.5)code='m'
+         }
+         const h=code==='m'?lawnHeight:floorHeight,[x,y]=place(u,v,h)
+         const tile={u,v,x,y,h,code}
+         if(u>=0&&u<n&&v>=0&&v<n)tile.key=axis(u)+','+axis(v)
+         tiles.push(tile)
+         row.set(u,tile)
+       }
+     }
    }
  }
+ strip(-8,13,-3,8,'core')
+ strip(-12,-9,0,5,'bridge')
+ strip(14,17,0,5,'bridge')
+ strip(lo,-13,-9,14,'wing')
+ strip(18,hi,-9,14,'wing')
  const mark=(u,v,code)=>{
    const tile=rows.get(v).get(u)
    tile.code=code
@@ -789,24 +812,29 @@ function sanctuary(margin){
  const outlet=(t,z)=>place(fu+t*nozzle.du,fv+t*nozzle.dv,pondLevel+z)
  const spout=outlet(1,nozzle.z+.13),splash=outlet(1+nozzle.run,0)
  const pools=[place(2.5,2.5,pondLevel)]
- const halfWidth=(9-lo)*X+28
- const bounds={
-   left:cx-halfWidth,right:cx+halfWidth,
-   top:Math.floor(place(lo,-3)[1])-356,
-   bottom:Math.ceil(cy+(hi+9)*Y)+22
+ const bounds={left:Infinity,right:-Infinity,top:Infinity,bottom:-Infinity}
+ for(const t of tiles){
+   bounds.left=Math.min(bounds.left,t.x-X-28)
+   bounds.right=Math.max(bounds.right,t.x+X+28)
+   bounds.top=Math.min(bounds.top,Math.floor(t.y)-(t.code==='a'?356:176))
+   bounds.bottom=Math.max(bounds.bottom,Math.ceil(t.y+t.h*Z)+Y+22)
  }
- // Intersecting strips keep even the narrowest viewport over a wing.
+ // Clamp to the closest actual court or bridge. The voids between
+ // parallel wings are part of the cache rectangle, never camera targets.
  function groundAt(px,py,out){
    const side=(px-cx)/(2*X),forward=(py-cy+floorHeight*Z)/(2*Y)
    const u=forward+side,v=forward-side
-   const along=Math.abs(u-2.5)>Math.abs(v-2.5)
-   const a=along?Math.max(lo,Math.min(hi,u)):Math.max(-3,Math.min(8,u))
-   const b=along?Math.max(-3,Math.min(8,v)):Math.max(lo,Math.min(hi,v))
-   out.x=cx+(a-b)*X
-   out.y=cy+(a+b)*Y-floorHeight*Z
+   let best=Infinity
+   for(const [u0,u1,v0,v1] of zones){
+     const a=Math.max(u0,Math.min(u1,u)),b=Math.max(v0,Math.min(v1,v))
+     const x=cx+(a-b)*X,y=cy+(a+b)*Y-floorHeight*Z
+     const d=(x-px)**2+(y-py)**2
+     if(d<best){best=d;out.x=x;out.y=y}
+   }
  }
  const plan={n,mid,margin,tiles,rows,plots:[],orrery,rotor,vane,chime,spout,splash,circuits,bounds,
-   groundAt,cx,cy,width:bounds.right-bounds.left,height:bounds.bottom-bounds.top,pools,lamps}
+   groundAt,cx,cy,width:bounds.right-bounds.left,height:bounds.bottom-bounds.top,pools,lamps,
+   coreWidth:34*X+56,coreHeight:33*Y+426}
  plan.targets=mechanismTargets(plan)
  return plan
 }
@@ -1202,13 +1230,44 @@ function sculpture(plan){
  }
  function colonnades(){
    const rear=-plan.margin,elbow=-3.22
+   const bays=Math.round((-13-rear)/2.25)
    for(const across of [false,true]){
-     arcade(across,rear,elbow,8.15,5)
-     arcade(across,elbow,rear,elbow,Math.round((elbow-rear)/2.34),true)
+     // Short returns frame both bridge entrances without a wall across the deck.
+     arcade(across,-8,elbow,-.82,1)
+     arcade(across,-8,5.82,8.15,1)
+     arcade(across,elbow,-8,elbow,2,true)
+     arcade(across,rear,-9,14,10)
+     arcade(across,-9,rear,-13,bays)
+     arcade(across,-9,18,5-rear,bays)
    }
    const end=elbow
    brick(end,end,floorHeight,.59,.59,1.83,stone,.03,ivory)
    brick(end,end,floorHeight+1.73,.69,.69,.13,rock,.02,ivory)
+ }
+ // Two stone vaults support each deck. Side courses and brass-capped
+ // piers are outside the usable span, leaving all six lanes open.
+ function causeway(across,start){
+   const point=(t,d,z)=>across?[start+t,d,z]:[d,start+t,z]
+   const block=(t,d,z,w,b,h,c,top=c)=>brick(...point(t,d,z),across?w:b,across?b:w,h,c,.012,top)
+   for(const edge of [-.5,5.5]){
+     for(const bay of [1,3])for(let i=0;i<9;i++){
+       const face=(d,k)=>{
+         const a=k*Math.PI/9
+         return [point(bay+.92*Math.cos(a),d,.355*Math.sin(a)),point(bay+.92*Math.cos(a),d,.423)]
+       }
+       const [p,q]=face(edge-.08,i),[s,t]=face(edge-.08,i+1)
+       const [u,v]=face(edge+.08,i),[w,h]=face(edge+.08,i+1)
+       const c=i===4?0xcd8052:i%2?rock:stone
+       quad(p,q,t,s,c);quad(u,v,h,w,c);quad(p,u,w,s,rock)
+     }
+     block(2,edge,.42,4,.19,.16,0xae6b49,stone)
+     block(2,edge,.58,4,.135,.055,brass,ivory)
+     for(const t of [0,2,4]){
+       block(t,edge,0,.26,.27,.7,rock,stone)
+       block(t,edge,.7,.32,.32,.095,stone,ivory)
+       turn(...point(t,edge,.795),8,[[0,.117],[.072,.103,teal],[.108,.066,gilt]])
+     }
+   }
  }
  function curb(x,y,z,a,b){
    const strip=(offset,d,h,r,base,top)=>brick(x+a*offset,y+b*offset,z+h,
@@ -1312,14 +1371,25 @@ function sculpture(plan){
        if(plan.rows.get(y+b)?.get(x+a)?.code!=='m')curb(x,y,z,a,b)
      }
    }else{
-     brick(x,y,0,1,1,z-.115,0xb67851,.016,rock)
+     if(code!=='b')brick(x,y,0,1,1,z-.115,0xb67851,.016,rock)
      const paver=pick([0xe0c7a4,0xe8d7c0,0xe7d4be,0xdcc5a7,0xe9d2b3])
      if(code==='p'&&(x+y)%3===0){
        const across=!!(x&1)
        for(const s of [-1,1])brick(x+(across?s*.25:0),y+(across?0:s*.25),z-.116,
          across?.495:.994,across?.994:.495,.116,rock,.013,s<0?paver:stone)
      }else brick(x,y,z-.116,.994,.994,.116,rock,.015,paver)
-     if(code==='p'&&(x===2||x===3||y===2||y===3)&&pondDistance(x,y)>1.4&&(x+y)%4===0)mosaic(x,y,z)
+     if(code==='b'){
+       const along=x<0||x>5
+       const side=along?y:x
+       if(side===0||side===5){
+         const d=side===0?-.26:.26
+         brick(x+(along?0:d),y+(along?d:0),z,along?1:.083,along?.083:1,.012,teal,.003)
+       }
+     }
+     const border=Math.abs(x-2.5)===7.5||Math.abs(y-2.5)===7.5
+     const approach=x===2||x===3||y===2||y===3
+     if(code==='p'&&(approach||border&&Math.max(Math.abs(x-2.5),Math.abs(y-2.5))>16)&&
+       pondDistance(x,y)>1.4&&(x+y)%4===0)mosaic(x,y,z)
    }
    if(code==='l'||code==='L')lamp(x,y,z,code==='l')
    else if(code==='r')inlay(x,y,z)
@@ -1327,6 +1397,10 @@ function sculpture(plan){
    else if(code==='t')turbine(x,y,z)
    else if(code==='v')solarVane(x,y,z)
    else if(code==='h')chimes(x,y,z)
+ }
+ for(const across of [false,true]){
+   causeway(across,-12.5)
+   causeway(across,13.5)
  }
  colonnades()
  reflectionPond()
@@ -1449,25 +1523,31 @@ function clayImage(plan,night,scale,region,low,cache={}){
  const depth=cache.depth.subarray(0,area).fill(-1),ids=cache.ids
  const pad=plan.vessels?6:plan.margin+3
  const spanTiles=n+2*pad
- const res=Math.min(130,Math.round((low?880:1440)/spanTiles)),span=res*spanTiles
- const first=!cache.mesh
+ const res=Math.min(130,Math.round((low?1120:1800)/spanTiles)),span=res*spanTiles
  const sun=night?null:(cache.sun??=new Float32Array(span*span).fill(-1))
- const mesh=cache.mesh??=sculpture(plan)
- const faces=cache.faces??=new Float32Array(mesh.length*7)
- const types=cache.types??=new Array(mesh.length)
  preparePigment()
  const sunX=1.18,sunY=.32
  const beamOffset=Math.ceil(height*sunSlope)
  const beams=night||plan.vessels?null:Float32Array.from({length:Math.ceil(width)+beamOffset+2},
    (_,i)=>shaft(i-beamOffset-cx,-cy))
- for(let id=0;id<mesh.length;id++){
-   const [[x,y,z],[u,v,r],[a,b,c],color]=mesh[id]
-   if(first){
+ // Project once. Retain compact typed coordinates instead of hundreds
+ // of thousands of nested vertex arrays for subsequent camera patches.
+ if(!cache.points){
+   const mesh=sculpture(plan)
+   const points=cache.points=new Float32Array(mesh.length*9)
+   const faces=cache.faces=new Float32Array(mesh.length*7)
+   const types=cache.types=new Array(mesh.length)
+   for(let id=0;id<mesh.length;id++){
+     const [[x,y,z],[u,v,r],[a,b,c],color]=mesh[id]
      const A=(v-y)*(c-z)-(r-z)*(b-y),B=(r-z)*(a-x)-(u-x)*(c-z),C=(u-x)*(b-y)-(v-y)*(a-x)
      const len=Math.hypot(A,B,C)
      if(len<1e-8)continue
      const sign=A+B+C*2*Y/Z<0?-1:1
      const nx=A*sign/len,ny=B*sign/len,nz=C*sign/len
+     const j=id*9
+     points[j]=(x-y)*X;points[j+1]=(x+y)*Y-z*Z;points[j+2]=z
+     points[j+3]=(u-v)*X;points[j+4]=(u+v)*Y-r*Z;points[j+5]=r
+     points[j+6]=(a-b)*X;points[j+7]=(a+b)*Y-c*Z;points[j+8]=c
      const k=id*7
      faces[k]=nx;faces[k+1]=ny;faces[k+2]=nz
      faces[k+3]=color>>16;faces[k+4]=(color>>8)&255;faces[k+5]=color&255
@@ -1478,11 +1558,15 @@ function clayImage(plan,night,scale,region,low,cache={}){
        (u+sunX*r+pad)*res,(v+sunY*r+pad)*res,r,
        (a+sunX*c+pad)*res,(b+sunY*c+pad)*res,c)
    }
-   if(Math.max(x-y,u-v,a-b)*X+cx<0||Math.min(x-y,u-v,a-b)*X+cx>width)continue
-   const py=(x+y)*Y-z*Z+cy,qy=(u+v)*Y-r*Z+cy,ry=(a+b)*Y-c*Z+cy
-   if(Math.max(py,qy,ry)<0||Math.min(py,qy,ry)>height)continue
-   triangle(depth,w,ids,id,
-     ((x-y)*X+cx)*scale,py*scale,z,((u-v)*X+cx)*scale,qy*scale,r,((a-b)*X+cx)*scale,ry*scale,c)
+ }
+ const {points,faces,types}=cache
+ for(let j=0;j<points.length;j+=9){
+   const ax=points[j]+cx,bx=points[j+3]+cx,dx=points[j+6]+cx
+   if(Math.max(ax,bx,dx)<0||Math.min(ax,bx,dx)>width)continue
+   const ay=points[j+1]+cy,by=points[j+4]+cy,dy=points[j+7]+cy
+   if(Math.max(ay,by,dy)<0||Math.min(ay,by,dy)>height)continue
+   triangle(depth,w,ids,j/9,ax*scale,ay*scale,points[j+2],
+     bx*scale,by*scale,points[j+5],dx*scale,dy*scale,points[j+8])
  }
  const samples=[]
  for(let i=0;i<(low?6:12);i++){
@@ -1583,11 +1667,19 @@ function clayImage(plan,night,scale,region,low,cache={}){
 // Split large caches into physical pixel rectangles. An apron keeps
 // occlusion continuous and a two-pixel overlap hides compositor seams.
 // Mesh, sun map and scratch buffers are shared by the whole exposure.
-function bake({plan,night,scale,low,region,vessels}){
+function bake({plan,night,scale,low,region,vessels},state={}){
+ const key=[plan.width,plan.height,plan.margin,night,low].join('/')
+ if(state.key!==key){
+   state.key=key
+   state.cache={}
+ }
+ const cache=state.cache
+ // Mask buffers are transferred to the UI and cannot be reused.
+ cache.masks=undefined
  const w=Math.ceil(region.width*scale),h=Math.ceil(region.height*scale)
- const image={w,h,parts:[]},cache={}
+ const image={w,h,parts:[]}
  const apron=Math.ceil(19*scale)
- const step=low?1024:1536
+ const step=low?768:1024
  const bitmap=typeof OffscreenCanvas!=='undefined'&&OffscreenCanvas.prototype.transferToImageBitmap
  for(let top=0;top<h;top+=step)for(let left=0;left<w;left+=step){
    const width=Math.min(step+2,w-left),height=Math.min(step+2,h-top)
@@ -1632,8 +1724,9 @@ function paintLayer(canvas,draw){
  }
 }
 if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope&&self.name==='skillgrid-garden'){
+ const state={}
  self.onmessage=({data})=>{
-   const result=bake(data)
+   const result=bake(data,state)
    const buffers=(result.masks||[]).map(m=>m.buffer)
    for(const part of result.parts)buffers.push(part.bitmap||part.pixels.buffer)
    if(result.sheet)buffers.push(result.sheet.pixels.buffer)
@@ -1671,7 +1764,8 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
  const {left,top}=plan.bounds
  const region={x:left,y:top,width:plan.width,height:plan.height}
  const shadow=layer.querySelector('.garden-shadow')
- if(footprint?.margin!==plan.margin)footprint={margin:plan.margin,image:groundShadow(plan)}
+ const layoutKey=[plan.width,plan.height,plan.margin,plan.tiles.length].join('/')
+ if(footprint?.key!==layoutKey)footprint={key:layoutKey,image:groundShadow(plan)}
  Object.assign(shadow.style,{backgroundImage:footprint.image,left:left+'px',top:top+'px'})
  host.dataset.gardenQuality=quality
  let paced=false,night=false
@@ -1770,12 +1864,15 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
  plan.lit=Array(lamps.length).fill(false)
  // Bake for the actual artboard magnification. Phone layouts often reach
  // their maximum zoom before the terrain even reaches its native size.
- function resolution(peak){
+ function resolution(peak,opening){
    const dpr=Math.min(window.devicePixelRatio||1,2)
    density=preference==='auto'?low?1.25:Math.max(1.25,dpr):preference==='low'?1:dpr
    // Even during a fast pan there is at least one source pixel per CSS
    // pixel. Only the visible region needs the extra device pixels.
-   overviewScale=Math.max(density,Math.ceil(peak*4)/4)
+   // Budget the overview in physical pixels at its displayed size. A
+   // full 2x backing store for all four wings would exceed 400 MB.
+   const maxOverview=Math.sqrt((low?3600000:7000000)/(plan.width*plan.height))
+   overviewScale=Math.min(maxOverview,Math.max(.25,Math.ceil(opening*density*8)/8))
    const scale=Math.ceil(density*Math.max(1,peak))
    if(spriteScale!==scale){
      spriteScale=scale
@@ -1892,7 +1989,7 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
  // Cache the overview independently of the camera. Beyond native size,
  // shade only the visible area at the higher sample rate, with an apron
  // for smooth pans and edge shading. Keep one detail surface at a time.
- const surfaces=new Map(),padded={}
+ const surfaces=new Map(),padded={},fallback={}
  const geometry={n:plan.n,margin:plan.margin,cx:plan.cx,cy:plan.cy,width:plan.width,height:plan.height,
    tiles:plan.tiles,rows:plan.rows}
  let worker,disposed=false,active,timer,atlasURL,currentSurface,patch
@@ -1908,7 +2005,7 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
      region:rect,vessels}
    active={detail,night,rect,scale,vessels}
    if(worker)worker.postMessage(data)
-   else timer=setTimeout(()=>finish(bake(data)),0)
+   else timer=setTimeout(()=>finish(bake(data,fallback)),0)
  }
  function release(data){
    if(data.parts)for(const part of data.parts)part.bitmap?.close()
@@ -2004,7 +2101,7 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
  }
  function refine(){
    if(disposed||active||!needsDetail())return
-   const scale=Math.max(zoom*density,Math.min(spriteScale,density*(zoom>1.5?2:1.5)))
+   const scale=Math.min(spriteScale,Math.ceil(zoom*density*4)/4)
    const x=Math.max(left,Math.floor(view.left)),y=Math.max(top,Math.floor(view.top))
    const r=Math.min(plan.bounds.right,Math.ceil(view.right)),b=Math.min(plan.bounds.bottom,Math.ceil(view.bottom))
    if(r<=x||b<=y)return
@@ -2220,6 +2317,7 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
      activeSparks.clear()
      visiblePots.clear()
      surfaces.clear()
+     fallback.cache=null
    }
  }
 }
@@ -2229,19 +2327,25 @@ export function glitchMite(){
  return `<svg class="mite-flight" viewBox="-32 -32 64 64" aria-hidden="true" stroke-linecap="round">
    <defs>
      <radialGradient id="mite-halo"><stop stop-color="#fff28a"/><stop offset=".44" stop-color="#ffac22" stop-opacity=".94"/><stop offset=".73" stop-color="#ff287e" stop-opacity=".56"/><stop offset="1" stop-color="#ff1988" stop-opacity="0"/></radialGradient>
-     <linearGradient id="mite-shell" x2=".4" y2="1"><stop stop-color="#fff58d"/><stop offset=".5" stop-color="#ffac0d"/><stop offset="1" stop-color="#fc336d"/></linearGradient>
+     <radialGradient id="mite-shell" cx=".28" cy=".22" r=".82">
+       <stop stop-color="#fff1bd"/><stop offset=".24" stop-color="#e5a154"/>
+       <stop offset=".57" stop-color="#b86c35"/><stop offset=".87" stop-color="#75402c"/><stop offset="1" stop-color="#ae7246"/>
+     </radialGradient>
    </defs>
    <circle r="35" fill="url(#mite-halo)"/>
    ${[-1,1].map(s=>`<g transform="scale(${s} 1)">
-     <path class="mite-legs" d="M7-6L16-10L20-7 M8 2L18 4L22 9 M8 10L13 17L19 19" stroke="#451436" stroke-width="3.2" fill="none"/>
+     <path class="mite-legs" d="M7-6L16-10L20-7 M8 2L18 4L22 9 M8 10L13 17L19 19" stroke="#583728" stroke-width="2.8" fill="none"/>
      <path class="mite-wing" d="M4-3C13-23 30-21 26-10Q20 3 6 6Z" stroke="#fff8dd" stroke-width="2.2" fill="#ffe9ef" fill-opacity=".72"/>
-     <path d="M4-13L10-22" stroke="#592141" stroke-width="2.6"/><circle cx="10" cy="-22" r="3.1" fill="#ff4d96" stroke="#fff8bf" stroke-width="1.5"/>
+     <path d="M4-13L10-22" stroke="#754331" stroke-width="2.3"/><circle cx="10" cy="-22" r="2.7" fill="#d88e43" stroke="#fff8bf" stroke-width="1.5"/>
    </g>`).join('')}
-   <ellipse cy="3" rx="12" ry="15" fill="url(#mite-shell)" stroke="#ffdb65" stroke-width="6"/>
-   <ellipse cy="3" rx="12" ry="15" fill="url(#mite-shell)" stroke="#611739" stroke-width="3"/>
-   <path d="M-11 2Q0 7 11 2M-9 10Q0 14 9 10" stroke="#77214c" stroke-width="3.4" fill="none"/>
-   <ellipse cy="-10" rx="10" ry="8.5" fill="#461b42" stroke="#ff6f91" stroke-width="2.6"/>
-   <path d="M-5-10L-2-9M2-9L5-10" stroke="#fff5ac" stroke-width="3"/>
+   <ellipse cy="3" rx="13.5" ry="16" fill="#49372b" stroke="#ffd37c" stroke-width="2"/>
+   ${[-1,1].map(s=>`<g transform="scale(${s} 1)">
+     <path d="M1-4Q6-8 12-4C16 8 9 17 1 18Z" fill="url(#mite-shell)"/>
+     <path d="M3-2V11M6-2Q9 5 5 12" fill="none" stroke="#ffd899" stroke-width=".95" opacity=".64"/>
+   </g>`).join('')}
+   <ellipse cy="-13" rx="7.5" ry="6" fill="#294841"/>
+   <path d="M-12-5Q-10-14 0-14Q10-14 12-5Q0 1-12-5Z" fill="url(#mite-shell)" stroke="#f8c875" stroke-width="1.3"/>
+   <path d="M0-12L3-8L0-4L-3-8Z" fill="#86e0c4"/>
    ${[[-22,7],[18,-21],[14,20]].map(([x,y],i)=>`<g transform="translate(${x} ${y})"><path class="mite-zap" style="animation-delay:-${i*.47}s" d="M-5 0H0V-4H5M-1 3H2" stroke="#fff697" stroke-width="3" fill="none"/></g>`).join('')}
  </svg><span class="mite-alert" aria-hidden="true"><svg viewBox="0 0 44 50">
    <path d="M22 48L16 41A20 20 0 1 1 28 41Z" fill="#d52258" stroke="#651737" stroke-width="3" stroke-linejoin="round"/>
