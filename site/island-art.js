@@ -590,41 +590,52 @@ const nozzle={u:-.307,v:.203,z:.79,du:.265,dv:.041,run:.52}
 const project=([u,v,h])=>[(u-v)*X,(u+v)*Y-h*Z]
 const potHeight=[.39,.31,.52,.19]
 export const gardenPot=index=>[2,2,1,0,3,1,0,3][index%8]
-// Test the raised paving first, then the recessed lawn. The curb is a
-// narrow blocked strip on the lawn side, not an entire unplantable tile.
+// Project the visible floor at its actual height. Inlays are flush with
+// the limestone. The vertical lip of a recessed bed joins its two planes.
 function surfaceAt(plan,x,y,site={}){
  if(!Number.isFinite(x)||!Number.isFinite(y))return null
  const side=(x-plan.cx)/(2*X)
- let u,v,h,found=false
- for(const level of levels){
-   const forward=(y-plan.cy+level*Z)/(2*Y)
-   u=forward+side;v=forward-side
-   const a=Math.round(u),b=Math.round(v)
-   const tile=plan.rows.get(b)?.get(a)
-   if(!tile||tile.h!==level)continue
-   if(tile.code!=='p'&&tile.code!=='m')return null
-   if(pondDistance(u,v)<.62)return null
-   const dx=u-a,dy=v-b
-   if(Math.abs(dx)>.31||Math.abs(dy)>.31){
-     const east=plan.rows.get(b)?.get(a+Math.sign(dx))
-     const south=plan.rows.get(b+Math.sign(dy))?.get(a)
-     if(Math.abs(dx)>.31&&east?.h!==level||Math.abs(dy)>.31&&south?.h!==level)return null
-   }
-   h=level
-   found=true
-   break
+ const paving=(y-plan.cy+floorHeight*Z)/(2*Y)
+ const lawn=(y-plan.cy+lawnHeight*Z)/(2*Y)
+ const tileAt=f=>plan.rows.get(Math.round(f-side))?.get(Math.round(f+side))
+ let tile=tileAt(paving),f=paving
+ if(tile?.h!==floorHeight){
+   const lower=tileAt(lawn)
+   if(lower?.h===lawnHeight){
+     tile=lower
+     f=lawn
+   }else if(tile&&lower){
+     // The pointer is on the low stone lip between a walk and a bed.
+     f=Math.max(tile.u-.5-side,tile.v-.5+side)
+   }else return null
  }
- if(!found)return null
+ const u=f+side,v=f-side
+ if(pondDistance(u,v)<.4)return null
+ // The fixed pedestals and visible mechanisms occupy space, not their
+ // expanded touch targets or the row of open ground in front of them.
+ if(!'pmr'.includes(tile.code))return null
  for(const [,,[tx,ty],w,height] of plan.targets){
-   const dx=Math.abs(x-tx),dy=y-ty
-   if((dx/(w*.52+10))**2+(dy/(height*.54+7))**2<1)return null
-   if(dx<70&&dy>-36&&dy<152)return null
+   if(((x-tx)/(.46*w))**2+((y-ty)/(.46*height))**2<1)return null
  }
- site.x=x;site.y=y;site.h=h;site.u=u;site.v=v
+ site.x=x;site.y=y;site.u=u;site.v=v
+ site.h=f===paving?floorHeight:f===lawn?lawnHeight:(2*f*Y+plan.cy-y)/Z
  return site
 }
-function spaced(plots,x,y,ignore){
- return !plots.some((p,i)=>p&&i!==ignore&&((p.site.x-x)/91)**2+((p.site.y-y)/84)**2<1)
+// Round pots cast an elliptical footprint. The widest square planter
+// also needs room for the two long corners of its isometric base.
+function overlapsPot(p,x,y,pot){
+ const dx=Math.abs(p.site.x-x),dy=Math.abs(p.site.y-y)
+ if((dx/91)**2+(dy/78)**2<1)return true
+ const corners=(p.pot===3?1:0)+(pot===3?1:0)
+ return corners>0&&dx/X+dy/Y<(corners===2?1.74:1.45)
+}
+function spaced(plots,x,y,ignore,swap=-1){
+ const pot=gardenPot(ignore)
+ return !plots.some((p,i)=>p&&i!==ignore&&i!==swap&&overlapsPot(p,x,y,pot))
+}
+function canSwap(plots,i,j){
+ const a=plots[i].site,b=plots[j].site
+ return spaced(plots,b.x,b.y,i,j)&&spaced(plots,a.x,a.y,j,i)
 }
 
 export function placementAt(plan,index,x,y){
@@ -641,6 +652,7 @@ export function movePlant(plan,index,to){
  const plots=plan.plots,from=plots[index]?.site
  if(!from||!to||from===to)return []
  const other=plots.findIndex(p=>p.site===to)
+ if(other>=0&&!canSwap(plots,index,other))return []
  const target=other<0?placementAt(plan,index,to.x,to.y):to
  if(!target)return []
  plots[index]=planted(target,plots[index].pot,plots[index].size)
@@ -667,7 +679,8 @@ function populate(plan,count,saved){
  const places=[]
  for(const tile of plan.tiles){
    const site=surfaceAt(plan,tile.x,tile.y)
-   if(site)places.push(site)
+   // Suggest clear views of the landmarks first without reserving the ground.
+   if(site&&!plan.targets.some(([,,[x,y]])=>Math.abs(site.x-x)<60&&site.y-y>-42&&site.y-y<160))places.push(site)
  }
  // Open the collection beside the water, then spread new plants out.
  const center=[[4,5],[1,5],[6,3],[0,1],[3,6]]
@@ -702,7 +715,7 @@ function populate(plan,count,saved){
 }
 
 // The main plaza and its four wings share the original save coordinates.
-const floorHeight=.54,lawnHeight=.30,levels=[floorHeight,lawnHeight]
+const floorHeight=.54,lawnHeight=.30
 const pondLevel=lawnHeight+.02,pondWidth=700,pondHeight=436
 const pondRadius=a=>2.45+.24*Math.sin(3*a+.45)+.14*Math.sin(5*a-1.2)+.08*Math.cos(7*a)
 function pondPoint(a,padding=0){
@@ -2026,6 +2039,7 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
    return {el,left:x-w,right:x+w,top:y-h,bottom:y+h,hidden:true,seen:0}
  })
  const visiblePots=new Set()
+ const controls=bed.querySelectorAll('.landmark')
  const pots=Array.from(bed.querySelectorAll('.zen-position'),(el,i)=>
    ({el,i,button:el.querySelector('[data-pot]'),hidden:true,seen:0}))
  // Index object extents, not just origins. Tall plants and lantern glows
@@ -2049,9 +2063,16 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
  function orderPots(){
    cells.clear()
    for(const item of moving)index(item)
+   // A manually placed canopy can stand in front of a beacon. Keep just
+   // the centre of that control reachable without blocking the whole pot.
+   controls.forEach((button,i)=>{
+     const [x,y]=plan.targets[i][2]
+     button.classList.toggle('behind-plant',plan.plots.some(p=>
+       Math.abs(p.x-x)<60&&p.y-y>-12&&p.y-y<136))
+   })
    pots.sort((a,b)=>plan.plots[a.i].site.y-plan.plots[b.i].site.y)
    pots.forEach((item,i)=>{
-     const p=plan.plots[item.i],w=Math.max(91,59*p.size)
+     const p=plan.plots[item.i],w=Math.max(1.74*X,59*p.size)
      item.left=p.x-w
      item.right=p.x+w
      item.top=Math.min(p.y-220*p.size,p.site.y-84)
@@ -2070,7 +2091,9 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
    const side=(x-plan.cx)/(2*X),forward=(y-plan.cy+lawnHeight*Z)/(2*Y)
    const u=forward+side,v=forward-side
    if(!plan.rows.get(Math.round(v))?.has(Math.round(u)))return null
-   const pond=pondDistance(u,v)<.62
+   const distance=pondDistance(u,v)
+   if(distance<-.95||plan.rows.get(Math.round(v)).get(Math.round(u)).code==='a')return null
+   const pond=distance<.4
    const radius=Math.min(pond?265:115,(pond?64:26)/zoom)
    let best=radius*radius,site=null
    const origin=plan.plots[i].site
@@ -2098,12 +2121,13 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
      const item=cell[k]
      if(!item.button||item.i===i)continue
      const p=plan.plots[item.i]
-     if(Math.abs(x-p.x)<43*p.size&&y>p.y-99*p.size&&y<p.y-16*p.size){
+     if(!overlapsPot(p,x,y,plan.plots[i].pot))continue
+     if(Math.abs(x-p.x)<43*p.size&&y>p.y-99*p.size&&y<p.y-16*p.size&&canSwap(plan.plots,i,item.i)){
        drop.button=item.button
        drop.site=p.site
        return drop
      }
-     if(((p.site.x-x)/91)**2+((p.site.y-y)/84)**2<1)blocked=true
+     blocked=true
    }
    drop.site=blocked?null:surfaceAt(plan,x,y,scratch)||nearbyGround(i,x,y)
    return drop
@@ -2314,85 +2338,179 @@ const plantMotion=`
 @keyframes coin-arrive{0%{transform:translate(-70%,50%) scale(.1)}45%{transform:translateY(-42%) scale(1.22)}75%{transform:scaleX(.46)}}
 `
 
-// The shelf and the tool in hand share one sculpture, with independent
-// paint servers so a second instance can be tilted about its working end.
-const ivory='#fff4c4',brass='#ffbe3e'
-const glove=path('M-13 15Q-17 9-16-2L-15-16C-15-22-9-22-9-17L-8-8L-8-24C-8-30-1-30-1-24V-10L0-28C1-34 8-33 8-27L7-10L9-23C10-28 17-27 16-21L14-1Q22-12 26-6C28-2 22 2 19 7L12 16Z','#e89330','#97562e',1.2)+
-  repeat(4,i=>at([-12,-4.6,4,12.6][i],[-16,-23,-27,-21][i],
-    box(-3.55,-4.6,7.1,11,'#329b85',3.5)+line('M-1.6 1V-1.5','#ade4b9',1.2),[4,0,3,9][i]))+
-  path('M17-5C24-13 30-6 24 0L22 2Z','#329b85')+
-  path('M-11-4Q0-8 10-4L8 9Q0 14-10 9Z','#ffc75d')+
-  line('M-7 0V6M-3-1V6M1-1V6','#fff2ab',1.3)+
-  box(-15,12,29,13,'#20796c',4)+box(-15,12,29,5,'#58bf9d',2.5)+dot(8,19,3,brass)
-const musicNote=path('M-2 1V-11L6-9V-5L1-7V3C0 8-8 8-8 4Q-8 1-2 1',brass,'#fff2bc',1.25)
-const careTools={
- move:at(47,35,'<g transform="scale(-1 1)">'+glove+'</g>',18,.94)+at(23,41,glove,-15,1.04),
- water:tube('M49 27C69 5 77 46 52 50',7,'#216362','#59bca0')+
-   path('M29 52Q21 47 11 25L5 28Q13 55 25 61Z','#31a68c')+
-   line('M11 31Q17 47 24 51','#8de3bd',2.1)+
-   at(9,27,path('M-11-1Q-8 9 0 8Q10 9 11-1Z','#e5932e')+
-     oval(0,-1,12,5.3,'#ffcd60')+oval(-1,-1,9,3.7,'#b65c29')+
-     repeat(5,i=>dot(i*3.1-7,-1+i%2,1,ivory)),-33)+
-   oval(38,59,20,7,'#23594f')+
-   path('M18 29C17 38 14 54 19 59C26 67 51 66 57 58Q60 53 56 27Z','#26ae95')+
-   line('M22 56Q36 64 54 56','#b5efb873',1.45)+
-   oval(37,27,20,10,'#ffca51')+oval(37,26,16.8,7.3,'#164f50')+oval(36,28,13,4,'#2d9090')+
-   tube('M25 27C19 1 48-4 47 22',6,'#247f6c','#64d5af')+
-   path('M37 38C34 43 29 47 32 51C36 57 44 54 43 48Q42 44 37 38Z','#c7f9de'),
- feed:path('M26 24Q10 8 20 6Q26 4 32 8Q38 0 44 6Q60 2 56 11L46 24Z','#f6b660')+
-   oval(35,9,16,4.8,'#a84b28')+repeat(5,i=>dot(25+5*i,9-i%2*3,3.2,brass))+
-   path('M18 11Q24 7 30 13Q38 16 43 10Q49 7 54 10L44 23L27 23Z','#ffd680')+
-   path('M27 19C22 30 7 31 7 50C7 68 26 68 37 68C52 68 67 65 64 49C62 33 50 31 45 19Z','#ed9142')+
-   path('M32 24Q16 31 17 46Q21 37 32 24M43 24Q55 31 55 48Q52 37 43 24','#aa48274a')+
-   tube('M25 20Q32 24 48 20',6,'#276248','#64ae59')+
-   line('M47 22Q52 31 58 30M47 22Q48 34 46 36','#3c7d41',2.3)+
-   dot(47,21,4.8,'#8ac94b')+dot(34,46,15,'#fff2b9')+
-   at(34,51,leaf(0,0,-50,.42,jade)+leaf(0,0,32,.54,fern))+
-   line('M34 54L34 48','#33773a',2),
- music:oval(15,61,5,3,brass)+oval(54,61,5,3,brass)+path('M6 44Q5 38 14 38L64 36V54Q64 58 58 60L32 68Q28 69 23 67L8 60Q6 59 6 55Z','#a55736')+
-   path('M27 53L64 41V54Q64 58 58 60L32 68L27 68Z','#763e30')+
-   line('M8 56L26 64Q28 65 32 64L61 54','#e9a345',1.9)+dot(45,56,3.9,brass)+
-   path('M5 42Q5 39 12 36L36 29Q40 27 46 30L64 36Q68 40 61 43L32 54Q28 56 23 54L8 47Q4 45 5 42Z','#eda252')+
-   '<g transform="translate(32 42) scale(1 .45)">'+layer('gram-disc',dot(0,0,20,'#283841')+
-     dot(0,0,15,'none','#6e765f')+path('M0 0L-20-5Q-18-14-7-18Z','#d8e1c96b')+
-     dot(0,0,7,'#ffb144')+dot(0,0,2.8,ivory))+'</g>'+
-   tube('M54 37Q66 25 49 21',7,'#a9551f','#ffba35')+
-   layer('gram-horn',path('M46 7Q45 17 55 23L50 30Q35 26 22 38Z','#f5a82a')+
-    at(28,19,oval(0,0,24,14,'#ffcf4b')+oval(0,0,20,10,'#eb8822')+
-      oval(1,2,14,7,'#bf541d')+oval(1,4,7,4,'#73351e')+
-      line('M-18-7Q-3-17 14-10','#fff3ad',2),-36))+
-   layer('gram-note',at(5,13,musicNote,-12,.93)),
- bug:tube('M29 30L63 64',8.1,'#a25130','#f6ba5e')+
-   tube('M51 52L63 64',10,'#166961','#4fb691')+dot(50,51,4.7,brass)+
-   path('M6 15Q3 51 23 55Q33 58 48 33Z','#a6e0d5cc')+
-   line('M6 16Q3 50 23 55Q33 58 48 32M7 30Q12 42 36 48M12 45Q20 51 31 52M14 24Q13 42 26 54M24 30Q22 43 26 54M37 33Q30 46 26 54','#489588',1.5)+
-   at(27,21,oval(0,0,25,13,'#cffdf199','#257369',7)+oval(0,-1,25,13,'none','#f8b03d',4)+
-     line('M-24-3C-21-16 11-18 21-9','#fff0a2',2.2)+line('M-22 5Q-15 12 1 12','#ffd365',1.45),23)
+// The shelf and the cursor share the same shaded forms. Scope each paint
+// server to its SVG so picking up a tool never changes the one on the shelf.
+const ivory='#fff4c4'
+const musicNote=path('M-2 1V-11L6-9V-5L1-7V3C0 8-8 8-8 4Q-8 1-2 1','#edb457','#fff2bc',.64)
+const toolMaterials={
+ brass:['x','86502e d3954a ffe3a2 dba354 bc803b 8d502b 714327 c1874d'],
+ gilt:['d','9e582f ecb462 fff1bd e4a34a 965b2f f4c974 8b552f'],
+ copper:['x','773d2d d88752 f2b573 b96239 91452e 67372b ac6240'],
+ patina:['r','accaa6 7fb09a 4f9185 31756e 265858 213f42 507668'],
+ clay:['r','ffca93 eca270 d08054 b75d3f 924831 6e3e32 ac6240'],
+ stone:['r','fff3d5 f7e0b8 ebd9b9 d4b993 b79a79 93715b c7b69d'],
+ travertine:['x','b68c68 f2d8af ffecc9 ebd9b9 d1b58f b18b68 95735a c1a588'],
+ well:['y','493025 734831 be8051 e7b778'],
+ sage:['r','c2c9a0 9daa81 778e70 67785b 53664f 3e5349 687c62'],
+ silk:['d','dbe2bd 9fbd99 618775 456959 88a890'],
+ walnut:['x','603627 925134 d28b52 b56d40 83432a 542f25 935134'],
+ suede:['x','9f5035 d4804d f3ab70 d88753 c07144 9a4e32 84442f ac6040'],
+ wax:['r','fff5b5 ffd570 e79f41 c87526 9c5226 e6a74a'],
+ drop:['r','f8ffff aee3dc 67b4b1 337a84 93dfdc'],
+ glow:['r','fff7baff ffd25291 fbb74400']
+}
+function miniature(tool,prefix){
+ const paints=new Map()
+ function paint(name){
+   if(!paints.has(name)){
+     const [axis,palette]=toolMaterials[name],colors=palette.split(' ')
+     const tag=axis==='r'?'radialGradient':'linearGradient'
+     const dir=name==='glow'?'':axis==='r'?'cx="32%" cy="24%" r="81%"':
+       axis==='x'?'x2="1" y2="0"':axis==='y'?'x2="0" y2="1"':'x2=".76" y2=".94"'
+     const stops=colors.map((c,i)=>`<stop offset="${i/(colors.length-1)}" stop-color="#${c}"/>`).join('')
+     paints.set(name,`<${tag} id="${prefix}-${name}" ${dir}>${stops}</${tag}>`)
+   }
+   return 'url(#'+prefix+'-'+name+')'
+ }
+ const brass=paint('brass'),gilt=paint('gilt'),grain='url(#'+prefix+'-grain)'
+ const worn=(d,color)=>path(d,paint(color))+path(d,grain)
+ const rivet=(x,y,r)=>dot(x,y+.42,r+.2,'#62351f66')+dot(x,y,r,gilt)+dot(x-.29*r,y-.4*r,r*.29,ivory)
+ const rim=(x,y,w,h)=>oval(x,y+1,w,h,brass)+oval(x,y,w,h,gilt)+oval(x,y,w-1.55,h-.86,paint('well'))
+ const foot=(x,y,w)=>oval(x,y+2,w,4,paint('copper'))+oval(x,y+.55,w+.22,4.36,brass)+oval(x,y-.64,w,4.3,gilt)
+ let body
+ if(tool==='water'){
+   const handle='M48 24C64 5 77 30 61 44L53 50'
+   const spout='M24 54C14 53 12 37 9 27L12.3 25C17 42 21 45 25 46Q28 50 24 54Z'
+   const droplet=path('M0-4C-.4-2-2.5.1-2.5 1.6A2.55 2.55 0 1 0 2.5 1.6C2.5.1.4-2 0-4',paint('drop'))+oval(-.9,1,.49,1,'#fff')
+   body=line(handle,paint('copper'),5.8)+line(handle,gilt,4.3)+
+     line('M49 22C59 11 69 17 66 30','#ffedbf',.83)+
+     foot(39,61,13)+
+     worn('M28 17C30 29 20 27 19 42C16 55 25 63 38 64C54 64 62 54 59 41C57 28 48 27 50 17Z','patina')+
+     path('M27 18C29 25 27 26 26 28Q37 34 53 28L50 18Z',paint('copper'))+
+     path('M26 27Q39 32 52 27L53 29Q39 35 25 29Z',brass)+
+     rim(39,16.5,13.8,5.6)+oval(39,17.2,10.8,3.1,'#244e4d')+
+     path('M29 18Q31 14 46 16Q38 16 34 19Z','#a7d6bf')+
+     line('M28 17C27 1 51-2 51 16',gilt,3.3)+line('M28 13Q30 2 40 4','#fff0c6',.77)+
+     path('M19.3 39Q36 48 58.3 38L59 41Q38 51 19 42Z',brass)+
+     path('M20 53Q40 65 58 52L57 55Q40 67 21 56Z',brass)+
+     repeat(5,i=>rivet(27+6.7*i,43.2-((i-1.65)**2)*.51,.96))+
+     oval(39,45,4.85,5.7,gilt)+oval(39,45,3.72,4.52,paint('patina'))+
+     path('M39 41L41.4 45L39 49L36.6 45Z',gilt)+
+     oval(24.6,49.5,5.35,6.12,'#16342f59')+oval(24,49,4.6,5.9,gilt)+oval(24.3,49.4,3.84,5.24,paint('copper'))+
+     path(spout,paint('copper'))+path('M25 49Q17 49 11 27L13 27Q19 45 25 46Z',gilt)+
+     line('M12 28Q18 46 24 46','#ffecaf',.82)+
+     at(9,25,path('M-6-1Q-4 6 0 7Q4 6 6-1Z',brass)+rim(0,-1,6.6,3.3),-35)+
+     at(5.3,34,droplet,7,.85)+at(3,40,droplet,6,.52)
+ }else if(tool==='feed'){
+   const crystal=path('M-4 5L-4-6L0-12L4-6L4 5Z',paint('wax'))+
+     path('M-4-6L0-12L-1-4V5L-4 5Z','#ffdf83')+
+     path('M0-12L4-6L-1-4Z','#fff7c0')+path('M4-6V5H1L-1-4Z','#cb6d2399')+
+     line('M-3.8 1V-6L0-11.7',ivory,.6)
+   const loop='M27 26C10 15 1 33 17 46'
+   const ear=line(loop,paint('clay'),5)+line('M13 37Q7 18 25 25','#efb182',1.45)
+   body=ear+'<g transform="translate(72) scale(-1 1)">'+ear+'</g>'+
+     foot(36,62,12)+
+     worn('M25 21C25 33 12 32 13 45C13 56 22 64 36 64C51 64 60 55 59 44C58 32 47 33 47 21Z','clay')+
+     worn('M14 39Q34 49 58 38Q60 44 58 50Q38 62 14 51Q12 45 14 39Z','travertine')+
+     line('M14 39Q34 49 58 38',gilt,1.4)+line('M14 51Q36 62 58 50',brass,1.5)+
+     repeat(9,i=>at(17+i*4.75,49.6-(i-4)**2*.26,path('M0-3L1.7 0L0 3L-1.7 0Z',i===4?gilt:'#9a563bc2'),(i-4)*-5))+
+     rim(36,20,15,5.8)+oval(36,16,20,15.9,paint('glow'))+
+     [[26,17,-37,.76],[46,17,32,.87],[30,17,-16,1.05],[39,15,8,1.16],[43,19,29,.76],[33,20,-7,.65]].map(p=>at(p[0],p[1],crystal,p[2],p[3])).join('')+
+     path('M21 20Q36 26 51 20L49 24Q36 30 23 24Z',paint('travertine'))+
+     path('M22 21Q29 24 34 23T50 21L49 24Q45 24 45 29T40 30Q39 25 34 27T29 29Q28 24 23 25Z',paint('wax'))+
+     repeat(3,i=>line('M24 '+(27+i*1.6)+'q10 4.8 24 -1.5',i===1?'#ab7442':'#ebc086',1.67))+
+     line('M26 30Q20 31 19 37M25 31Q30 35 27 39','#f5c887',1.3)+rivet(25,30,2.7)
+ }else if(tool==='music'){
+   const dial=dot(0,0,24,paint('copper'))+dot(0,0,22.7,brass)+dot(0,0,20,paint('patina'))+
+     repeat(24,i=>at(0,0,line('M0-19V-16.5',ivory,i%3?.75:1.6),i*15))+
+     repeat(8,i=>at(0,0,path('M-3 0L0-16L3 0Z',gilt),45*i))+dot(0,0,4,brass)
+   const arm='M34 46C6 39 24 21 14 15C22 12 28 17 23 23C20 31 27 37 36 40'
+   const bow=path(arm,gilt)+line('M29 43C11 33 26 22 16 15','#ffe3a0',1.16)+
+     dot(20,19,4.3,paint('copper'))+rivet(20,18,3.5)+dot(20,18,1.72,paint('patina'))
+   body=oval(36,62,22,6,paint('copper'))+
+     worn('M8 47H64V56Q64 61 57 63Q36 71 15 63Q8 60 8 56Z','travertine')+
+     path('M8 54Q35 68 64 54V57Q38 71 8 57Z',brass)+
+     repeat(9,i=>rivet(12+6*i,62-(i-4)**2*.33,1.24))+
+     oval(36,49,29,11,brass)+oval(36,47,29,11,paint('stone'))+
+     '<g transform="translate(36 46) scale(1 .36)">'+layer('gram-disc',dial)+'</g>'+
+     oval(36,46,11,4,paint('copper'))+oval(36,44,10.5,4,gilt)+
+     oval(36,24,23,21,'none',brass,2.25)+oval(36,24,21.6,20,'none','#ffedbe',.8)+
+     at(36,24,oval(0,0,30,9,'none',gilt,1.72),-28)+
+     layer('gram-horn',repeat(7,i=>line('M'+(24+i*4)+' 21L'+(29+i*2.33)+' 42','#f5d587',1.13))+
+       box(19,19,34,3.55,brass,1.7)+line('M21 19.6H51','#fff0b7',.83)+bow+
+       '<g transform="translate(72) scale(-1 1)">'+bow+'</g>')+
+     rivet(36,4,3.14)+rivet(12,15,2.21)+dot(61,11,3.57,paint('patina'))+
+     dot(60,10,1.23,ivory)+rivet(36,42,4)+layer('gram-note',at(8,13,musicNote,-12,.93))
+ }else if(tool==='bug'){
+   const pouch='M2 21Q6 61 23 61Q40 60 52 21Q48 33 27 33Q8 33 2 21Z'
+   const mesh=repeat(12,i=>line('M'+(1+i*4.7)+' 20q2 24 '+(19-i*4.25)+' 42','#e1edd9a8',.61))+
+     repeat(9,i=>line('M2 '+(19+i*4.2)+'q22 19 50 0','#f4eed2ac',.74))
+   const grip=worn('M-2 1H2L3 25C5 29 4 37 4 43Q4 48 0 48Q-4 48-4 43C-3 37-5 29-3 25Z','walnut')+
+     repeat(3,i=>box(-3.38,i*1.9+4,6.76,1.77,brass,.66))+
+     box(-3.8,24,7.6,3,brass,1.2)+box(-4.2,42,8.4,3,brass,1.2)+
+     line('M-1.6 30Q-2 37-1.8 41','#f5c0879f',.76)+rivet(0,11,1.3)
+   body=at(34,33,grip,-44)+
+     at(28,21,oval(0,0,25.2,13.6,'#93ac9c40','#84542f',3)+
+       '<g transform="translate(-27 -21)">'+
+       '<defs><clipPath id="'+prefix+'-pouch">'+path(pouch,'white')+'</clipPath></defs>'+
+       '<g clip-path="url(#'+prefix+'-pouch)"><g opacity=".76">'+path(pouch,paint('silk'))+'</g>'+
+       path('M5 20Q7 62 26 61Q14 57 13 19Z','#44665c66')+
+       path('M19 27Q12 51 22 61Q18 51 26 28Z','#e2dfbb55')+mesh+'</g></g>'+
+       oval(0,1.5,25.3,13.6,'none',paint('copper'),3.6)+oval(0,-.45,25.3,13.6,'none',gilt,3.1)+
+       line('M-25-3Q-22-15 3-14Q15-14 22-8','#fff2c6',1.04)+
+       line('M-21 7Q-10 16 10 12','#ffe3a4',.75)+
+       repeat(4,i=>rivet(-15+i*9,12-(i-1.55)**2*.72,.72)),21)+
+     at(34,33,box(-4,0,8,8,brass,2)+rivet(0,3.6,1.8),-44)
+ }else if(tool==='move'){
+   const digit=(x,y,a,h)=>at(x,y,
+     box(-4.11,-h,8.22,h+5,paint('suede'),4.05)+
+     path('M-3-5Q-1-7 2-5Q0-6-3-4ZM-3-7Q-1-9 2-8Q0-8-3-6Z','#8243288a')+
+     line('M-2.7 '+(4-h)+'q1.3-3 4-1','#ffd2a282',.78),a)
+   const hand=digit(-11,1,-8,18)+digit(-4,-2,-3,23)+digit(3.6,-3,1,25)+digit(11,-1,5,22)+
+     worn('M-15-5C-13-1-11-6-8-4Q-4-8 1-6Q6-8 14-5Q17 8 11 18Q0 23-11 18Q-17 8-15-5Z','clay')+
+     worn('M-13 0Q0-8 13-2L11 11Q5 16-10 12Z','sage')+
+     path('M-11 4Q-6-2 9 0Q1 0-11 4M-9 10Q0 6 11 8Q-1 3-9 10','#394f3b61')+
+     line('M-11 3Q-8-1 6-1M-8 11Q1 7 8 9','#cbd1a0a1',.85)+
+     path('M5 15Q6 6 14 0C18-6 22-8 24-5C26-2 20 5 18 9Q16 15 10 17Z',paint('clay'))+
+     line('M10 9Q16-2 21-5','#ffd1a6a6',1)+
+     worn('M-14 13Q-1 17 13 13L16 27Q2 32-16 27Z','sage')+
+     path('M-14 14Q0 18 13 14L14 19Q0 23-15 19Z',paint('suede'))+
+     line('M-14 25Q0 29 14 25','#ceb182',.93)+
+     repeat(6,i=>line('M'+(-12+i*4.3)+' '+(24-(i-2.5)**2*.15)+'l1.7 .1','#ead7a2',.66))+
+     rivet(8,18,2.3)+rivet(-10,17.5,1.65)
+   body=at(49,33,'<g transform="scale(-1 1)">'+hand+'</g>',19,.95)+
+     at(22.5,39,hand,-16,1.02)
+ }
+ const flecks=path('M.3 2l1 .27L2 2M2 6l1 .44L4 6M5 1l.8 .4L7 .9M7 4l.4 .5L8 4Z','#512e2142')+
+   line('M1 3l2 .35M5 5.5l1 .15M4 7.5h.6','#ffebbf36',.23)
+ return '<defs>'+Array.from(paints.values()).join('')+
+   '<pattern id="'+prefix+'-grain" width="8" height="8" patternUnits="userSpaceOnUse">'+flecks+'</pattern></defs>'+
+   layer('tool-model',body)
 }
 export function toolIcon(tool,held=false){
  const prefix='potting-'+tool+(held?'-hand':'-shelf')
  return `<svg class="care-icon" viewBox="0 0 72 72" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">
-  ${clayFinish(layer('tool-model',careTools[tool]),prefix)}
+  ${miniature(tool,prefix)}
   ${held?(tool==='water'?pour():tool==='feed'?sprinkle():''):''}
  </svg>`
 }
 
 export function pottingShelf(){
- const grain=repeat(8,i=>`<path d="M${26+i%3*4} ${7+i*4}q52 -2 105 0t117 0q48 -3 96 0t118 0q90 2 144 -1" fill="none" stroke="${i%2?'#fff0a756':'#b1632c45'}" stroke-width=".9"/>`)
+ const grain=repeat(9,i=>`<path d="M${26+i%3*4} ${6+i*4}q52 -2 105 0t117 0q48 -3 96 0t118 0q90 2 144 -1" fill="none" stroke="${i%2?'#ffe9ba42':'#87462536'}" stroke-width=".72"/>`)
  return `<svg class="potting-shelf" aria-hidden="true" viewBox="0 0 640 88" preserveAspectRatio="none">
  <defs>
   <linearGradient id="bench-board" x2="0" y2="1">
-   <stop stop-color="#f3b867"/><stop offset=".67" stop-color="#e89a49"/><stop offset="1" stop-color="#ffc878"/>
+   <stop stop-color="#d09a62"/><stop offset=".54" stop-color="#b87848"/><stop offset="1" stop-color="#e2aa72"/>
   </linearGradient>
   <linearGradient id="bench-edge" x2="0" y2="1">
-   <stop stop-color="#713919"/><stop offset=".14" stop-color="#a35e30"/><stop offset=".89" stop-color="#854120"/><stop offset="1" stop-color="#572f23"/>
+   <stop stop-color="#603628"/><stop offset=".14" stop-color="#905436"/><stop offset=".89" stop-color="#703d2b"/><stop offset="1" stop-color="#4c2d25"/>
   </linearGradient>
  </defs>
  <path d="M2 36H638V75Q638 85 627 86H13Q2 85 2 75Z" fill="url(#bench-edge)"/>
  <path d="M3 34L25 5Q28 1 36 1H605Q613 1 616 5L637 34Q642 42 629 43H11Q-2 42 3 34Z" fill="url(#bench-board)"/>
  ${grain}
  <path d="M14 19H626M12 20H628" stroke="#9a4b222e"/>
- <path d="M14 21H627M4 39Q8 42 13 42H627Q635 42 637 38" fill="none" stroke="#ffdc8a" stroke-width="2"/>
+ <path d="M14 21H627M4 39Q8 42 13 42H627Q635 42 637 38" fill="none" stroke="#efc695" stroke-width="1.4"/>
  <path d="M5 78Q7 83 14 83H626Q634 83 635 78" fill="none" stroke="#ca7b38" stroke-width="2"/>
  ${[16,624].map(x=>dot(x,62,4.2,'#6a351d')+dot(x,61,3.6,'#d4893c')+dot(x-1,60,1.6,'#ffd67b')).join('')}
  </svg>`
@@ -2402,7 +2520,7 @@ const actionGroup=(name,art,delay=0)=>`<g class="fx-${name}" style="animation-de
 // Continuous streams on the held tools. Individual drops and flecks
 // come from the same fixed pool as the sanctuary interactions.
 function pour(){
- return actionGroup('stream',line('M8 26Q-1 38-1 59','#8fe7ffb8',4)+line('M9 26Q1 38 1 59','#ecfffd',1),190)
+ return actionGroup('stream',line('M8 24Q-1 38-1 59','#85c7c5c9',3.5)+line('M9 24Q1 38 1 59','#ecfffd',1),190)
 }
 function sprinkle(){
  return actionGroup('stream',line('M36 10Q13 23 16 59','#f9ce67b8',5)+line('M36 10Q17 24 18 57','#fff5ae',1),228)
@@ -2434,7 +2552,7 @@ const toolMotion=`
 .zen-dock [data-zen=move] .tool-rest{position:relative;align-self:stretch}
 .zen-dock [data-zen=move] .care-icon{
  position:absolute;inset:0;margin:auto;height:100%;width:auto;max-width:100%;translate:0 -11%;
- overflow:visible;pointer-events:none;filter:drop-shadow(2px 3px 1px #63351542)
+ overflow:visible;pointer-events:none;filter:drop-shadow(2px 3px 1.6px #56371f52)
 }
 .zen-dock [data-zen=move] small{display:block;margin-top:2px;font-size:clamp(9px,2.6vw,12px);font-weight:700;line-height:1.1;color:#ffdc94}
 .zen-dock [data-zen=move][data-away] .care-icon{opacity:.3;filter:brightness(.4)}
@@ -2458,13 +2576,13 @@ const toolMotion=`
 [data-mood=happy] .bot-song :is(.note-a,.note-b){animation:float-song 2.64s var(--phase) ease-out infinite}
 [data-mood=happy] .bot-song .note-b{animation-delay:calc(var(--phase) - 1.32s)}
 @keyframes gram-spin{to{transform:rotate(360deg)}}
-@keyframes gram-play{to{transform:rotate(5deg) scale(1.08)}}
+@keyframes gram-play{to{transform:rotate(1.7deg) scaleY(1.03)}}
 @keyframes horn-song{0%{opacity:0;transform:translate(-22px,10px) scale(.6)}30%{opacity:1}100%{transform:translateY(-21px) rotate(17deg);opacity:0}}
 @keyframes float-song{0%{opacity:0;transform:translate(0,0)}25%,64%{opacity:1}55%{transform:translate(12px,-24px)}100%{transform:translate(-2px,-57px);opacity:0}}
 .conservatory .care-fx{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:4}
 .care-fx [class^="fx-"],.tool-pickup.using [class^="fx-"]{animation-fill-mode:both;animation-timing-function:ease-in-out}
 .tool-pickup:not(.using) [class^="fx-"]{display:none}
-.tool-pickup.using .tool-model{transform-box:view-box;animation:water-tip .94s both ease-in-out;transform-origin:9px 26px}
+.tool-pickup.using .tool-model{transform-box:view-box;animation:water-tip .94s both ease-in-out;transform-origin:9px 24px}
 .tool-pickup.using[data-tool=feed] .tool-model{animation-name:bag-tip;transform-origin:36px 9px}
 .tool-pickup.using[data-tool=bug] .tool-model{animation-name:net-sweep;transform-origin:61px 62px}
 .fx-stream{animation-name:stream-flash;animation-duration:.52s}
