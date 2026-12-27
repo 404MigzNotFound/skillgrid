@@ -69,6 +69,16 @@ async function verifySanctuary(width,height,touch,capstones){
    const r=el.getBoundingClientRect()
    return {x:r.left+r.width/2,y:r.top+r.height/2}
  })
+ const zoom=tab=>tab.locator('.zen-bed').evaluate(b=>Number(b.dataset.zoom))
+ const zoomOut=async tab=>{
+   const before=await zoom(tab)
+   await press(tab.locator('[data-zen=out]'))
+   await tab.waitForFunction(z=>Number(document.querySelector('.zen-bed').dataset.zoom)<z,before)
+ }
+ const overview=async tab=>{
+   while(await zoom(tab)>.55)await zoomOut(tab)
+   assert.equal(await zoom(tab),.55,name+' full island view')
+ }
  const position=locator=>locator.evaluate(el=>[el.parentElement.style.left,el.parentElement.style.top])
  const app=await visit()
  const find=s=>app.locator(s)
@@ -82,6 +92,10 @@ async function verifySanctuary(width,height,touch,capstones){
    nodes.some(el=>el.getAnimations().some(a=>a.id==='sanctuary-action'))),name+' missing '+selector)
  try{
    await ready(app)
+   assert.equal(await zoom(app),1.2,name+' opening zoom')
+   const opening=await camera()
+   const center=await point(pot)
+   assert(center.x>0&&center.x<width&&center.y>0&&center.y<height,name+' starter plant in view')
    const sky=await climate()
    assert.deepEqual(sky,['clear','clear'])
    const pill=find('[data-weather-pill]')
@@ -90,6 +104,9 @@ async function verifySanctuary(width,height,touch,capstones){
    await pill.evaluate(b=>b.click())
    assert.deepEqual(await climate(),sky)
    assert.equal(await find('dialog[open]').count(),0)
+   // Distant beacons are outside the opening pond view. Use the actual
+   // zoom controls before checking every landmark with browser hit testing.
+   await overview(app)
    const misses=await find('.landmark').evaluateAll(buttons=>buttons.flatMap(b=>{
      const r=b.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2
      const stack=document.elementsFromPoint(x,y)
@@ -123,9 +140,15 @@ async function verifySanctuary(width,height,touch,capstones){
    await press(tool('fountain'))
    assert.match(await hint(),/Lucky splash|Make a wish/)
    await effect('.splash-wave')
-   console.log('PASS',name,'landmarks, all lanterns, three-chime bloom, read-only weather')
+   console.log('PASS',name,'1.2x opening, 0.55x overview, landmarks, all lanterns, three-chime bloom, read-only weather')
+   await press(tool('fit'))
+   await app.waitForFunction(view=>document.querySelector('.zen-bed').style.transform===view,opening)
 
    const start=await point(pot),original=await position(pot),view=await camera()
+   // A horizontal drag from the enlarged canopy would land in the pond.
+   // Aim at the open grass alongside the pot's base in screen coordinates.
+   const rect=await pot.boundingBox()
+   const destination={x:start.x+rect.width*.26,y:rect.y+rect.height}
    const session=touch?await app.context().newCDPSession(app):null
    const send=(type,...touchPoints)=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
    const moveTo=({x,y})=>touch?send('touchMove',{x,y}):app.mouse.move(x,y,{steps:5})
@@ -133,8 +156,6 @@ async function verifySanctuary(width,height,touch,capstones){
    else{await app.mouse.move(start.x,start.y);await app.mouse.down()}
    await moveTo({...start,x:start.x+22})
    await app.waitForSelector('.drag-pot')
-   const landing=find('.zen-landing').first()
-   const destination=await point(landing)
    await moveTo(destination)
    await app.waitForSelector('.zen-landing.is-over')
    if(touch)await send('touchEnd')
@@ -151,7 +172,17 @@ async function verifySanctuary(width,height,touch,capstones){
    const checkGlaze=async()=>{
      assert.equal(await glaze.getAttribute('aria-pressed'),'true')
      assert.equal(await find('.glaze-title').innerText(),'Sage Celadon')
-     assert.equal(await find('.zen-planter').first().evaluate(el=>getComputedStyle(el).backgroundPositionX),'-128px')
+     // The live pot uses the selected clay gradient on the HiDPI plant layer.
+     assert.equal(await pot.getAttribute('data-finish'),'1')
+     await app.waitForFunction(()=>{
+       const canvas=document.querySelector('canvas.clay-plants')
+       const box=canvas.getBoundingClientRect(),r=document.querySelector('[data-pot="0"]').getBoundingClientRect()
+       // Sample the body of the starter pot below the soil, above the stone base.
+       const x=(r.left+r.width/2-box.left)*canvas.width/box.width
+       const y=(r.top+r.height*.85-box.top)*canvas.height/box.height
+       const [red,green,blue,alpha]=canvas.getContext('2d').getImageData(x,y,1,1).data
+       return alpha===255&&green>red&&blue>red
+     })
    }
    await checkGlaze()
    await app.reload()
@@ -206,6 +237,7 @@ async function verifySanctuary(width,height,touch,capstones){
        assert.equal(await tool('water').locator('small').innerText(),'Rain-Watered')
        assert.equal(await find('[data-pot]:not([data-watered])').count(),0)
        assert(await find('[data-raining] .basin-ring').count()>0)
+       await overview(app)
        await press(tool('vane'))
        assert.deepEqual(await climate(),['rain','rain'])
      }else{
@@ -223,6 +255,8 @@ async function verifySanctuary(width,height,touch,capstones){
  const multi=await visit(capstones)
  try{
    await ready(multi)
+   // The second courtyard pot is beyond the right edge on narrow screens.
+   if(touch)await zoomOut(multi)
    const a=multi.locator('[data-pot="0"]'),b=multi.locator('[data-pot="1"]')
    await b.waitFor()
    const from=await position(a),to=await position(b)
