@@ -474,6 +474,10 @@ const gardenLighting=portraitLighting+`
 }
 .zen-bed:not([data-ready]) :is(.sanctuary-part,.basin-surface,.chime-target){visibility:hidden}
 .garden-ground .basin-surface{overflow:hidden;mask-size:100% 100%;mask-repeat:no-repeat}
+.garden-ground .sanctuary-part.channel-sheen{
+ overflow:hidden;mask-image:radial-gradient(ellipse closest-side,#000 25%,transparent)
+}
+:root[data-theme=night] .channel-sheen{opacity:.55}
 .basin-surface svg{position:absolute;inset:0;width:100%;height:100%}
 .basin-waves{position:absolute;inset:-56px 0 0;background:var(--waves) 0 0/160px 56px;opacity:.48;
  animation:basin-flow 7.4s linear infinite;transition:opacity .65s}
@@ -718,6 +722,15 @@ function populate(plan,count,saved){
 // The main plaza and its four wings share the original save coordinates.
 const floorHeight=.54,lawnHeight=.30
 const pondLevel=lawnHeight+.02,pondWidth=700,pondHeight=436
+// Join the four pairs of outer terrace tips. Water sits below the bridge
+// arches and stays out of the tile index used for placement and panning.
+const channelLevel=.12
+function waterline(plan,z){
+ // Recess the submerged sides slightly to avoid fighting the stone faces.
+ const end=plan.margin+3-.03,side=12+.03
+ return [[-end,-side],[-side,-end],[side,-end],[end,-side],[end,side],[side,end],[-side,end],[-end,side]]
+   .map(([u,v])=>[2.5+u,2.5+v,z])
+}
 const pondRadius=a=>2.45+.24*Math.sin(3*a+.45)+.14*Math.sin(5*a-1.2)+.08*Math.cos(7*a)
 function pondPoint(a,padding=0){
  const r=pondRadius(a)+padding
@@ -870,6 +883,22 @@ function waveTexture(scale){
  waveURL='url("'+tile.toDataURL()+'")'
  return waveURL
 }
+// Small, independently culled glints share the pond's moving texture.
+// No world-sized animation layer or extra terrain masks are needed.
+function channelSheen(plan){
+ let art='',phase=0
+ const spots=[[10.25,10.5],[17.3,16],[13.4,6.7],[8.4,13.1]]
+ for(const a of [-1,1])for(const b of [-1,1]){
+   for(const [u,v] of spots){
+     if(a<0&&b<0&&Math.min(u,v)<9)continue // behind the rear colonnade
+     const [x,y]=project([2.5+a*u,2.5+b*v,channelLevel])
+     art+=`<div class="sanctuary-part channel-sheen" style="left:${plan.cx+x}px;top:${plan.cy+y}px;width:168px;height:68px">
+       <div class="basin-waves" style="animation-delay:-${phase++*1.37}s"></div>
+     </div>`
+   }
+ }
+ return art
+}
 function basinSurface([px,py]){
  const impacts=repeat(30,i=>{
    const a=i*2.4,r=Math.sqrt((i+.5)/30)*2.26
@@ -1002,6 +1031,7 @@ export function outdoorGarden(plan){
  return `<div class="garden-ground" style="width:${width}px;height:${height}px" aria-hidden="true">
    <div class="garden-shadow"></div>
    <canvas class="clay-terrain"></canvas>
+   ${channelSheen(plan)}
    ${basinSurface(pools[0])}
    ${mechanisms(plan)}
    ${lamps.map(([x,y],i)=>pin('lantern-glow',x,y,`animation-delay:-${i*.34}s`)).join('')}
@@ -1361,6 +1391,9 @@ function sculpture(plan){
    })
    return mesh
  }
+ const water=waterline(plan,channelLevel)
+ join(waterline(plan,0),water,0x247c83)
+ lid(water,0x78aca2)
  for(const {u:x,v:y,h:z,code} of plan.tiles){
    state=19937+(x+8)*7883+(y+8)*137
    if(code==='m'){
@@ -1439,7 +1472,8 @@ for(const [name,colors] of Object.entries({
  turf:[0x599b5e],
  ceramic:[0x558d82,0x78ac95,0x9cc6aa,0x94bea5,0xa7c9af,0x32847c,0x21575b],
  wood:[0x985631,0xd38a40,0xe7ad57,0xedb457,0xa96131,0xbf7c41,0x975334,0xb26a38],
- water:[0x83bdb6,0x78aca2]
+ water:[0x83bdb6],
+ channel:[0x78aca2]
 }))for(const color of colors)material.set(color,name)
 
 let pigment
@@ -1633,9 +1667,18 @@ function clayImage(plan,night,scale,region,low,cache={}){
      if(red>234)red=234+21*(red-234)/(red-213)
      if(green>231)green=231+24*(green-231)/(green-207)
    }
-   if(kind==='water'){
-     const distance=Math.max(0,-pondDistance(u,v))
+   if(kind==='water'||kind==='channel'){
      const warp=brush(9*u+z*3,9*v-z*5)
+     let distance,shallows=1
+     if(kind==='channel'){
+       // Fold the four identical banks onto one pair of axes. Shade the
+       // shallows beside the sanctuary, the outer courts and bridge piers.
+       const a=Math.abs(u-2.5),b=Math.abs(v-2.5)
+       const near=Math.min(a,b),far=Math.max(a,b)
+       distance=Math.max(0,Math.min(Math.max(near-6,far-11),Math.max(near-12,15-far),
+         near-3,(plan.margin+15-a-b)*.707))
+       shallows=Math.max(0,1-distance*.52+warp*.07)
+     }else distance=Math.max(0,-pondDistance(u,v))
      const shore=Math.max(0,1-distance*6+warp*.16)
      const reflection=brush(2*(u-v)+warp*.25,1.5*(u+v))
      const wave=brush(21*(u+v)+warp,3*(u-v)+12*z)*.36+reflection*.86
@@ -1645,6 +1688,14 @@ function clayImage(plan,night,scale,region,low,cache={}){
      red=(37+foam+22*wave)*depthLight
      green=(184+foam*.59+20*wave+9*warp)*depthLight
      blue=(224+foam*.39+19*wave+12*warp)*depthLight+(night?16:0)
+     if(kind==='channel'){
+       const caustic=Math.max(0,1-Math.abs(brush(3*u+reflection,4*v+warp*.35))*8)
+       const light=(night?.45:.54+.75*lit)*ambient
+       const sunfleck=(caustic*17+glint*.65+shallows*15)*light
+       red=red*.58+sunfleck
+       green=green*(night?.71:.81)+sunfleck*.9+shallows*22*light
+       blue=blue*(night?.74:.84)+sunfleck*.67-shallows*12*light
+     }
    }
    const p=index*4,grain=((Math.imul(origin+j*stride+i,0x9e3779b1)>>>28)-7.5)*.19
    pixels[p]=red+grain;pixels[p+1]=green+grain;pixels[p+2]=blue+grain;pixels[p+3]=255
@@ -1745,11 +1796,11 @@ function groundShadow(plan){
    ctx.translate(-left,-top)
    ctx.fillStyle='#382519'
    ctx.beginPath()
-   for(const t of plan.tiles){
-     const x=t.x,y=t.y+t.h*Z
-     ctx.moveTo(x-X,y);ctx.lineTo(x,y-Y);ctx.lineTo(x+X,y);ctx.lineTo(x,y+Y)
-     ctx.closePath()
+   for(const point of waterline(plan,0)){
+     const [x,y]=project(point)
+     ctx.lineTo(plan.cx+x,plan.cy+y)
    }
+   ctx.closePath()
    ctx.fill()
  })
  return 'url("'+canvas.toDataURL()+'")'
