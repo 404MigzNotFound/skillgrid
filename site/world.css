@@ -606,6 +606,9 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
  background:radial-gradient(closest-side,transparent 53%,rgb(var(--rim) / .12) 74%,rgb(var(--rim) / .4));
 }
 .conservatory .placement-ring.is-over{--rim:40 160 117}
+.conservatory:not([data-carry]) .zen-bed .landmark.behind-plant{
+ z-index:1000;clip-path:circle(16px)!important
+}
 .conservatory .zen-slot[data-lifted]:after{display:none}
 /* Keep the pot anchored. Only the shoot sways on distant specimens. */
 .crowded .zen-slot[aria-pressed=false]:not([data-mood=bug]):not(:hover) .botanical g{animation:none;filter:none}
@@ -676,17 +679,17 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
 .zen-tools .tool-rest{position:relative;display:grid;place-items:center;height:100%;isolation:isolate}
 .tool-rest:before{
  content:"";position:absolute;z-index:-1;width:var(--tool-size);height:28%;bottom:4%;
- background:radial-gradient(ellipse closest-side,#552405db,#70340ea2 44%,transparent);
+ background:radial-gradient(ellipse closest-side,#4c2e21c4,#643b267a 42%,transparent);
  transform:skewX(-20deg);transition:opacity .2s
 }
 .zen-tools .care-icon{position:relative;width:var(--tool-size);height:var(--tool-size);max-width:none;
- translate:0 -11%;transition:transform .24s,opacity .16s;filter:drop-shadow(2px 3px 1px #63351542)}
+ translate:0 -11%;transition:transform .24s,opacity .16s;filter:drop-shadow(2px 3px 1.6px #56371f52)}
 .zen-tools button[data-away] .care-icon{
- opacity:.29;filter:brightness(0) saturate(0) invert(.34) drop-shadow(0 1px 0 #ffecbc) drop-shadow(0 -1px 0 #8a4c23)
+ opacity:.29;filter:brightness(.5) saturate(.48)
 }
 .zen-tools [data-away] .tool-rest:before{opacity:.25}
 .zen-tools [aria-pressed=true] .tool-label,.zen-tools [aria-pressed=true] small{color:#fff5a1}
-.zen-tools [data-zen=music][aria-pressed=true] .care-icon{filter:drop-shadow(0 0 7px #fff991)}
+.zen-tools [data-zen=music][aria-pressed=true] .care-icon{filter:drop-shadow(0 0 5px #f3c179ad)}
 .conservatory .zen-tools button:disabled{opacity:1;cursor:default}
 .zen-tools button:disabled .care-icon{opacity:.73}
 .zen-tools button:disabled small{color:#c7faff;font-size:clamp(9px,2.45cqw,12px)}

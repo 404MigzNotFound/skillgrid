@@ -299,14 +299,22 @@ const toolTips={
 // records. Use stable seed IDs so new unlocks never inherit another pot's spot.
 function gardenLayout(scope,seeds){
  const key='skillgrid.garden.layout.'+scope
- let saved
- try{saved=JSON.parse(localStorage.getItem(key))}catch{}
- const room=gardenPlan(seeds.length,seeds.map(seed=>saved?.[seed.id]))
+ function readLayout(){
+   try{
+     const data=JSON.parse(localStorage.getItem(key))
+     if(data&&typeof data==='object'&&!Array.isArray(data))return data
+   }catch{}
+   return {}
+ }
+ const saved=readLayout()
+ const room=gardenPlan(seeds.length,seeds.map(seed=>saved[seed.id]))
  function saveLayout(){
-   const layout=Object.fromEntries(seeds.map(({id},i)=>{
+   // Preserve other unlocked specimens when progress is still merging.
+   const layout=readLayout()
+   seeds.forEach(({id},i)=>{
      const {x,y}=room.plots[i].site
-     return [id,{x,y}]
-   }))
+     layout[id]={x,y}
+   })
    try{localStorage.setItem(key,JSON.stringify(layout));return true}
    catch{return false}
  }
@@ -883,7 +891,7 @@ export function mountGarden(c,host,state){
        <p>Ring the chimes three times for a Harmonic Bloom. Tap a copper lantern to switch its light. The Lanterns button beside zoom turns every light on or off. Your choices stay on this device. Toss a coin at the fountain for a chance at a bonus. Enable sound in the top bar.</p>
        <p>Tap a plant to collect its coins and clear mites. Unlock a glaze once to use it on any pot. Glazes and landmark bonuses stay on this device.</p>
        <p>Tap a pot to inspect it. Pick up a tool and tap a plant to use it. To put it back, tap its shelf spot, right-click or press Escape.</p>
-       <p>Drag a pot with a finger or mouse, or pick up the gloves and tap a plant. Set pots on the limestone plazas or in the sunken lawns. Leave the curbs, pond and stepping stones clear. A green ring marks open ground, coral marks a blocked spot. Tap another plant to swap, or the same one to cancel. Layouts stay on this device.</p>
+       <p>Drag a pot with a finger or mouse, or pick up the gloves and tap a plant. Set pots anywhere on the lawns and limestone paths, including inlays. Leave space for other pots, the pond, walls and landmarks. A green ring marks open ground, coral marks a blocked spot. Tap another plant to swap, or the same one to cancel. Layouts stay on this device.</p>
        <p>Your ${canSize} drops refill daily and after a scheduled review. Weather changes automatically every 2–4 minutes. Rain showers water every plant for free. Watered plants drop coins. The music box doubles the rate for all plants.</p>
        <p>Look for a bobbing exclamation mark and trembling leaves. Tap the Glitch-Mite or use the Bug Net on its plant. Catch up to two and collect six floating coins each day.</p>
      </div>
@@ -1322,7 +1330,7 @@ export function mountGarden(c,host,state){
        const {x,y}=camera.world(e)
        preview(x,y)
        if(destination)place(destination)
-       else notice('Choose an open patch of lawn or limestone away from the pond and curbs.')
+       else notice('Choose open lawn or limestone clear of the pond, walls, landmarks and other pots.')
        return
      }
      if(!e.target.closest('.plant-card'))inspect(null)
