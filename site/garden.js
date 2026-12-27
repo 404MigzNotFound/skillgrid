@@ -530,9 +530,11 @@ let gardenStyle
 // changes only numbers until the next frame, including a two-finger handoff.
 function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
  let drag,hover,unit=1
- const minZoom=.45,maxZoom=2
+ const minZoom=.55,startZoom=1.2,maxZoom=2
  const limits=plan.bounds,ground={}
- const home=plan.home,overviewY=(limits.top+limits.bottom)/2
+ const [pondX,pondY]=plan.pools[0]
+ const home={x:pondX,y:pondY+82}
+ const overviewY=(limits.top+limits.bottom)/2
  const frame=viewport.querySelector('.zen-frame')
  const controller=new AbortController()
  const listen=(target,name,fn,options={})=>target.addEventListener(name,fn,{passive:name.startsWith('pointer'),...options,signal:controller.signal})
@@ -599,6 +601,8 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
    viewX=x
    viewY=y
    viewZoom=zoom
+   bed.dataset.zoom=(zoom<opening?
+     minZoom+(startZoom-minZoom)*Math.log(zoom/fit)/Math.log(opening/fit):zoom/unit).toFixed(2)
    bed.style.transform='translate3d('+x/unit+'px,'+y/unit+'px,0) scale('+zoom/unit+')'
    bounds.left=(-area.left-x)/zoom
    bounds.top=(-area.top-y)/zoom
@@ -616,7 +620,7 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
    const minY=box.y+halfH-limits.bottom*zoom,maxY=box.y-halfH-limits.top*zoom
    x=clamp(x,minX,maxX)
    y=clamp(y,minY,maxY)
-   // Keep a bridge or terrace in reach, even between the outer wings.
+   // The octagonal outline also bounds the camera at the corner terraces.
    const px=(box.x-x)/zoom,py=(box.y-y)/zoom
    plan.groundAt(px,py,ground)
    const dx=ground.x-px,dy=ground.y-py
@@ -627,15 +631,13 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
    y=clamp(y-dy*shift,minY,maxY)
  }
  function reset(){
-   // The fit button frames the collection, just like the opening view.
-   // Zooming out further always reveals the full extent of unplanted courts.
-   const outside=plan.plots.some(p=>Math.abs(p.x-home.x)*opening>box.width/2-12||
-     Math.abs(p.y-65-home.y)*opening>box.height/2-12)
    nextFrame=0
    wheelDelta=0
-   zoom=outside?fit:opening
+   zoom=opening
    x=box.x-home.x*zoom
-   y=box.y-(outside?overviewY:home.y)*zoom
+   y=box.y-home.y*zoom
+   // A collection moved entirely to a distant court should still be visible.
+   if(plan.plots.length&&!plan.plots.some((_,i)=>alertVisible(i)))return focus(0)
    draw()
  }
  function measure(){
@@ -644,42 +646,47 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
    if(box&&area.width===r.width&&area.height===r.height&&area.left===r.left&&area.top===r.top&&
      box.width===f.width&&box.height===f.height&&box.x===f.left-r.left+f.width/2&&box.y===f.top-r.top+f.height/2&&
      area.right===innerWidth-r.left&&area.bottom===innerHeight-r.top&&area.dpr===window.devicePixelRatio)return
-   const old=box,initial=!zoom||(Math.abs(zoom-fit)<.0001||Math.abs(zoom-opening)<.0001)&&
-     Math.abs(x+home.x*zoom-old.x)<1&&Math.abs(y+(zoom===fit?overviewY:home.y)*zoom-old.y)<1
+   const old=box,overview=zoom&&Math.abs(zoom-fit)<.0001
+   const initial=!zoom||Math.abs(zoom-opening)<.0001&&
+     Math.abs(x+home.x*zoom-old.x)<1&&Math.abs(y+home.y*zoom-old.y)<1
    area={dpr:window.devicePixelRatio,left:r.left,top:r.top,width:r.width,height:r.height,right:innerWidth-r.left,bottom:innerHeight-r.top}
    box={x:f.left-r.left+f.width/2,y:f.top-r.top+f.height/2,width:f.width,height:f.height}
-   // Start close enough to tend the original pond garden. Fit and zoom
-   // out reveal all four courts, including pots saved beyond the bridges.
-   const natural=Math.min(box.width/plan.width,box.height/plan.height)
+   // Two fixed landmarks on the zoom dial. 0.55 fits the entire island,
+   // 1.20 frames the pond. Keep the physical scale continuous in between.
    const previous=unit
-   unit=Math.min(natural/minZoom,1)
+   fit=Math.min(box.width/plan.width,box.height/plan.height)
+   unit=Math.max(fit,Math.min(1,box.width/560,box.height/430))
    bed.style.zoom=String(unit)
-   fit=clamp(natural/unit,minZoom,1)*unit
-   opening=clamp(Math.min(box.width/plan.coreWidth,box.height/plan.coreHeight),fit,maxZoom*unit)
-   terrain.resolution(maxZoom*unit,minZoom*unit,unit)
+   opening=startZoom*unit
+   terrain.resolution(maxZoom*unit,fit,unit)
    viewZoom=null
    if(initial)return reset()
-   zoom=zoom/previous*unit
+   if(overview){
+     zoom=fit;x=box.x-plan.home.x*zoom;y=box.y-overviewY*zoom
+     return draw()
+   }
+   zoom=clamp(zoom/previous*unit,fit,maxZoom*unit)
    x=box.x-(old.x-x)*unit/previous
    y=box.y-(old.y-y)*unit/previous
    draw()
  }
  function scaleAt(factor,from,to=from){
-   const next=clamp(zoom*factor/unit,minZoom,maxZoom)*unit
+   const next=clamp(zoom*factor,fit,maxZoom*unit)
    x=to.x-(from.x-x)*next/zoom
    y=to.y-(from.y-y)*next/zoom
    zoom=next
+   if(zoom===fit){x=box.x-plan.home.x*zoom;y=box.y-overviewY*zoom}
    draw()
  }
  function zoomBy(factor){
    nextFrame=0
-   scaleAt(factor,box)
+   scaleAt(factor<1?Math.min(factor,Math.pow(fit/opening,.25)):factor,box)
  }
  function focus(i){
    nextFrame=0
    const p=plan.plots[i]
    if(!p)return
-   zoom=Math.max(zoom,Math.min(1.15,box.y/210,maxZoom*unit))
+   zoom=Math.max(zoom,opening)
    x=box.x-p.x*zoom
    y=box.y-(p.y-60*p.size)*zoom
    draw()
@@ -860,7 +867,7 @@ export function mountGarden(c,host,state){
  const tools=Object.keys(toolNames)
  const {room,saveLayout}=gardenLayout(scope,seeds)
  const collection=gardenCollection(scope)
- const position=p=>`--pot-y:${-112*p.pot}px;--base:${p.site.y-p.y-80}px;left:${p.x}px;top:${p.y}px;width:${118*p.size}px;${plantLight(room,p)}`
+ const position=p=>`--base:${p.site.y-p.y}px;left:${p.x}px;top:${p.y}px;width:${118*p.size}px;${plantLight(room,p)}`
  const toolButton=tool=>`<button type="button" data-zen="${tool}" aria-pressed="false">
    <span class="tool-rest">${toolIcon(tool)}</span><span class="tool-label">${toolNames[tool]}<small></small></span></button>`
  host.innerHTML=`
@@ -878,14 +885,14 @@ export function mountGarden(c,host,state){
      <div class="zen-bed${seeds.length>6?' crowded':''}" style="width:${room.width}px;height:${room.height}px">
        ${outdoorGarden(room)}
        ${room.plots.map((p,i)=>`<div class="zen-position" data-culled style="${position(p)}">
-         <i class="zen-planter" style="margin-top:var(--base)" aria-hidden="true"></i>
+         <i class="zen-planter" aria-hidden="true"></i>
          <button type="button" class="zen-slot" data-pot="${i}"></button>
        </div>`).join('')}
      </div>
    </div>
    <div class="zen-camera" role="group" aria-label="Garden view">
      <button type="button" data-zen="out" aria-label="Zoom out">−</button>
-     <button type="button" data-zen="fit" aria-label="Fit all plants" title="Fit all plants">
+     <button type="button" data-zen="fit" aria-label="Recenter garden" title="Return to the sanctuary">
        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/><circle cx="12" cy="12" r="3"/></svg>
      </button>
      <button type="button" data-zen="in" aria-label="Zoom in">+</button>
@@ -902,7 +909,7 @@ export function mountGarden(c,host,state){
      <div class="zen-help" hidden>
        <h2>Garden guide</h2>
        <p>Each achievement grows a different plant. First lessons, capstones and Project Phoenix also earn seeds.</p>
-       <p>Drag to pan. Pinch or scroll to zoom. Cross the four stone bridges to reach the outer lawns. Zoom out for the whole garden or use the center button to fit your plants.</p>
+       <p>Drag to pan. Pinch or scroll to zoom. Cross the four stone bridges to reach the outer lawns. Zoom out for the whole garden or use the center button to return to the pond.</p>
        <p>Spin the orrery for a discovery bonus. Tap the solar vane or turbine for a quick spin and a chime.</p>
        <p>Ring the chimes three times for a Harmonic Bloom. Tap a copper lantern to switch its light. The Lanterns button beside zoom turns every light on or off. Your choices stay on this device. Toss a coin at the fountain for a chance at a bonus. Enable sound in the top bar.</p>
        <p>Tap a plant to collect its coins and clear mites. Unlock a glaze once to use it on any pot. Glazes and landmark bonuses stay on this device.</p>
@@ -968,6 +975,7 @@ export function mountGarden(c,host,state){
    }
    const held=room.plots[lifted]
    if(dragging){
+     terrain.dragPlant(lifted,x-held.site.x,y-held.site.y-10)
      plot(lifted).parentElement.style.transform='translate3d('+(x-held.site.x)+'px,'+(y-held.site.y-10)+'px,0)'
    }
    ring.style.transform='translate3d('+x+'px,'+y+'px,0)'
@@ -996,6 +1004,7 @@ export function mountGarden(c,host,state){
  let raining=false
  function inspect(mode){
    card.hidden=!mode
+   find('.zen-hint').hidden=!!mode
    find('.zen-help').hidden=mode!=='help'
    find('.plant-info').hidden=mode!=='plant'
    find('.zen-guide').setAttribute('aria-expanded',String(mode==='help'))
@@ -1118,12 +1127,14 @@ export function mountGarden(c,host,state){
      b.querySelector('small').textContent=tags[tool]
    }
    for(const b of terrain.visiblePots)updatePot(+b.dataset.pot,b)
+   terrain.refreshPlants()
  }
  function updatePot(k,b){
    if(!plants)return
-   if(b.dataset.stage!==String(plants[k].stage))paint(k)
+   const glaze=collection.glaze(seeds[k].id)
+   if(b.dataset.stage!==String(plants[k].stage)||b.dataset.finish!==String(glaze))paint(k,glaze)
    b.setAttribute('aria-pressed',String(selected()===k))
-   b.parentElement.style.setProperty('--glaze-x',-128*collection.glaze(seeds[k].id)+'px')
+   b.parentElement.style.setProperty('--glaze-rim','#'+glazes[glaze].rim.toString(16))
    const posture=mood(k)
    b.dataset.mood=posture
    b.toggleAttribute('data-watered',plants[k].watered)
@@ -1131,10 +1142,11 @@ export function mountGarden(c,host,state){
    b.classList.toggle('zen-happy',posture==='content'||posture==='happy')
  }
 
- function paint(i){
+ function paint(i,glaze=collection.glaze(seeds[i].id)){
    const {seed,stage}=plants[i],b=plot(i)
+   b.dataset.finish=glaze
    b.dataset.stage=stage
-   b.innerHTML=plantArt(seed,stage,room.plots[i].pot,true)+'<span class="zen-thirst" aria-hidden="true"></span>'
+   b.innerHTML=plantArt(seed,stage,room.plots[i].pot,true,glazes[glaze])+'<span class="zen-thirst" aria-hidden="true"></span>'
  }
  function showBed(){
    plants=plantStatus(j,seeds,day,raining)
@@ -1184,6 +1196,7 @@ export function mountGarden(c,host,state){
  // Play on nested groups, leaving the idle joints and the tap target alone.
  function react(root,growing=false,delay=0){
    if(!root||reduced()||root.parentElement.hasAttribute('data-culled'))return
+   terrain.animatePlants(delay+650)
    const spring=(selector,poses,duration)=>{
      const joint=root.querySelector(selector)
      if(!joint)return

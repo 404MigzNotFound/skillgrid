@@ -547,14 +547,11 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
  width:100%;height:100%;overflow:visible
 }
 :root[data-theme=night] .conservatory{--sheet:#f7eacb}
-.garden-shadow,.clay-terrain,.clay-detail,.garden-ground i{position:absolute;pointer-events:none}
-.garden-shadow{width:100%;height:100%;background:no-repeat center/100% 100%;opacity:.24;
- transition:opacity .5s}
-:root[data-theme=night] .garden-shadow{opacity:.58}
-.clay-terrain,.clay-detail,.clay-terrain canvas,.clay-detail canvas{display:block;max-width:none;max-height:none}
-.zen-bed :is(canvas,.zen-planter,.basin-waves,.lantern-glow){image-rendering:auto}
+.clay-terrain,.clay-plants,.garden-ground i{position:absolute;pointer-events:none}
+.clay-terrain,.clay-plants{display:block;max-width:none;max-height:none;transform-origin:0 0;top:0;left:0}
+.zen-bed :is(canvas,.basin-waves,.lantern-glow){image-rendering:auto}
 .zen-bed :is(.botanical,.sanctuary-part){shape-rendering:geometricPrecision}
-.conservatory .clay-detail{clip-path:inset(0)}
+.zen-bed .zen-slot .botanical :is(.bot-pot,.bot-shoot){visibility:hidden}
 .garden-ground i{display:block;translate:-50% -50%}
 .garden-firefly{width:5px;height:5px;border-radius:50%;background:#fff9c7;
  box-shadow:0 0 5px 2px #ffd561,0 0 12px 4px #ffbd33aa,-5px 2px 2px #fff7bc80,-9px 4px 3px #ffcf5588;
@@ -625,7 +622,7 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
 .conservatory button{color:inherit;touch-action:manipulation;font-family:inherit;letter-spacing:inherit}
 .conservatory button:focus-visible{outline:3px solid #fffbc5;box-shadow:0 0 0 5px #2c5e48}
 .garden-sign,.zen-account,.zen-camera{position:absolute;top:clamp(10px,2.3cqh,22px);z-index:4}
-.garden-sign{left:50%;translate:-50%;display:flex;align-items:center;pointer-events:none;white-space:nowrap;
+.garden-sign{left:clamp(12px,2vw,36px);display:flex;align-items:center;pointer-events:none;white-space:nowrap;
  color:#204e44;padding:8px 23px 10px;background:#fff9eb;
  border-radius:11px 11px 22px 22px;box-shadow:inset 0 -3px #e6d7b9,0 3px 0 #36584c40,0 5px 14px #16474322}
 .garden-sign h1{margin:0;font:800 clamp(18px,1.7cqw,26px)/1.15 var(--display);letter-spacing:-.035em}
@@ -664,7 +661,7 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
 .zen-frame{position:absolute;inset:clamp(57px,8cqh,78px) 2% clamp(133px,17cqh,158px);pointer-events:none}
 .zen-bed,.garden-ground{position:absolute;inset:0;transform-origin:0 0;pointer-events:none;max-width:none;max-height:none;overflow:visible}
 .zen-viewport:active{cursor:grabbing}
-.zen-bed{opacity:0;transition:opacity .26s}
+.zen-bed{opacity:0}
 .zen-bed[data-ready]{opacity:1}
 .conservatory .placement-ring{
  --rim:226 102 79;
@@ -677,21 +674,25 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
 .conservatory:not([data-carry]) .zen-bed .landmark.behind-plant{
  z-index:1000;clip-path:circle(16px)!important
 }
-.conservatory .zen-slot[data-lifted]:after{display:none}
+.zen-planter{
+ position:absolute;pointer-events:none;left:50%;top:calc(94.55% + var(--base));translate:-50% -50%;
+ width:70%;height:26%;border-radius:50%;border:2px solid #fffad0;box-shadow:0 0 0 1px var(--glaze-rim,#dc9d3f);
+ visibility:hidden;clip-path:inset(37% -3px -3px)
+}
+.zen-position:has(>.zen-slot:is(:focus-visible,:hover,[aria-pressed=true]):not([data-lifted]))>.zen-planter{visibility:visible}
 /* Keep the pot anchored. Only the shoot sways on distant specimens. */
 .crowded .zen-slot[aria-pressed=false]:not([data-mood=bug]):not(:hover) .botanical g{animation:none;filter:none}
-.crowded .zen-slot[aria-pressed=false]:not([data-mood=bug]):not(:hover) .botanical{
- transform-origin:50% 73%;
+.crowded .zen-slot[aria-pressed=false]:not([data-mood=bug]):not(:hover) .botanical .bot-shoot{
  animation:bed-sway var(--cycle) var(--phase) ease-in-out infinite alternate
 }
-.crowded [data-mood=happy][aria-pressed=false]:not(:hover) .botanical{animation-duration:.66s}
+.crowded [data-mood=happy][aria-pressed=false]:not(:hover) .botanical .bot-shoot{animation-duration:.66s}
 :root[data-theme=night] .crowded .zen-slot[aria-pressed=false] .botanical{filter:none}
 .crowded .zen-slot .zen-thirst{animation:none}
 /* Low keeps a single swaying silhouette per idle plant. The workbench,
    the selected plant and its care feedback retain their own animations. */
 [data-garden-quality=low] .zen-slot[aria-pressed=false]:not([data-mood=bug]) .botanical g{animation:none;filter:none}
-[data-garden-quality=low] .zen-slot[aria-pressed=false]:not([data-mood=bug]) .botanical{
- transform-origin:50% 73%;animation:bed-sway var(--cycle) var(--phase) ease-in-out infinite alternate
+[data-garden-quality=low] .zen-slot[aria-pressed=false]:not([data-mood=bug]) .botanical .bot-shoot{
+ animation:bed-sway var(--cycle) var(--phase) ease-in-out infinite alternate
 }
 [data-garden-quality=low] .zen-rain:after{display:none}
 [data-garden-quality=low][data-climate=drizzle] .zen-rain:before{display:block}
@@ -707,8 +708,6 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
 .conservatory .zen-slot{padding:0;position:absolute;width:78%;height:77%;bottom:0;left:11%;
  border:0;background:none;box-shadow:none;min-width:0;min-height:0;pointer-events:auto;touch-action:none;
  overflow:visible;cursor:pointer;transition:translate .16s ease-out}
-.zen-slot:is(:focus-visible,:hover,[aria-pressed=true]):after{content:"";position:absolute;left:8%;right:8%;bottom:-8%;height:19%;
- border:2px solid #fffad0;border-radius:50%;box-shadow:0 0 0 1px #dc9d3f;z-index:-1}
 .botanical{width:100%;height:auto;max-height:100%;display:block;overflow:visible;pointer-events:none;transform-origin:center 88%}
 .zen-slot .botanical{position:absolute;bottom:0;left:50%;translate:-50%;width:128.205%;height:auto;max-width:none;max-height:none}
 .plant-portrait .botanical[data-stage="0"]{scale:1.21;translate:0 -10%}
@@ -811,7 +810,7 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
  .plant-tag{max-width:calc(100% - 40px)}
 }
 @container (max-width:650px){
- .garden-sign{top:13px;padding:10px 12px}
+ .garden-sign{left:8px;top:12px;padding:10px 12px}
  .garden-sign h1{font-size:clamp(14px,4.1cqw,19px)}
  .garden-sign:before,.garden-sign:after{display:none}
  .zen-account{top:10px}
