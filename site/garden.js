@@ -291,7 +291,7 @@ const toolNames={water:'Watering Can',feed:'Fertilizer',music:'Music Box',bug:'B
 const toolTips={
  water:'Tap a thirsty plant. Refill daily or with a due review.',
  feed:'Tap a plant to grow one stage for 4 coins.',
- bug:'Tap a Glitch-Mite or its plant.',
+ bug:'Tap a Glitch-Scarab or its plant.',
  move:'Tap the plant you want to move.'
 }
 
@@ -530,7 +530,7 @@ let gardenStyle
 // changes only numbers until the next frame, including a two-finger handoff.
 function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
  let drag,hover,unit=1
- const minZoom=.55,maxZoom=2
+ const minZoom=.45,maxZoom=2
  const limits=plan.bounds,ground={}
  const home={x:(limits.left+limits.right)/2,y:(limits.top+limits.bottom)/2}
  const frame=viewport.querySelector('.zen-frame')
@@ -616,7 +616,7 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
    const minY=box.y+halfH-limits.bottom*zoom,maxY=box.y-halfH-limits.top*zoom
    x=clamp(x,minX,maxX)
    y=clamp(y,minY,maxY)
-   // Keep the diamond-shaped floor in view even at the closest phone zoom.
+   // Keep a bridge or terrace in reach, even between the outer wings.
    const px=(box.x-x)/zoom,py=(box.y-y)/zoom
    plan.groundAt(px,py,ground)
    const dx=ground.x-px,dy=ground.y-py
@@ -626,10 +626,10 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
    x=clamp(x-dx*shift,minX,maxX)
    y=clamp(y-dy*shift,minY,maxY)
  }
- function reset(){
+ function reset(level=fit){
    nextFrame=0
    wheelDelta=0
-   zoom=fit
+   zoom=level
    x=box.x-home.x*zoom
    y=box.y-home.y*zoom
    draw()
@@ -641,16 +641,21 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
      Math.abs(x+home.x*zoom-old.x)<1&&Math.abs(y+home.y*zoom-old.y)<1
    area={left:r.left,top:r.top,width:r.width,height:r.height,right:innerWidth-r.left,bottom:innerHeight-r.top}
    box={x:f.left-r.left+f.width/2,y:f.top-r.top+f.height/2,width:f.width,height:f.height}
-   // Scale the artboard to the available display before applying camera
-   // magnification. Keep the garden controls usable on narrow phones.
+   // Start close enough to tend the original pond garden. Fit and zoom
+   // out reveal all four courts, including pots saved beyond the bridges.
    const natural=Math.min(box.width/plan.width,box.height/plan.height)
    const previous=unit
-   unit=clamp(natural/minZoom,.2,1)
+   unit=Math.min(natural/minZoom,1)
    bed.style.zoom=String(unit)
-   terrain.resolution(maxZoom*unit)
    fit=clamp(natural/unit,minZoom,1)*unit
+   const opening=clamp(Math.min(box.width/plan.coreWidth,box.height/plan.coreHeight),fit,maxZoom*unit)
+   terrain.resolution(maxZoom*unit,opening)
    viewZoom=null
-   if(initial)return reset()
+   if(initial){
+     const outside=plan.plots.some(p=>Math.abs(p.x-home.x)*opening>box.width/2-12||
+       Math.abs(p.y-65-home.y)*opening>box.height/2-12)
+     return reset(zoom||outside?fit:opening)
+   }
    zoom=zoom/previous*unit
    x=box.x-(old.x-x)*unit/previous
    y=box.y-(old.y-y)*unit/previous
@@ -886,14 +891,14 @@ export function mountGarden(c,host,state){
      <div class="zen-help" hidden>
        <h2>Garden guide</h2>
        <p>Each achievement grows a different plant. First lessons, capstones and Project Phoenix also earn seeds.</p>
-       <p>Drag to pan. Pinch or scroll to zoom. Use the center view button to see all your plants.</p>
+       <p>Drag to pan. Pinch or scroll to zoom. Cross the four stone bridges to reach the outer lawns. Use the center view button to see the whole garden.</p>
        <p>Spin the orrery for a discovery bonus. Tap the solar vane or turbine for a quick spin and a chime.</p>
        <p>Ring the chimes three times for a Harmonic Bloom. Tap a copper lantern to switch its light. The Lanterns button beside zoom turns every light on or off. Your choices stay on this device. Toss a coin at the fountain for a chance at a bonus. Enable sound in the top bar.</p>
        <p>Tap a plant to collect its coins and clear mites. Unlock a glaze once to use it on any pot. Glazes and landmark bonuses stay on this device.</p>
        <p>Tap a pot to inspect it. Pick up a tool and tap a plant to use it. To put it back, tap its shelf spot, right-click or press Escape.</p>
        <p>Drag a pot with a finger or mouse, or pick up the gloves and tap a plant. Set pots anywhere on the lawns and limestone paths, including inlays. Leave space for other pots, the pond, walls and landmarks. A green ring marks open ground, coral marks a blocked spot. Tap another plant to swap, or the same one to cancel. Layouts stay on this device.</p>
        <p>Your ${canSize} drops refill daily and after a scheduled review. Weather changes automatically every 2–4 minutes. Rain showers water every plant for free. Watered plants drop coins. The music box doubles the rate for all plants.</p>
-       <p>Look for a bobbing exclamation mark and trembling leaves. Tap the Glitch-Mite or use the Bug Net on its plant. Catch up to two and collect six floating coins each day.</p>
+       <p>Look for a bobbing exclamation mark and trembling leaves. Tap the Glitch-Scarab or use the Bug Net on its plant. Catch up to two and collect six floating coins each day.</p>
      </div>
      <div class="plant-info" aria-live="polite">
        <button class="plant-portrait" data-zen="tend" aria-label="Tend selected plant"></button>
@@ -992,7 +997,7 @@ export function mountGarden(c,host,state){
  }
  function condition(i){
    const hydration=raining?'Rain-Watered':plants[i].watered?'Watered':'Thirsty'
-   return hydration+({bug:' · Glitch-Mite',happy:' · Happy',content:' · Content',thirsty:''})[mood(i)]
+   return hydration+({bug:' · Glitch-Scarab',happy:' · Happy',content:' · Content',thirsty:''})[mood(i)]
  }
  function label(i){
    const {seed,stage}=plants[i]
@@ -1274,9 +1279,9 @@ export function mountGarden(c,host,state){
    const drop={i:+b.dataset.pot,key:dropKey(kind)+count,el}
    if(bug){
      mite=drop
-     el.setAttribute('aria-label','Catch Glitch-Mite on '+plants[drop.i].seed.name+' · '+bugXP+' XP and 4 Skill Coins')
+     el.setAttribute('aria-label','Catch Glitch-Scarab on '+plants[drop.i].seed.name+' · '+bugXP+' XP and 4 Skill Coins')
      caption()
-     if(!state.tool)notice('Glitch-Mite on '+plants[drop.i].seed.name+'! Tap the bug or use the Bug Net.')
+     if(!state.tool)notice('Glitch-Scarab on '+plants[drop.i].seed.name+'! Tap the bug or use the Bug Net.')
    }
    else coin=drop
  }
@@ -1303,7 +1308,7 @@ export function mountGarden(c,host,state){
    funds=collection.balance(c)
    if(bug)c.updateXP()
    burst(drop.i,kind);caption()
-   notice(bug?'Glitch-Mite cleared! +'+bugXP+' XP · +4 Skill Coins':'Collected 2 Skill Coins!')
+   notice(bug?'Glitch-Scarab cleared! +'+bugXP+' XP · +4 Skill Coins':'Collected 2 Skill Coins!')
  }
  function sound(){
    if(document.hidden||!soundEnabled())chimes.stop()
