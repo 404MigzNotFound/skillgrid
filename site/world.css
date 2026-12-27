@@ -863,7 +863,9 @@ body:has(#app[data-view=garden]){background:#F3EFE6;overflow:hidden;transition:b
 }
 @container (min-width:560px) and (max-height:440px){
  .zen-camera{top:54px;left:10px;translate:none;flex-direction:column}
- .zen-frame{inset:35px 68px 82px}
+ .zen-frame{inset:35px 68px 100px}
+ .conservatory .zen-dock .tool-label{font-size:clamp(10px,1.3cqw,11px);letter-spacing:-.02em}
+ .conservatory .zen-dock .tool-label small{font-size:10px}
  .zen-dock{width:min(480px,80%);bottom:calc(var(--lift) + 5px)}
  .zen-hint{font-size:10px;padding:2px 6px}
  .plant-card{max-height:calc(100% - var(--lift) - 10px);width:58%}
