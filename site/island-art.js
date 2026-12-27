@@ -478,6 +478,14 @@ const gardenLighting=portraitLighting+`
  overflow:hidden;mask-image:radial-gradient(ellipse closest-side,#000 25%,transparent)
 }
 :root[data-theme=night] .channel-sheen{opacity:.55}
+.koi-swim{animation:sanctuary-spin linear infinite;transform-origin:0 0}
+.koi-tail{animation:koi-stroke .67s ease-in-out infinite alternate;transform-origin:-10px 0}
+.garden-ground .stream path,.garden-ground .falls path{stroke-dasharray:18 61 4 16 34 108;animation:water-travel 6.8s linear infinite}
+.garden-ground .falls path{opacity:.38;animation-duration:1.36s}
+.garden-ground .falls g g{opacity:0;animation:fall-spray 2.55s ease-out infinite}
+@keyframes water-travel{to{stroke-dashoffset:-241}}
+@keyframes koi-stroke{from{transform:rotate(-21deg)}to{transform:rotate(21deg)}}
+@keyframes fall-spray{0%{transform:translateY(-30px)}32%{opacity:.9}100%{transform:translateY(68px);opacity:0}}
 .basin-surface svg{position:absolute;inset:0;width:100%;height:100%}
 .basin-waves{position:absolute;inset:-56px 0 0;background:var(--waves) 0 0/160px 56px;opacity:.48;
  animation:basin-flow 7.4s linear infinite;transition:opacity .65s}
@@ -491,6 +499,7 @@ const gardenLighting=portraitLighting+`
 @keyframes drop-impact{0%{opacity:.08;transform:scale(.08)}10%{opacity:.93}74%,100%{opacity:0;transform:scale(1.48)}}
 .sanctuary-part{transition:filter .48s}
 :root[data-theme=night] .sanctuary-part{filter:brightness(.77) saturate(.86)}
+:root[data-theme=night] .garden-ground :is(.falls,.stream){filter:none;opacity:.62}
 :root[data-theme=night] .basin-surface{opacity:.65}
 .orrery-orbit,.wind-rotor{transform-origin:0 0;animation:sanctuary-spin 28s linear infinite}
 .orrery-inner{animation-duration:18s;animation-direction:reverse}
@@ -548,7 +557,7 @@ const gardenLighting=portraitLighting+`
 .prop-fx.toss-coin{
  display:grid;place-items:center;width:31px;height:31px;translate:-50% -50%;
  border-radius:50%;background:radial-gradient(circle at 28% 19%,#fff7a6,#fabc2e 54%,#bc5a19);
- border:2px solid #ffed9a;box-shadow:0 3px #af5c17;color:#a55816;font:bold 18px system-ui
+ border:2px solid #ffed9a;box-shadow:0 3px #af5c17;color:#562809;font:bold 18px system-ui
 }
 .garden-spark{width:9px;height:9px;z-index:2500;border-radius:50%;background:#fff095}
 .garden-spark[data-color=water]{background:#a1eeff;width:6px;height:11px}
@@ -731,6 +740,14 @@ function waterline(plan,z){
  return [[-end,-side],[-side,-end],[side,-end],[end,-side],[end,side],[side,end],[-side,end],[-end,side]]
    .map(([u,v])=>[2.5+u,2.5+v,z])
 }
+// The even edges of the octagon span the gaps between courts. Sample
+// the same spillway for the static mesh and the travelling highlights.
+function spillPoint(rim,i,t,f){
+ const [x,y]=rim[i],[u,v]=rim[i+1]
+ const jet=i%4?1.36*f*(1.68-.68*f):(1-(1-f)**3)*1.12
+ return [x+(u-x)*t+(i===0||i===6?-jet:jet),
+   y+(v-y)*t+(i===0||i===2?-jet:jet),channelLevel-9*f*f]
+}
 const pondRadius=a=>2.45+.24*Math.sin(3*a+.45)+.14*Math.sin(5*a-1.2)+.08*Math.cos(7*a)
 function pondPoint(a,padding=0){
  const r=pondRadius(a)+padding
@@ -832,6 +849,12 @@ function sanctuary(margin){
    bounds.top=Math.min(bounds.top,Math.floor(t.y)-(t.code==='a'?356:176))
    bounds.bottom=Math.max(bounds.bottom,Math.ceil(t.y+t.h*Z)+Y+22)
  }
+ // Only the overview and the terrain cache include the cliffs. The entry
+ // camera and all saved positions stay anchored to the planting surface.
+ const home={x:(bounds.left+bounds.right)/2,y:(bounds.top+bounds.bottom)/2}
+ bounds.left-=230
+ bounds.right+=230
+ bounds.bottom+=942
  // Clamp to the closest actual court or bridge. The voids between
  // parallel wings are part of the cache rectangle, never camera targets.
  function groundAt(px,py,out){
@@ -845,7 +868,7 @@ function sanctuary(margin){
      if(d<best){best=d;out.x=x;out.y=y}
    }
  }
- const plan={n,mid,margin,tiles,rows,plots:[],orrery,rotor,vane,chime,spout,splash,circuits,bounds,
+ const plan={n,mid,margin,tiles,rows,plots:[],orrery,rotor,vane,chime,spout,splash,circuits,bounds,home,
    groundAt,cx,cy,width:bounds.right-bounds.left,height:bounds.bottom-bounds.top,pools,lamps,
    coreWidth:34*X+56,coreHeight:33*Y+426}
  plan.targets=mechanismTargets(plan)
@@ -883,8 +906,25 @@ function waveTexture(scale){
  waveURL='url("'+tile.toDataURL()+'")'
  return waveURL
 }
-// Small, independently culled glints share the pond's moving texture.
-// No world-sized animation layer or extra terrain masks are needed.
+// Rotate in the water plane, before the vertical foreshortening, so the
+// tail follows the turn. Each shoal fits inside its own clear water patch.
+function koi(index,radius){
+ const gold=index%4===1
+ const scales=gold?'#ffb129':'#fff4cf',mark=gold?'#fff2ac':'#ed582b'
+ const tail=layer('koi-tail',path('M-10-4Q-21-3-31-12Q-31-4-26 0Q-31 4-31 12Q-21 3-10 4Z','#ffedbabe')+
+   path('M-7-6Q-15-4-23 0Q-15 4-7 6Z',mark))
+ const body=oval(-2,6,23,9,'#04496160')+tail+
+   path('M9-6Q3-18-6-16L-2-6M9 6Q3 18-6 16L-2 6','#ffe9b4cf')+
+   path('M-17 0Q-4-13 15-7Q29 0 15 7Q-4 13-17 0Z',scales)+
+   oval(11,-1,6,6,mark)+oval(-6,1,5,5,mark)+
+   dot(1,-4,3,index%2?'#74372d':mark)+dot(16,4,1.3,ink)+dot(16,-4,1.3,ink)+
+   line('M-10-2Q3-7 12-4','#fffdebba',1.8)
+ const fish=at(0,-radius,body,0,1.13+(index%3)*.18)
+ return `<g transform="scale(1 .53) rotate(${index*133})" opacity=".94">
+   <g class="koi-swim" style="animation-duration:${14+index%5*2}s">${fish}</g>
+ </g>`
+}
+// Glints and fish share the same clearings and viewport culling.
 function channelSheen(plan){
  let art='',phase=0
  const spots=[[10.25,10.5],[17.3,16],[13.4,6.7],[8.4,13.1]]
@@ -892,6 +932,10 @@ function channelSheen(plan){
    for(const [u,v] of spots){
      if(a<0&&b<0&&Math.min(u,v)<9)continue // behind the rear colonnade
      const [x,y]=project([2.5+a*u,2.5+b*v,channelLevel])
+     if(u<12||u>16){
+       const radius=u<9?82:(a<0&&b<0||u>16?94:168)
+       art+=movingPart('sanctuary-part koi',[plan.cx+x,plan.cy+y],radius*2+100,radius+70,koi(phase,radius))
+     }
      art+=`<div class="sanctuary-part channel-sheen" style="left:${plan.cx+x}px;top:${plan.cy+y}px;width:168px;height:68px">
        <div class="basin-waves" style="animation-delay:-${phase++*1.37}s"></div>
      </div>`
@@ -899,6 +943,66 @@ function channelSheen(plan){
  }
  return art
 }
+function bridgeCurrents(plan){
+ let art=''
+ for(const span of [-13,13])for(const cross of [false,true])for(const bank of [-1,1]){
+   const water=(d,s)=>project([2.5+(cross?s:span+d),2.5+(cross?span+d:s),channelLevel])
+   const [x,y]=water(-.32,bank*4.88)
+   // Split each streamline at the deck. The rear arches obscure the
+   // left bank earlier than the other three bridge approaches.
+   let curves=''
+   for(const [i,d] of [-.68,-.36,.04].entries()){
+     const start=bank<0?[3.92,4.15,3.72][i]:[3.07,3.65,3.58][i]
+     const end=span<0&&bank<0?[6.4,5.56,5.12][i]:[6.7,5.87,7.2][i]
+     const points=[0,.33,.66,1].map((f,k)=>{
+       const [u,v]=water(d+[0,.1,-.13,0][k],bank*(start+f*(end-start)))
+       return Math.round(u-x)+' '+Math.round(v-y)
+     })
+     if((cross?1:-1)*span*bank>0)points.reverse()
+     curves+='M'+points[0]+'C'+points.slice(1).join(' ')
+   }
+   art+=movingPart('sanctuary-part stream',[plan.cx+x,plan.cy+y],450,300,line(curves,'#dcfff7a6',3))
+ }
+ return art
+}
+
+function waterfalls(plan){
+ const rim=waterline(plan,channelLevel)
+ let art=''
+ for(let edge=0;edge<8;edge+=2){
+   const side=edge%4!==0,back=edge===0
+   const sample=(t,f)=>project(spillPoint(rim,edge,t,f))
+   // Small groups share the terrain's visibility index. Only whitewater
+   // highlights move. The deep ribbons, rock and foam stay in the bake.
+   const groups=side?3:4
+   for(let g=0;g<groups;g++){
+     const [x,y]=sample((g+.5)/groups,back?0:.55)
+     const fog='fall-mist-'+edge+'-'+g
+     let paths='',spray=''
+     for(let j=0;j<11;j++){
+       const offset=(g+(j+.42+.26*Math.sin(42*j+g))/11)/groups
+       const t=back?.14+.72*offset:offset
+       const start=back?0:((j*.618+g*.27)%1)*.43
+       const length=back?.052:.7+.12*Math.cos(j*1.7)
+       for(let k=0;k<=9;k++){
+         const [u,v]=sample(t,start+k*(length-start)/9)
+         paths+=(k?'L':'M')+Math.round(u-x)+' '+Math.round(v-y)
+       }
+       if(!back&&j%2===0){
+         const [u,v]=sample(t,.79+.082*Math.sin(j+g))
+         spray+=dot(Math.round(u-x),Math.round(v-y),28+j%5*6,'url(#'+fog+')')
+       }
+     }
+     const streaks=`<path d="${paths}" fill="none" stroke="#edffff" stroke-width="3.5" style="animation-delay:-${g*.53}s"/>`
+     const mist=spray?`<defs><radialGradient id="${fog}">
+       <stop stop-color="#f0ffff" stop-opacity=".76"/><stop offset="1" stop-color="#defcff" stop-opacity="0"/>
+     </radialGradient></defs><g style="animation-delay:-${g*.47}s">${spray}</g>`:''
+     art+=movingPart('sanctuary-part falls',[plan.cx+x,plan.cy+y],side?420:600,back?60:side?1540:1040,streaks+mist)
+   }
+ }
+ return art
+}
+
 function basinSurface([px,py]){
  const impacts=repeat(30,i=>{
    const a=i*2.4,r=Math.sqrt((i+.5)/30)*2.26
@@ -1032,6 +1136,8 @@ export function outdoorGarden(plan){
    <div class="garden-shadow"></div>
    <canvas class="clay-terrain"></canvas>
    ${channelSheen(plan)}
+   ${bridgeCurrents(plan)}
+   ${waterfalls(plan)}
    ${basinSurface(pools[0])}
    ${mechanisms(plan)}
    ${lamps.map(([x,y],i)=>pin('lantern-glow',x,y,`animation-delay:-${i*.34}s`)).join('')}
@@ -1392,8 +1498,55 @@ function sculpture(plan){
    return mesh
  }
  const water=waterline(plan,channelLevel)
- join(waterline(plan,0),water,0x247c83)
  lid(water,0x78aca2)
+ // Broken limestone courses over darker slate. Offset the faults between
+ // tiers and let the bottom break into irregular hanging wedges.
+ const rim=waterline(plan,0),faults=[]
+ for(let i=0;i<rim.length;i++){
+   const [x,y]=rim[i],[u,v]=rim[(i+1)%rim.length]
+   const count=16+Math.floor(rand()*6)
+   for(let j=0;j<count;j++){
+     const t=j?(j+rand()*.64-.32)/count:0
+     faults.push([x+(u-x)*t-2.5,y+(v-y)*t-2.5,rand()])
+   }
+   if(i%2)quad(rim[i],rim[(i+1)%8],water[(i+1)%8],water[i],0xb67851)
+ }
+ let previous=faults.map(([x,y])=>[2.5+x,2.5+y,0])
+ function stratum(radius,drop,jag,palette){
+   const next=faults.map(([x,y,fault])=>{
+     const s=radius+jag*(rand()-.5)*.018
+     return [2.5+x*s+(rand()-.5)*jag*.23,2.5+y*s+(rand()-.5)*jag*.23,
+       -drop-jag*(.68*fault+.32*rand()-.5)]
+   })
+   for(let i=0;i<next.length;i++){
+     const j=(i+1)%next.length,color=pick(palette)
+     tri(previous[i],previous[j],next[j],color)
+     tri(previous[i],next[j],next[i],rand()<.42?pick(palette):color)
+   }
+   previous=next
+ }
+ stratum(1.002,.38,.18,[0xe0c7a4,0xcba784,0xd8b991])
+ stratum(.993,.84,.4,[0x92684f,0x82563d,0xb67851])
+ stratum(.989,2.15,1,[0xc2a887,0xa8907b,0xb3977a])
+ stratum(.963,3.42,1.2,[0x76675b,0x927d71,0x917363])
+ stratum(.948,4.98,1.55,[0x938676,0xa8907b,0x766f68])
+ stratum(.892,7.18,2.05,[0x766f68,0x61616a,0x656370])
+ stratum(.78,10.56,2.15,[0x525160,0x534957,0x61616a])
+ for(let i=0;i<previous.length;i++){
+   const j=(i+1)%previous.length,[x,y,z]=previous[i],[u,v,w]=previous[j]
+   const point=[.49*(x+u)+.05,.49*(y+v)+.05,(z+w)/2-.54-rand()*1.25]
+   tri(previous[i],previous[j],point,pick([0x534957,0x484556,0x61616a]))
+ }
+ // No parapet across an outlet. The curving sheets start flush with
+ // the channel and fall away from the rock under gravity.
+ for(let i=0;i<8;i+=2){
+   let lip=[water[i],water[i+1]]
+   for(let k=1;k<=16;k++){
+     const row=[spillPoint(water,i,0,k/16),spillPoint(water,i,1,k/16)]
+     quad(...lip,row[1],row[0],0x43baca)
+     lip=row
+   }
+ }
  for(const {u:x,v:y,h:z,code} of plan.tiles){
    state=19937+(x+8)*7883+(y+8)*137
    if(code==='m'){
@@ -1473,7 +1626,10 @@ for(const [name,colors] of Object.entries({
  ceramic:[0x558d82,0x78ac95,0x9cc6aa,0x94bea5,0xa7c9af,0x32847c,0x21575b],
  wood:[0x985631,0xd38a40,0xe7ad57,0xedb457,0xa96131,0xbf7c41,0x975334,0xb26a38],
  water:[0x83bdb6],
- channel:[0x78aca2]
+ channel:[0x78aca2],
+ cascade:[0x43baca],
+ cliff:[0xc2a887,0xa8907b,0xb3977a,0x76675b,0x927d71,0x917363,0x938676,
+   0x766f68,0x61616a,0x656370,0x525160,0x534957,0x484556]
 }))for(const color of colors)material.set(color,name)
 
 let pigment
@@ -1499,6 +1655,10 @@ function patina(kind,u,v,z){
    const band=brush(4*x,19*y+wash*2),pores=brush(56*x,72*y)
    const vein=Math.max(0,1-Math.abs(brush(7*x+wash,14*y)) * 9)
    return wash*17+band*9+pores*6-(pores>.58?19:0)-vein*8
+ }
+ if(kind==='cliff'){
+   const cut=brush(.85*(x-y),z*3.1+.32*wash)
+   return wash*14+cut*28+brush(14*x,23*y)*9+brush(62*u,45*z)*6
  }
  if(kind==='turf'){
    const nap=brush(51*x+wash,27*y)
@@ -1554,11 +1714,11 @@ function clayImage(plan,night,scale,region,low,cache={}){
    cache.ids=new Uint32Array(area)
  }
  const pixels=cache.pixels.subarray(0,area*4).fill(0)
- const depth=cache.depth.subarray(0,area).fill(-1),ids=cache.ids
+ const depth=cache.depth.subarray(0,area).fill(-Infinity),ids=cache.ids
  const pad=plan.vessels?6:plan.margin+3
  const spanTiles=n+2*pad
  const res=Math.min(130,Math.round((low?1120:1800)/spanTiles)),span=res*spanTiles
- const sun=night?null:(cache.sun??=new Float32Array(span*span).fill(-1))
+ const sun=night?null:(cache.sun??=new Float32Array(span*span).fill(-Infinity))
  preparePigment()
  const sunX=1.18,sunY=.32
  const beamOffset=Math.ceil(height*sunSlope)
@@ -1587,7 +1747,7 @@ function clayImage(plan,night,scale,region,low,cache={}){
      faces[k+3]=color>>16;faces[k+4]=(color>>8)&255;faces[k+5]=color&255
      faces[k+6]=Math.max(0,(-sunX*nx-sunY*ny+nz)/Math.hypot(sunX,sunY,1))
      types[id]=material.get(color)
-     if(!night)triangle(sun,span,null,0,
+     if(!night&&Math.max(z,r,c)>=0)triangle(sun,span,null,0,
        (x+sunX*z+pad)*res,(y+sunY*z+pad)*res,z,
        (u+sunX*r+pad)*res,(v+sunY*r+pad)*res,r,
        (a+sunX*c+pad)*res,(b+sunY*c+pad)*res,c)
@@ -1610,7 +1770,7 @@ function clayImage(plan,night,scale,region,low,cache={}){
  }
  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
    const index=j*w+i,z=depth[index]
-   if(z<0)continue
+   if(z===-Infinity)continue
    const k=ids[index]*7,nx=faces[k],ny=faces[k+1],nz=faces[k+2]
    const side=(i/scale-cx)/(2*X),forward=(j/scale-cy+z*Z)/(2*Y)
    const u=forward+side,v=forward-side
@@ -1618,7 +1778,7 @@ function clayImage(plan,night,scale,region,low,cache={}){
    let ao=0
    for(let s=0;s<samples.length;s++){
      const sample=samples[s],near=depth[index+sample[0]]
-     if(!(near>=0))continue
+     if(!(near>-Infinity))continue
      const dz=near-z,du=sample[1]+dz*Z/(2*Y),dv=sample[2]+dz*Z/(2*Y)
      const d2=du*du+dv*dv+dz*dz
      const dot=du*nx+dv*ny+dz*nz
@@ -1645,9 +1805,12 @@ function clayImage(plan,night,scale,region,low,cache={}){
      // A small central kernel keeps contacts crisp. Distant casters
      // get a wider penumbra on the walks and lawns.
      let shadow=0
-     const spread=sun[offset]-z>.25?3:1
-     for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
-       if(sun[offset+(a*span+b)*spread]>bias)shadow++
+     if(z<0)shadow=8
+     else{
+       const spread=sun[offset]-z>.25?3:1
+       for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
+         if(sun[offset+(a*span+b)*spread]>bias)shadow++
+       }
      }
      const direct=faces[k+6]*(1-shadow*.103)
      const beam=plan.vessels?.15:beams[Math.round((i-sunSlope*j)/scale+beamOffset)]
@@ -1667,7 +1830,21 @@ function clayImage(plan,night,scale,region,low,cache={}){
      if(red>234)red=234+21*(red-234)/(red-213)
      if(green>231)green=231+24*(green-231)/(green-207)
    }
-   if(kind==='water'||kind==='channel'){
+   let alpha=255
+   if(kind==='cascade'){
+     const fall=Math.max(0,(channelLevel-z)/9)
+     const across=(u-2.5)*(v-2.5)<0?u+v:u-v
+     const spray=brush(across*18,z*3)
+     const ribbon=brush(across*1.45,z*.09)+.44*brush(across*10,z*.23)
+     const crest=Math.max(0,1-fall*18+spray*.35)
+     const mist=Math.min(1,Math.max(0,fall*2.6-1-ribbon*.32-brush(across*.46,.8)*.5))
+     const white=Math.min(1,crest*.79+mist*.85+Math.max(0,ribbon*.53+spray*.15))
+     const light=night?.55:1
+     red=(32+white*213+spray*8)*light
+     green=(163+ribbon*21+white*91+spray*10)*light
+     blue=(187+ribbon*13+white*67+spray*10)*light+(night?23:0)
+     alpha=255*(1-mist*mist)
+   }else if(kind==='water'||kind==='channel'){
      const warp=brush(9*u+z*3,9*v-z*5)
      let distance,shallows=1
      if(kind==='channel'){
@@ -1695,10 +1872,13 @@ function clayImage(plan,night,scale,region,low,cache={}){
        red=red*.58+sunfleck
        green=green*(night?.71:.81)+sunfleck*.9+shallows*22*light
        blue=blue*(night?.74:.84)+sunfleck*.67-shallows*12*light
+       const lip=plan.margin+15-Math.abs(u-2.5)-Math.abs(v-2.5)
+       const froth=Math.max(0,.96-lip*2.45+.23*warp)*light
+       red+=froth*160;green+=froth*79;blue+=froth*73
      }
    }
    const p=index*4,grain=((Math.imul(origin+j*stride+i,0x9e3779b1)>>>28)-7.5)*.19
-   pixels[p]=red+grain;pixels[p+1]=green+grain;pixels[p+2]=blue+grain;pixels[p+3]=255
+   pixels[p]=red+grain;pixels[p+1]=green+grain;pixels[p+2]=blue+grain;pixels[p+3]=alpha
  }
  // Sample only unobstructed water. Waves never cover the rim, fountain
  // or the stepping stones, and rain rings share the same silhouette.
@@ -1785,7 +1965,7 @@ if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope&&se
  }
 }
 
-// A single contact shadow follows the base of the entire garden.
+// Bake the penumbra at low resolution instead of filtering a world-sized layer.
 function groundShadow(plan){
  const canvas=document.createElement('canvas')
  const {left,top}=plan.bounds
@@ -1794,14 +1974,14 @@ function groundShadow(plan){
  paintLayer(canvas,ctx=>{
    ctx.scale(1/3,1/3)
    ctx.translate(-left,-top)
-   ctx.fillStyle='#382519'
-   ctx.beginPath()
-   for(const point of waterline(plan,0)){
-     const [x,y]=project(point)
-     ctx.lineTo(plan.cx+x,plan.cy+y)
-   }
-   ctx.closePath()
-   ctx.fill()
+   ctx.translate(plan.home.x,plan.bounds.bottom-184)
+   ctx.scale(plan.width*.43,180)
+   const penumbra=ctx.createRadialGradient(0,0,0,0,0,1)
+   penumbra.addColorStop(0,'#241d25')
+   penumbra.addColorStop(.6,'#34222d85')
+   penumbra.addColorStop(1,'#452b3000')
+   ctx.fillStyle=penumbra
+   ctx.fillRect(-1,-1,2,2)
  })
  return 'url("'+canvas.toDataURL()+'")'
 }
