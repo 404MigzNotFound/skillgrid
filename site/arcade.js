@@ -19,9 +19,27 @@ export function records(account,epoch){
 }
 export const seconds=ms=>(ms/1000).toFixed(2)+' s'
 export const budget=n=>Math.max(45,n.minutes*10)
+// A challenge contains only a public lab ID and a self-reported time.
+export function raceLink(base,track,id,ms){
+  const url=new URL(base)
+  url.search=''
+  url.hash='/'+track+'/labs/race/'+id+'/'+ms
+  return url.href
+}
+export function raceTarget(hash,path){
+  const match=/^#\/([\w-]+)\/labs\/race\/([\w-]+)\/([1-9]\d{0,7})$/.exec(hash)
+  if(!match||match[1]!==path.id)return
+  const n=path.nodes.find(n=>n.id===match[2])
+  if(n&&+match[3]<budget(n)*1000)return {n,ms:+match[3]}
+}
+export function raceResult(ms,target){
+  const margin=+(Math.abs(ms-target)/1000).toFixed(3)
+  if(!margin)return 'Exact tie!'
+  return margin.toFixed(3)+' s '+(ms<target?'ahead of':'behind')+' the shared time.'
+}
 export function stopwatch(el,n,expire){
   const limit=budget(n)*1000,start=performance.now()
-  let handle,ended=false
+  let handle,ended=false,previousSecond
   function cancel(){ended=true;clearInterval(handle)}
   function elapsed(){
     const ms=Math.max(1,Math.round(performance.now()-start))
@@ -35,6 +53,8 @@ export function stopwatch(el,n,expire){
     const left=Math.ceil((limit-ms)/1000)
     el.style.setProperty('--remaining',(100-100*ms/limit)+'%')
     el.classList.toggle('urgent',left<=10)
+    if(left===previousSecond)return
+    previousSecond=left
     el.querySelector('b').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0')
   }
   handle=setInterval(update,100);update()
@@ -64,7 +84,7 @@ export function board(path,n,tiers,levels,progress,times,locked,figure,streak){
         <div class="lab-choices">${rows.map((item,i)=>{
           const prop=props[path.id][(i+2*(difficulty-1))%8]
           return `<button class="lab-choice" data-tilt data-lab="${item.id}" aria-pressed="${item.id===n.id}">
-            ${path.id==='music'?'<span class="music-mini">'+icon('music',25)+'</span>':`<img src="./islands/${prop}.webp" alt="" width="54" height="43">`}
+            ${path.id==='music'?'<span class="music-mini">'+icon('music',25)+'</span>':`<img loading="lazy" decoding="async" src="./islands/${prop}.webp" alt="" width="54" height="43">`}
             <span><strong>${esc(item.title)}</strong><small>${item.minutes} min${progress.done.includes(item.id)?'<em class="mastered">Mastered</em>':''}</small></span>
             ${icon(progress.done.includes(item.id)?'check':'arrow',18)}</button>`
         }).join('')}</div>
