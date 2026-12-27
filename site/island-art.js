@@ -453,7 +453,10 @@ const gardenLighting=portraitLighting+`
 }
 .conservatory :is(.botanical,.care-fx,.garden-spark,.placement-ring,.basin-surface){isolation:isolate}
 .conservatory .zen-viewport{touch-action:none;overscroll-behavior:none;user-select:none}
-.conservatory .zen-bed{transform-origin:0 0}
+.conservatory .zen-bed{transform-origin:0 0;transition:none!important}
+.conservatory .zen-viewport>.clay-terrain{
+ position:absolute;display:block;max-width:none;max-height:none;pointer-events:none;transform:none;image-rendering:auto
+}
 .conservatory .zen-bed .garden-ground{overflow:visible;pointer-events:none}
 .conservatory .zen-bed [data-culled]{visibility:hidden;content-visibility:hidden;pointer-events:none}
 .conservatory[data-sleep] *,.conservatory[data-sleep] *::before,.conservatory[data-sleep] *::after,
@@ -523,7 +526,7 @@ const gardenLighting=portraitLighting+`
  .conservatory .zen-bed .lantern-target{z-index:2}
 .conservatory .zen-bed .landmark:is(:focus-visible,:hover){outline:3px solid #fff3a9ab;outline-offset:2px}
 .conservatory .garden-ground .lantern-glow{
- width:256px;height:224px;background:var(--beacon) center/100% 100% no-repeat;display:block;opacity:1;animation:none;
+ width:256px;height:224px;background:radial-gradient(ellipse closest-side,#fffab957,transparent 48%);display:block;opacity:1;animation:none;
  transform:translate(-50%,-50%);translate:none;pointer-events:none;filter:none;mix-blend-mode:screen
 }
 .conservatory .garden-ground .lantern-glow[hidden]{display:none}
@@ -532,9 +535,10 @@ const gardenLighting=portraitLighting+`
  width:128px;height:112px;background-image:var(--pot-sheet);background-size:512px 448px;
  background-position:var(--glaze-x,0px) var(--pot-y);background-repeat:no-repeat
 }
-.zen-planter:before{
- content:"";position:absolute;inset:53px 5px 0 8px;z-index:-1;
- background:radial-gradient(ellipse,#341c133d,transparent 67%)
+.zen-position:before{
+ content:"";position:absolute;pointer-events:none;left:50%;top:94.55%;margin-top:calc(var(--base) + 53px);
+ width:118px;height:59px;translate:-50% 0;
+ background:radial-gradient(ellipse at 49% 49%,#271326b8,#33192770 33%,transparent 70%)
 }
 :root[data-theme=night] .zen-planter{filter:brightness(.83) saturate(.94)}
 .zen-position.drag-pot{z-index:4000!important;cursor:grabbing}
@@ -599,7 +603,7 @@ export function botanicalStyles(){
 // hit targets, lanterns and animated parts share this orthographic projection.
 const X=78,Y=48,Z=87
 // The shell, bore, jet and splash share one horizontal axis in tile space.
-const nozzle={u:-.307,v:.203,z:.79,du:.265,dv:.041,run:.52}
+const nozzle={u:-.307,v:.203,z:.79,du:.315,dv:.003,run:.64}
 const project=([u,v,h])=>[(u-v)*X,(u+v)*Y-h*Z]
 const potHeight=[.39,.31,.52,.19]
 export const gardenPot=index=>[2,2,1,0,3,1,0,3][index%8]
@@ -849,14 +853,14 @@ function sanctuary(margin){
    bounds.top=Math.min(bounds.top,Math.floor(t.y)-(t.code==='a'?356:176))
    bounds.bottom=Math.max(bounds.bottom,Math.ceil(t.y+t.h*Z)+Y+22)
  }
- // Only the overview and the terrain cache include the cliffs. The entry
+ // Only the zoomed-out bounds include the cliffs. The entry
  // camera and all saved positions stay anchored to the planting surface.
  const home={x:(bounds.left+bounds.right)/2,y:(bounds.top+bounds.bottom)/2}
  bounds.left-=230
  bounds.right+=230
  bounds.bottom+=942
  // Clamp to the closest actual court or bridge. The voids between
- // parallel wings are part of the cache rectangle, never camera targets.
+ // parallel wings are part of the bounding rectangle, never camera targets.
  function groundAt(px,py,out){
    const side=(px-cx)/(2*X),forward=(py-cy+floorHeight*Z)/(2*Y)
    const u=forward+side,v=forward-side
@@ -875,54 +879,32 @@ function sanctuary(margin){
  return plan
 }
 
-// Animate the small moving parts independently of the cached height buffer.
+// Animate the small moving parts independently of the terrain.
 function movingPart(name,[x,y],w,h,art){
  return `<svg class="${name}" aria-hidden="true" viewBox="0 0 ${w} ${h}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px" stroke-linecap="round" stroke-linejoin="round">${at(w/2,h/2,art)}</svg>`
 }
-// Bake one seamless sheet of translucent streaks and glints. Both the
-// masked basins and distant canals scroll this texture by one row.
-let waveURL,waveScale
-function waveTexture(scale){
- if(waveScale===scale)return waveURL
- const tile=document.createElement('canvas')
- tile.width=160*scale;tile.height=56*scale
- const band=new Path2D('M-32 0Q-23 -3 -13 0T6 0T25 0L32 0Q24 3 8 1T-10 1T-32 0')
- const glint=new Path2D('M-14 -2Q-4 1 0 -5Q-2 0 10 3Q0 0 -5 5Q-2 0 -14 -2')
- const crest=new Path2D('M-31 6Q-19 3-11 6')
- for(const [x,y] of [[43,8],[123,16],[72,36],[118,46]]){
-   paintLayer(tile,ctx=>{
-     ctx.scale(scale,scale)
-     ctx.translate(x,y)
-     ctx.lineCap='round'
-     ctx.fillStyle='#befff5ba'
-     ctx.strokeStyle='#efffffb0'
-     ctx.lineWidth=1.15
-     ctx.fill(band)
-     ctx.fill(glint)
-     ctx.stroke(crest)
-   })
- }
- waveScale=scale
- waveURL='url("'+tile.toDataURL()+'")'
- return waveURL
+// A vector wave stamp avoids pixel readback and PNG encoding on entry.
+function waveTexture(){
+ const ripple=path('M-32 0Q-23 -3 -13 0T6 0T25 0L32 0Q24 3 8 1T-10 1T-32 0','#befff5ba')+
+   path('M-14 -2Q-4 1 0 -5Q-2 0 10 3Q0 0 -5 5Q-2 0 -14 -2','#befff5ba')+
+   line('M-31 6Q-19 3-11 6','#efffffb0',1.15)
+ return cssSprite(160,56,[[43,8],[123,16],[72,36],[118,46]].map(([x,y])=>at(x,y,ripple)).join(''))
 }
-// Rotate in the water plane, before the vertical foreshortening, so the
-// tail follows the turn. Each shoal fits inside its own clear water patch.
-function koi(index,radius){
- const gold=index%4===1
- const scales=gold?'#ffb129':'#fff4cf',mark=gold?'#fff2ac':'#ed582b'
- const tail=layer('koi-tail',path('M-10-4Q-21-3-31-12Q-31-4-26 0Q-31 4-31 12Q-21 3-10 4Z','#ffedbabe')+
-   path('M-7-6Q-15-4-23 0Q-15 4-7 6Z',mark))
- const body=oval(-2,6,23,9,'#04496160')+tail+
-   path('M9-6Q3-18-6-16L-2-6M9 6Q3 18-6 16L-2 6','#ffe9b4cf')+
-   path('M-17 0Q-4-13 15-7Q29 0 15 7Q-4 13-17 0Z',scales)+
-   oval(11,-1,6,6,mark)+oval(-6,1,5,5,mark)+
-   dot(1,-4,3,index%2?'#74372d':mark)+dot(16,4,1.3,ink)+dot(16,-4,1.3,ink)+
-   line('M-10-2Q3-7 12-4','#fffdebba',1.8)
- const fish=at(0,-radius,body,0,1.13+(index%3)*.18)
- return `<g transform="scale(1 .53) rotate(${index*133})" opacity=".94">
-   <g class="koi-swim" style="animation-duration:${14+index%5*2}s">${fish}</g>
- </g>`
+// Only the tail flexes. Each shoal shares one of two opaque body stamps.
+function koi(index,radius,x,y){
+ const size=1.13+(index%3)*.18
+ const tail=path('M-10-4Q-21-3-31-12Q-31-4-26 0Q-31 4-31 12Q-21 3-10 4Z','#ffedbabe')+
+   path('M-7-6Q-15-4-23 0Q-15 4-7 6Z',index%4===1?'#fff2ac':'#ed582b')
+ return `<div class="sanctuary-part koi" style="left:${x}px;top:${y}px;width:${radius*2+100}px;height:${radius+70}px">
+   <div style="position:absolute;left:50%;top:50%;transform:scaleY(.53) rotate(${index*133}deg)">
+     <div class="koi-swim" style="animation-duration:${14+index%5*2}s">
+       <div style="transform:translateY(-${radius}px) scale(${size})">
+         <svg style="position:absolute;overflow:visible;width:1px;height:1px">${layer('koi-tail',tail)}</svg>
+         <canvas data-koi="${index%4===1?'goldKoi':'koi'}" style="position:absolute;left:-28px;top:-18px;width:56px;height:36px"></canvas>
+       </div>
+     </div>
+   </div>
+ </div>`
 }
 // Glints and fish share the same clearings and viewport culling.
 function channelSheen(plan){
@@ -934,7 +916,7 @@ function channelSheen(plan){
      const [x,y]=project([2.5+a*u,2.5+b*v,channelLevel])
      if(u<12||u>16){
        const radius=u<9?82:(a<0&&b<0||u>16?94:168)
-       art+=movingPart('sanctuary-part koi',[plan.cx+x,plan.cy+y],radius*2+100,radius+70,koi(phase,radius))
+       art+=koi(phase,radius,plan.cx+x,plan.cy+y)
      }
      art+=`<div class="sanctuary-part channel-sheen" style="left:${plan.cx+x}px;top:${plan.cy+y}px;width:168px;height:68px">
        <div class="basin-waves" style="animation-delay:-${phase++*1.37}s"></div>
@@ -973,7 +955,7 @@ function waterfalls(plan){
    const side=edge%4!==0,back=edge===0
    const sample=(t,f)=>project(spillPoint(rim,edge,t,f))
    // Small groups share the terrain's visibility index. Only whitewater
-   // highlights move. The deep ribbons, rock and foam stay in the bake.
+   // highlights move. The deep ribbons, rock and foam stay on the terrain canvas.
    const groups=side?3:4
    for(let g=0;g<groups;g++){
      const [x,y]=sample((g+.5)/groups,back?0:.55)
@@ -1105,35 +1087,10 @@ function landmarkArt(plan){
    pin('splash-wave',plan.splash)
 }
 
-// One soft sprite for all the beacons, including the warm spill on the ground.
-let lightTexture,lightScale
-function lampTexture(scale){
- if(lightScale===scale)return lightTexture
- const sprite=document.createElement('canvas')
- sprite.width=256*scale;sprite.height=224*scale
- function pool(x,y,r,h,stops){
-   paintLayer(sprite,ctx=>{
-     ctx.scale(scale,scale)
-     ctx.translate(x,y)
-     ctx.scale(1,h/r)
-     const g=ctx.createRadialGradient(0,0,0,0,0,r)
-     stops.forEach(([t,c])=>g.addColorStop(t,c))
-     ctx.fillStyle=g
-     ctx.fillRect(-r,-r,2*r,2*r)
-   })
- }
- pool(128,146,127,75,[[0,'#ffbd51dc'],[.46,'#ff9f366e'],[1,'#f9831800']])
- pool(128,112,66,66,[[0,'#fffedb'],[.17,'#ffdc73ed'],[.46,'#ffb82c68'],[1,'#ff981600']])
- lightScale=scale
- lightTexture='url("'+sprite.toDataURL()+'")'
- return lightTexture
-}
-
 export function outdoorGarden(plan){
  const {width,height,pools,lamps}=plan
  const pin=(cls,x,y,style='')=>`<i class="${cls}" style="left:${x}px;top:${y}px;${style}"></i>`
  return `<div class="garden-ground" style="width:${width}px;height:${height}px" aria-hidden="true">
-   <div class="garden-shadow"></div>
    <canvas class="clay-terrain"></canvas>
    ${channelSheen(plan)}
    ${bridgeCurrents(plan)}
@@ -1150,525 +1107,663 @@ export function outdoorGarden(plan){
  ${landmarkTargets(plan)}`
 }
 
-// Model the static clay once per exposure, independently of camera movement.
-// All surfaces use actual height, including the inside of each basin.
-function sculpture(plan){
- const mesh=[]
- let state=19937
- const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
- const pick=colors=>colors[Math.floor(rand()*colors.length)]
- const tri=(a,b,c,color)=>mesh.push([a,b,c,color])
- const quad=(a,b,c,d,color)=>{tri(a,b,c,color);tri(a,c,d,color)}
- const ring=(x,y,z,r,sides,start=0,ry=r)=>Array.from({length:sides},(_,i)=>{
-   const a=i*2*Math.PI/sides+start
-   return [x+r*Math.cos(a),y+ry*Math.sin(a),z]
+const crossings=[[1.34,4.19,.24],[1.91,4.02,.29],[2.47,3.58,.31],[3.12,3.42,.28],[3.66,3.04,.29],[4.27,2.75,.27],[4.87,2.66,.24]]
+// Clip animated reflections to the pond, subtracting the stepping stones.
+function pondClip(){
+ const point=(u,v)=>[pondWidth/2+(u-v)*X,pondHeight/2+(u+v-5)*Y]
+ const outline='M'+Array.from({length:84},(_,i)=>point(...pondPoint(i*Math.PI/42,-.21)).map(Math.round)).join('L')+'Z'
+ // Union the holes in a vector mask so intersecting stones stay dry.
+ const holes=crossings.map(([a,b,r])=>oval(...point(a,b),r*110,r*70+8,'black')).join('')
+ const [x,y]=point(...pondPoint(2.45,.1))
+ const mask='<defs><mask id="shore">'+box(0,0,pondWidth,pondHeight,'white',0)+holes+box(x-27,y-110,54,114,'black',12)+'</mask></defs>'
+ return cssSprite(pondWidth,pondHeight,mask+'<path d="'+outline+'" fill="white" mask="url(#shore)"/>')
+}
+function cssSprite(w,h,art){
+ const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${art}</svg>`
+ return 'url("data:image/svg+xml,'+encodeURIComponent(svg)+'")'
+}
+// One scale-independent vector sheet. The vessel rim and soil are anchored
+// to the same height used by drag previews and the garden's live stems.
+let vessels
+function potSheet(){
+ if(vessels)return vessels
+ function vessel(type,g){
+   const clay='#'+g.clay.toString(16),rim='#'+g.rim.toString(16),base='#'+g.base.toString(16)
+   const y=potHeight[type]*Z
+   const tub=path('M-36 0Q-44 18-32 34Q0 65 32 34Q44 18 36 0Z',clay)+
+     repeat(7,i=>line('M'+(i*10-30)+' 10v24',base,1.5))+
+     line('M-39 7C-36 37 36 37 39 7M-38 21C-32 49 32 49 38 21',rim,5)
+   const hex=path('M-42 0L-22 29 6 40 34 23 42-5Z',clay)+
+     path('M6 40L5 16 42-6 34 23Z','#44223255')+
+     path('M-42 0L-26-19 7-25 42-8 27 17-6 24Z',rim)
+   const pedestal=oval(0,44,37,21,'#c0a587')+oval(0,36,33,20,'#ead9b2')+
+     oval(0,30,33,17,'#c8a885')+oval(0,28,25,14,base)+
+     path('M-36 0L-22 27Q0 49 22 27L36 0Z',clay)
+   const bed=slab(diamond(0,0,59),13,rim,clay,base)+polygon(diamond(0,0,51),'#7b432e')
+   const soil=type===3?'':(type===1?'':oval(0,1,37,23,rim)+oval(0,-3,37,22,rim))+
+     oval(0,0,32,18,'#82422d')
+   const grains=repeat(12,i=>dot(Math.cos(i*2.4)*24,Math.sin(i*2.4)*13,2.35,i%2?'#af704b':'#653525'))
+   return at(0,-y,[tub,hex,pedestal,bed][type]+soil+grains)
+ }
+ const sheet=repeat(4,t=>glazes.map((g,i)=>at(64+i*128,80+t*112,vessel(t,g))).join(''))
+ vessels=cssSprite(512,448,clayFinish(sheet,'vessel'))
+ return vessels
+}
+
+// The backing store is always the size of the screen. Keep the drawings
+// independent of the size of the island, zoom and individual lamp states.
+function paintLayer(canvas,draw){
+ const ctx=canvas.getContext('2d')
+ ctx.imageSmoothingEnabled=true
+ ctx.imageSmoothingQuality='high'
+ ctx.globalAlpha=1
+ ctx.save()
+ try{draw(ctx)}finally{ctx.restore()}
+}
+
+function gradient(g,...colors){
+ colors.forEach((color,i)=>g.addColorStop(i/(colors.length-1),color))
+ return g
+}
+function fill(c,path,color,stroke,width=1){
+ if(typeof path==='string')path=new Path2D(path)
+ c.fillStyle=color
+ c.fill(path)
+ if(stroke){
+   c.lineWidth=width
+   c.strokeStyle=stroke
+   c.stroke(path)
+ }
+}
+function stroke(c,path,color,width=1){
+ c.strokeStyle=color
+ c.lineWidth=width
+ c.stroke(typeof path==='string'?new Path2D(path):path)
+}
+function disc(c,x,y,w,h,color,edge,width=1){
+ const p=new Path2D()
+ p.ellipse(x,y,w,h,0,0,Math.PI*2)
+ fill(c,p,color,edge,width)
+}
+function randomStream(seed){
+ return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+}
+
+// Pack small stamps together to share one backing store and texture upload.
+// A transparent gutter isolates neighbouring bevels during minification.
+let cachedStamps
+function gardenStamps(scale,night){
+ if(cachedStamps?.scale===scale&&cachedStamps.night===night)return cachedStamps.images
+ const atlas=document.createElement('canvas'),images={},stamps=[]
+ function add(name,w,h,x,y,draw){
+   stamps.push({name,w,h,x,y,draw})
+ }
+ const c=atlas.getContext('2d')
+ const tone=(day,moon)=>night?moon:day
+ const linear=(x,y,u,v,...colors)=>gradient(c.createLinearGradient(x,y,u,v),...colors)
+ const vertical=(a,b,...colors)=>linear(0,a,0,b,...colors)
+ const metal=(r,a,b,d)=>linear(-r,0,r,0,a,b,d,a)
+ const light=tone('#fff4cb','#bdd7e1'),shade=tone('#926952','#344252')
+ const rim=tone('#ecbb7b','#a59277'),deep=tone('#745243','#232e40')
+ const teal=tone('#287972','#1e5059'),brass=tone('#dda153','#b08151')
+ const rand=randomStream(6841)
+ const diamond='M-78 0L0 -48 78 0 0 48Z'
+ // A hair of overdraw below the bevel prevents pinholes at fractional zoom.
+ const under='M-79 0L0 -48.7 79 0 0 49Z'
+ const seam='M-77 0L0 47.3 77 0'
+ function grain(turf){
+   for(let j=0;j<4;j++){
+     const flecks=new Path2D()
+     for(let k=0;k<(turf?75:46);k++){
+       const a=rand()-.5,b=rand()-.5
+       const x=(a-b)*73,y=(a+b)*44
+       flecks.moveTo(x,y)
+       if(turf)flecks.lineTo(x+rand()*3-1,y-rand()*4)
+       else flecks.lineTo(x+rand()*2+.2,y-.4)
+     }
+     stroke(c,flecks,j%2?'#fffcd640':'#42291d28',j<2?.67:1.25)
+   }
+ }
+ for(let i=0;i<3;i++)add('p'+i,160,100,80,50,()=>{
+   fill(c,under,deep)
+   fill(c,diamond,linear(-42,-26,51,32,
+     tone(['#f5deba','#ecd0a6','#ffe5c5'][i],['#829399','#78888f','#889a9e'][i]),
+     tone(['#e7c598','#f1d7a9','#ead1ab'][i],'#697b88'),tone('#dcb990','#606e7e')))
+   c.save()
+   c.clip(new Path2D(diamond))
+   c.transform(1,-Y/X,1,Y/X,0,0)
+   for(let j=0;j<12;j++){
+     const x=rand()*84-42,y=rand()*96-48
+     c.beginPath()
+     c.moveTo(x-35,y)
+     c.bezierCurveTo(x-17,y-5,x+7,y+6,x+46,y-3)
+     c.strokeStyle=j%2?'#fff6cc25':'#87523415'
+     c.lineWidth=.45+rand()**3*6
+     c.stroke()
+   }
+   c.restore()
+   grain(false)
+   stroke(c,'M-76.3 0L0 -46.9 76.3 0',light,1.6)
+   stroke(c,seam,shade,1.85)
+   stroke(c,'M-74 0L0 45.5 74 0',tone('#ffebba','#99b4bb'),.9)
+   if(i){
+     c.scale(i===1?1:-1,1)
+     stroke(c,'M-38.6 23.5L38.6 -23.5',shade,1.65)
+     stroke(c,'M-37 24L39 -22.6',light,.88)
+   }
  })
- function join(a,b,color){
-   for(let i=0;i<a.length;i++){
-     const j=(i+1)%a.length
-     quad(a[i],a[j],b[j],b[i],Array.isArray(color)?color[i%color.length]:color)
+ add('m',160,106,80,56,()=>{
+   fill(c,under,tone('#90b74e','#45695a'))
+   for(let j=0;j<14;j++){
+     const a=rand()-.5,b=rand()-.5
+     disc(c,(a-b)*56,(a+b)*32,5+rand()*9,3+rand()*5,j%2?'#ffe37721':'#39753e25')
    }
- }
- function lid(r,color){
-   for(let i=2;i<r.length;i++)tri(r[0],r[i-1],r[i],color)
- }
- function turn(x,y,z,sides,profile){
-   let last
-   for(const [h,r,color] of profile){
-     const next=ring(x,y,z+h,r,sides,Math.PI/sides)
-     if(last)join(last,next,color)
-     last=next
+   grain(true)
+ })
+ add('mosaic',148,94,74,47,()=>{
+   c.scale(1,Y/X)
+   for(let i=0;i<4;i++){
+     c.rotate(Math.PI/2)
+     stroke(c,'M-71 0L0 -71',deep,6)
+     stroke(c,'M-71 0L0 -71',teal,4)
+     stroke(c,'M-66 0L0 -66',light,1.5)
+     for(let j=0;j<5;j++){
+       c.save()
+       c.translate(-55+j*11,-j*11)
+       fill(c,'M0 2L9 -7 14 -2 5 7Z',j%2?tone('#bd6840','#935b4e'):brass,shade,.72)
+       c.restore()
+     }
    }
-   lid(last,profile.at(-1)[2])
- }
- function brick(x,y,z,w,d,h,color,bevel=.015,top=color){
-   const a=w/2,b=d/2,s=Math.min(a/2,b/2,h/2,bevel)
-   const rect=(u,v,H)=>[[x-u,y-v,H],[x+u,y-v,H],[x+u,y+v,H],[x-u,y+v,H]]
-   const edge=rect(a,b,z+h-s),cap=rect(a-s,b-s,z+h)
-   join(rect(a,b,z),edge,color)
-   join(edge,cap,top)
-   lid(cap,top)
- }
- // Tapered lengths for turned metal, arms and brass trim.
- function shoot(x,y,z,dx,dy,dz,r,end,color,sides=7){
-   const l=Math.hypot(dx,dy,dz),a=Math.atan2(dy,dx)
-   const c=Math.cos(a),s=Math.sin(a),k=dz/l,t=Math.hypot(dx,dy)/l
-   const make=(f,r)=>Array.from({length:sides},(_,i)=>{
-     const q=i*2*Math.PI/sides,u=r*Math.cos(q),v=r*Math.sin(q)
-     return [x+dx*f+u*c*k-s*v,y+dy*f+u*s*k+c*v,z+dz*f-u*t]
+   fill(c,'M-30 0L-21 -21 0 -30 21 -21 30 0 21 21 0 30 -21 21Z',teal,brass,3)
+   for(let j=0;j<8;j++){
+     c.rotate(Math.PI/4)
+     fill(c,'M0 -25L5 -12 0 -4 -5 -12Z',j%2?light:brass,deep,.7)
+   }
+   disc(c,0,0,4,4,light)
+ })
+ add('r',144,80,72,40,()=>{
+   for(let j=0;j<2;j++){
+     c.rotate(Math.PI)
+     const track='M-58 -12.5L-12 15.6 2.3 6.7'
+     stroke(c,track,deep,5)
+     stroke(c,track,brass,3.2)
+     stroke(c,track,light,.9)
+     disc(c,2.3,6.7,6.5,4,teal,brass,2)
+   }
+ })
+ // One edge faces screen right. Mirror it to make the left-hand course.
+ add('wall',82,99,2,2,()=>{
+   fill(c,'M-1 47L78 -1V46L-1 95Z',vertical(0,91,tone('#ba825d','#415166'),tone('#84543b','#302f40')))
+   fill(c,'M-1 47L78 -1V10L-1 59Z',tone('#b19076','#536071'))
+   stroke(c,'M0 60L78 12',deep,1.4)
+ })
+ add('curb',96,88,48,44,()=>{
+   c.transform(1,-Y/X,0,1,0,0)
+   fill(c,'M-45 -11H34V12H-45Z',tone('#b26440','#664a44'))
+   fill(c,'M-45 -12H34L45 1H-34Z',rim,light,.85)
+   fill(c,'M-34 1H45V23H-34Z',vertical(1,23,tone('#da8853','#805745'),deep))
+   fill(c,'M-45 -12L-34 1V23L-45 10Z',shade)
+   stroke(c,'M-34 5H45M-34 18H45',brass,2.4)
+   for(const k of [-23,4,31])fill(c,'M'+k+' 8l5 3 -5 3 -5 -3Z',rim)
+ })
+ add('water',160,104,80,52,()=>{
+   fill(c,under,vertical(-48,48,tone('#2fb3c1','#206579'),tone('#1c9fb7','#185369'),tone('#1facc1','#255e70')))
+   for(let j=0;j<46;j++){
+     const a=rand()-.5,b=rand()-.5,x=(a-b)*67,y=(a+b)*42
+     stroke(c,'M'+x+' '+y+'q6 -1.8 11 0',j%3?'#a1fdfd2b':'#00608925',.7+rand()*3)
+   }
+   stroke(c,'M-52 5Q-31 -3 -11 4T25 4M-20 -18Q3 -26 26 -19M-19 24Q-9 19 6 23','#87faff47',1.4)
+ })
+ add('bank',124,102,62,51,()=>{
+   c.transform(1,-Y/X,0,1,0,0)
+   fill(c,'M-39 -1H40V26H-39Z',vertical(-1,26,'#cafff9c9','#56f4e695','#5df1e300'))
+   stroke(c,'M-38 4Q-30 8 -16 4T9 5M16 5Q24 8 31 5','#ffffff8a',1.5)
+ })
+ function halo(name,w,h,...colors){
+   add(name,w,h,w/2,h/2,()=>{
+     c.scale(w/2,h/2)
+     c.fillStyle=gradient(c.createRadialGradient(0,0,0,0,0,1),...colors)
+     c.fillRect(-1,-1,2,2)
    })
-   const tip=make(1,end)
-   join(make(0,r),tip,color)
-   if(end)lid(tip,color)
  }
- function ball(x,y,z,rx,ry,rz,color,N=10){
-   let last
-   for(let i=0;i<=6;i++){
-     const a=(i/6-.5)*Math.PI
-     const row=ring(x,y,z+rz*Math.sin(a),rx*Math.cos(a),N,0,ry*Math.cos(a))
-     if(i)join(last,row,color)
-     last=row
+ halo('contact',120,68,'#241622d4','#331e2489','#37242d00')
+ halo('sunShadow',124,70,'#35263674','#3e303b61','#3b2a3900')
+ halo('glow',144,144,'#fffddb','#ffcf58c0','#ffa42552','#ff981600')
+ halo('spill',192,98,'#ffbf55eb','#ffa53482','#f9811800')
+ add('stone',72,54,36,27,()=>{
+   fill(c,'M-33 -2L-19 -14 5 -16 27 -10 33 1 27 13 6 21 -21 17 -32 10Z',shade,deep)
+   fill(c,'M-33 -6L-19 -17 5 -20 27 -13 33 -3 25 9 5 15 -21 12 -32 6Z',
+     linear(-23,-11,22,12,light,tone('#c4b396','#697981'),tone('#959485','#51606e')),rim,1.2)
+   stroke(c,'M-28 -5L-18 -14 1 -17M-18 8L5 12 22 6',light,1.45)
+   stroke(c,'M14 -14L11 -9 16 -7','#79564577',.9)
+ })
+ for(const gold of [false,true])add(gold?'goldKoi':'koi',56,36,28,18,()=>{
+   const mark=gold?'#fff3ac':'#ec5427'
+   disc(c,-2,6,23,9,'#04496160')
+   fill(c,'M9 -6Q3 -18 -6 -16L-2 -6M9 6Q3 18 -6 16L-2 6','#ffe9b4cf')
+   fill(c,'M-17 0Q-4 -13 15 -7Q29 0 15 7Q-4 13 -17 0Z',
+     vertical(-8,9,'#fffce5',gold?'#ffb129':'#fff4cf',gold?'#c56621':'#c3b995'))
+   disc(c,11,-1,6,6,mark)
+   disc(c,-6,1,5,5,mark)
+   disc(c,1,-4,3,3,gold?'#74372d':mark)
+   for(const y of [-4,4])disc(c,16,y,1.3,1.3,ink)
+   stroke(c,'M-10 -2Q3 -7 12 -4','#fffdebba',1.8)
+ })
+ // Turned brass parts share the same raking key light. The exposed
+ // sockets below line up with the live SVG mechanisms in garden space.
+ const goldMetal=r=>metal(r,'#98502e','#ffdd7b','#b16631')
+ const verdigris=r=>metal(r,'#145159','#66ba9e','#226065')
+ function drum(y,r,h,body,cap){
+   fill(c,'M-'+r+' '+y+'v-'+h+'h'+2*r+'v'+h+'q-'+r+' '+r*.97+' -'+2*r+' 0Z',body)
+   disc(c,0,y-h,r,r*.48,cap,light,.76)
+ }
+ function pedestal(r){
+   drum(0,r,8,metal(r,shade,light,shade),rim)
+   drum(-8,r*.88,6,goldMetal(r),brass)
+   drum(-14,r*.79,9,verdigris(r),teal)
+ }
+ const sphere=(x,y,r)=>disc(c,x,y,r,r,gradient(c.createRadialGradient(x-r*.31,y-r*.46,.1,x,y,r),
+   '#fffad5','#ffce50','#dd8127','#8f4028'),brass)
+ function lantern(){
+   for(const [y,w,d,color] of [[-9,31,10,shade],[-17,28,8,teal],[-22,30,5,brass],[-59,25,37,tone('#f8cc87','#b5845a')],[-65,33,7,teal]]){
+     c.save()
+     c.translate(0,y)
+     fill(c,'M-'+w+' 0L0 14 '+w+' 0v'+d+'L0 '+(14+d)+' -'+w+' '+d+'Z',color)
+     fill(c,'M0 14L'+w+' 0v'+d+'L0 '+(14+d)+'Z','#36223066')
+     fill(c,'M-'+w+' 0L0 -14 '+w+' 0 0 14Z',rim)
+     c.restore()
    }
+   stroke(c,'M-25 -56V-21M0 -43V-8M25 -56V-21',deep,4.3)
+   stroke(c,'M-26 -56V-23M-1 -43V-10M24 -56V-23',brass,1.4)
+   fill(c,'M-33 -65L0 -85 33 -65 0 -51Z',verdigris(33),brass,1.6)
+   fill(c,'M0 -85L33 -65 0 -51Z','#14273860')
+   stroke(c,'M0 -81V-52',brass,1.8)
+   sphere(0,-85,6)
  }
- const stone=0xebd9b9,rock=0xc7b69d,oak=0xd38a40,honey=0xe7ad57,wood=0x985631
- const ivory=0xffedc9,iron=0x423731,brass=0xb87c37
- const soil=0xad6742,loam=0x8b5036
- const copper=0xbc663e,bronze=0x824533,patina=0x32847c,teal=0x21575b,gilt=0xf1b74e
- function plinth(x,y,z,r){
-   turn(x,y,z,16,[[0,r*.89],[.052,r,rock],[.11,r,stone],[.15,r*.84,ivory],
-     [.18,r*.84,bronze],[.224,r*.88,copper],[.25,r*.86,gilt],[.28,r*.67,teal]])
- }
- function orrery(x,y,z){
-   plinth(x,y,z,.43)
-   turn(x,y,z,16,[[.26,.27],[.39,.22,patina],[.47,.14,teal],[.53,.19,brass],
-     [.58,.18,gilt],[.67,.14,copper],[.73,.29,patina],[.79,.33,teal],[.83,.32,gilt],
-     [.87,.16,copper],[1.35,.068,brass]])
-   for(let i=0;i<12;i++){
-     const a=i*Math.PI/6
-     ball(x+.25*Math.cos(a),y+.25*Math.sin(a),z+.85,.022,.022,.027,ivory,6)
-   }
-   // Slender bronze cradle under the orbiting planets.
-   for(const side of [-1,1]){
-     let prev=[x,y,z+.8]
-     for(let j=1;j<=8;j++){
-       const a=j*Math.PI/16,u=.372*side*Math.sin(a),h=z+1.39-.59*Math.cos(a)
-       const next=[x+u,y-u,h]
-       shoot(...prev,...next.map((v,i)=>v-prev[i]),.032,.032,copper)
-       prev=next
-     }
-     ball(...prev,.061,.061,.062,gilt)
-   }
-   ball(x,y,z+1.39,.215,.215,.259,0xf3a037,22)
-   ball(x-.08,y+.098,z+1.562,.056,.052,.043,ivory)
- }
- function turbine(x,y,z){
-   plinth(x,y,z,.355)
-   turn(x,y,z,16,[[.27,.205],[.51,.176,patina],[.56,.177,brass],[.6,.151,gilt],
-     [1.32,.078,ivory],[1.39,.107,teal],[1.46,.088,copper]])
-   shoot(x-.19,y-.19,z+1.46,.29,.29,0,.081,.119,teal,14)
-   ball(x-.16,y-.16,z+1.46,.113,.115,.115,copper)
- }
- function solarVane(x,y,z){
-   plinth(x,y,z,.284)
-   turn(x,y,z,12,[[.25,.128],[.38,.119,patina],[.47,.056,gilt],[1.2,.039,brass]])
-   // Raise the cells just above the brass backing to avoid depth flicker.
-   const panel=(a,b,rise=0)=>[x+a+b+.19,y-a+b+.19,z+.77-.91*b+rise]
-   const panelTile=(u,v,w,h,color,rise)=>quad(panel(u,v,rise),panel(u+w,v,rise),
-     panel(u+w,v+h,rise),panel(u,v+h,rise),color)
-   panelTile(-.282,-.16,.564,.36,gilt,0)
-   for(let i=0;i<4;i++)for(let j=0;j<2;j++)
-     panelTile(-.268+.136*i,-.144+.169*j,.125,.154,j?0x23536e:0x346e91,.012)
-   shoot(...panel(-.282,.2),.564,-.564,0,.023,.023,copper)
-   ball(x,y,z+1.21,.079,.079,.082,gilt)
- }
- function chimes(x,y,z){
-   const u=x-.255,v=y+.415
-   plinth(u,v,z,.18)
-   turn(u,v,z,10,[[.25,.094],[.34,.098,patina],[.4,.064,gilt],[1.46,.06,wood],
-     [1.57,.072,copper],[1.63,.059,teal]])
-   ball(u,v,z+1.66,.076,.076,.087,gilt)
-   shoot(u-.06,v+.06,z+1.55,.77,-.77,0,.052,.054,copper,12)
-   shoot(u,v,z+1.19,.232,-.232,.33,.036,.036,brass)
-   for(const side of [-1,1])ball(x+.08+side*.4,y+.08-side*.4,z+1.55,.073,.073,.075,patina)
- }
- function lamp(x,y,z,small){
-   const r=small ? .136 : .184,h=small ? .35 : .47
-   brick(x,y,z,2.36*r,2.36*r,.112,rock,.025,stone)
-   brick(x,y,z+.11,2*r,2*r,.084,teal,.019,patina)
-   brick(x,y,z+.19,2.22*r,2.22*r,.051,bronze,.011,gilt)
-   brick(x,y,z+.24,r*1.59,r*1.59,(h-.24)*2,0xffdaa0)
-   for(const a of [-r,r])for(const b of [-r,r])
-     brick(x+a*.84,y+b*.84,z+.23,.039,.039,(h-.24)*2+.036,copper,.006)
-   const roof=z+2*h-.24
-   brick(x,y,roof,2.56*r,2.56*r,.066,teal,.015,gilt)
-   turn(x,y,roof+.064,4,[[0,1.75*r],[.122,.086,patina],[.146,.062,teal]])
-   ball(x,y,roof+.24,.044,.044,.061,gilt)
- }
- function inlay(x,y,z){
-   const track=(u,v,w,d)=>brick(x+u,y+v,z-.002,w,d,.013,brass,.004,gilt)
-   for(const side of [-1,1]){
-     track(-.2*side,.24*side,.6,.036)
-     track(.085*side,.152*side,.034,.2)
-     turn(x+.085*side,y+.055*side,z,10,[[0,.066],[.016,.066,gilt],[.018,.035,teal]])
-   }
- }
- function fountain(x,y,z){
-   const u=x+nozzle.u,v=y+nozzle.v
-   plinth(u,v,z,.212)
-   turn(u,v,z,16,[[.27,.133],[.345,.14,copper],[.41,.213,brass],[.46,.229,gilt],
-     [.49,.196,patina],[.57,.12,teal],[.634,.186,copper],[.69,.198,gilt],
-     [.701,.124,bronze],[.826,.131,copper],[.9,.157,patina],[.96,.056,teal]])
-   ball(u,v,z+.993,.069,.069,.075,gilt)
-   const {du,dv}=nozzle
-   const pipe=(a,b,r,s,metal)=>shoot(u+a*du,v+a*dv,z+nozzle.z,
-     (b-a)*du,(b-a)*dv,0,r,s,metal,16)
-   pipe(0,.94,.075,.066,copper)
-   pipe(.69,.985,.093,.091,gilt)
-   pipe(.985,1,.059,.059,teal)
- }
- // Axial arcade with tapered shafts, moulded capitals and individual
- // wedge stones. The soffits and keystones cast real shadows on the walk.
- function arcade(across,fixed,start,end,bays,skipEnds=false){
-   const pitch=(end-start)/bays,z=floorHeight
-   const point=(t,d,h)=>across?[t,fixed+d,z+h]:[fixed+d,t,z+h]
-   const block=(t,d,h,w,b,r,c,cap=c)=>brick(...point(t,d,h),across?w:b,across?b:w,r,c,.018,cap)
-   const spring=1.84,outer=pitch*.5,inner=outer-.248
-   // Running-bond terracotta wall behind the open arches.
-   const wall=end-start
-   block((start+end)/2,-.22,0,wall,.23,1.31,0x955c4c)
-   for(let row=0;row<4;row++){
-     const width=pitch/3
-     for(let k=0;k<bays*3+1;k++){
-       const left=start+(k-(row%2)*.5)*width
-       const a=Math.max(start,left),b=Math.min(end,left+width)
-       if(b-a<.1)continue
-       block((a+b)/2,-.14,.035+row*.32,b-a-.012,.245,.314,
-         pick([0xbc745d,0xd08b6b,0xb87860,0xcb8261]))
-     }
-   }
-   block((start+end)/2,-.18,1.31,wall,.44,.115,0xae6040,0xe8ad79)
-   for(let i=0;i<=bays;i++){
-     const t=start+i*pitch
-     if(!skipEnds||i>0&&i<bays){
-       block(t,0,0,.64,.64,.125,rock,ivory)
-       block(t,0,.12,.53,.53,.24,stone)
-       turn(...point(t,0,.35),16,[[0,.29],[.066,.29,ivory],[.11,.238,rock],[.158,.222,stone],
-         [.2,.197,ivory],[1.18,.158,0xe1c69e],[1.23,.187,rock],[1.27,.18,ivory],
-         [1.32,.218,stone],[1.35,.235,brass],[1.39,.253,ivory]])
-       block(t,0,1.74,.59,.58,.103,stone,ivory)
-     }
-     if(i===bays)break
-     const center=t+outer
-     for(let j=0;j<13;j++){
-       const a=j*Math.PI/13,b=(j+1)*Math.PI/13
-       const key=j===6,depth=key?.263:.193
-       const corner=(q,r,d)=>point(center+Math.cos(q)*r,d,
-         spring+Math.sin(q)*r*(1-.25*Math.abs(Math.cos(q))))
-       const face=d=>[corner(a,inner-(key?.065:0),d),corner(b,inner-(key?.065:0),d),
-         corner(b,outer,d),corner(a,outer,d)]
-       const front=face(depth),back=face(-depth)
-       const color=key?0xd99361:j%2?0xe5caa7:0xefdaba
-       join(front,back,rock)
-       lid(front,color);lid(back,color)
-       // Recess the masonry behind the arch so the crown breaks the skyline.
-       for(const d of [-.14,.14]){
-         const l=corner(a,outer,d),r=corner(b,outer,d)
-         const top=z+spring+.63
-         quad(l,r,[r[0],r[1],Math.max(top,r[2])],[l[0],l[1],Math.max(top,l[2])],0xc7a888)
-       }
-       const p=corner(a,inner+.05,depth+.008),q=corner(b,inner+.05,depth+.008)
-       shoot(...p,...q.map((v,k)=>v-p[k]),.018,.018,ivory,5)
-     }
-     for(const s of [-1,1]){
-       block(center+s*outer*.86,0,spring+.62,.30*outer,.43,.105,stone,ivory)
-     }
-   }
- }
- function colonnades(){
-   const rear=-plan.margin,elbow=-3.22
-   const bays=Math.round((-13-rear)/2.25)
-   for(const across of [false,true]){
-     // Short returns frame both bridge entrances without a wall across the deck.
-     arcade(across,-8,elbow,-.82,1)
-     arcade(across,-8,5.82,8.15,1)
-     arcade(across,elbow,-8,elbow,2,true)
-     arcade(across,rear,-9,14,10)
-     arcade(across,-9,rear,-13,bays)
-     arcade(across,-9,18,5-rear,bays)
-   }
-   const end=elbow
-   brick(end,end,floorHeight,.59,.59,1.83,stone,.03,ivory)
-   brick(end,end,floorHeight+1.73,.69,.69,.13,rock,.02,ivory)
- }
- // Two stone vaults support each deck. Side courses and brass-capped
- // piers are outside the usable span, leaving all six lanes open.
- function causeway(across,start){
-   const point=(t,d,z)=>across?[start+t,d,z]:[d,start+t,z]
-   const block=(t,d,z,w,b,h,c,top=c)=>brick(...point(t,d,z),across?w:b,across?b:w,h,c,.012,top)
-   for(const edge of [-.5,5.5]){
-     for(const bay of [1,3])for(let i=0;i<9;i++){
-       const face=(d,k)=>{
-         const a=k*Math.PI/9
-         return [point(bay+.92*Math.cos(a),d,.355*Math.sin(a)),point(bay+.92*Math.cos(a),d,.423)]
-       }
-       const [p,q]=face(edge-.08,i),[s,t]=face(edge-.08,i+1)
-       const [u,v]=face(edge+.08,i),[w,h]=face(edge+.08,i+1)
-       const c=i===4?0xcd8052:i%2?rock:stone
-       quad(p,q,t,s,c);quad(u,v,h,w,c);quad(p,u,w,s,rock)
-     }
-     block(2,edge,.42,4,.19,.16,0xae6b49,stone)
-     block(2,edge,.58,4,.135,.055,brass,ivory)
-     for(const t of [0,2,4]){
-       block(t,edge,0,.26,.27,.7,rock,stone)
-       block(t,edge,.7,.32,.32,.095,stone,ivory)
-       turn(...point(t,edge,.795),8,[[0,.117],[.072,.103,teal],[.108,.066,gilt]])
-     }
-   }
- }
- function curb(x,y,z,a,b){
-   const strip=(offset,d,h,r,base,top)=>brick(x+a*offset,y+b*offset,z+h,
-     a?d:1,b?d:1,r,base,.012,top)
-   strip(.434,.132,0,.255,0xba754f,rock)
-   strip(.428,.145,.04,.045,0x975638,0xd99664)
-   strip(.432,.173,.206,.096,0xc0724b,0xe7a369)
-   for(const s of [-.34,0,.34]){
-     const u=x+a*.36+b*s,v=y+b*.36+a*s
-     brick(u,v,z+.113,a?.024:.13,b?.024:.13,.05,0xe6b77c,.008)
-   }
- }
- function mosaic(x,y,z){
-   // Two nested borders of green and ochre tesserae set flush in stone.
-   for(const s of [-1,1]){
-     brick(x+s*.435,y,z,.057,.92,.007,teal,.002)
-     brick(x,y+s*.435,z,.82,.057,.007,teal,.002)
-     for(let i=-2;i<=2;i++){
-       const color=i%2?0xc1784e:0xdaa552
-       brick(x+s*.352,y+i*.147,z,.064,.126,.012,color,.003)
-       brick(x+i*.147,y+s*.352,z,.126,.064,.012,color,.003)
-     }
-   }
-   turn(x,y,z+.002,8,[[0,.265],[.012,.265,brass],[.013,.219,teal]])
+ add('lamp',72,110,36,94,lantern)
+ add('o',136,180,68,154,()=>{
+   pedestal(46)
+   drum(-25,24,19,verdigris(24),teal)
+   drum(-44,20,9,goldMetal(20),brass)
+   drum(-55,16,16,verdigris(16),teal)
+   drum(-70,35,5,goldMetal(35),teal)
+   for(let i=0;i<12;i++)disc(c,27*Math.cos(i*Math.PI/6),-75+12*Math.sin(i*Math.PI/6),2.3,1.9,light)
+   stroke(c,'M0 -75V-120',goldMetal(7),13)
+   const cradle='M-58 -121C-57 -49 57 -49 58 -121'
+   stroke(c,cradle,'#974625',8)
+   stroke(c,cradle,rim,3)
+   for(const x of [-58,58])sphere(x,-121,6)
+   sphere(0,-121,25)
+ })
+ add('t',88,170,44,147,()=>{
+   pedestal(39)
+   fill(c,'M-20 -22L-8 -126H8L20 -22Q0 -6 -20 -22',metal(15,shade,light,shade),deep)
+   drum(-23,21,20,verdigris(21),teal)
+   drum(-43,21,7,goldMetal(21),brass)
+   drum(-118,14,14,verdigris(14),brass)
+ })
+ add('h',146,174,73,151,()=>{
+   c.translate(-52,8)
+   pedestal(19)
+   stroke(c,'M0 -20V-139',goldMetal(7),13)
+   stroke(c,'M0 -101L36 -135',brass,6)
+   stroke(c,'M-10 -135H114',deep,10)
+   stroke(c,'M-10 -137H114',brass,6)
+   for(const x of [-10,114])disc(c,x,-135,7,7,verdigris(8),brass)
+   sphere(0,-145,7)
+ })
+ add('v',100,136,50,117,()=>{
+   pedestal(31)
+   stroke(c,'M0 -18V-106',goldMetal(6),9)
+   sphere(0,-106,8)
+   fill(c,'M-45 -76H45V-13H-45Z',goldMetal(45),deep,2)
    for(let i=0;i<8;i++){
-     const a=i*Math.PI/4
-     const p=(r,b)=>[x+r*Math.cos(b),y+r*Math.sin(b),z+.019]
-     quad(p(.027,a),p(.107,a-.37),p(.208,a),p(.107,a+.37),i%2?ivory:0xe9ad53)
+     const x=-42+21*(i%4),y=-74+30*Math.floor(i/4)
+     c.fillStyle=linear(x,y,x+19,y+28,'#7ab5bc','#286386','#1b3f58')
+     c.fillRect(x,y,19.5,28)
+     stroke(c,'M'+(x+2)+' '+(y+16)+'l13 -13','#b1eff276')
    }
+ })
+ add('f',68,122,30,107,()=>{
+   pedestal(23)
+   drum(-24,15,11,goldMetal(15),brass)
+   drum(-35,25,8,verdigris(25),brass)
+   drum(-43,15,14,verdigris(15),teal)
+   drum(-57,21,6,goldMetal(21),brass)
+   drum(-63,14,13,metal(15,'#8d3827','#ef9052','#98472d'),teal)
+   sphere(0,-86,8)
+   const dx=(nozzle.du-nozzle.dv)*X,dy=(nozzle.du+nozzle.dv)*Y-nozzle.z*Z
+   stroke(c,'M0 '+(-nozzle.z*Z)+'L'+dx+' '+dy,'#ae5734',13)
+   stroke(c,'M0 '+(-nozzle.z*Z-3)+'L'+dx+' '+(dy-3),rim,4)
+   disc(c,dx,dy,6.5,8.7,teal,'#ffc56b',3)
+ })
+ add('pier',64,100,32,77,()=>{
+   drum(0,22,54,metal(20,shade,light,shade),light)
+   drum(-53,26,8,goldMetal(22),light)
+   sphere(0,-65,9)
+ })
+ add('column',108,219,54,182,()=>{
+   const marble=metal(24,shade,light,tone('#b08c70','#536678'))
+   drum(0,46,12,marble,rim)
+   drum(-12,37,19,marble,light)
+   drum(-31,31,9,marble,rim)
+   fill(c,'M-23 -42L-17 -142H17L23 -42Q0 -19 -23 -42Z',marble)
+   for(let i=-2;i<=2;i++){
+     const x=i*7,y=-42-i*i*1.5
+     stroke(c,'M'+x+' '+y+'L'+x*.83+' -132','#76544456',3.5)
+     stroke(c,'M'+(x+2)+' '+y+'L'+(x*.83+2)+' -132','#fff8dc62',1.15)
+   }
+   drum(-136,24,10,marble,brass)
+   drum(-145,29,8,marble,light)
+   drum(-153,42,10,marble,light)
+   disc(c,0,-144,4,4,teal,rim,2)
+ })
+ add('arch',224,340,112,273,()=>{
+   c.transform(1,Y/X,0,1,0,0)
+   c.fillStyle=deep
+   c.fillRect(-90,-126,180,125)
+   for(let j=0;j<4;j++)for(let i=0;i<4;i++){
+     const x=-90+i*60-(j%2)*30,a=Math.max(x,-90),b=Math.min(90,x+60)
+     if(a>=b)continue
+     const y=-29*(j+1)-3
+     c.fillStyle=tone(['#c68361','#bd755c','#dc9771'][(i+j)%3],['#805456','#724856','#8d615a'][(i+j)%3])
+     c.fillRect(a,y,b-a-1.5,27)
+     c.fillStyle='#fff2bd50'
+     c.fillRect(a,y,b-a-1.5,2)
+   }
+   c.fillStyle=rim
+   c.fillRect(-90,-126,180,7)
+   // Individual voussoirs, carved inner fillet and a projecting keystone.
+   for(let i=0;i<13;i++){
+     const point=(j,r)=>[r*Math.cos(j*Math.PI/13),-160-r*Math.sin(j*Math.PI/13)]
+     const key=i===6
+     const a=point(i,key?59:66),b=point(i+1,key?59:66),d=point(i,key?98:90),e=point(i+1,key?98:90)
+     fill(c,'M'+a+'L'+b+'l14 -17L'+[a[0]+14,a[1]-17]+'Z',shade)
+     fill(c,'M'+d+'L'+e+'l14 -17L'+[d[0]+14,d[1]-17]+'Z',light,shade,.7)
+     fill(c,'M'+a+'L'+b+' '+e+' '+d+'Z',key?brass:i%2?rim:tone('#ecd3ab','#879ca7'),shade,1.1)
+     stroke(c,'M'+point(i,70)+'L'+point(i+1,70),light,2.2)
+     stroke(c,'M'+point(i,84)+'L'+point(i+1,84),shade,.9)
+   }
+   fill(c,'M0 -245L6 -237 0 -228 -6 -237Z',teal,light,1.25)
+ })
+ // Pack the widest remaining space in each row before opening another.
+ const width=556,rows=[]
+ let height=1
+ for(const {name,w,h,x,y} of stamps.sort((a,b)=>b.h-a.h)){
+   let row=rows.find(r=>r.x+w<width)
+   if(!row){
+     row={x:1,y:height}
+     rows.push(row)
+     height+=h+3
+   }
+   images[name]={atlas,sx:row.x*scale,sy:row.y*scale,sw:w*scale,sh:h*scale,w,h,x,y}
+   row.x+=w+3
  }
- function reflectionPond(){
-   const center=[2.5,2.5,pondLevel]
-   const edge=(a,p,h)=>[...pondPoint(a,p),pondLevel+h]
-   for(let i=0;i<80;i++){
-     const a=i*Math.PI/40,b=(i+1)*Math.PI/40
-     tri(center,edge(a,.045,0),edge(b,.045,0),0x83bdb6)
+ atlas.width=width*scale
+ atlas.height=height*scale
+ paintLayer(atlas,c=>{
+   c.lineJoin='round'
+   c.lineCap='round'
+   for(const {name,draw} of stamps){
+     const a=images[name]
+     c.save()
+     c.setTransform(scale,0,0,scale,a.sx+a.x*scale,a.sy+a.y*scale)
+     draw()
+     c.restore()
    }
-   // Asymmetric slate and travertine blocks, individually tilted and
-   // chamfered. Their inner faces overlap the waterline.
-   for(let i=0;i<42;i++){
-     const a=i*Math.PI/21,b=(i+1)*Math.PI/21
-     const color=pick([0xd8c49e,0xccb896,0xe8d7be,0x98a69e,0x8d9b9d,0xc8c8af])
-     const h=.118+rand()*.165,start=-.105+rand()*.082,end=.23+rand()*.17
-     const belt=(d,height)=>[
-       edge(a+.019,start+d,height),edge(b-.023,start+d,height),
-       edge(b-.003,start+.072+d,height),edge(b-.004,end-.064-d,height),
-       edge(b-.024,end-d,height),edge(a+.025,end-d,height),
-       edge(a+.003,end-.073-d,height),edge(a+.004,start+.06+d,height)]
-     const foot=belt(0,-.034),lip=belt(0,h-.062),cap=belt(.038,h)
-     cap[2][2]-=.016;cap[3][2]-=.028
-     join(foot,lip,0x788883);join(lip,cap,color);lid(cap,color)
-   }
-   // Stagger the stepping stones across the shallow southern edge.
-   for(const [a,b,r] of [[1.34,4.19,.24],[1.91,4.02,.29],[2.47,3.58,.31],[3.12,3.42,.28],[3.66,3.04,.29],[4.27,2.75,.27],[4.87,2.66,.24]]){
-     turn(a,b,pondLevel,9,[[0,r],[.07,r,0x6e9288],[.116,r*.91,rock],[.13,r*.79,stone]])
-   }
-   const [fu,fv]=pondPoint(2.45,.10)
-   fountain(fu-nozzle.u,fv-nozzle.v,pondLevel+.13)
+ })
+ cachedStamps={images,scale,night}
+ return images
+}
+
+// Store world-space bounds with each painted part. The camera indexes these
+// alongside plants and moving mechanisms, including overhanging arches.
+function gardenScene(plan,images,night,ctx){
+ const items=[]
+ const add=(left,top,right,bottom,paint)=>{
+   items.push({left,top,right,bottom,paint,order:items.length,seen:0})
  }
- function planter(x,y,z,type,{clay,rim,base}){
-   if(type===0){
-     const staves=[clay,clay,base,clay]
-     turn(x,y,z,16,[[0,.292],[.138,.354,staves],[.249,.36,staves],[.401,.323,staves],[.401,.282,rim],[.39,.281,loam]])
-     for(const h of [.095,.261])turn(x,y,z+h,16,[[0,.355],[.013,.367,rim],[.053,.366,rim],[.062,.354,rim],[.062,.348,iron]])
-   }else if(type===1){
-     turn(x,y,z,6,[[0,.218],[.247,.398,clay],[.306,.405,rim],[.334,.39,rim],[.334,.334,rim],[.31,.319,loam]])
-   }else if(type===2){
-     turn(x,y,z,10,[[0,.317],[.05,.34,stone],[.101,.234,rock],[.145,.299,stone],[.184,.299,stone]])
-     turn(x,y,z+.184,14,[[0,.182],[.036,.205,base],[.241,.292,clay],[.252,.337,base],[.345,.342,rim],[.37,.325,rim],[.37,.29,rim],[.336,.285,loam]])
-   }else{
-     brick(x,y,z,.787,.787,.19,clay,.016,loam)
-     for(const s of [-1,1]){
-       brick(x+s*.397,y,z,.073,.868,.224,rim)
-       brick(x,y+s*.397,z,.72,.073,.224,rim)
-     }
-   }
-   // The last lid is soil, so the barrel hoops never cover its opening.
-   if(type!==3)lid(ring(x,y,z+potHeight[type]+.001,[.282,.319,.285][type],type===1?6:16,Math.PI/(type===1?6:16)),loam)
-   for(let i=0;i<11;i++){
-     const a=i*2.4,r=.06+rand()*.18
-     shoot(x+Math.cos(a)*r,y+Math.sin(a)*r,z+potHeight[type],0,0,.025,.031,.01,i%2?loam:soil,5)
-   }
- }
- // One transparent sheet contains the four vessel profiles in every
- // glaze. A move changes only the sprite position, never the ground mesh.
- if(plan.vessels){
-   for(let type=0;type<4;type++)glazes.forEach((glaze,g)=>{
-     const sideways=(64+128*g-plan.cx)/(2*X)
-     const forward=(80+112*type-plan.cy+.1*Z)/(2*Y)
-     planter(forward+sideways,forward-sideways,.1,type,glaze)
+ function put(name,x,y,s=1,h=Math.abs(s),lamp=-1){
+   const a=images[name]
+   const x0=x-a.x*s,y0=y-a.y*h,w=s*a.w,height=h*a.h
+   add(Math.min(x0,x0+w),y0,Math.max(x0,x0+w),y0+height,c=>{
+     if(lamp>=0&&!plan.lit[lamp])return
+     if(s<0){
+       c.save()
+       c.scale(-1,1)
+       c.drawImage(a.atlas,a.sx,a.sy,a.sw,a.sh,-x0,y0,-w,height)
+       c.restore()
+     }else c.drawImage(a.atlas,a.sx,a.sy,a.sw,a.sh,x0,y0,w,height)
    })
-   return mesh
  }
- const water=waterline(plan,channelLevel)
- lid(water,0x78aca2)
- // Broken limestone courses over darker slate. Offset the faults between
- // tiers and let the bottom break into irregular hanging wedges.
- const rim=waterline(plan,0),faults=[]
- for(let i=0;i<rim.length;i++){
-   const [x,y]=rim[i],[u,v]=rim[(i+1)%rim.length]
-   const count=16+Math.floor(rand()*6)
-   for(let j=0;j<count;j++){
-     const t=j?(j+rand()*.64-.32)/count:0
-     faults.push([x+(u-x)*t-2.5,y+(v-y)*t-2.5,rand()])
-   }
-   if(i%2)quad(rim[i],rim[(i+1)%8],water[(i+1)%8],water[i],0xb67851)
+ const place=(u,v,h=floorHeight)=>[plan.cx+(u-v)*X,plan.cy+(u+v)*Y-h*Z]
+ function trace(points){
+   const path=new Path2D()
+   for(let i=0;i<points.length;i++)path.lineTo(points[i][0],points[i][1])
+   path.closePath()
+   return path
  }
- let previous=faults.map(([x,y])=>[2.5+x,2.5+y,0])
- function stratum(radius,drop,jag,palette){
-   const next=faults.map(([x,y,fault])=>{
-     const s=radius+jag*(rand()-.5)*.018
-     return [2.5+x*s+(rand()-.5)*jag*.23,2.5+y*s+(rand()-.5)*jag*.23,
-       -drop-jag*(.68*fault+.32*rand()-.5)]
-   })
-   for(let i=0;i<next.length;i++){
-     const j=(i+1)%next.length,color=pick(palette)
-     tri(previous[i],previous[j],next[j],color)
-     tri(previous[i],next[j],next[i],rand()<.42?pick(palette):color)
-   }
-   previous=next
- }
- stratum(1.002,.38,.18,[0xe0c7a4,0xcba784,0xd8b991])
- stratum(.993,.84,.4,[0x92684f,0x82563d,0xb67851])
- stratum(.989,2.15,1,[0xc2a887,0xa8907b,0xb3977a])
- stratum(.963,3.42,1.2,[0x76675b,0x927d71,0x917363])
- stratum(.948,4.98,1.55,[0x938676,0xa8907b,0x766f68])
- stratum(.892,7.18,2.05,[0x766f68,0x61616a,0x656370])
- stratum(.78,10.56,2.15,[0x525160,0x534957,0x61616a])
- for(let i=0;i<previous.length;i++){
-   const j=(i+1)%previous.length,[x,y,z]=previous[i],[u,v,w]=previous[j]
-   const point=[.49*(x+u)+.05,.49*(y+v)+.05,(z+w)/2-.54-rand()*1.25]
-   tri(previous[i],previous[j],point,pick([0x534957,0x484556,0x61616a]))
- }
- // No parapet across an outlet. The curving sheets start flush with
- // the channel and fall away from the rock under gravity.
- for(let i=0;i<8;i+=2){
-   let lip=[water[i],water[i+1]]
-   for(let k=1;k<=16;k++){
-     const row=[spillPoint(water,i,0,k/16),spillPoint(water,i,1,k/16)]
-     quad(...lip,row[1],row[0],0x43baca)
-     lip=row
-   }
- }
- for(const {u:x,v:y,h:z,code} of plan.tiles){
-   state=19937+(x+8)*7883+(y+8)*137
-   if(code==='m'){
-     const cap=0x599b5e
-     brick(x,y,0,1,1,z-.066,0x82563d,.012,loam)
-     brick(x,y,z-.067,1,1,.067,0x547b53,0,cap)
-     for(const [a,b] of [[-1,0],[1,0],[0,-1],[0,1]]){
-       if(plan.rows.get(y+b)?.get(x+a)?.code!=='m')curb(x,y,z,a,b)
-     }
-   }else{
-     if(code!=='b')brick(x,y,0,1,1,z-.115,0xb67851,.016,rock)
-     const paver=pick([0xe0c7a4,0xe8d7c0,0xe7d4be,0xdcc5a7,0xe9d2b3])
-     if(code==='p'&&(x+y)%3===0){
-       const across=!!(x&1)
-       for(const s of [-1,1])brick(x+(across?s*.25:0),y+(across?0:s*.25),z-.116,
-         across?.495:.994,across?.994:.495,.116,rock,.013,s<0?paver:stone)
-     }else brick(x,y,z-.116,.994,.994,.116,rock,.015,paver)
-     if(code==='b'){
-       const along=x<0||x>5
-       const side=along?y:x
-       if(side===0||side===5){
-         const d=side===0?-.26:.26
-         brick(x+(along?0:d),y+(along?d:0),z,along?1:.083,along?.083:1,.012,teal,.003)
+ const tone=(day,moon)=>night?moon:day
+ const rand=randomStream(90421)
+ const rim=waterline(plan,channelLevel)
+ const coast=rim.map(p=>place(...p))
+ const sea=trace(coast)
+ const [cx,cy]=place(2.5,2.5,channelLevel)
+ const extent=(plan.margin+15)
+ const left=cx-extent*X,right=cx+extent*X,back=cy-extent*Y,front=cy+extent*Y
+ put('sunShadow',plan.home.x,plan.bounds.bottom-172,plan.width/143,5.6)
+
+ // Broken courses of stone on the three visible faces. Each block is a
+ // separate culled path. The same staggered joints meet on both sides.
+ const colors=night?['#585666','#554857','#4d5160','#424452','#384050','#2f3648','#222737']:
+   ['#d7ae85','#955736','#b39077','#806058','#908075','#66606a','#4b4557']
+ const layers=[0,30,73,186,300,436,625,910]
+ const taper=[1,1,.994,.988,.963,.949,.89,.78]
+ let prev
+ for(let edge=3;edge<=5;edge++){
+   const a=coast[edge],b=coast[edge+1],n=edge===4?17:24
+   for(let i=edge===3?0:1;i<=n;i++){
+     const f=(i+(i===0||i===n?0:rand()*.6-.3))/n
+     const x=a[0]+(b[0]-a[0])*f,y=a[1]+(b[1]-a[1])*f
+     const next=layers.map((z,j)=>[
+       cx+(x-cx)*taper[j]+(rand()-.5)*j*10,
+       cy+(y-cy)*taper[j]+z+(rand()-.5)*j*j*3.15])
+     if(prev){
+       for(let j=0;j<colors.length;j++){
+         const a=prev[j],b=next[j],d=prev[j+1],e=next[j+1]
+         const tip=j===6?[(d[0]+e[0])/2,(d[1]+e[1])/2+44+rand()*122]:d
+         const rock=trace([a,b,e,tip,d]),facet=trace([a,e,d])
+         const inset=new Path2D()
+         inset.moveTo(...b);inset.lineTo(...a);inset.lineTo(...d)
+         const color=colors[j],shade=rand()<.48?'#ffdb9e19':'#211b3452'
+         const edgeColor=night?'#65779159':'#ffebbe72'
+         add(Math.min(a[0],b[0],d[0],e[0])-2,Math.min(a[1],b[1])-2,
+           Math.max(a[0],b[0],d[0],e[0])+2,Math.max(d[1],e[1],tip[1])+2,c=>{
+             fill(c,rock,color,color,2)
+             fill(c,facet,shade)
+             stroke(c,inset,edgeColor,1.65)
+           })
        }
      }
-     const border=Math.abs(x-2.5)===7.5||Math.abs(y-2.5)===7.5
-     const approach=x===2||x===3||y===2||y===3
-     if(code==='p'&&(approach||border&&Math.max(Math.abs(x-2.5),Math.abs(y-2.5))>16)&&
-       pondDistance(x,y)>1.4&&(x+y)%4===0)mosaic(x,y,z)
+     prev=next
    }
-   if(code==='l'||code==='L')lamp(x,y,z,code==='l')
-   else if(code==='r')inlay(x,y,z)
-   else if(code==='o')orrery(x,y,z)
-   else if(code==='t')turbine(x,y,z)
-   else if(code==='v')solarVane(x,y,z)
-   else if(code==='h')chimes(x,y,z)
+ }
+ // A small repeating texture covers the water in a single clipped fill.
+ const water=document.createElement('canvas')
+ water.width=images.water.sw
+ water.height=images.water.sh
+ paintLayer(water,c=>{
+   const a=images.water
+   c.setTransform(water.width/(2*X),0,0,water.height/(2*Y),0,0)
+   for(const x of [0,X,2*X])for(const y of x===X?[Y]:[0,2*Y])
+     c.drawImage(a.atlas,a.sx,a.sy,a.sw,a.sh,x-a.x,y-a.y,a.w,a.h)
+ })
+ const blue=ctx.createPattern(water,'repeat')
+ blue.setTransform(new DOMMatrix().scale(2*X/water.width,2*Y/water.height))
+ add(left,back,right,front,c=>fill(c,sea,blue))
+ // Match the live spray by sampling its exact curved trajectory. Thin
+ // tapered ribbons and a transparent foot keep the rock visible below.
+ for(let i=2;i<8;i+=2){
+   const side=i%4!==0
+   const sample=(t,f)=>place(...spillPoint(rim,i,t,f))
+   const p=sample(0,0),q=sample(1,0),a=sample(0,1)
+   const waterColor=gradient(ctx.createLinearGradient(p[0],p[1],side?a[0]:p[0],side?p[1]:a[1]),
+     tone('#cefdf7','#82d2d5'),tone('#22b9cd','#257896'),tone('#239abc','#22536f'),'#baf8ff9c','#bffaff00')
+   const steps=side?82:119
+   const ribbons=[new Path2D(),new Path2D(),new Path2D()]
+   // Quadratic ribbons follow the highlights without hundreds of tiny paths.
+   for(let j=0;j<steps;j++){
+     const t=j/steps,w=rand()*.98/steps,f=.42+rand()*.49
+     const path=ribbons[j%3],x=sample(t,0),m=sample(t,f/2),y=sample(t,f)
+     const u=2*m[0]-(x[0]+y[0])/2,v=2*m[1]-(x[1]+y[1])/2
+     path.moveTo(...x)
+     path.quadraticCurveTo(u,v,...y)
+     path.quadraticCurveTo(u+(side?0:18*w*X),v+(side?18*w*Y:0),...sample(t+w,0))
+     path.closePath()
+   }
+   const ribbonBody=new Path2D()
+   for(let j=0;j<=16;j++)ribbonBody.lineTo(...sample(0,j/16))
+   for(let j=1;j<steps;j++)ribbonBody.lineTo(...sample(j/steps,.87+.13*rand()))
+   for(let j=16;j>=0;j--)ribbonBody.lineTo(...sample(1,j/16))
+   ribbonBody.closePath()
+   const crest=new Path2D('M'+p+'L'+q)
+   add(Math.min(p[0],a[0],q[0]),Math.min(p[1],q[1])-6,
+     Math.max(p[0],a[0],q[0]),Math.max(a[1],sample(1,1)[1]),c=>{
+       fill(c,ribbonBody,waterColor)
+       fill(c,ribbons[0],'#03628e36')
+       fill(c,ribbons[1],'#f1ffff4a')
+       fill(c,ribbons[2],'#bdffff38')
+       stroke(c,crest,'#dcfffaab',8)
+     })
+ }
+
+ // Paint back to front. Exposed edges alone need retaining walls.
+ const tiles=plan.tiles.slice().sort((a,b)=>a.u+a.v-b.u-b.v)
+ for(const {x,y,u,v,h,code} of tiles){
+   const along=u<0||u>5
+   for(let k=0;k<4;k++){
+     const du=k===0?1:k===1?-1:0,dv=k===2?1:k===3?-1:0
+     const neighbor=plan.rows.get(v+dv)?.get(u+du)
+     const flip=du?1:-1
+     if(!neighbor&&code!=='b'&&du+dv>0&&Math.max(Math.abs(u-2.5),Math.abs(v-2.5))<15)
+       put('bank',x+(du-dv)*X/2,y+Y/2+(h-channelLevel)*Z,flip,1)
+     if(du+dv>0&&(!neighbor||neighbor.h<h)&&code!=='b')put('wall',x,y,flip,1)
+   }
+   put(code==='m'?'m':code==='p'&&(u+v)%3===0?(u&1?'p1':'p2'):'p0',x,y)
+   const border=Math.abs(u-2.5)===7.5||Math.abs(v-2.5)===7.5
+   const approach=u===2||u===3||v===2||v===3
+   if(code==='p'&&(approach||border&&Math.max(Math.abs(u-2.5),Math.abs(v-2.5))>16)&&
+      pondDistance(u,v)>1.4&&(u+v)%4===0)put('mosaic',x,y)
+   if(code==='r')put('r',x,y)
+   if(code==='b'){
+     const side=along?v:u
+     if(side===0||side===5){
+       const d=side===0?-.26:.26
+       const stripe=new Path2D()
+       stripe.moveTo(...place(u+(along?-.5:d),v+(along?d:-.5)))
+       stripe.lineTo(...place(u+(along?.5:d),v+(along?d:.5)))
+       add(x-X,y-Y,x+X,y+Y,c=>stroke(c,stripe,'#287269',6))
+     }
+   }
+ }
+ for(const {x,y,u,v,code} of tiles)if(code==='m'){
+   for(const [a,b] of [[-1,0],[1,0],[0,-1],[0,1]]){
+     if(plan.rows.get(v+b)?.get(u+a)?.code==='m')continue
+     put('curb',x+(a-b)*X*.43,y+(a+b)*Y*.43-13,a?1:-1)
+   }
+ }
+
+ // Low stone bridge vaults with a continuous cap and turned end posts.
+ for(const across of [true,false])for(const start of [-12.5,13.5]){
+   for(const d of [-.5,5.5]){
+     const point=(t,h)=>across?place(start+t,d,h):place(d,start+t,h)
+     const a=point(0,.54),b=point(4,.54)
+     const cap=new Path2D('M'+a+'L'+b)
+     const vault=new Path2D()
+     if(d>0)for(const bay of [1,3]){
+       for(let j=0;j<=16;j++){
+         const angle=j*Math.PI/16
+         vault.lineTo(...point(bay+.93*Math.cos(angle),.36*Math.sin(angle)))
+       }
+       vault.lineTo(...point(bay-1,.54));vault.lineTo(...point(bay+1,.54))
+       vault.closePath()
+     }
+     add(Math.min(a[0],b[0])-14,a[1]-14,Math.max(a[0],b[0])+14,b[1]+50,c=>{
+       fill(c,vault,tone('#b9916b','#556574'),'#745140',1.4)
+       stroke(c,cap,tone('#925f41','#4b4550'),16)
+       stroke(c,cap,tone('#fae6b5','#9eabb0'),9)
+       stroke(c,cap,'#d6a04e',2)
+     })
+     for(const t of [0,2,4])put('pier',...point(t,.06),.84,.99)
+   }
+ }
+ function contact(x,y,size){
+   if(!night)put('sunShadow',x+size*37,y+size*18,size*1.46,size*.77)
+   put('contact',x,y+4,size*1.23,size*1.27)
+ }
+ function arcade(across,fixed,start,end,bays){
+   const step=(end-start)/bays
+   const anchor=t=>across?place(t,fixed):place(fixed,t)
+   for(let j=0;j<bays;j++){
+     const [x,y]=anchor(start+(j+.5)*step)
+     if(!night)put('sunShadow',x+80,y+68,2.25,1.82)
+     put('arch',x,y,(across?1:-1)*step*X/178,1)
+   }
+   for(let j=0;j<=bays;j++){
+     const [x,y]=anchor(start+j*step)
+     contact(x,y,.98)
+     put('column',x,y)
+   }
  }
  for(const across of [false,true]){
-   causeway(across,-12.5)
-   causeway(across,13.5)
+   const rear=-plan.margin,bays=Math.round((-13-rear)/2.25)
+   arcade(across,-8,-3.22,-.82,1)
+   arcade(across,-8,5.82,8.15,1)
+   arcade(across,-3.22,-8,-3.22,2)
+   arcade(across,rear,-9,14,10)
+   arcade(across,-9,rear,-13,bays)
+   arcade(across,-9,18,5-rear,bays)
  }
- colonnades()
- reflectionPond()
- return mesh
-}
-
-// Orthographic height buffers from the sun and the viewer. No camera or
-// weather changes invalidate these surfaces.
-function triangle(buffer,stride,ids,id,ax,ay,az,bx,by,bz,cx,cy,cz){
- const dx=bx-ax,dy=by-ay,ex=cx-ax,ey=cy-ay,area=dx*ey-dy*ex
- if(Math.abs(area)<.00001)return
- const xmin=Math.max(0,Math.ceil(Math.min(ax,bx,cx))),xmax=Math.min(stride-1,Math.floor(Math.max(ax,bx,cx)))
- const ymin=Math.max(0,Math.ceil(Math.min(ay,by,cy))),ymax=Math.min(buffer.length/stride-1,Math.floor(Math.max(ay,by,cy)))
- const ds=ey/area,dt=-dy/area
- for(let j=ymin;j<=ymax;j++){
-   let s=(xmin-ax)*ds-(j-ay)*ex/area,t=(xmin-ax)*dt+(j-ay)*dx/area
-   let index=j*stride+xmin
-   for(let i=xmin;i<=xmax;i++,index++,s+=ds,t+=dt){
-     if(s<-.00001||t<-.00001||s+t>1.00001)continue
-     const z=az+s*(bz-az)+t*(cz-az)
-     if(z>=buffer[index]){
-       buffer[index]=z
-       if(ids)ids[index]=id
-     }
-   }
- }
-}
-
-// Surface response is independent of the model. Project the same brush
-// marks into world space at each resolution so they stay put during zoom.
-const material=new Map()
-for(const [name,colors] of Object.entries({
- glass:[0xffdaa0],
- stone:[0xebd9b9,0xc7b69d,0xe0c7a4,0xe8d7c0,0xe7d4be,0xdcc5a7,0xe9d2b3,0xd8b991,0xe4cfaf,0xecd7ad,0xcba784,0xefdaba,0xe5caa7,0xe1c69e],
- soil:[0x684231,0xad6742,0x4e3226,0x8b5036,0x92684f,0x82563d,0xba754f,0xb67851,0xbc745d,0xd08b6b,0xb87860,0xcb8261],
- turf:[0x599b5e],
- ceramic:[0x558d82,0x78ac95,0x9cc6aa,0x94bea5,0xa7c9af,0x32847c,0x21575b],
- wood:[0x985631,0xd38a40,0xe7ad57,0xedb457,0xa96131,0xbf7c41,0x975334,0xb26a38],
- water:[0x83bdb6],
- channel:[0x78aca2],
- cascade:[0x43baca],
- cliff:[0xc2a887,0xa8907b,0xb3977a,0x76675b,0x927d71,0x917363,0x938676,
-   0x766f68,0x61616a,0x656370,0x525160,0x534957,0x484556]
-}))for(const color of colors)material.set(color,name)
-
-let pigment
-function preparePigment(){
- if(pigment)return
- pigment=Float32Array.from({length:65536},(_,i)=>{
-   const n=Math.imul(i^0x516b,0x45d9f3b)
-   return (Math.imul(n^n>>>16,0x45d9f3b)>>>0)/2147483648-1
+ const [px,py]=plan.pools[0]
+ const pond=trace(Array.from({length:84},(_,i)=>place(...pondPoint(i*Math.PI/42,.04),pondLevel)))
+ const depths=gradient(ctx.createRadialGradient(px,py,0,px,py,274),
+   tone('#1dc3de','#237898'),tone('#22ade1','#175474'),tone('#63eee2','#3b8a97'))
+ add(px-350,py-218,px+350,py+218,c=>{
+   fill(c,pond,depths,'#255c64a1',14)
+   c.save()
+   c.globalAlpha=.21
+   fill(c,pond,blue)
+   c.restore()
+   stroke(c,pond,'#bafff1aa',8)
  })
-}
-function brush(x,y){
- const a=Math.floor(x),b=Math.floor(y)
- const u=x-a,v=y-b
- const k=(a&255)+((b&255)<<8),l=((a+1)&255)+((b&255)<<8)
- const s=pigment[k]*(1-u)+pigment[l]*u
- const t=pigment[(k+256)&65535]*(1-u)+pigment[(l+256)&65535]*u
- return s+(t-s)*v
-}
-function patina(kind,u,v,z){
- const x=u+.37*z,y=v-.72*z
- const wash=brush(3.3*x,3.3*y)
- if(kind==='stone'){
-   const band=brush(4*x,19*y+wash*2),pores=brush(56*x,72*y)
-   const vein=Math.max(0,1-Math.abs(brush(7*x+wash,14*y)) * 9)
-   return wash*17+band*9+pores*6-(pores>.58?19:0)-vein*8
+ for(let i=0;i<42;i++){
+   const a=i*Math.PI/21
+   const [x,y]=place(...pondPoint(a,a>2.21&&a<2.62?.27:.12),pondLevel)
+   put('contact',x,y,.76,.77)
+   put('stone',x,y-5,.71+rand()*.37,.7+rand()*.39)
  }
- if(kind==='cliff'){
-   const cut=brush(.85*(x-y),z*3.1+.32*wash)
-   return wash*14+cut*28+brush(14*x,23*y)*9+brush(62*u,45*z)*6
+ for(const [a,b,r] of crossings){
+   const [x,y]=place(a,b,pondLevel)
+   put('contact',x,y,r*2.58,r*2.27)
+   put('stone',x,y-7,r*3.14,r*2.8)
  }
- if(kind==='turf'){
-   const nap=brush(51*x+wash,27*y)
-   return wash*19+brush(.8*x,1.4*y)*14+brush(12*x,12*y)*10+nap*14+brush(82*x,66*y)*5
+ const [fx,fy]=place(...pondPoint(2.45,.10),pondLevel+.13)
+ contact(fx,fy,.59)
+ put('f',fx,fy)
+ for(const [code,u,v] of landmarks){
+   const [x,y]=place(u,v)
+   if(code==='h')contact(x-52,y+8,.52)
+   else contact(x,y,code==='o'?1.16:.91)
+   put(code,x,y)
  }
- if(kind==='soil')return wash*14+brush(21*x,25*y)*18+brush(59*x,77*y)*8
- if(kind==='wood')return wash*6+brush(4*x,65*y+wash*2)*11
- if(kind==='ceramic')
-   return wash*8+brush(32*(x-y),9*z+5*y)*5+brush(x*41,y*31)*3
- return wash*4
+ plan.lamps.forEach(([x,y],i)=>{
+   const tall=i===2||i===4,base=y+(tall?.47:.35)*Z
+   put('spill',x,base,1.34,1.55,i)
+   contact(x,base,tall?.84:.68)
+   put('lamp',x,base,tall?1:.75,tall?1:.75)
+   put('glow',x,y,1,1,i)
+ })
+ return items
 }
 
 // Soft shafts from upper left to lower right, sampled by the foliage too.
@@ -1701,303 +1796,14 @@ export function plantLight(plan,p){
  return '--sun-kiss:'+Math.round(28+light*32)+'%;--lamp-kiss:'+lampKiss(plan,p)
 }
 
-function clayImage(plan,night,scale,region,low,cache={}){
- const {n}=plan
- const {x=0,y=0,width,height}=region||plan
- const cx=plan.cx-x,cy=plan.cy-y
- const w=Math.ceil(width*scale),h=Math.ceil(height*scale)
- const stride=Math.ceil(plan.width*scale),origin=Math.round(y*scale)*stride+Math.round(x*scale)
- const area=w*h
- if(!cache.depth||cache.depth.length<area){
-   cache.pixels=new Uint8ClampedArray(area*4)
-   cache.depth=new Float32Array(area)
-   cache.ids=new Uint32Array(area)
- }
- const pixels=cache.pixels.subarray(0,area*4).fill(0)
- const depth=cache.depth.subarray(0,area).fill(-Infinity),ids=cache.ids
- const pad=plan.vessels?6:plan.margin+3
- const spanTiles=n+2*pad
- const res=Math.min(130,Math.round((low?1120:1800)/spanTiles)),span=res*spanTiles
- const sun=night?null:(cache.sun??=new Float32Array(span*span).fill(-Infinity))
- preparePigment()
- const sunX=1.18,sunY=.32
- const beamOffset=Math.ceil(height*sunSlope)
- const beams=night||plan.vessels?null:Float32Array.from({length:Math.ceil(width)+beamOffset+2},
-   (_,i)=>shaft(i-beamOffset-cx,-cy))
- // Project once. Retain compact typed coordinates instead of hundreds
- // of thousands of nested vertex arrays for subsequent camera patches.
- if(!cache.points){
-   const mesh=sculpture(plan)
-   const points=cache.points=new Float32Array(mesh.length*9)
-   const faces=cache.faces=new Float32Array(mesh.length*7)
-   const types=cache.types=new Array(mesh.length)
-   for(let id=0;id<mesh.length;id++){
-     const [[x,y,z],[u,v,r],[a,b,c],color]=mesh[id]
-     const A=(v-y)*(c-z)-(r-z)*(b-y),B=(r-z)*(a-x)-(u-x)*(c-z),C=(u-x)*(b-y)-(v-y)*(a-x)
-     const len=Math.hypot(A,B,C)
-     if(len<1e-8)continue
-     const sign=A+B+C*2*Y/Z<0?-1:1
-     const nx=A*sign/len,ny=B*sign/len,nz=C*sign/len
-     const j=id*9
-     points[j]=(x-y)*X;points[j+1]=(x+y)*Y-z*Z;points[j+2]=z
-     points[j+3]=(u-v)*X;points[j+4]=(u+v)*Y-r*Z;points[j+5]=r
-     points[j+6]=(a-b)*X;points[j+7]=(a+b)*Y-c*Z;points[j+8]=c
-     const k=id*7
-     faces[k]=nx;faces[k+1]=ny;faces[k+2]=nz
-     faces[k+3]=color>>16;faces[k+4]=(color>>8)&255;faces[k+5]=color&255
-     faces[k+6]=Math.max(0,(-sunX*nx-sunY*ny+nz)/Math.hypot(sunX,sunY,1))
-     types[id]=material.get(color)
-     if(!night&&Math.max(z,r,c)>=0)triangle(sun,span,null,0,
-       (x+sunX*z+pad)*res,(y+sunY*z+pad)*res,z,
-       (u+sunX*r+pad)*res,(v+sunY*r+pad)*res,r,
-       (a+sunX*c+pad)*res,(b+sunY*c+pad)*res,c)
-   }
- }
- const {points,faces,types}=cache
- for(let j=0;j<points.length;j+=9){
-   const ax=points[j]+cx,bx=points[j+3]+cx,dx=points[j+6]+cx
-   if(Math.max(ax,bx,dx)<0||Math.min(ax,bx,dx)>width)continue
-   const ay=points[j+1]+cy,by=points[j+4]+cy,dy=points[j+7]+cy
-   if(Math.max(ay,by,dy)<0||Math.min(ay,by,dy)>height)continue
-   triangle(depth,w,ids,j/9,ax*scale,ay*scale,points[j+2],
-     bx*scale,by*scale,points[j+5],dx*scale,dy*scale,points[j+8])
- }
- const samples=[]
- for(let i=0;i<(low?6:12);i++){
-   const radius=(i%2?6:18)*scale,dx=Math.round(Math.cos(i*2.4)*radius),dy=Math.round(Math.sin(i*2.4)*radius)
-   const u=dx/(2*X*scale),v=dy/(2*Y*scale)
-   samples.push([dx+dy*w,v+u,v-u])
- }
- for(let j=0;j<h;j++)for(let i=0;i<w;i++){
-   const index=j*w+i,z=depth[index]
-   if(z===-Infinity)continue
-   const k=ids[index]*7,nx=faces[k],ny=faces[k+1],nz=faces[k+2]
-   const side=(i/scale-cx)/(2*X),forward=(j/scale-cy+z*Z)/(2*Y)
-   const u=forward+side,v=forward-side
-   // Creases, contact shadows and the soft occlusion under overhangs.
-   let ao=0
-   for(let s=0;s<samples.length;s++){
-     const sample=samples[s],near=depth[index+sample[0]]
-     if(!(near>-Infinity))continue
-     const dz=near-z,du=sample[1]+dz*Z/(2*Y),dv=sample[2]+dz*Z/(2*Y)
-     const d2=du*du+dv*dv+dz*dz
-     const dot=du*nx+dv*ny+dz*nz
-     if(dot>.002&&d2<.56)ao+=dot/(Math.sqrt(d2)*(1+10*d2))
-   }
-   const kind=types[ids[index]],ceramic=kind==='ceramic'
-   const ambient=Math.max(.45,1-(ceramic?.055:.1)*ao*(low?2:1))
-   const paint=patina(kind,u,v,z)
-   const redBase=faces[k+3]+paint,greenBase=faces[k+4]+paint*.88,blueBase=faces[k+5]+paint*.66
-   const facing=Math.max(0,1-(nx+ny+nz*2*Y/Z)*.558)
-   const edge=facing*facing*(ceramic?1:.42)
-   let red,green,blue,lit=0
-   if(night){
-     // Low, warm sky bounce on the courtyard stone. Local amber pools
-     // stay independent so switching a lantern never rebakes the masonry.
-     const moon=(.36+.103*nz+.098*nx-.037*ny)*ambient
-     const bounce=plan.vessels?0:(kind==='stone'?1:.45)*(.44+.56*nz)*ambient
-     red=redBase*moon*.77+11+edge*14+27*bounce
-     green=greenBase*moon*.95+12+edge*29+9*bounce
-     blue=blueBase*moon*1.14+23+edge*45+9*moon
-   }else{
-     const offset=Math.floor((v+sunY*z+pad)*res)*span+Math.floor((u+sunX*z+pad)*res)
-     const bias=z+.029
-     // A small central kernel keeps contacts crisp. Distant casters
-     // get a wider penumbra on the walks and lawns.
-     let shadow=0
-     if(z<0)shadow=8
-     else{
-       const spread=sun[offset]-z>.25?3:1
-       for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
-         if(sun[offset+(a*span+b)*spread]>bias)shadow++
-       }
-     }
-     const direct=faces[k+6]*(1-shadow*.103)
-     const beam=plan.vessels?.15:beams[Math.round((i-sunSlope*j)/scale+beamOffset)]
-     lit=Math.min(1,direct*(.93+.22*beam))
-     const cool=(1-lit)*ambient
-     const key=(ceramic?.29:.545)*lit*ambient
-     const fill=(ceramic?.656:.385+.074*nz+.07*ny)*ambient
-     const rim=edge*(.18+direct)*55
-     const haze=beam*(.34+.66*ambient)
-     red=redBase*(fill+key*1.18)+18+rim+61*haze
-     green=greenBase*(fill+key*1.04)+17+rim*.88+44*haze+3*cool
-     blue=blueBase*(fill+key*.59)+16+rim*.53+6*haze+28*cool
-     if(ceramic){
-       red-=cool*11;green+=lit*8;blue+=cool*5
-     }
-     // Soft compression retains the brushwork on pale, sun-facing limestone.
-     if(red>234)red=234+21*(red-234)/(red-213)
-     if(green>231)green=231+24*(green-231)/(green-207)
-   }
-   let alpha=255
-   if(kind==='cascade'){
-     const fall=Math.max(0,(channelLevel-z)/9)
-     const across=(u-2.5)*(v-2.5)<0?u+v:u-v
-     const spray=brush(across*18,z*3)
-     const ribbon=brush(across*1.45,z*.09)+.44*brush(across*10,z*.23)
-     const crest=Math.max(0,1-fall*18+spray*.35)
-     const mist=Math.min(1,Math.max(0,fall*2.6-1-ribbon*.32-brush(across*.46,.8)*.5))
-     const white=Math.min(1,crest*.79+mist*.85+Math.max(0,ribbon*.53+spray*.15))
-     const light=night?.55:1
-     red=(32+white*213+spray*8)*light
-     green=(163+ribbon*21+white*91+spray*10)*light
-     blue=(187+ribbon*13+white*67+spray*10)*light+(night?23:0)
-     alpha=255*(1-mist*mist)
-   }else if(kind==='water'||kind==='channel'){
-     const warp=brush(9*u+z*3,9*v-z*5)
-     let distance,shallows=1
-     if(kind==='channel'){
-       // Fold the four identical banks onto one pair of axes. Shade the
-       // shallows beside the sanctuary, the outer courts and bridge piers.
-       const a=Math.abs(u-2.5),b=Math.abs(v-2.5)
-       const near=Math.min(a,b),far=Math.max(a,b)
-       distance=Math.max(0,Math.min(Math.max(near-6,far-11),Math.max(near-12,15-far),
-         near-3,(plan.margin+15-a-b)*.707))
-       shallows=Math.max(0,1-distance*.52+warp*.07)
-     }else distance=Math.max(0,-pondDistance(u,v))
-     const shore=Math.max(0,1-distance*6+warp*.16)
-     const reflection=brush(2*(u-v)+warp*.25,1.5*(u+v))
-     const wave=brush(21*(u+v)+warp,3*(u-v)+12*z)*.36+reflection*.86
-     const glint=Math.max(0,wave-.28)*44
-     const depthLight=(night?.56:.91+.13*lit)*(.8+.2*ambient)
-     const foam=shore*shore*82+glint
-     red=(37+foam+22*wave)*depthLight
-     green=(184+foam*.59+20*wave+9*warp)*depthLight
-     blue=(224+foam*.39+19*wave+12*warp)*depthLight+(night?16:0)
-     if(kind==='channel'){
-       const caustic=Math.max(0,1-Math.abs(brush(3*u+reflection,4*v+warp*.35))*8)
-       const light=(night?.45:.54+.75*lit)*ambient
-       const sunfleck=(caustic*17+glint*.65+shallows*15)*light
-       red=red*.58+sunfleck
-       green=green*(night?.71:.81)+sunfleck*.9+shallows*22*light
-       blue=blue*(night?.74:.84)+sunfleck*.67-shallows*12*light
-       const lip=plan.margin+15-Math.abs(u-2.5)-Math.abs(v-2.5)
-       const froth=Math.max(0,.96-lip*2.45+.23*warp)*light
-       red+=froth*160;green+=froth*79;blue+=froth*73
-     }
-   }
-   const p=index*4,grain=((Math.imul(origin+j*stride+i,0x9e3779b1)>>>28)-7.5)*.19
-   pixels[p]=red+grain;pixels[p+1]=green+grain;pixels[p+2]=blue+grain;pixels[p+3]=alpha
- }
- // Sample only unobstructed water. Waves never cover the rim, fountain
- // or the stepping stones, and rain rings share the same silhouette.
- const masks=cache.masks??=plan.pools?.map(()=>new Uint8ClampedArray(pondWidth*pondHeight*4))
- plan.pools?.forEach(([px,py],m)=>{
-   const dx=px-x-pondWidth/2,dy=py-y-pondHeight/2
-   const x0=Math.max(0,Math.ceil(-dx-.5)),x1=Math.min(pondWidth,Math.ceil(width-dx-.5))
-   const y0=Math.max(0,Math.ceil(-dy-.5)),y1=Math.min(pondHeight,Math.ceil(height-dy-.5))
-   for(let j=y0;j<y1;j++)for(let i=x0;i<x1;i++){
-     const k=Math.floor((dy+j+.5)*scale)*w+Math.floor((dx+i+.5)*scale)
-     if(depth[k]>=0&&types[ids[k]]==='water')masks[m][4*(j*pondWidth+i)+3]=255
-   }
- })
- return {pixels,w,h,masks}
-}
-
-// Split large caches into physical pixel rectangles. An apron keeps
-// occlusion continuous and a two-pixel overlap hides compositor seams.
-// Mesh, sun map and scratch buffers are shared by the whole exposure.
-function bake({plan,night,scale,low,region,vessels},state={}){
- const key=[plan.width,plan.height,plan.margin,night,low].join('/')
- if(state.key!==key){
-   state.key=key
-   state.cache={}
- }
- const cache=state.cache
- // Mask buffers are transferred to the UI and cannot be reused.
- cache.masks=undefined
- const w=Math.ceil(region.width*scale),h=Math.ceil(region.height*scale)
- const image={w,h,parts:[]}
- const apron=Math.ceil(19*scale)
- const step=low?768:1024
- const bitmap=typeof OffscreenCanvas!=='undefined'&&OffscreenCanvas.prototype.transferToImageBitmap
- for(let top=0;top<h;top+=step)for(let left=0;left<w;left+=step){
-   const width=Math.min(step+2,w-left),height=Math.min(step+2,h-top)
-   const x=region.x+(left-apron)/scale,y=region.y+(top-apron)/scale
-   const part=clayImage(plan,night,scale,{x,y,width:(width+2*apron)/scale,height:(height+2*apron)/scale},low,cache)
-   const tile={left,top,w:width,h:height}
-   if(bitmap){
-     const canvas=new OffscreenCanvas(width,height)
-     paintLayer(canvas,ctx=>ctx.putImageData(new ImageData(part.pixels,part.w,part.h),-apron,-apron))
-     tile.bitmap=canvas.transferToImageBitmap()
-   }else{
-     tile.pixels=new Uint8ClampedArray(width*height*4)
-     for(let j=0;j<height;j++){
-       const offset=((j+apron)*part.w+apron)*4
-       tile.pixels.set(part.pixels.subarray(offset,offset+4*width),j*width*4)
-     }
-   }
-   image.parts.push(tile)
- }
- image.masks=cache.masks
- if(vessels){
-   image.sheet=clayImage({n:10,width:512,height:448,cx:256,cy:-128,
-     vessels:true},false,vessels,null,low)
- }
- return image
-}
-// All canvas passes, including the worker and the pot atlas, start at
-// full opacity. A light wash must never carry into the next sprite.
-function paintLayer(canvas,draw){
- const ctx=canvas.getContext('2d')
- // Smoothing belongs to the backing store and resets on every resize.
- // Keep it as the baseline when the temporary paint state is restored.
- ctx.imageSmoothingEnabled=true
- ctx.imageSmoothingQuality='high'
- ctx.globalAlpha=1
- ctx.save()
- try{
-   ctx.globalCompositeOperation='source-over'
-   draw(ctx)
- }finally{
-   ctx.restore()
- }
-}
-if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope&&self.name==='skillgrid-garden'){
- const state={}
- self.onmessage=({data})=>{
-   const result=bake(data,state)
-   const buffers=(result.masks||[]).map(m=>m.buffer)
-   for(const part of result.parts)buffers.push(part.bitmap||part.pixels.buffer)
-   if(result.sheet)buffers.push(result.sheet.pixels.buffer)
-   self.postMessage(result,buffers)
- }
-}
-
-// Bake the penumbra at low resolution instead of filtering a world-sized layer.
-function groundShadow(plan){
- const canvas=document.createElement('canvas')
- const {left,top}=plan.bounds
- canvas.width=Math.ceil(plan.width/3)
- canvas.height=Math.ceil(plan.height/3)
- paintLayer(canvas,ctx=>{
-   ctx.scale(1/3,1/3)
-   ctx.translate(-left,-top)
-   ctx.translate(plan.home.x,plan.bounds.bottom-184)
-   ctx.scale(plan.width*.43,180)
-   const penumbra=ctx.createRadialGradient(0,0,0,0,0,1)
-   penumbra.addColorStop(0,'#241d25')
-   penumbra.addColorStop(.6,'#34222d85')
-   penumbra.addColorStop(1,'#452b3000')
-   ctx.fillStyle=penumbra
-   ctx.fillRect(-1,-1,2,2)
- })
- return 'url("'+canvas.toDataURL()+'")'
-}
-let footprint
 export function renderGarden(bed,plan,quality,enter,preference,scope){
  const layer=bed.querySelector('.garden-ground')
  const sheet=bed.parentElement.querySelector('.zen-rain')
  const host=bed.closest('.conservatory')||bed.parentElement
  const low=quality==='low'||!!navigator.connection?.saveData
- let density=1,overviewScale=1,spriteScale=0
- const {left,top}=plan.bounds
- const region={x:left,y:top,width:plan.width,height:plan.height}
- const shadow=layer.querySelector('.garden-shadow')
- const layoutKey=[plan.width,plan.height,plan.margin,plan.tiles.length].join('/')
- if(footprint?.key!==layoutKey)footprint={key:layoutKey,image:groundShadow(plan)}
- Object.assign(shadow.style,{backgroundImage:footprint.image,left:left+'px',top:top+'px'})
+ layer.style.setProperty('--waves',waveTexture())
+ layer.querySelector('.basin-surface').style.maskImage=pondClip()
+ bed.style.setProperty('--pot-sheet',potSheet())
  host.dataset.gardenQuality=quality
  let paced=false,night=false
  // Quantize animation time without a JS loop over leaves every frame.
@@ -2093,25 +1899,6 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
    })
  }catch{}
  plan.lit=Array(lamps.length).fill(false)
- // Bake for the actual artboard magnification. Phone layouts often reach
- // their maximum zoom before the terrain even reaches its native size.
- function resolution(peak,opening){
-   const dpr=Math.min(window.devicePixelRatio||1,2)
-   density=preference==='auto'?low?1.25:Math.max(1.25,dpr):preference==='low'?1:dpr
-   // Even during a fast pan there is at least one source pixel per CSS
-   // pixel. Only the visible region needs the extra device pixels.
-   // Budget the overview in physical pixels at its displayed size. A
-   // full 2x backing store for all four wings would exceed 400 MB.
-   const maxOverview=Math.sqrt((low?3600000:7000000)/(plan.width*plan.height))
-   overviewScale=Math.min(maxOverview,Math.max(.25,Math.ceil(opening*density*8)/8))
-   const scale=Math.ceil(density*Math.max(1,peak))
-   if(spriteScale!==scale){
-     spriteScale=scale
-     layer.style.setProperty('--beacon',lampTexture(scale))
-     layer.style.setProperty('--waves',waveTexture(scale))
-   }
-   if(currentSurface&&!active)refresh()
- }
  function illuminate(save=false){
    let count=0
    for(let i=0;i<lamps.length;i++){
@@ -2128,6 +1915,7 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
    all.querySelector('span').textContent='Lanterns: '+(lit?'On':count?'Mixed':'Off')
    all.title='Toggle All Lanterns · '+count+' of '+lamps.length+' lit'
    for(const button of visiblePots)lightPlant(+button.dataset.pot,button.parentElement)
+   if(save)repaint()
    if(save)try{localStorage.setItem(lightKey,JSON.stringify(switches))}catch{}
  }
  function lightPlant(index,el){
@@ -2217,145 +2005,98 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
  const tile='<svg xmlns="http://www.w3.org/2000/svg" width="375" height="360" stroke="#c5e4df" stroke-linecap="round">'+streaks+'</svg>'
  sheet.style.setProperty('--rain-sheet','url("data:image/svg+xml,'+encodeURIComponent(tile)+'")')
 
- // Cache the overview independently of the camera. Beyond native size,
- // shade only the visible area at the higher sample rate, with an apron
- // for smooth pans and edge shading. Keep one detail surface at a time.
- const surfaces=new Map(),padded={},fallback={}
- const geometry={n:plan.n,margin:plan.margin,cx:plan.cx,cy:plan.cy,width:plan.width,height:plan.height,
-   tiles:plan.tiles,rows:plan.rows}
- let worker,disposed=false,active,timer,atlasURL,currentSurface,patch
- let view,zoom,targetSize,atlasScale=0
+ const padded={}
+ let view,zoom,targetSize,ready=false,scene=[],exposure,scale=0
+ let activeTiles,originX=0,originY=0,previousZoom=0
+ const canvas=layer.querySelector('.clay-terrain')
+ const ctx=canvas.getContext('2d')
+ // Keep the only terrain canvas out of the scaled artboard. CSS zoom and
+ // compositor texture limits cannot soften or resample the backing pixels.
+ bed.before(canvas)
+ let images
+ function stampKoi(fish){
+   const a=images[fish.dataset.koi]
+   if(fish.width===a.sw)return
+   fish.width=a.sw
+   fish.height=a.sh
+   paintLayer(fish,c=>c.drawImage(a.atlas,a.sx,a.sy,a.sw,a.sh,0,0,a.sw,a.sh))
+ }
+ function prepare(){
+   if(!scale)return
+   images=gardenStamps(scale,night)
+   for(const item of moving)if(item.fish&&!item.hidden)stampKoi(item.fish)
+   scene=gardenScene(plan,images,night,ctx)
+   activeTiles=new Uint32Array(Math.ceil(scene.length/32))
+   previousZoom=0
+   // Use the same beam function for the stone and the botanical highlights.
+   // One narrow repeating strip gives continuous light across every seam.
+   exposure=null
+   if(!night){
+     const strip=document.createElement('canvas')
+     strip.width=10*X;strip.height=1
+     paintLayer(strip,c=>{
+       const wash=c.createLinearGradient(0,0,strip.width,0)
+       for(let i=0;i<=130;i++)wash.addColorStop(i/130,'rgba(255,239,147,'+shaft(i*6,4*Y)*.17+')')
+       c.fillStyle=wash
+       c.fillRect(0,0,strip.width,1)
+     })
+     exposure=ctx.createPattern(strip,'repeat')
+     exposure.setTransform(new DOMMatrix([1,0,sunSlope,1,plan.cx,plan.cy+4*Y]))
+   }
+   orderPots()
+ }
+ let density=1,padX=0,padY=0
+ function resolution(peak,minimum,area){
+   density=preference==='low'?1.25:Math.min(window.devicePixelRatio||1,2)
+   // Reserve at most one tile for integer-pixel scrolling. The border
+   // is drawn with the exact same projection as the visible pixels.
+   previousZoom=0
+   padX=Math.floor(Math.min(40,X*minimum)*density)
+   padY=Math.floor(Math.min(28,Y*minimum)*density)
+   const w=Math.ceil(innerWidth*density)+2*padX,h=Math.ceil(innerHeight*density)+2*padY
+   if(canvas.width!==w)canvas.width=w
+   if(canvas.height!==h)canvas.height=h
+   Object.assign(canvas.style,{width:w/density+'px',height:h/density+'px',
+     left:(-area.left-padX/density)+'px',top:(-area.top-padY/density)+'px'})
+   const next=Math.max(2,Math.min(3,Math.ceil(peak*density)))
+   if(scale!==next){
+     scale=next
+     if(ready)prepare()
+   }
+ }
+ function repaint(){
+   if(!view||!scene.length)return
+   // The visibility grid supplies one bit per stamp, in painter order.
+   // Skip empty words without sorting the visible stamps or rebuilding paths.
+   const factor=density*zoom
+   originX=-factor*(view.left+X)
+   originY=-factor*(view.top+Y)
+   previousZoom=zoom
+   canvas.style.transform='none'
+   paintLayer(canvas,c=>{
+     c.clearRect(0,0,canvas.width,canvas.height)
+     c.setTransform(factor,0,0,factor,originX+padX,originY+padY)
+     for(let k=0;k<activeTiles.length;k++){
+       let bits=activeTiles[k]
+       while(bits){
+         const index=31-Math.clz32(bits&-bits)
+         scene[k*32+index].paint(c)
+         bits&=bits-1
+       }
+     }
+     if(exposure){
+       c.globalCompositeOperation='source-atop'
+       c.fillStyle=exposure
+       c.fillRect(view.left,view.top,view.right-view.left,view.bottom-view.top)
+     }
+   })
+   if(!bed.hasAttribute('data-ready'))bed.setAttribute('data-ready','')
+ }
  const tier=new MutationObserver(()=>{
    if(document.documentElement.dataset.quality==='low')throttle()
  })
  tier.observe(document.documentElement,{attributes:true,attributeFilter:['data-quality']})
  if(low)throttle()
- function request(rect,scale,detail){
-   const vessels=detail||atlasScale>=spriteScale?0:spriteScale
-   const data={plan:detail?geometry:{...geometry,pools:plan.pools},night,low:paced,scale,
-     region:rect,vessels}
-   active={detail,night,rect,scale,vessels}
-   if(worker)worker.postMessage(data)
-   else timer=setTimeout(()=>finish(bake(data,fallback)),0)
- }
- function release(data){
-   if(data.parts)for(const part of data.parts)part.bitmap?.close()
- }
- function surface(data){
-   // Keep the individual canvas dimensions within mobile texture limits.
-   if(data.parts&&(data.w>4096||data.h>4096||data.w*data.h>12000000)){
-     const group=document.createElement('div')
-     for(const part of data.parts){
-       const tile=surface(part)
-       Object.assign(tile.style,{position:'absolute',left:100*part.left/data.w+'%',top:100*part.top/data.h+'%',
-         width:100*part.w/data.w+'%',height:100*part.h/data.h+'%'})
-       group.append(tile)
-     }
-     return group
-   }
-   const canvas=document.createElement('canvas')
-   canvas.width=data.w
-   canvas.height=data.h
-   paintLayer(canvas,ctx=>{
-     for(const part of data.parts||[data]){
-       const x=data.parts?part.left:0,y=data.parts?part.top:0
-       if(part.bitmap){
-         try{ctx.drawImage(part.bitmap,x,y)}finally{part.bitmap.close()}
-       }else ctx.putImageData(new ImageData(part.pixels,part.w,part.h),x,y)
-     }
-   })
-   return canvas
- }
- function align(canvas,rect){
-   Object.assign(canvas.style,{left:rect.x+'px',top:rect.y+'px',width:rect.width+'px',height:rect.height+'px'})
- }
- function finish(data){
-   if(disposed){release(data);return}
-   const job=active
-   active=null
-   if(job.detail&&(night!==job.night||!needsDetail()||job.scale<zoom*density)){
-     release(data)
-     return refresh()
-   }
-   const canvas=surface(data)
-   align(canvas,job.rect)
-   if(job.detail){
-     canvas.className='clay-detail'
-     patch?.canvas.remove()
-     patch={...job,canvas}
-     currentSurface.canvas.after(canvas)
-     refresh()
-     return
-   }
-   const publish=()=>{
-     if(disposed)return
-     canvas.className='clay-terrain'
-     if(data.w*data.h>4300000||navigator.deviceMemory<=2)surfaces.clear()
-     surfaces.set(job.night,{canvas,masks:data.masks,night:job.night,scale:job.scale})
-     refresh()
-   }
-   if(!data.sheet)return publish()
-   const atlas=surface(data.sheet)
-   active=job
-   atlas.toBlob(blob=>{
-     if(disposed)return
-     active=null
-     if(atlasURL)URL.revokeObjectURL(atlasURL)
-     atlasScale=job.vessels
-     atlasURL=blob?URL.createObjectURL(blob):atlas.toDataURL()
-     bed.style.setProperty('--pot-sheet','url("'+atlasURL+'")')
-     publish()
-   })
- }
- function refresh(){
-   if(disposed||active)return
-   const next=surfaces.get(night)
-   if(!next||next.scale<overviewScale||atlasScale<spriteScale)return request(region,overviewScale,false)
-   if(next===currentSurface)return refine()
-   if(!currentSurface){
-     const mask=document.createElement('canvas')
-     mask.width=pondWidth;mask.height=pondHeight
-     layer.querySelectorAll('.basin-surface').forEach((surface,i)=>{
-       paintLayer(mask,ctx=>ctx.putImageData(new ImageData(next.masks[i],mask.width,mask.height),0,0))
-       surface.style.maskImage='url("'+mask.toDataURL()+'")'
-     })
-   }
-   patch?.canvas.remove()
-   patch=null
-   layer.querySelector('.clay-terrain').replaceWith(next.canvas)
-   currentSurface=next
-   bed.setAttribute('data-ready','')
-   if(view)refine()
- }
- function needsDetail(){
-   return view&&currentSurface&&zoom*density>currentSurface.scale
- }
- function refine(){
-   if(disposed||active||!needsDetail())return
-   const scale=Math.min(spriteScale,Math.ceil(zoom*density*4)/4)
-   const x=Math.max(left,Math.floor(view.left)),y=Math.max(top,Math.floor(view.top))
-   const r=Math.min(plan.bounds.right,Math.ceil(view.right)),b=Math.min(plan.bounds.bottom,Math.ceil(view.bottom))
-   if(r<=x||b<=y)return
-   if(patch&&patch.scale>=scale){
-     const rect=patch.rect
-     if(rect.x<=x&&rect.y<=y&&rect.x+rect.width>=r&&rect.y+rect.height>=b)return
-   }
-   const x0=Math.max(left,x-96),y0=Math.max(top,y-96)
-   const width=Math.min(plan.bounds.right,r+96)-x0,height=Math.min(plan.bounds.bottom,b+96)-y0
-   request({x:x0,y:y0,width,height},scale,true)
- }
- try{
-   worker=new Worker(new URL('./island-art.js',import.meta.url),{type:'module',name:'skillgrid-garden'})
-   worker.onmessage=e=>finish(e.data)
-   worker.onerror=e=>{
-     e.preventDefault()
-     worker.terminate()
-     worker=null
-     active=null
-     refresh()
-     if(currentSurface)refine()
-   }
- }catch{}
  // Cache coordinates in garden space. No rectangle measurements or style
  // reads during a gesture. Offscreen subtrees keep their state and stop paint.
  const moving=Array.from(layer.querySelectorAll('.basin-surface,.sanctuary-part,.garden-firefly,.lantern-glow,.signal,.wind-streak,.toss-coin,.splash-wave'),el=>{
@@ -2364,7 +2105,7 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
    const w=lamp?128:fly?84:parseFloat(el.style.width)/2||44
    const h=lamp?112:fly?58:parseFloat(el.style.height)/2||40
    el.setAttribute('data-culled','')
-   return {el,left:x-w,right:x+w,top:y-h,bottom:y+h,hidden:true,seen:0}
+   return {el,fish:el.querySelector('[data-koi]'),left:x-w,right:x+w,top:y-h,bottom:y+h,hidden:true,seen:0}
  })
  const visiblePots=new Set()
  const controls=bed.querySelectorAll('.landmark')
@@ -2390,6 +2131,7 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
  }
  function orderPots(){
    cells.clear()
+   for(const item of scene)index(item)
    for(const item of moving)index(item)
    // A manually placed canopy can stand in front of a beacon. Keep just
    // the centre of that control reachable without blocking the whole pot.
@@ -2409,7 +2151,6 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
      index(item)
    })
  }
- orderPots()
  // Use the same buckets for swaps and clearance. This is scratch space
  // for pointer previews only. movePlant validates and owns the saved site.
  const drop={button:null,site:null},scratch={}
@@ -2465,6 +2206,7 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
    const x0=Math.floor(left/cw),x1=Math.floor(right/cw)
    const y0=Math.floor(top/ch),y1=Math.floor(bottom/ch)
    stamp++
+   activeTiles?.fill(0)
    for(let y=y0;y<=y1;y++){
      const row=cells.get(y)
      if(!row)continue
@@ -2475,8 +2217,10 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
          const item=cell[k]
          if(item.seen===stamp||item.right<left||item.left>right||item.bottom<top||item.top>bottom)continue
          item.seen=stamp
+         if(item.paint){activeTiles[item.order>>>5]|=1<<(item.order&31);continue}
          if(!item.hidden)continue
          item.hidden=false
+         if(item.fish&&images)stampKoi(item.fish)
          visible.push(item)
          item.el.removeAttribute('data-culled')
          if(item.button){
@@ -2515,11 +2259,11 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
    padded.top=bounds.top-Y
    padded.bottom=bounds.bottom+Y
    view=padded
-   // One worker job at a time. Completion reads the latest viewport,
-   // so continuous panning never postpones detail until pointer-up.
-   if(needsDetail())refine()
-   else if(patch){patch.canvas.remove();patch=null}
    cull()
+   const dx=Math.round(-zoom*density*bounds.left-originX),dy=Math.round(-zoom*density*bounds.top-originY)
+   if(previousZoom===zoom&&Math.abs(dx)<=padX&&Math.abs(dy)<=padY){
+     canvas.style.transform='translate3d('+dx/density+'px,'+dy/density+'px,0)'
+   }else repaint()
  }
  return {
    get paced(){return paced},
@@ -2527,28 +2271,27 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
    replant(){orderPots();if(view)cull()},
    visiblePots,action,beacon,toggleAll,scatter,dropAt,
    light(dark){
-     if(dark===night&&(active||currentSurface))return
+     if(ready&&dark===night)return
      night=dark
+     ready=true
      budget()
      illuminate()
-     refresh()
+     prepare()
+     if(view){cull();repaint()}
    },
    detail,resolution,
    dispose(){
-     disposed=true
+     canvas.remove()
      tier.disconnect()
      clearTimeout(paceTimer)
      host.removeEventListener('animationstart',started)
      climate.disconnect()
      clearTimeout(orbitTimer)
-     worker?.terminate()
-     clearTimeout(timer)
-     if(atlasURL)URL.revokeObjectURL(atlasURL)
      for(const s of activeSparks)s.animation.cancel()
      activeSparks.clear()
      visiblePots.clear()
-     surfaces.clear()
-     fallback.cache=null
+     cells.clear()
+     scene.length=visible.length=0
    }
  }
 }

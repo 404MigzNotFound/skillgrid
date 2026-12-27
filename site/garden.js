@@ -641,9 +641,12 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
  function measure(){
    const r=viewport.getBoundingClientRect(),f=frame.getBoundingClientRect()
    if(!r.width||!r.height||!f.width||!f.height)return
+   if(box&&area.width===r.width&&area.height===r.height&&area.left===r.left&&area.top===r.top&&
+     box.width===f.width&&box.height===f.height&&box.x===f.left-r.left+f.width/2&&box.y===f.top-r.top+f.height/2&&
+     area.right===innerWidth-r.left&&area.bottom===innerHeight-r.top&&area.dpr===window.devicePixelRatio)return
    const old=box,initial=!zoom||(Math.abs(zoom-fit)<.0001||Math.abs(zoom-opening)<.0001)&&
      Math.abs(x+home.x*zoom-old.x)<1&&Math.abs(y+(zoom===fit?overviewY:home.y)*zoom-old.y)<1
-   area={left:r.left,top:r.top,width:r.width,height:r.height,right:innerWidth-r.left,bottom:innerHeight-r.top}
+   area={dpr:window.devicePixelRatio,left:r.left,top:r.top,width:r.width,height:r.height,right:innerWidth-r.left,bottom:innerHeight-r.top}
    box={x:f.left-r.left+f.width/2,y:f.top-r.top+f.height/2,width:f.width,height:f.height}
    // Start close enough to tend the original pond garden. Fit and zoom
    // out reveal all four courts, including pots saved beyond the bridges.
@@ -653,7 +656,7 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
    bed.style.zoom=String(unit)
    fit=clamp(natural/unit,minZoom,1)*unit
    opening=clamp(Math.min(box.width/plan.coreWidth,box.height/plan.coreHeight),fit,maxZoom*unit)
-   terrain.resolution(maxZoom*unit,opening)
+   terrain.resolution(maxZoom*unit,minZoom*unit,area)
    viewZoom=null
    if(initial)return reset()
    zoom=zoom/previous*unit
@@ -830,7 +833,15 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
    return box&&Math.abs(px-box.x)<box.width/2-18&&
      py>box.y-box.height/2+30&&py<box.y+box.height/2
  }
- return {draw,reset,focus,world,zoomBy,alertVisible,
+ // Publish the final camera position before the browser's first paint,
+ // including a direct visit from an achievement. No intermediate overview.
+ function present(){
+   if(!area||document.hidden)return
+   cancelAnimationFrame(raf)
+   raf=0
+   render(performance.now())
+ }
+ return {draw,reset,focus,world,zoomBy,alertVisible,present,
    dispose(){controller.abort();observer.disconnect();cancelAnimationFrame(raf)}}
 }
 
@@ -1402,6 +1413,7 @@ export function mountGarden(c,host,state){
    camera.focus(selected())
    inspect('plant')
  }else inspect(state.inspect)
+ camera.present()
  notice(message())
  let timer,disposed=false
  function tick(){
