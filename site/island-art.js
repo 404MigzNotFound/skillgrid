@@ -2832,7 +2832,7 @@ const toolMotion=`
 .conservatory .zen-dock .zen-hint{grid-column:1/-1}
 .conservatory .zen-dock .zen-tools{grid-area:2/1/3/-1;grid-template-columns:repeat(5,minmax(0,1fr))}
 .conservatory .zen-dock button[data-zen=move]{
- grid-area:2/6;position:relative;display:grid;contain:size;width:100%;grid-template-rows:minmax(0,1fr) 43px;align-items:center;
+ grid-area:2/6;position:relative;display:grid;contain:size;width:100%;grid-template-rows:minmax(0,1fr) var(--fascia);align-items:center;
  pointer-events:auto;cursor:grab;touch-action:manipulation;padding:0;background:none;border:0;box-shadow:none;
  color:#fff9dc;font-size:clamp(10px,2.87vw,14px);font-weight:800;line-height:1.08;text-shadow:0 1px 2px #562812
 }
