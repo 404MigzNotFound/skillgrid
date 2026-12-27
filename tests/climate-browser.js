@@ -344,7 +344,9 @@ try{
  const rolled=await state(p)
  assert(['rain','mist','leaves'].includes(rolled[1]))
  assert.equal(rolled[2],'cycle')
- // Manual steps must renew the clock, without locking out future events.
+ // Previewing rain leaves the Garden's scheduled event and deadline intact.
+ // The next cycle must differ from the previous automatic event, which
+ // might have been mist or leaves even when the preview shows rain.
  for(let i=0;i<4;i++){
   await p.click('[data-weather-pill]')
   if((await state(p))[1]==='rain')break
@@ -358,7 +360,8 @@ try{
  await p.waitForFunction(()=>document.querySelector('.precipitation').width===1)
  await time(p,'18:07')
  const next=await state(p)
- assert(['clear','mist','leaves'].includes(next[1]))
+ assert(['clear','rain','mist','leaves'].includes(next[1]))
+ assert.notEqual(next[1],rolled[1],'Automatic weather must advance from its scheduled state')
  assert.equal(next[2],'cycle')
  assert.deepEqual(timed.calls,[])
  await p.close()
