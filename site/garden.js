@@ -539,7 +539,7 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
  const gesture={},sample={},hoverPoint={},wheelAt={},bounds={}
  let first,second
  let travelling=false
- let area,box,fit,x=0,y=0,zoom=0,raf=0,last=-Infinity,suppress=false,slow=0
+ let area,box,fit,opening,x=0,y=0,zoom=0,raf=0,last=-Infinity,suppress=false,slow=0
  let wheelDelta=0,viewX,viewY,viewZoom,nextFrame=0
  const clamp=(n,min,max)=>Math.min(max,Math.max(min,n))
  const edge=(p,length)=>clamp(38-p,0,38)-clamp(p-length+38,0,38)
@@ -626,10 +626,14 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
    x=clamp(x-dx*shift,minX,maxX)
    y=clamp(y-dy*shift,minY,maxY)
  }
- function reset(level=fit){
+ function reset(){
+   // The fit button frames the collection, just like the opening view.
+   // Zooming out further always reveals the full extent of unplanted courts.
+   const outside=plan.plots.some(p=>Math.abs(p.x-home.x)*opening>box.width/2-12||
+     Math.abs(p.y-65-home.y)*opening>box.height/2-12)
    nextFrame=0
    wheelDelta=0
-   zoom=level
+   zoom=outside?fit:opening
    x=box.x-home.x*zoom
    y=box.y-home.y*zoom
    draw()
@@ -637,7 +641,7 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
  function measure(){
    const r=viewport.getBoundingClientRect(),f=frame.getBoundingClientRect()
    if(!r.width||!r.height||!f.width||!f.height)return
-   const old=box,initial=!zoom||Math.abs(zoom-fit)<.0001&&
+   const old=box,initial=!zoom||(Math.abs(zoom-fit)<.0001||Math.abs(zoom-opening)<.0001)&&
      Math.abs(x+home.x*zoom-old.x)<1&&Math.abs(y+home.y*zoom-old.y)<1
    area={left:r.left,top:r.top,width:r.width,height:r.height,right:innerWidth-r.left,bottom:innerHeight-r.top}
    box={x:f.left-r.left+f.width/2,y:f.top-r.top+f.height/2,width:f.width,height:f.height}
@@ -648,14 +652,10 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
    unit=Math.min(natural/minZoom,1)
    bed.style.zoom=String(unit)
    fit=clamp(natural/unit,minZoom,1)*unit
-   const opening=clamp(Math.min(box.width/plan.coreWidth,box.height/plan.coreHeight),fit,maxZoom*unit)
+   opening=clamp(Math.min(box.width/plan.coreWidth,box.height/plan.coreHeight),fit,maxZoom*unit)
    terrain.resolution(maxZoom*unit,opening)
    viewZoom=null
-   if(initial){
-     const outside=plan.plots.some(p=>Math.abs(p.x-home.x)*opening>box.width/2-12||
-       Math.abs(p.y-65-home.y)*opening>box.height/2-12)
-     return reset(zoom||outside?fit:opening)
-   }
+   if(initial)return reset()
    zoom=zoom/previous*unit
    x=box.x-(old.x-x)*unit/previous
    y=box.y-(old.y-y)*unit/previous
@@ -891,7 +891,7 @@ export function mountGarden(c,host,state){
      <div class="zen-help" hidden>
        <h2>Garden guide</h2>
        <p>Each achievement grows a different plant. First lessons, capstones and Project Phoenix also earn seeds.</p>
-       <p>Drag to pan. Pinch or scroll to zoom. Cross the four stone bridges to reach the outer lawns. Use the center view button to see the whole garden.</p>
+       <p>Drag to pan. Pinch or scroll to zoom. Cross the four stone bridges to reach the outer lawns. Zoom out for the whole garden or use the center button to fit your plants.</p>
        <p>Spin the orrery for a discovery bonus. Tap the solar vane or turbine for a quick spin and a chime.</p>
        <p>Ring the chimes three times for a Harmonic Bloom. Tap a copper lantern to switch its light. The Lanterns button beside zoom turns every light on or off. Your choices stay on this device. Toss a coin at the fountain for a chance at a bonus. Enable sound in the top bar.</p>
        <p>Tap a plant to collect its coins and clear mites. Unlock a glaze once to use it on any pot. Glazes and landmark bonuses stay on this device.</p>
