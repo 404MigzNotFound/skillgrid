@@ -8,6 +8,7 @@ import {trophies,vault,inspect,trackSeed,speedSeed} from './vault.js'
 import { accessible,progress } from './core.js'
 import {profilePanel} from './profile.js'
 import {SUPABASE_URL} from './config.js'
+import {watchUpdates} from './updates.js'
 import {journal,moveGuest,ROOT,RESET,TRACK} from './storage.js'
 import {loadCourse,loadContent,needsContent,withContent} from './catalog.js'
 import {assessment} from './assessment.js'
@@ -1046,11 +1047,7 @@ async function boot(){
   await app.querySelector('.map-window')?.mapReady
   // Wait for the first usable map. Unsupported browsers, private storage
   // limits and interrupted downloads must never hold up the boot screen.
-  if(document.documentElement.hasAttribute('data-offline')&&navigator.serviceWorker){
-    const register=()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{})
-    if(window.requestIdleCallback)window.requestIdleCallback(register,{timeout:5000})
-    else setTimeout(register,1000)
-  }
+  watchUpdates(()=>store.available&&!dialog.open&&!stage&&!solo)
   splash.dataset.stage='ready'
   splash.style.pointerEvents='none'
   if(reduced()||!splash.animate)splash.remove()
