@@ -90,6 +90,16 @@ try{
   assert(requests.includes('/skillgrid/update.js'))
   assert.deepEqual(await cacheNames(),[first[0],'other-app'])
 
+  // Use a real completion and a checkpoint in the guest journal. Neither
+  // worker changes nor a tab refresh may re-award or erase saved XP.
+  const catalog=JSON.parse(readFileSync(join(dir,'data/catalog.json'),'utf8'))
+  const earned=catalog.paths.find(s=>!['cyber','game','cloud','music'].includes(s.id)).modules[0].lessons[0].id
+  const saved=await p.evaluate(id=>{
+    const key='skillgrid.progress.v3.original.'
+    const values={[key+'done.'+id]:'1',[key+'score.'+id]:'2',[key+'quiz.cyber-cia']:'1'}
+    for(const [k,v] of Object.entries(values))localStorage.setItem(k,v)
+    return values
+  },earned)
   disconnected=true
   await context.setOffline(true)
   await p.reload()
@@ -109,20 +119,51 @@ try{
   await p.waitForSelector('#lab [data-act]')
   assert.equal(await p.evaluate(()=>fetch('./app.js?private=2').then(()=>true,()=>false)),false)
   assert.deepEqual(errors,[])
+  // Both pages are running the last complete release. Keep a live lab open
+  // while the idle mobile tab picks up a new stylesheet on reconnect.
+  const next=await context.newPage()
+  next.on('pageerror',e=>errors.push(e.message))
+  await next.setViewportSize({width:390,height:844})
+  await next.goto(root+'#/cyber')
+  await next.waitForSelector('.map-window:not([data-baking]) .active .island',{state:'attached'})
+  const xp=await next.locator('.stats .xp').textContent()
+  assert(parseInt(xp)>0)
+  const verifyProgress=async page=>{
+    assert.equal(await page.locator('.stats .xp').textContent(),xp)
+    assert.deepEqual(await page.evaluate(values=>Object.fromEntries(
+      Object.keys(values).map(k=>[k,localStorage.getItem(k)])),saved),saved)
+  }
+  const css=join(dir,'skillgrid.css')
+  writeFileSync(css,readFileSync(css,'utf8')+'\n:root{--offline-test:updated}')
+  buildOffline(dir,omitted)
+  const updated=page=>page.waitForFunction(()=>
+    getComputedStyle(document.documentElement).getPropertyValue('--offline-test')==='updated')
+  requests.length=0
+  broken=false
   disconnected=false
   await context.setOffline(false)
-  broken=false
-  requests.length=0
-  assert.equal(await update(),'installed')
+  if(process.env.SKILLGRID_STATIC)await update()
+  await updated(next)
+  await verifyProgress(next)
   assert.equal(requests.filter(url=>url.endsWith('/data/roadmap.json')).length,0)
-  await p.close()
-  const next=await context.newPage()
-  await next.goto(root)
+  assert((await cacheNames()).includes(first[0]))
+  assert(await p.locator('#lab [data-act]').count()>0)
+  assert.equal(await p.evaluate(async()=> (await (await fetch('./skillgrid.css')).text()).includes('--offline-test')),false)
+  await p.bringToFront()
+  await p.click('dialog [data-action=close]')
+  await updated(p)
+  await verifyProgress(p)
   await next.waitForFunction(async key=>!(await caches.keys()).includes(key),first[0])
-  const names=await next.evaluate(()=>caches.keys())
+  const names=await cacheNames()
   assert.equal(names.length,2)
   assert(names.includes('other-app'))
-  console.log('PASS Pages offline reload, music, practice, request isolation, failed and successful updates')
+  disconnected=true
+  await context.setOffline(true)
+  await next.reload()
+  await updated(next)
+  await verifyProgress(next)
+  assert.deepEqual(errors,[])
+  console.log('PASS Pages offline labs, failed update rollback, mobile auto-update, live lab isolation and saved XP')
 }finally{
   await browser?.close()
   server.close()

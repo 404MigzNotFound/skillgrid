@@ -32,21 +32,73 @@ async function install(){
     throw failure
   }
 }
-self.addEventListener('install',event=>event.waitUntil(install()))
-// Wait for old tabs to close before changing their module graph. Never
-// delete an active release during an incomplete or interrupted update.
+// Activate only after every asset has passed its integrity check and been stored.
+self.addEventListener('install',event=>event.waitUntil(install().then(()=>self.skipWaiting())))
+
+// A running lesson may still import modules from its original release. Pin
+// existing documents, never navigations. Persist the mapping across worker
+// restarts and carry it through back-to-back deployments.
+const clientKey=root+'?sg=clients'
+async function readPins(cacheName){
+  const saved=await caches.match(clientKey,{cacheName})
+  return new Map(saved?await saved.json():[])
+}
+let pins
+const documents=async()=>(await self.clients.matchAll({type:'window',includeUncontrolled:true}))
+  .filter(c=>c.url.startsWith(root))
+async function savePins(map,old){
+  const cache=await caches.open(name)
+  await cache.put(clientKey,new Response(JSON.stringify([...map])))
+  const used=new Set(map.values())
+  await Promise.all(old.filter(k=>k.startsWith(prefix)&&k!==name&&!used.has(k)).map(k=>caches.delete(k)))
+}
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
-  const keys=await caches.keys()
-  await Promise.all(keys.filter(k=>k.startsWith(prefix)&&k!==name).map(k=>caches.delete(k)))
+  const old=(await caches.keys()).filter(k=>k.startsWith(prefix)&&k!==name)
+  const previous=old.at(-1)
+  const map=new Map(),tabs=previous?await documents():[]
+  if(previous){
+    const prior=await readPins(previous)
+    for(const {id} of tabs)map.set(id,prior.get(id)||previous)
+  }
+  pins=Promise.resolve(map)
+  await savePins(map,old)
   await self.clients.claim()
+  // Chromium can fire controllerchange before the pins have been written.
+  for(const tab of tabs)tab.postMessage('skillgrid:update-ready')
 })()))
+
+// The page asks again on resume, including after a missed controllerchange.
+// Clean up only the retired caches known to this worker, never an install
+// that might already be running in another worker.
+async function ready(client){
+  const map=await (pins??=readPins(name))
+  if(map.has(client.id))client.postMessage('skillgrid:update-ready')
+  if(!map.size)return
+  const live=new Set((await documents()).map(c=>c.id)),old=new Set()
+  for(const [id,cacheName] of map){
+    if(live.has(id))continue
+    map.delete(id)
+    old.add(cacheName)
+  }
+  if(old.size)await savePins(map,[...old])
+}
+self.addEventListener('message',event=>{
+  if(event.data==='skillgrid:ready'&&event.source?.url?.startsWith(root))event.waitUntil(ready(event.source))
+})
+
 self.addEventListener('fetch',event=>{
   const r=event.request
   if(r.method!=='GET'||r.headers.has('authorization')||r.headers.has('range'))return
   const url=new URL(r.url)
-  if(url.search||url.origin!==self.location.origin)return
+  if(url.search||!url.href.startsWith(root))return
   url.hash=''
-  const asset=files.get(url.href===root?root+'index.html':url.href)
-  if(!asset)return
-  event.respondWith(caches.match(asset.key,{cacheName:name}).catch(()=>null).then(hit=>hit||fetch(r)))
+  const path=url.href===root?root+'index.html':url.href
+  const asset=files.get(path)
+  // Retired bundles can reference chunks no longer in the current manifest.
+  if(!asset&&!/^chunk-[\w-]+\.js$/.test(path.slice(root.length)))return
+  event.respondWith((async()=>{
+    const previous=event.clientId&&r.mode!=='navigate'&&(await (pins??=readPins(name))).get(event.clientId)
+    if(previous)return caches.match(path,{cacheName:previous,ignoreSearch:true})
+    if(asset)return caches.match(asset.key,{cacheName:name})
+  })().catch(()=>null).then(hit=>hit||fetch(r)))
 })
