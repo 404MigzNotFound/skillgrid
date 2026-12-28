@@ -592,7 +592,7 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
          if(x!==oldX||y!==oldY)draw()
        }
      }
-     arrange.move((point.x-x)/zoom,(point.y-y)/zoom,true)
+     arrange.move((point.x-x)/zoom,(point.y-y)/zoom,true,drag.grab)
      if(drag.done){arrange.finish();drag=null}
    }else if(hover&&arrange.carrying()){
      arrange.move((hover.x-x)/zoom,(hover.y-y)/zoom)
@@ -732,7 +732,9 @@ function landscapeCamera(viewport,bed,plan,terrain,auto,arrange){
      suppress=false
      const slot=e.target.closest('[data-pot]')
      if(slot&&arrange.canDrag(+slot.dataset.pot)){
-       drag={index:+slot.dataset.pot,event:e,start:point(e)}
+       // A finger can grab the canopy well above the base. Remember that
+       // point in garden coordinates so edge panning keeps the same grip.
+       drag={index:+slot.dataset.pot,event:e,grab:e.pointerType==='touch'?world(e):null}
      }
    }else{
      finishSegment()
@@ -965,15 +967,20 @@ export function mountGarden(c,host,state){
  const ring=document.createElement('i')
  ring.className='zen-landing placement-ring'
  ring.setAttribute('aria-hidden','true')
- function preview(x,y,dragging=false){
+ function preview(x,y,dragging=false,grab=null){
    if(lifted===null)return
-   // Show the exact landing site, including any correction at the water's edge.
-   const drop=terrain.dropAt(lifted,x,y)
+   const held=room.plots[lifted]
+   // Aim swaps with the finger, but test the ground under the pot's base.
+   const aimX=x,aimY=y
+   if(grab){
+     x+=held.site.x-grab.x
+     y+=held.site.y-grab.y
+   }
+   const drop=terrain.dropAt(lifted,x,y,aimX,aimY)
    if(drop.site){
      x=drop.site.x
      y=drop.site.y
    }
-   const held=room.plots[lifted]
    if(dragging){
      terrain.dragPlant(lifted,x-held.site.x,y-held.site.y-10)
      plot(lifted).parentElement.style.transform='translate3d('+(x-held.site.x)+'px,'+(y-held.site.y-10)+'px,0)'
