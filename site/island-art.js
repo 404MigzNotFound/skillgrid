@@ -2384,7 +2384,7 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
    }
    return site
  }
- function dropAt(i,x,y){
+ function dropAt(i,x,y,aimX=x,aimY=y){
    const cell=cells.get(Math.floor(y/ch))?.get(Math.floor(x/cw))
    let blocked=false
    drop.button=null
@@ -2393,7 +2393,7 @@ export function renderGarden(bed,plan,quality,enter,preference,scope){
      if(!item.button||item.i===i)continue
      const p=plan.plots[item.i]
      if(!overlapsPot(p,x,y,plan.plots[i].pot))continue
-     if(Math.abs(x-p.x)<43*p.size&&y>p.y-99*p.size&&y<p.y-16*p.size&&canSwap(plan.plots,i,item.i)){
+     if(Math.abs(aimX-p.x)<43*p.size&&aimY>p.y-99*p.size&&aimY<p.y-16*p.size&&canSwap(plan.plots,i,item.i)){
        drop.button=item.button
        drop.site=p.site
        return drop

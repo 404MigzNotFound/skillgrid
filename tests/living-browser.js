@@ -145,8 +145,7 @@ async function verifySanctuary(width,height,touch,capstones){
    await app.waitForFunction(view=>document.querySelector('.zen-bed').style.transform===view,opening)
 
    const start=await point(pot),original=await position(pot),view=await camera()
-   // A horizontal drag from the enlarged canopy would land in the pond.
-   // Aim at the open grass alongside the pot's base in screen coordinates.
+   // Start on the canopy over the pond, then drag across the bank and down.
    const rect=await pot.boundingBox()
    const destination={x:start.x+rect.width*.26,y:rect.y+rect.height}
    const session=touch?await app.context().newCDPSession(app):null
@@ -156,8 +155,19 @@ async function verifySanctuary(width,height,touch,capstones){
    else{await app.mouse.move(start.x,start.y);await app.mouse.down()}
    await moveTo({...start,x:start.x+22})
    await app.waitForSelector('.drag-pot')
+   if(touch){
+     const ring=find('.zen-landing')
+     assert(await ring.evaluate(el=>el.classList.contains('is-over')),name+' horizontal drag must keep the pot on the bank')
+     const base=await point(ring)
+     assert(Math.abs(base.y-destination.y)<rect.height*.1,name+' pot base jumped to the fingertip')
+   }
    await moveTo(destination)
-   await app.waitForSelector('.zen-landing.is-over')
+   // The first move can already be valid. Wait for the new preview before release.
+   if(touch)await app.waitForFunction(y=>{
+     const r=document.querySelector('.zen-landing.is-over')?.getBoundingClientRect()
+     return r&&r.top+r.height/2>y
+   },destination.y+rect.height*.25)
+   else await app.waitForSelector('.zen-landing.is-over')
    if(touch)await send('touchEnd')
    else await app.mouse.up()
    await app.waitForSelector('.drag-pot',{state:'detached'})
@@ -165,6 +175,18 @@ async function verifySanctuary(width,height,touch,capstones){
    assert.equal(await camera(),view)
    const moved=await position(pot)
    assert.notDeepEqual(moved,original)
+   if(touch){
+     const end=await point(pot)
+     assert(Math.hypot(end.x-destination.x,end.y-destination.y)<3,name+' touch drop lost its grab point')
+     await send('touchStart',end)
+     await moveTo({x:end.x-28,y:end.y})
+     await app.waitForSelector('.drag-pot')
+     await send('touchCancel')
+     await app.waitForSelector('.drag-pot',{state:'detached'})
+     assert.equal(await find('.zen-landing,[data-lifted]').count(),0)
+     assert.deepEqual(await position(pot),moved)
+     assert.equal(await camera(),view)
+   }
    assert(await app.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('skillgrid.garden.layout.')&&JSON.parse(localStorage[k]).welcome)))
    await press(pot)
    const glaze=find('[data-glaze="1"]')
