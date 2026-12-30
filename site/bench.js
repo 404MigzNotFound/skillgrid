@@ -7,6 +7,12 @@ function graph(n,input,result){
   const values=last.values.map(v=>simulate(n.id,[...input.slice(0,-1),v]).value)
   const series=result.series||values.map(Number)
   const svg=body=>'<svg viewBox="0 0 420 118" aria-hidden="true">'+body+'</svg>'
+    if(n.id==='game-vectors'){
+    const [dx,dy]=input,x=174+dx*12,y=105-dy*12
+    return svg('<path d="M174 105h84M174 105v-100" stroke="currentColor" opacity=".4"/>'+
+      '<path d="M174 105L'+x+' '+y+'" stroke="var(--bright)" stroke-width="3"/>'+
+      '<circle cx="'+x+'" cy="'+y+'" r="5" fill="var(--accent)"/>')
+  }
   if(n.id==='game-runner'){
     const [gap,u,v,g]=input
     const range=2*u*v/g
