@@ -21,7 +21,7 @@ function restore(data, raw) {
       }
     }
     for (const n of path.nodes) {
-      if (saved.has(n.id) && (inherited.has(n.id)||accessible(n,done))) done.push(n.id)
+      if (saved.has(n.id) && (inherited.has(n.id)||accessible(n,done)||shipped(n,done))) done.push(n.id)
       else if (!saved.has(n.id) && canRestoreQuiz(n,done) && [1,2].includes(p?.checkpoints?.[n.id])) checkpoints[n.id]=p.checkpoints[n.id]
     }
   }
@@ -41,8 +41,9 @@ function restore(data, raw) {
   return {done, days, checkpoints, scores, misses, speed, avatar:newest(p?.avatar,null), last: data.paths.find(s=>s.id===p?.last)?.id || data.paths[0].id}
 }
 export function canRestoreQuiz(n,done){
-  return accessible(n,done)||n.prior?.every(id=>done.includes(id))
+  return accessible(n,done)||shipped(n,done)||n.prior?.every(id=>done.includes(id))
 }
+function shipped(n,done){ return !!n.shipped?.every(id=>done.includes(id)) }
 function accessible(n, done) { return done.includes(n.id) || n.requires.every(id=>done.includes(id)) }
 function finish(p,n,today=dayNumber()) {
   if (!accessible(n,p.done)) return 0

@@ -28,14 +28,15 @@ function splitCourse(course){
       ...m,
       lessons:lessons.map(lesson=>{
         const n=nodes[ids.get(lesson.id)]
-        const {id,lab,icon,title,xp,minutes,legacy,prior,summary,requires,drill}=n
+        const {id,lab,icon,title,xp,minutes,legacy,prior,summary,requires,shipped,drill}=n
         const {points,task,quizzes,route,example,transfer,objective}=n
         cards.push({id,points,task,drill,quizzes,route,example,transfer,objective})
-        const deps=requires.map(key=>{
+        const index=key=>{
           if(!ids.has(key))throw Error('Unknown prerequisite '+key)
           return ids.get(key)
-        })
-        return {id,lab,icon,title,xp,minutes,legacy,prior,summary,requires:deps,
+        }
+        const deps=requires.map(index)
+        return {id,lab,icon,title,xp,minutes,legacy,prior,summary,requires:deps,shipped:shipped?.map(index),
           drill:drill&&{kind:drill.kind,tool:drill.tool}}
       })
     }))
@@ -52,7 +53,7 @@ export function bundleSite(buildSync,course){
   const entries=[
     'app','island-worker','garden','game','climate','world','living','course',
     'free','island','missions','security','network','trading','ai','bench',
-    'drills','simulators','studio','workshop-task'
+    'drills','simulators','studio','workshop-task','applied-ai-labs'
   ]
   const {metafile}=buildSync({
     entryPoints:entries.map(name=>'site/'+name+'.js'),
