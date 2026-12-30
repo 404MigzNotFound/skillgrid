@@ -29,7 +29,7 @@ test('the 196-lesson release keeps every score, speed credit and in-flight check
   }
   const merged=merge(data,saved,restore(data,null))
   for(const n of all)finish(merged,n,100)
-  assert.equal(merged.done.length,340)
+  assert.equal(merged.done.length,348)
   assert.equal(progress(data,merged).xp,total(all)+15)
   assert.deepEqual(await decodeCode(data,await encodeCode(data,merged)),{...merged,done:all.map(n=>n.id)})
 })

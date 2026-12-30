@@ -6,7 +6,7 @@
   <a href="https://github.com/404MigzNotFound/skillgrid/actions/workflows/deploy.yml"><img src="https://github.com/404MigzNotFound/skillgrid/actions/workflows/deploy.yml/badge.svg" alt="Build and browser checks" /></a>
   <a href="#curriculum"><img src="https://img.shields.io/badge/tracks-8-256351" alt="8 tracks" /></a>
   <a href="https://404migznotfound.github.io/skillgrid/"><img src="https://img.shields.io/badge/islands-32-217c83" alt="32 islands" /></a>
-  <a href="https://404migznotfound.github.io/skillgrid/#/net/labs"><img src="https://img.shields.io/badge/guided_labs-340-a6532b" alt="340 guided labs" /></a>
+  <a href="https://404migznotfound.github.io/skillgrid/#/net/labs"><img src="https://img.shields.io/badge/guided_labs-348-a6532b" alt="348 guided labs" /></a>
 </p>
 <p align="center">
   <a href="https://404migznotfound.github.io/skillgrid/">Play Skillgrid</a> ·
@@ -121,7 +121,7 @@ The [objective map](https://404migznotfound.github.io/skillgrid/data/objectives.
 | Cybersecurity | 13 | 14 | 9 | 10 | 46 | 7,750 |
 | Networking | 12 | 10 | 11 | 10 | 43 | 7,300 |
 | Trading | 9 | 10 | 11 | 12 | 42 | 7,150 |
-| Artificial Intelligence | 10 | 12 | 8 | 10 | 40 | 6,700 |
+| Artificial Intelligence | 12 | 14 | 10 | 12 | 48 | 8,100 |
 | Music | 10 | 10 | 10 | 11 | 41 | 7,250 |
 | Software Engineering & System Design | 12 | 11 | 10 | 10 | 43 | 7,350 |
 | Game Dev & Physics | 11 | 10 | 11 | 10 | 42 | 7,300 |
@@ -139,11 +139,22 @@ The 144 additional exercises use local models. Each presents two or three changi
 - **Cybersecurity** — Review security controls, identity, PKI, incidents, enterprise access and governance. Scope, scanning, web access and privilege escalation lessons use synthetic reports and defensive authorization decisions.
 - **Networking** — Follow packets, allocate subnets, evaluate ordered policies and test route withdrawal, overlay choices and failover.
 - **Trading** — Compare fills and spreads, model equity risk, and evaluate costs, derivative sensitivities and portfolio ratios on fictional series.
-- **AI** — Clean data, inspect residuals, compare metrics, evaluate retrieval and supervise a tool workflow with missing approvals.
+- **AI** — Clean data, inspect residuals, compare metrics, evaluate retrieval and supervise a tool workflow with missing approvals. Applied labs budget tokens, validate structured output, wire automation flows, call tools, tune chunked retrieval, check citations, gate agent actions and defend against prompt injection.
 
 The source roadmap retains historical exam labels for compatibility. The active course omits retired labels. See [Microsoft AI-900](https://learn.microsoft.com/credentials/certifications/resources/study-guides/ai-900), [Microsoft AI-102](https://learn.microsoft.com/credentials/certifications/resources/study-guides/ai-102) and [AWS Machine Learning Specialty](https://aws.amazon.com/certification/certified-machine-learning-specialty/).
 
-Eight tracks span 114 modules, 340 guided labs and 680 quiz questions across four tiers for 58,150 base XP. The earlier 196 lessons retain their IDs and XP.
+The eight applied AI labs carry these study references by tier. All token prices, latencies and similarity scores in them are fictional.
+
+| Tier | Study references |
+| --- | --- |
+| Beginner | AWS AI Practitioner (AIF-C01), Azure AI-901 |
+| Intermediate | NVIDIA NCA-GENL, UiPath Automation Developer Associate |
+| Advanced | Databricks GenAI Engineer Associate, AWS MLA-C02 |
+| Mastery | Azure AI-103, Google Cloud Professional ML Engineer |
+
+The **AI Automation Engineer** career route follows the AI track with Cloud & DevOps foundations.
+
+Eight tracks span 118 modules, 348 guided labs and 696 quiz questions across four tiers for 59,550 base XP. The earlier 196 lessons retain their IDs and XP.
 
 1. **Predict** — Explore the diagram and predict an outcome. Each wrong choice gets a specific hint.
 2. **Practice** — Change the controls and inspect the result. Start over clears the attempt while preserving earned XP.
@@ -334,6 +345,9 @@ site/
   network.js                    Original networking labs
   trading.js                    Original trading labs and candle chart
   ai.js                         Original AI labs
+  applied-ai.js                 Applied AI modules and lesson content
+  applied-ai-model.js           Rules and cases for the applied AI labs
+  applied-ai-labs.js            Applied AI lab controls and map previews
   style.css                     Components and responsive styles
   tailwind.css                  Source-preview utilities
 tools/briefings.js              Optional offline video renderer
@@ -351,6 +365,7 @@ tests/
   rls.sql                       Disposable PostgreSQL policy checks for CI
   mock-client.js                Isolated auth and sync fixture for Chrome
   core.test.js                  Logic, migration and lab regression tests
+  applied.test.js               Applied AI labs and 40-lesson save migration
   journey.test.js               Progress, mission and merge tests
   living-browser.js             Browser journeys, fog and responsive checks
   capture.js                    Comparison fixtures and README media
@@ -366,7 +381,7 @@ docs/media/                     README screenshots and animated walkthrough
 #### Edit a module
 
 1. In [the roadmap](site/data/roadmap.json), each path has module nodes. Each node has a tier, topic, certification tags and an ordered lessons array.
-2. Keep lesson IDs and XP stable. Preserve prior orders for migration and use the tier and branch prerequisites in `site/syllabus.js`. The course loader flattens lessons for progression.
+2. Keep lesson IDs and XP stable. Preserve prior orders for migration and use the tier and branch prerequisites in `site/syllabus.js`. The course loader flattens lessons for progression. Experiment labs attach to roadmap modules by position, so add new AI modules in `site/applied-ai.js`. Before adding lessons to a released track, keep its current prerequisites in `shipped` so saved completions still restore.
 3. Give each lesson three diagram labels, two short teaching points, a worked example, a practice task, two quizzes with distractor hints and two transfer cases.
 4. Implement the controller or use a drill in exercises.js. Update the test solution and run both suites. The Chrome suite plays every lab with a fresh local profile.
 

@@ -17,7 +17,10 @@ export function unpack(index){
       owners.set(lesson,owner)
       nodes.push(lesson)
     }
-    for(const node of nodes)node.requires=node.requires.map(i=>nodes[i].id)
+    for(const node of nodes){
+      node.requires=node.requires.map(i=>nodes[i].id)
+      if(node.shipped)node.shipped=node.shipped.map(i=>nodes[i].id)
+    }
   }
   return index
 }

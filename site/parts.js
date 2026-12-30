@@ -9,7 +9,8 @@ const sources={
   drill:['./drills.js'],
   tune:['./simulators.js'],
   music:['./studio.js'],
-  workshop:['./workshop-task.js']
+  workshop:['./workshop-task.js'],
+  applied:['./applied-ai-labs.js']
 }
 const ready=new Map(),pending=new Map(),failures=new Map()
 function load(key){
@@ -30,7 +31,7 @@ function load(key){
 }
 export function labKey(track,n){
   const kind=n.drill?.kind
-  return !kind?track:['music','workshop','tune','experiment'].includes(kind)?kind:'drill'
+  return !kind?track:['music','workshop','tune','experiment','applied'].includes(kind)?kind:'drill'
 }
 export function warm(key){
   load(key)?.catch(()=>{}) // Retry with visible feedback on demand.
@@ -58,6 +59,7 @@ export function setupLab(key,n,part){
   if(key==='experiment')return ui=>part.practiceExperiment(ui,n)
   if(key==='music')return ui=>part.practiceMusic(ui,n)
   if(key==='workshop')return ui=>part.practiceWorkshop(ui,n)
+  if(key==='applied')return ui=>part.practiceApplied(ui,n)
   if(key==='tune')return ui=>part.simulator(ui,n.lab)
   if(key==='drill')return part.drill(n)
   return part[n.lab]

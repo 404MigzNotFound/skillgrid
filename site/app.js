@@ -942,7 +942,7 @@ async function briefing(button){
   const drawer=document.createElement('section')
   drawer.className='briefing'
   drawer.innerHTML=`<div><strong>${esc(node.title)}</strong><button class="tool" aria-label="Close briefing">${icon('x',18)}</button></div>
-    ${['music','workshop','experiment'].includes(node.drill?.kind)?
+    ${['music','workshop','experiment','applied'].includes(node.drill?.kind)?
       '<div class="score-guide">'+[...node.points,node.example].map((t,i)=>'<p><b>'+node.route[i]+'</b> '+esc(t)+'</p>').join('')+'</div>':
       `<video src="./briefings/${node.id}.webm" muted controls playsinline loop ${reduced()?'':'autoplay'} aria-label="${esc(node.title)} visual briefing"></video>`}
     <details><summary>Read briefing</summary>${[...node.points,node.example].map(t=>`<p>${esc(t)}</p>`).join('')}</details>`

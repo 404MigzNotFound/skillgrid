@@ -209,6 +209,7 @@ export const careers=[
  ['Cloud Architect','cloud','net','Design a resilient deployment from the network up.'],
  ['Full-Stack Dev','software','cloud','Build a working application and ship it.'],
  ['AI Engineer','ai','software','Train, evaluate and integrate a model.'],
+ ['AI Automation Engineer','ai','cloud','Automate workflows with language models, retrieval and guarded agents.'],
  ['Quant Trader','trade','ai','Test a simulated strategy and measure its risk.'],
  ['Game Dev','game','software','Program a playable world and tune how it responds.'],
  ['Audio Producer','music',null,'Build a musical arrangement from rhythm to harmony.']

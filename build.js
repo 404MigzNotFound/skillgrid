@@ -27,7 +27,7 @@ const lessons=course.paths.flatMap(p=>p.nodes)
 const manifest={commit:process.env.GITHUB_SHA||'local',tracks:course.paths.length,
   modules:course.paths.flatMap(p=>p.modules).length,lessons:lessons.length,
   quizzes:lessons.flatMap(n=>n.quizzes).length,scenarios:cases.length}
-if(manifest.tracks!==8||manifest.lessons!==340||manifest.modules!==114||manifest.quizzes!==680||manifest.scenarios!==32)
+if(manifest.tracks!==8||manifest.lessons!==348||manifest.modules!==118||manifest.quizzes!==696||manifest.scenarios!==32)
   throw Error('Incomplete Skillgrid release')
 writeFileSync('dist/version.json',JSON.stringify(manifest))
 writeFileSync('dist/data/objectives.json',JSON.stringify(objectives(course),null,2))
