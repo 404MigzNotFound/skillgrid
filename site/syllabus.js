@@ -1,4 +1,5 @@
 import {catalog,experiment} from './experiments.js'
+import {appliedModules} from './applied-ai.js'
 
 // The pre-expansion order is needed for validating synced prefixes and saved quizzes.
 // Keep historical IDs untouched even when a new prerequisite goes before a lesson.
@@ -25,6 +26,19 @@ export function extend(s,data){
       n.objective=n.summary
     }
   }
+  link(s,data)
+  if(s.id!=='ai')return
+  // Lessons already released keep their earlier gates as a second way to
+  // restore a completion, so new prerequisites never erase saved progress.
+  for(const m of s.modules)for(const n of m.lessons)n.shipped=n.requires
+  // Each new module goes before the module that holds its tier crown.
+  for(const added of appliedModules()){
+    const crown=s.modules.findLastIndex(m=>m.level===added.level)
+    s.modules.splice(crown,0,added)
+  }
+  link(s,data)
+}
+function link(s,data){
   // Each island opens with its foundations. Its other buildings can be studied
   // independently, then a final practical check brings all branches together.
   const completed=[]

@@ -362,7 +362,7 @@ import {workshop} from './workshops.js'
 import {correct as rewardChoice,retry} from './game.js'
 export function mountFigure(shell,n,after){
   const kind=n.drill?.kind
-  const specialized=['music','tune','experiment'].includes(kind)
+  const specialized=['music','tune','experiment','applied'].includes(kind)
   usePart(specialized?kind:null,shell.querySelector('.figure'),part=>{
     setupFigure(shell,n,part)
     after?.()
@@ -375,6 +375,7 @@ function setupFigure(shell,n,part){
   root.dataset.kind=n.drill?.kind||'explore'
   function reset(){
     if(n.drill?.kind==='experiment')part.playground(root,tell,n)
+    else if(n.drill?.kind==='applied')part.appliedPreview(root,tell,n)
     else if(n.drill?.kind==='workshop')workshop(root,tell,n)
     else if(n.drill?.kind==='music'){
       if(root.resetStudio)root.resetStudio()

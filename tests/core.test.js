@@ -280,8 +280,8 @@ test('Prompt grading checks missing evidence and reacts to the note',()=>{
 
 import {model,transition,objectives,achieved,dispatch,trajectory,desired,joinRows} from '../site/lab-model.js'
 
-test('Eight paths contain 340 lessons and four playable tiers per track',()=>{
-  assert.equal(nodes.length,340)
+test('Eight paths contain 348 lessons and four playable tiers per track',()=>{
+  assert.equal(nodes.length,348)
   assert.equal(total(nodes.filter(n=>n.prior)),33200)
   for(const p of data.paths){
     for(const tier of data.levels)assert.ok(p.nodes.some(n=>n.level===tier))

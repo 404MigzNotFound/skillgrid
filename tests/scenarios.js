@@ -15,8 +15,22 @@ const settings={
   returns:[22,2],depth:[8],volatility:[8],size:[3,16,5000],drawdown:[20,25],leverage:[3,10],portfolio:[50,10],expectancy:[50,1],
   stats:[20],probability:[7,13],gradient:[.5],metrics:[80],overfit:[5],embeddings:[60]
 }
+// One walkthrough per applied lab: chips are clicks, sliders are [field, value].
+const set=pairs=>Object.entries(pairs).map(([k,v])=>Array.isArray(v)?[k,v[0]]:'set-'+k+'-'+v)
+const rounds=(shared,...cases)=>cases.flatMap(c=>[...set({...shared,...c}),'check'])
+const applied={
+  'ai-context-budget':rounds({system:1},{source:[3000],output:[600]},{source:[5000],output:[1400]}),
+  'ai-structured-output':rounds({priority:1,required:1,extra:1,temperature:[.2],topp:[1],check:1},{amount:1},{amount:2}),
+  'ai-event-pipeline':rounds({dedupe:1,route:1,outage:1,error:1},{trigger:1,access:1},{trigger:2,access:2}),
+  'ai-tool-calling':rounds({timeout:1,fallback:1},{tool:0,args:0},{tool:1,args:1,key:1}),
+  'ai-chunk-retrieval':rounds({},{size:1,overlap:1,topk:[2],threshold:[.7]},{size:0,topk:[3],threshold:[.6],order:1}),
+  'ai-hybrid-citations':rounds({tenant:1,status:1,rank:1,floor:[.7],cite:1},{},{}),
+  'ai-agent-gates':rounds({gate:2,bind:1,reject:1},{steps:[5]},{steps:[10]}),
+  'ai-injection-evals':rounds({data:1,clean:1},{tools:1,faith:[.9],latency:[2.5],route:2},{tools:2,faith:[.95],latency:[4],route:1})
+}
 function solve(n){
   const d=n.drill
+  if(d?.kind==='applied')return applied[n.lab]
   if(!d)return solutions[n.lab]
   if(d.kind==='experiment'){
     // Black-box search over legal controls. Do not use a stored answer script.

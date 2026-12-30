@@ -10,7 +10,7 @@ import {prepare,total} from '../site/course.js'
 const data=prepare(JSON.parse(readFileSync('dist/data/roadmap.json','utf8')))
 const nodes=data.paths.flatMap(s=>s.nodes)
 for(const n of nodes){
-  if(['music','workshop','experiment'].includes(n.drill?.kind)){
+  if(['music','workshop','experiment','applied'].includes(n.drill?.kind)){
     assert.equal(n.points.length,2)
     assert.ok(n.example)
     continue
@@ -355,7 +355,7 @@ try{
             document.querySelector('[data-tier="'+index+'"]').click()
             document.querySelector('[data-lab="'+id+'"]').click()
           },{id:n.id,index:data.levels.indexOf(n.level)})
-          if(['music','tune','experiment'].includes(n.drill?.kind))await page.waitForSelector('.labcard .figure:not([aria-busy])')
+          if(['music','tune','experiment','applied'].includes(n.drill?.kind))await page.waitForSelector('.labcard .figure:not([aria-busy])')
           await page.evaluate(({id,mode})=>{
             const button=document.querySelector('[data-'+mode+'="'+id+'"]')
             const preview=button.closest('article').querySelector('.figure')
