@@ -10,7 +10,11 @@ export function extend(s,data){
   for(const [index,m] of s.modules.entries()){
     const tier=data.levels.indexOf(m.level)
     const previous=m.lessons
-    const added=records.filter(([slot])=>parseInt(slot)===index)
+    const added=records.filter(([slot])=>{
+      // A slot is a stable module ID, or a module position in tracks not yet moved.
+      const key=String(slot).replace('<','')
+      return /^\d+$/.test(key)?+key===index:key===m.id
+    })
     m.certifications=(m.certifications||[]).filter(x=>!data.retired?.includes(x))
     const build=r=>experiment(s,m,r,tier)
     m.lessons=[...added.filter(([slot])=>String(slot).endsWith('<')).map(build),

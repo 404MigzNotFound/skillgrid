@@ -16,6 +16,7 @@ const settings={
   stats:[20],probability:[7,13],gradient:[.5],metrics:[80],overfit:[5],embeddings:[60]
 }
 // One walkthrough per applied lab: chips are clicks, sliders are [field, value].
+globalThis.SKILLGRID_VARIANT=0
 const set=pairs=>Object.entries(pairs).map(([k,v])=>Array.isArray(v)?[k,v[0]]:'set-'+k+'-'+v)
 const rounds=(shared,...cases)=>cases.flatMap(c=>[...set({...shared,...c}),'check'])
 const applied={

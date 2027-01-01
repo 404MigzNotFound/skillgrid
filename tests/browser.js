@@ -7,6 +7,7 @@ import { chromium } from 'playwright-core'
 import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import {prepare,total} from '../site/course.js'
+import {STORE} from '../site/core.js'
 const data=prepare(JSON.parse(readFileSync('dist/data/roadmap.json','utf8')))
 const nodes=data.paths.flatMap(s=>s.nodes)
 for(const n of nodes){
@@ -18,8 +19,12 @@ for(const n of nodes){
   const clip=readFileSync('dist/briefings/'+n.id+'.webm')
   assert.equal(clip.readUInt32BE(0),0x1a45dfa3,n.id+' missing WebM header')
 }
+// SHARD=<track id> walks one track. SHARD=final runs everything that is not a
+// per-track walk. Without SHARD the whole suite runs in one process.
+const shard=process.env.SHARD
+const port=process.env.PORT||4173
 const server=spawn(process.execPath,['serve.js','--dist'],{stdio:['ignore','pipe','inherit']})
-const base='http://127.0.0.1:4173/'
+const base='http://127.0.0.1:'+port+'/'
 let browser
 try{
   await new Promise((resolve,reject)=>{
@@ -29,6 +34,7 @@ try{
   browser=await chromium.launch(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{channel:'chrome'})
   const errors=[]
   const context=await browser.newContext({serviceWorkers:'block',reducedMotion:'no-preference'})
+  await context.addInitScript(()=>{window.SKILLGRID_VARIANT=0})
   context.on('page',p=>{
     p.setDefaultTimeout(5500)
     p.on('pageerror',e=>errors.push(e.message))
@@ -344,8 +350,13 @@ try{
   await action('close')
   assert.doesNotMatch(await page.locator('.record').first().textContent(),/Best/)
   let earned=0
-  for(const path of data.paths){
+  const walk=shard==='final'?[]:data.paths.filter(p=>!shard||p.id===shard)
+  assert.ok(shard==='final'||walk.length,'Unknown shard '+shard)
+  for(const path of walk){
+    earned=shard?0:earned
     await click('[data-path="'+path.id+'"]')
+    // A shard opens a track directly, so wait for its content to arrive.
+    await page.waitForSelector('.labcard .figure:not([aria-busy]) svg',{state:'attached',timeout:30000})
     for(const n of path.nodes){
       try{
         for(const mode of ['quick','timed']){
@@ -355,7 +366,7 @@ try{
             document.querySelector('[data-tier="'+index+'"]').click()
             document.querySelector('[data-lab="'+id+'"]').click()
           },{id:n.id,index:data.levels.indexOf(n.level)})
-          if(['music','tune','experiment','applied'].includes(n.drill?.kind))await page.waitForSelector('.labcard .figure:not([aria-busy])')
+          await page.waitForSelector('.labcard .figure:not([aria-busy]) svg',{state:'attached'})
           await page.evaluate(({id,mode})=>{
             const button=document.querySelector('[data-'+mode+'="'+id+'"]')
             const preview=button.closest('article').querySelector('.figure')
@@ -448,6 +459,16 @@ try{
     }
     console.log('Completed',path.title,earned,'XP')
   }
+  if(shard&&shard!=='final'){
+    assert.deepEqual(errors,[])
+  }else{
+  if(shard){
+    // The track shards earn these; seed the same finished state for the closing checks.
+    await page.evaluate(([key,state])=>{localStorage.clear();localStorage.setItem(key,state)},[STORE,JSON.stringify({
+      done:nodes.map(n=>n.id),scores:Object.fromEntries(nodes.map(n=>[n.id,2])),
+      days:[]})])
+    earned=total(nodes)
+  }
   await page.reload()
   await page.waitForSelector('.labcard')
   await click('[data-page=trophy]')
@@ -487,7 +508,7 @@ try{
   await account.route('**/config.js',route=>route.fulfill({contentType:'text/javascript',
     body:"export const SUPABASE_URL='https://fixture.supabase.co',SUPABASE_ANON_KEY='sb_publishable_fixture'"}))
   await account.route('**/supabase-sdk.js',route=>route.fulfill({contentType:'text/javascript',path:'tests/mock-client.js'}))
-  await account.goto('http://127.0.0.1:4173/')
+  await account.goto(base)
   const step=selector=>account.locator(selector).first().click()
   await step('button.profile')
   await step('[data-sync-action=import]')
@@ -510,6 +531,7 @@ try{
   console.log('PASS backup import, guest merge, cloud restore and account separation with mock auth')
   assert.deepEqual(errors,[])
   console.log('PASS',nodes.length,'labs and',nodes.length*4,'distractor hints')
+  }
 }finally{
   await browser?.close()
   server.kill()

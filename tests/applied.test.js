@@ -1,3 +1,4 @@
+import {certifications} from '../site/certifications.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -5,7 +6,7 @@ import {prepare} from '../site/course.js'
 import {unpack} from '../site/catalog.js'
 import {restore} from '../site/core.js'
 import {snapshot,validated,encodeCode,decodeCode} from '../site/progress.js'
-import {sims,passes} from '../site/applied-ai-model.js'
+import {sims,passes,casesFor,VARIANTS} from '../site/applied-ai-model.js'
 import {careers} from '../site/journey.js'
 import {exercise} from '../site/exercises.js'
 
@@ -80,5 +81,31 @@ test('stage marks stay hidden until a check runs, and hide again after an edit',
     if(field.options)ui.act('set-'+field.key+'-1')
     else{ui.change(field.key,field.min);html=view.innerHTML}
     assert.doesNotMatch(html,marks,n.id)
+  }
+})
+test('every scenario variant starts broken, is solvable and differs between replays',()=>{
+  const values=f=>f.options?f.options.map((_,i)=>i):Array.from({length:Math.round((f.max-f.min)/f.step)+1},(_,i)=>+(f.min+i*f.step).toFixed(2))
+  const solvable=(id,index,k,[field,...rest],set={})=>field?
+    values(field).some(v=>solvable(id,index,k,rest,{...set,[field.key]:v})):passes(id,set,index,k)
+  for(const n of added){
+    const sim=sims[n.lab],seen=new Set()
+    for(let k=0;k<VARIANTS;k++){
+      const cases=casesFor(n.lab,k)
+      seen.add(JSON.stringify(cases))
+      for(const index of cases.keys()){
+        assert.equal(passes(n.lab,sim.start,index,k),false,n.id+' start '+k)
+        assert.ok(solvable(n.lab,index,k,sim.fields),n.id+' variant '+k+' case '+index)
+      }
+    }
+    assert.equal(seen.size,VARIANTS,n.id)
+  }
+})
+test('every certification tag on all eight tracks has a registry entry',()=>{
+  const used=new Set(data.paths.flatMap(p=>[...p.modules,...p.nodes].flatMap(x=>x.certifications||[])))
+  assert.deepEqual([...used].filter(label=>!(label in certifications)),[])
+  assert.deepEqual(Object.keys(certifications).filter(label=>!used.has(label)),[])
+  for(const entry of Object.values(certifications).filter(Boolean)){
+    assert.match(entry.url,/^https:\/\//)
+    assert.match(entry.lastVerified,/^202[67]/)
   }
 })

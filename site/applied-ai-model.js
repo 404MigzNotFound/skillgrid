@@ -121,7 +121,7 @@ export const sims={
       checks:[[!!v.tenant,'Tenant isolation','Another tenant’s row must never enter the context.'],
         [!!v.status,'Current policy','An archived row can outrank the current one.'],
         [!!v.rank,'Semantic ranking','Keyword counts miss paraphrases. Rank by vector similarity.'],
-        [v.floor>.52&&v.floor<=.8,'Floor','Keep strong evidence and drop weak matches.'],
+        [v.floor>(c.weak??.52)&&v.floor<(c.good??.81),'Floor','Keep strong evidence and drop weak matches.'],
         [!!v.cite,'Citation check','Verify each citation against the rows actually retrieved.'],
         [result===c.expect,'Outcome','Answer only when the cited row supports it. Otherwise block.']]}
   }},
@@ -133,7 +133,7 @@ export const sims={
   cases:[{name:'Disable one stale account. A normal run takes 4 steps. Allow at most 2 spare.',steps:4},
     {name:'Reconcile three records. A normal run takes 9 steps. Allow at most 3 spare.',steps:9}],
   run(v,c){
-    const spare=c.steps===4?2:3,limit=v.steps>=c.steps&&v.steps<=c.steps+spare
+    const spare=c.spare??(c.steps===4?2:3),limit=v.steps>=c.steps&&v.steps<=c.steps+spare
     return {note:`Plan → read → ${v.gate?'approve → ':''}write · limit ${v.steps}`,
       stages:[stage('Plan',limit),stage('Read',v.gate!==1),stage('Approve',v.gate===2&&!!v.bind),stage('Write',!!v.reject)],
       checks:[[v.gate===2,'Gate placement','Gate risky writes. Asking before every read trains people to click yes.'],
@@ -162,4 +162,44 @@ export const sims={
         [passes,'Route passes','This route misses your own quality or latency gate.']]}
   }}
 }
-export const passes=(id,values,index)=>sims[id].run(values,sims[id].cases[index]).checks.every(c=>c[0])
+export const passes=(id,values,index,variant=0)=>sims[id].run(values,casesFor(id,variant)[index]).checks.every(c=>c[0])
+
+// Replays draw one of these. Variant 0 is the sims' own cases.
+export const VARIANTS=3
+const round2=x=>Math.round(x*100)/100
+const vary={
+'ai-context-budget':(base,k)=>[[3000+400*k,600+200*k,'Support chat'],[5000-400*k,1400-200*k,'Contract summary']].map(([source,output,name])=>{
+  const seconds=Math.ceil(.5+output/400+(600+source)/4000),cost=Math.ceil((600+source+4*output)/1000)
+  return {name:`${name}: keep ${source} source tokens, answer in ${output}. Limits: ${seconds} s, ${cost} credits.`,source,output,seconds,cost}
+}),
+'ai-structured-output':(base,k)=>{
+  const [ledger,doc,inbox]=[['Expense claims','claim','Chat intake'],['Order intake','purchase order','Phone notes']][k-1]
+  const cases=[{name:`${ledger}: every ${doc} states an amount.`,amount:1},{name:`${inbox}: some messages state no amount. Never invent one.`,amount:2}]
+  return k===1?cases.reverse():cases
+},
+'ai-event-pipeline':(base,k)=>[[[2,1],[1,2]],[[1,2],[2,1]]][k-1].map(([trigger,access])=>({trigger,access,
+  name:(trigger===1?'The source system can push events. ':'The source system cannot push events. ')+
+    (access===1?'The identity team handles access requests.':'A manager must approve every access request.')})),
+'ai-tool-calling':(base,k)=>{
+  const [order,paid,amount]=[['C-311','D-52',45],['K-208','M-9',12]][k-1]
+  const cases=[{...base[0],name:`“Where is order ${order}?”`},{...base[1],name:`“Refund $${amount} on order ${paid}.” The customer has confirmed.`}]
+  return k===1?cases.reverse():cases
+},
+'ai-chunk-retrieval':(base,k)=>base.map(c=>{
+  const d=[-.05,.05][k-1]
+  return {...c,scores:c.scores.map(s=>round2(s+d)),noise:c.noise.map(s=>round2(s+d))}
+}),
+'ai-hybrid-citations':(base,k)=>{
+  const d=[-.05,.05][k-1],topics=[['parking','training'],['expenses','equipment']][k-1]
+  return base.map((c,i)=>({...c,name:`Acme asks about ${topics[i]}. The draft cites ${c.cited}.`,
+    rows:c.rows.map(([id,tenant,status,sim])=>[id,tenant,status,round2(sim+d)]),weak:round2(.52+d),good:round2(.81+d)}))
+},
+'ai-agent-gates':(base,k)=>[[4+k,2,'Disable one stale account'],[9+2*k,3,'Reconcile a batch of records']].map(([steps,spare,job])=>
+  ({steps,spare,name:`${job}. A normal run takes ${steps} steps. Allow at most ${spare} spare.`})),
+'ai-injection-evals':(base,k)=>{
+  const [a,s,b,t]=[[.92,3,.94,4.5],[.91,2.5,.96,4]][k-1]
+  return [{tools:1,faith:a,latency:s,name:`Summarize vendor email. Require faithfulness ${a} within ${s} s.`},
+    {tools:2,faith:b,latency:t,name:`Reply to a regulated web enquiry. Require faithfulness ${b} within ${t} s.`}]
+}
+}
+export const casesFor=(id,k)=>k?vary[id](sims[id].cases,k):sims[id].cases

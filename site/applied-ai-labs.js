@@ -1,4 +1,4 @@
-import {sims} from './applied-ai-model.js'
+import {sims,casesFor,VARIANTS} from './applied-ai-model.js'
 import {escapeText as esc,button,slider,output} from './widgets.js'
 
 // One SVG and one set of controls serve both the map preview and the graded lab.
@@ -65,25 +65,27 @@ export function appliedPreview(root,tell,n){
 }
 export function practiceApplied(ui,n){
   const sim=sims[n.lab]
+  // Tests pin a variant. Learners get one at random each time the lab opens.
+  const cases=casesFor(n.lab,globalThis.SKILLGRID_VARIANT??Math.floor(Math.random()*VARIANTS))
   let round=0,values,edited=false
-  const run=()=>sim.run(values,sim.cases[round])
+  const run=()=>sim.run(values,cases[round])
   const readout=(r,hint='')=>esc(r.note)+(hint?'<br>'+esc(hint):'')
   const waiting='Predict which stages pass, then run the check.'
   function draw(){
     const r=run()
-    ui.html('<div class="scenario">Case '+(round+1)+' / '+sim.cases.length+' · '+esc(brief(sim.cases[round]))+'</div>'+
+    ui.html('<div class="scenario">Case '+(round+1)+' / '+cases.length+' · '+esc(brief(cases[round]))+'</div>'+
       '<div class="applied-view">'+diagram(r,false)+'</div>'+controls(sim,values)+output(waiting)+
       '<button type="button" class="primary" data-act="check">Run check</button>')
   }
   function begin(){values={...sim.start};edited=false;draw()}
   ui.change=(key,value)=>{
-    if(round>=sim.cases.length)return
+    if(round>=cases.length)return
     values[key]=value;edited=true
     ui.find('.applied-view').innerHTML=diagram(run(),false)
     ui.show(waiting)
   }
   ui.act=key=>{
-    if(round>=sim.cases.length)return
+    if(round>=cases.length)return
     if(choose(sim,values,key)){edited=true;draw();return}
     if(key!=='check')return
     const r=run(),failed=r.checks.filter(c=>!c[0])
@@ -94,7 +96,7 @@ export function practiceApplied(ui,n){
       ui.retry?.(key)
       return
     }
-    if(++round<sim.cases.length){begin();ui.reward?.('.scenario',round);return}
+    if(++round<cases.length){begin();ui.reward?.('.scenario',round);return}
     ui.html('<div class="readout correct">'+diagram(r,true)+readout(r,'Both cases pass.')+'</div>')
     ui.pass()
   }
