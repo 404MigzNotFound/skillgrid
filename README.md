@@ -444,7 +444,7 @@ Guest learning data stays in the current browser until exported or merged on sig
 
 ### Deployment
 
-Pages serves only the built `dist/` folder. In [Settings → Pages](https://github.com/404MigzNotFound/skillgrid/settings/pages), select **GitHub Actions** as the source. The [deployment workflow](https://github.com/404MigzNotFound/skillgrid/actions) checks all 340 labs in graded, quick and timed modes, 1,360 wrong-answer hints, 32 cases and eight capstones in Chrome, deploys on every push to main, and checks the published commit, roadmap and core assets. You can also run it from the Actions tab.
+Pages serves only the built `dist/` folder. In [Settings → Pages](https://github.com/404MigzNotFound/skillgrid/settings/pages), select **GitHub Actions** as the source. The [deployment workflow](https://github.com/404MigzNotFound/skillgrid/actions) checks all 348 labs in graded, quick and timed modes, 1,360 wrong-answer hints, 32 cases and eight capstones in Chrome, deploys on every push to main, and checks the published commit, roadmap and core assets. You can also run it from the Actions tab.
 
 Review the staged changes before publishing. A push to `main` triggers the Pages workflow.
 
