@@ -260,3 +260,9 @@ dialog:has(.expanded){overflow:visible;animation:none}
 .guide .primary{justify-self:start;margin-top:.4rem}
 /* On phones, read first and play with the sandbox afterwards. */
 @media (max-width:860px){.mission-layout:has(.challenge[hidden]){display:flex;flex-direction:column}.mission-layout:has(.challenge[hidden])>aside{order:2;position:static;flex:none}.mission-layout:has(.challenge[hidden])>.modal-body{flex:none}}
+.guide dl{display:grid;gap:.35rem;margin:0}
+.guide dt{display:inline;font-weight:700}
+.guide dt::after{content:": "}
+.guide dd{display:inline;margin:0}
+.guide dl{grid-template-columns:1fr}
+.guide dl>div{display:block}

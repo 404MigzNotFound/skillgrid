@@ -516,6 +516,7 @@ function options(q,key){
 }
 function lessonCard(g){
   return `<section class="guide"><h3>Learn</h3>${g.idea.map(t=>`<p>${esc(t)}</p>`).join('')}
+    <h4>Words to know</h4><dl>${g.words.map(([term,meaning])=>`<div><dt>${esc(term)}</dt><dd>${esc(meaning)}</dd></div>`).join('')}</dl>
     <h4>Worked example</h4><ol>${g.steps.map(t=>`<li>${esc(t)}</li>`).join('')}</ol>
     <p><b>Common mistake:</b> ${esc(g.mistake)}</p>
     <button class="primary" data-learned>Got it, test me ${icon('right',20)}</button></section>`
