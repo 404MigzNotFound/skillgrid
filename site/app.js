@@ -1,3 +1,4 @@
+import {guides} from './guides.js'
 import {studioShortcut,labKey,warm,usePart,setupLab} from './parts.js'
 import {portrait} from './avatars.js'
 import {wireClimate} from './climate.js'
@@ -513,17 +514,27 @@ function start(n,push=true,restoreStage,guided=false){
 function options(q,key){
   return `<div class="stack answers">${q.choices.map((choice,i)=>`<button class="chip" data-tilt data-${key}="${i}">${String.fromCharCode(65+i)} · ${esc(choice)}</button>`).join('')}</div><p role="status"></p><button class="help-step" data-clue="0">Need a clue?</button><p class="clue-text" aria-live="polite"></p>`
 }
+function lessonCard(g){
+  return `<section class="guide"><h3>Learn</h3>${g.idea.map(t=>`<p>${esc(t)}</p>`).join('')}
+    <h4>Worked example</h4><ol>${g.steps.map(t=>`<li>${esc(t)}</li>`).join('')}</ol>
+    <p><b>Common mistake:</b> ${esc(g.mistake)}</p>
+    <button class="primary" data-learned>Got it, test me ${icon('right',20)}</button></section>`
+}
 function predict(){
   warm(labKey(path.id,node))
   const n=node,q=n.quizzes[0]
   stage='predict';route()
+  // Teach first. Finished lessons open straight on the question, with the notes folded away.
+  const guide=guides[n.id],teach=guide&&!done(n)
   modal(n.title,`<div class="modal-body">${phase(0)}
+    ${teach?lessonCard(guide):guide?`<details class="hint"><summary>Read the lesson again</summary>${lessonCard(guide)}</details>`:''}
+    <div class="challenge" ${teach?'hidden':''}>
     <div class="walk"><svg viewBox="0 0 300 10" preserveAspectRatio="none" aria-hidden="true"><path d="M50 5H250" stroke="var(--accent)" stroke-width="2" stroke-dasharray="4 4"/></svg>
       ${n.route.map((label,i)=>`<button data-step="${i}" aria-pressed="false"><span>${icon([n.icon,path.icon,'book'][i],23)}</span>${label}</button>`).join('')}
     </div>
     <p class="note" aria-live="polite">${adaptive?'Interactive lesson · Explore the three stops, then test your prediction.':'Explore the three stops or predict now.'}</p>
     <h3>${esc(q.question)}</h3>${options(q,'predict')}
-    <div id="continue"></div>${tags(n)}</div>`)
+    <div id="continue"></div>${tags(n)}</div></div>`)
 }
 // Practice leaves quiz checkpoints alone. Only a first qualifying timed clear
 // of a previously completed lesson can add a capped bonus.
@@ -866,6 +877,16 @@ document.addEventListener('click',e=>{
     const nextControl=k==='tier'?'.tier summary':`[data-${k}="${d[k]}"]`
     if(k!=='path')app.querySelector(nextControl)?.focus({preventScroll:true})
     if(k==='node'&&list&&matchMedia('(max-width: 860px)').matches)app.querySelector('aside').scrollIntoView({block:'start'})
+  }
+  if('learned' in d){
+    const card=el.closest('.guide'),fold=card.closest('details')
+    if(fold)fold.open=false
+    else{
+      card.hidden=true
+      const next=dialog.querySelector('.challenge')
+      next.hidden=false
+      next.querySelector('[data-predict]').focus()
+    }
   }
   if('brief' in d)briefing(el)
   if('expand' in d){

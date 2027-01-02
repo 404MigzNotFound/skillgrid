@@ -253,3 +253,10 @@ dialog:has(.expanded){overflow:visible;animation:none}
 @keyframes fill-step{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 @keyframes answer-note{from{opacity:.2;transform:translateY(6px)}}
 @keyframes deal{from{opacity:0;transform:translateX(10px) rotate(1deg)}}
+
+.guide{display:grid;gap:.6rem;line-height:1.55;text-align:left}
+.guide h3,.guide h4,.guide p{margin:0}
+.guide ol{margin:0;padding-left:1.25rem;list-style:decimal}
+.guide .primary{justify-self:start;margin-top:.4rem}
+/* On phones, read first and play with the sandbox afterwards. */
+@media (max-width:860px){.mission-layout:has(.challenge[hidden]){display:flex;flex-direction:column}.mission-layout:has(.challenge[hidden])>aside{order:2;position:static;flex:none}.mission-layout:has(.challenge[hidden])>.modal-body{flex:none}}
